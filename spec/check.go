@@ -168,7 +168,10 @@ func (c *checker) call(at string, s Step, known, collected set) set {
 				filled[field.Slot] = true
 			}
 		}
-		if goesOn(branch, s.With) {
+		switch branch.Then {
+		case ThenNext:
+			onward = append(onward, filled)
+		case ThenOffer, ThenChoose:
 			onward = append(onward, filled.plus(sortedKeys(branch.Set)...))
 		}
 		if !ok {
@@ -194,23 +197,6 @@ func (c *checker) call(at string, s Step, known, collected set) set {
 	return known.plus(sortedKeys(always)...)
 }
 
-// goesOn says whether the flow can go past a call by this branch. An accepted offer that changes a value of the call runs
-// it again instead, and then another branch decides.
-func goesOn(b Branch, with map[string]string) bool {
-	switch b.Then {
-	case ThenNext:
-		return true
-	case ThenOffer, ThenChoose:
-		for _, slot := range with {
-			if _, changed := b.Set[slot]; changed {
-				return false
-			}
-		}
-		return true
-	}
-	return false
-}
-
 func (c *checker) arguments(at string, s Step, tool Tool, known set) {
 	properties, _ := tool.Parameters["properties"].(map[string]any)
 	for parameter, slot := range s.With {
@@ -230,10 +216,15 @@ func (c *checker) arguments(at string, s Step, tool Tool, known set) {
 	}
 }
 
-// branch checks what a branch names. Its option line, and the set of a choose, can also use the slots of one option.
+// branch checks what a branch names. Its option line, and the set of a choose, can also use the slots of one option. Its
+// again is said after its clear, so it can't use those slots.
 func (c *checker) branch(at string, b Branch, known, collected set, option ...string) {
 	c.line(at+"/say", b.Say, known)
-	c.line(at+"/again", b.Again, known)
+	uncleared := maps.Clone(known)
+	for _, slot := range b.Clear {
+		delete(uncleared, slot)
+	}
+	c.line(at+"/again", b.Again, uncleared)
 	c.line(at+"/more", b.More, known)
 	withOption := known.plus(option...)
 	c.line(at+"/option", b.Option, withOption)

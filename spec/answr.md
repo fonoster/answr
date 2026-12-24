@@ -168,8 +168,9 @@ of [`wire.go`](wire.go).
 1. Go through the steps from the top. Stop at the first one that needs the caller or a tool.
 2. `collect` is skipped when its slot has a value.
 3. `confirm` and `call` remember the values they used. They are skipped while those values are the same, and **run again
-   when one changes**. So a correction at any point needs no extra steps. A `call` whose offer was accepted without changing
-   the call's own values is done too, and isn't asked again.
+   when one changes**. So a correction at any point needs no extra steps. After a yes to an `offer` or a `choose`, the
+   `call` is done with the values after its `set`, even when `set` changed them. It runs again only when the caller changes
+   one of them.
 4. An `answer`, or a flow with only `read` tools, can interrupt a flow. Afterwards the flow repeats its question (`again`).
 5. While a call is pending, new sentences wait. Only `stop_task` and `goodbye` are taken at once, and neither cancels a
    `write` that was already sent.
@@ -180,9 +181,9 @@ Only mechanics, the same for every agent:
 
 1. **The graph is complete.** Every outcome of a called tool has a branch, and every line, every value passed to a tool and
    every `set` only uses values known at that point. After a call, those are the ones that every branch that goes on gives,
-   by its outcome's `fields` or by its `set`. A branch goes on when it is a `next`, or an `offer` or `choose` whose `set`
-   changes none of the slots in the call's `with`; if it changes one, the call runs again. A `clear` only names slots that
-   a `collect` fills again. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
+   by its outcome's `fields` or by its `set`. The branches that go on are `next`, `offer` and `choose`, and `set` counts
+   only on the last two. A `clear` only names slots that a `collect` fills again, and the `again` of that branch can't use
+   them. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
 2. **A retry is not a second call.** It carries the same call id, as an idempotency key.
 3. **The state is honest.** `interrupted` records what was really played, so the graph and the live model can know it.
 
