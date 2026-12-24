@@ -234,7 +234,7 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | `text` | What the caller said |
 | `final` | The host knows that the caller is done. Default false |
 | `reading` | The reading, compared whole. `confidence` must be equal |
-| `items` | For a table, a list instead of the five keys above. Each item has those keys, and may have its own `graph`, which wins over the file's |
+| `items` | For a table, a list instead of the five keys above. Each item has those keys |
 
 ### Families
 

@@ -480,6 +480,8 @@ func (r *Reader) rest(e entity, text string, v lang.Value, t spec.Turn) lang.Val
 			v.Problem = ""
 		}
 		return v
+	case r.lang.Answer(text) == "no": // "No, Marcos" replaces Marco
+		return v
 	case ok && strings.EqualFold(fmt.Sprint(whole.Value), part+" "+name):
 		return whole
 	}

@@ -32,7 +32,6 @@ type readingCase struct {
 }
 
 type readingItem struct {
-	Graph   string        `json:"graph"` // only when it isn't the one of the case
 	Turn    caseTurn      `json:"turn"`
 	Matches fakeMatcher   `json:"matches"`
 	Text    *string       `json:"text"`
@@ -82,14 +81,7 @@ func runReading(ctx context.Context, data []byte) error {
 		return errors.New("a case has either items or one sentence")
 	}
 	for i, item := range c.Items {
-		g, itemErr := g, error(nil)
-		if item.Graph != "" {
-			g, itemErr = readGraph(filepath.Join(conformance, item.Graph))
-		}
-		if itemErr == nil {
-			itemErr = item.run(ctx, g)
-		}
-		if itemErr != nil {
+		if itemErr := item.run(ctx, g); itemErr != nil {
 			err = errors.Join(err, fmt.Errorf("item %d: %w", i, itemErr))
 		}
 	}
