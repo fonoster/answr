@@ -11,63 +11,90 @@ import (
 // ("Friday works"), then a refusal, a reason, or a wish before it. Someone doing something else with a day ("my crown fell
 // off on Saturday") gives a reason.
 
-var subjects = []string{"i", "im", "ive", "id", "ill", "we", "weve", "he", "hes", "she", "shes", "they", "theyre", "it", "its", "you", "youre",
+var subjects = []string{"i", "im", "ive", "id", "ill", "we", "weve", "he", "hes", "she", "shes", "they", "theyre", "it",
+	"its", "you", "youre",
 	"somebody", "someone", "nobody", "everyone", "everybody"}
 
 var (
-	connectors = []string{"but", "if", "because", "cause", "so", "although", "though", "unless", "while", "however", "otherwise", "plus"}
+	connectors = []string{"but", "if", "because", "cause", "so", "although", "though", "unless", "while", "however",
+		"otherwise", "plus"}
 	// "Can I", "do you" and "I'd like" start a request, unless it hangs from what comes before: "I don't think I need Friday".
 	requests = lang.NewPhrases("can|could|may|might|would|will|do|does|is|are|should i|you|we|it|there|that|they|he|she|my|anyone",
 		"i want|need|prefer|would", "id like|love|prefer|rather", "how|what about", "lets")
 	moment = lang.NewPhrases("before|after|when|while|once i|we|he|she|they|my|im")
-	hangs  = []string{"think", "believe", "doubt", "if", "that", "know", "guess", "say", "said", "when", "sure", "how", "what", "where", "who", "than", "as",
-		"because", "but", "so", "and", "or", "like", "see", "wondering", "is", "before", "after", "while", "once", "hope", "hoping", "wish"}
+	hangs  = []string{"think", "believe", "doubt", "if", "that", "know", "guess", "say", "said", "when", "sure", "how",
+		"what", "where", "who", "than", "as",
+		"because", "but", "so", "and", "or", "like", "see", "wondering", "is", "before", "after", "while", "once",
+		"hope", "hoping", "wish"}
 
 	denied = lang.NewPhrases("cant|cannot|dont|wont|doesnt|isnt|arent|couldnt|wouldnt|didnt|wasnt|werent|hasnt|havent|aint|shouldnt",
-		"im|is|are|am|was|were|do|does|did|can|could|will|would|id|ill not", "never|unable|doubt|avoid|skip|neither", "not to? do|be|come|have|make|go|take", "nothing on|for|before", "no way|use|good|can", "no|not a? chance",
-		"not really|so|possible|good|great|ideal|today|much", "out of the question", "trouble|hard|tough|tricky|difficult|complicated|impossible|unavailable",
+		"im|is|are|am|was|were|do|does|did|can|could|will|would|id|ill not", "never|unable|doubt|avoid|skip|neither",
+		"not to? do|be|come|have|make|go|take", "nothing on|for|before", "no way|use|good|can", "no|not a? chance",
+		"not really|so|possible|good|great|ideal|today|much", "out of the question",
+		"trouble|hard|tough|tricky|difficult|complicated|impossible|unavailable",
 		"too|bit|little|way|pretty|very|really|kinda early|late|soon|far|long|close|much", "wouldve been", "would have been",
-		"is|are|be|looks|sounds bad|out|terrible|awful", "pushing it", "packed|slammed|hectic|swamped|tight|full", "a stretch")
+		"is|are|be|looks|sounds bad|out|terrible|awful", "pushing it", "packed|slammed|hectic|swamped|tight|full",
+		"a stretch")
 	denies = lang.NewPhrases("no", "not") // at the end: "Monday no"
 	// A negative that asks, or that turns down something else.
-	allowed = lang.NewPhrases("cant|couldnt|wont|dont|didnt|wouldnt|isnt|arent|doesnt|havent you|they|there|we|it|that", "why dont|not",
-		"cant wait", "dont|doesnt|wouldnt mind|care|matter|know|worry", "im|is|its|it not urgent|picky|sure if|fussy", "isnt urgent|bad|a problem",
-		"not only|just", "is|its not bad|a problem", "dont|havent have|got any|anything|nothing|plans", "nothing else", "no way around")
+	allowed = lang.NewPhrases("cant|couldnt|wont|dont|didnt|wouldnt|isnt|arent|doesnt|havent you|they|there|we|it|that",
+		"why dont|not",
+		"cant wait", "dont|doesnt|wouldnt mind|care|matter|know|worry", "im|is|its|it not urgent|picky|sure if|fussy",
+		"isnt urgent|bad|a problem",
+		"not only|just", "is|its not bad|a problem", "dont|havent have|got any|anything|nothing|plans", "nothing else",
+		"no way around")
 	asks = []string{"isnt", "arent", "wouldnt", "doesnt", "wont"} // "Isn't Friday open?"
 
 	reasons = lang.NewPhrases("i|we|he|she|they|you|to|always|usually|also|must|gotta|ill|husband|wife|mom|dad|son|daughter work|works|worked",
 		"im|were|is|shes|hes|am|are|be|been working|busy|away|gone|traveling|travelling|flying|leaving|moving|visiting|staying|seeing",
 		"travel*|flight|vacation|holiday|trip|wedding|funeral|birthday|party|meeting|conference|recital|surgery",
-		"out of town|state|office|country|school|work", "off work", "get|getting|having my|the _ out|off|removed|done", "have|has|had|gotta to|a|an|the|my|our|another|work|school|class|kids|plans|something|ballet",
-		"ive|weve got|been", "supposed to", "show|shows|showing me", "got a|an|the|to", "im|were|is|are|am|me|us|been *ed in|for|down", "theres|there is|was? a|an|my|another appointment|visit|booking|cleaning|checkup", "my|the|your|a _ said|says|told", "im|were|is|was|am|are|me|been|already|all|it|us|get|shes|hes scheduled|booked|down|set|confirmed|marked",
-		"im|were|is|was|am|me|been|got signed|written|penciled", "pick up", "drop off", "drive to", "start|starts|started|starting|began", "finish|finishes|finished|ends|ended",
-		"get|gets|got|be|are out|off|back|home", "something|it|that came|comes|happened", "cancel*", "it|that was", "closed", "is when", "eat|leave|leaves|left", "the car")
+		"out of town|state|office|country|school|work", "off work", "get|getting|having my|the _ out|off|removed|done",
+		"have|has|had|gotta to|a|an|the|my|our|another|work|school|class|kids|plans|something|ballet",
+		"ive|weve got|been", "supposed to", "on for", "show|shows|showing me", "got a|an|the|to",
+		"im|were|is|are|am|me|us|been *ed in|for|down",
+		"theres|there is|was? a|an|my|another appointment|visit|booking|cleaning|checkup",
+		"my|the|your|a _ said|says|told",
+		"im|were|is|was|am|are|me|been|already|all|it|us|get|shes|hes scheduled|booked|down|set|confirmed|marked",
+		"im|were|is|was|am|me|been|got signed|written|penciled", "pick up", "drop off", "drive to",
+		"start|starts|started|starting|began", "finish|finishes|finished|ends|ended",
+		"get|gets|got|be|are out|off|back|home", "something|it|that came|comes|happened", "cancel*", "it|that was",
+		"closed", "is when", "eat|leave|leaves|left", "the car")
 	// "Can I have" and "to have" ask, and "I have Monday off" offers.
 	asked = lang.NewPhrases("can|could|may i|we", "do|did|would|if you", "you", "like|love to", "to")
-	spare = lang.NewPhrases("free", "off", "open", "available", "availability", "time", "nothing", "an opening", "a slot", "a preference")
+	spare = lang.NewPhrases("free", "off", "open", "available", "availability", "time", "nothing", "an opening",
+		"a slot", "a preference")
 
-	wishes = lang.NewPhrases("want*|like|love|prefer*|take|taking|book|schedule|reschedule|come|coming|make|works|work|suit*|see|fit*|squeeze|swing|manage|do|does|try|trying", "be|being seen", "interested",
-		"*ier|safer|better|clear|doable|wide", "easy|simple|simpler|calmer|quieter|smart|smarter|convenient|nice|nicer|lovely|wonderful|excellent|grateful|appreciate", "fine|great|ok|okay|perfect|best|better|ideal|open|available|free|flexible|possible|opening*|slot*|anything|something|option|preference",
-		"good", "can|could|may|might|would|should|will|ill|id|lets|please|maybe|rather|instead", "i|just|already said", "say|mean|meant|guess|think*|thought|suppose|mind|care|matter|hoping|hope|hoped|wondering|looking",
-		"choose|pick|go with|for", "need|needs", "get me|in|a|an|my|something|seen|scheduled", "have you|have any|friday", "do you have", "im|were|am|is|are|be|day|days off", "nothing", "be there", "pencil|mark", "switch|switching|change|changing|move|moving|bring|push|swap|shift|put|give|slip",
+	wishes = lang.NewPhrases("want*|like|love|prefer*|take|taking|book|schedule|reschedule|come|coming|make|works|work|suit*|see|fit*|squeeze|swing|manage|do|does|try|trying",
+		"be|being seen", "interested",
+		"keep", "*ier|safer|better|clear|doable|wide",
+		"easy|simple|simpler|calmer|quieter|smart|smarter|convenient|nice|nicer|lovely|wonderful|excellent|grateful|appreciate",
+		"fine|great|ok|okay|perfect|best|better|ideal|open|available|free|flexible|possible|opening*|slot*|anything|something|option|preference",
+		"good", "can|could|may|might|would|should|will|ill|id|lets|please|maybe|rather|instead", "i|just|already said",
+		"say|mean|meant|guess|think*|thought|suppose|mind|care|matter|hoping|hope|hoped|wondering|looking",
+		"choose|pick|go with|for", "need|needs", "get me|in|a|an|my|something|seen|scheduled",
+		"have you|have any|friday", "do you have", "im|were|am|is|are|be|day|days off", "nothing", "be there",
+		"pencil|mark", "switch|switching|change|changing|move|moving|bring|push|swap|shift|put|give|slip",
 		"how|what about", "only", "have|has|gotta to? be")
 	mustBe   = lang.NewPhrases("have|has|gotta to? be")               // "it has to be Friday"
 	isA      = lang.NewPhrases("is|was a|an|my|our|his|her|the|when") // "Friday is my son's birthday"
 	conflict = lang.NewPhrases("but i|im|we|were have|work|working|busy|away|already|got")
 	// "But it'll do" takes a refusal back.
-	accepted = lang.NewPhrases("but|though it|that|thats|its|ill|i|itll|thatll _? _? do|works|work|fine|ok|okay|manage", "but|though i can make it|do? work?")
+	accepted = lang.NewPhrases("but|though it|that|thats|its|ill|i|itll|thatll _? _? do|works|work|fine|ok|okay|manage",
+		"but|though i can make it|do? work?")
 	// Words that can follow a value without saying anything about it.
 	small = strings.Fields("on at in the a an for with by from to of and or then too also please thanks thank instead first early late later earlier anytime sometime " +
 		"around about maybe actually just or so not no yes yeah sorry right after before if when though next this that week morning afternoon evening night possibly only one ones " +
 		"slot appointment visit cleaning checkup time oh um uh hmm well now again it as any all day am pm sharp o clock")
 	auxiliary = lang.NewPhrases("is|are|be|would|will|could|might|should|may|seems|looks|sounds|really|probably|definitely|also|actually|just|still|kinda|always|usually|already")
+	undecided = lang.NewPhrases("dont|not know|sure|decided", "wondering")
 	greeting  = lang.NewPhrases("good morning|afternoon|evening|day")
 	told      = lang.NewPhrases("to")
 	itIs      = lang.NewPhrases("its|thats", "it|that is") // "it's Friday"
 
 	// A clause of its own that turns down what came before: "but I can't".
 	cannot = lang.NewPhrases("but? i|we really? cant|cannot|wont|couldnt make|do|come? it? then|that|there? day|time|one?",
-		"but? that|it|thats|its doesnt|wont|not|isnt work|possible|good|going? for? me?", "no can do", "but? im|were not free|available then?")
+		"but? that|it|thats|its doesnt|wont|not|isnt work|possible|good|going? for? me?", "no can do",
+		"but? im|were not free|available then?")
 )
 
 // Opens is a connector or the start of a request.
@@ -77,6 +104,8 @@ func (english) Opens(s lang.Sentence, i int, all []lang.Mention) bool {
 		return true
 	case s.Is(i, "and"):
 		return s.Is(i+1, subjects...) || s.Is(i+1, "my") || s.After(i+1, requests)
+	case s.Is(i, "since"):
+		return s.Is(i+1, subjects...) || s.Is(i+1, "my", "the", "our")
 	case s.After(i, moment):
 		return !(s.Is(i-1, "is", "was") || strings.HasSuffix(s.Text(i-1), "days"))
 	}
@@ -91,8 +120,10 @@ func (english) Splits(s lang.Sentence, a, b lang.Mention) int {
 		b.From > a.To {
 		return 0
 	}
-	lead := s.Back(b.From, "on", "at", "the", "a", "for", "from", "by", "to", "this", "next", "around", "about", "how", "what", "maybe", "say", "or", "and", "but",
-		"not", "just", "never", "only", "no", "until", "till", "since", "before", "after", "even", "except", "actually", "sorry", "than", "over", "beats", "rather", "instead", "of")
+	lead := s.Back(b.From, "on", "at", "the", "a", "for", "from", "by", "to", "this", "next", "around", "about", "how",
+		"what", "maybe", "say", "or", "and", "but",
+		"not", "just", "never", "only", "no", "until", "till", "since", "before", "after", "even", "except", "actually",
+		"sorry", "than", "over", "beats", "rather", "instead", "of")
 	lead = max(lead, a.To)
 	if s.Is(lead, "than", "over", "beats", "rather", "instead") {
 		return 0
@@ -125,9 +156,12 @@ func (english) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 		return lang.Turned, at
 	}
 	if s.Is(c.From, "if", "unless") {
+		if len(in) > 1 && s.Before(c.From, undecided) {
+			return lang.Because, c.From // "I don't know if Monday or Tuesday"
+		}
 		return lang.Supposed, c.From
 	}
-	if predicate := unknown(s, last, c.To); predicate {
+	if unknown(s, last, c.To) {
 		return lang.Because, last
 	}
 	for i := in[0].To; i < c.To; i++ {

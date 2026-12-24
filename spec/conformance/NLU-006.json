@@ -38,7 +38,11 @@
       { "text": "I prefer Monday to Friday", "value": "monday" },
       { "text": "Tuesday sounds better than Friday", "value": "tuesday" },
       { "text": "Can't you see me Monday?", "value": "monday" },
-      { "text": "I can't wait, Monday is fine", "value": "monday" }
+      { "text": "I can't wait, Monday is fine", "value": "monday" },
+      { "text": "Friday isn't great but it'll do", "value": "friday" },
+      { "text": "I'm swamped Monday and Tuesday, Wednesday is calmer", "value": "wednesday" },
+      { "text": "Thursday if Friday is gone", "value": "thursday" },
+      { "text": "I don't know if Monday or Tuesday", "value": null }
     ],
     "es": [
       { "text": "el lunes no, mejor el martes", "value": "tuesday" },
@@ -75,7 +79,11 @@
       { "text": "prefiero el lunes al viernes", "value": "monday" },
       { "text": "me gusta más el martes que el viernes", "value": "tuesday" },
       { "text": "¿no me pueden ver el lunes?", "value": "monday" },
-      { "text": "no puedo esperar, el lunes está bien", "value": "monday" }
+      { "text": "no puedo esperar, el lunes está bien", "value": "monday" },
+      { "text": "el viernes no es lo ideal pero está bien", "value": "friday" },
+      { "text": "estoy hasta el cuello el lunes y el martes, el miércoles está más tranquilo", "value": "wednesday" },
+      { "text": "el jueves si ya no hay el viernes", "value": "thursday" },
+      { "text": "no sé si el lunes o el martes", "value": null }
     ]
   }
 }

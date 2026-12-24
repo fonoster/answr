@@ -12,48 +12,85 @@ import (
 
 var (
 	// "Puedo" and "quiero" start a request, unless they hang from what comes before: "no creo que pueda", "el lunes puedo".
-	requests = lang.NewPhrases("puedo|podria|podemos|pueden|puede|tienen|hay|habra|quiero|quisiera|necesito|prefiero|digamos", "me gustaria", "que tal", "no me? pueden|tienen|hay")
-	hangs    = []string{"no", "que", "si", "me", "se", "nos", "te", "les", "lo", "la", "yo", "ya", "tambien", "solo", "solamente", "nunca", "creo", "y", "cuando", "donde", "como",
+	requests = lang.NewPhrases("puedo|podria|podemos|pueden|puede|tienen|hay|habra|quiero|quisiera|necesito|prefiero|digamos",
+		"me gustaria", "que tal", "no me? pueden|tienen|hay")
+	hangs = []string{"no", "que", "si", "me", "se", "nos", "te", "les", "lo", "la", "yo", "ya", "tambien", "solo",
+		"solamente", "nunca", "creo", "y", "cuando", "donde", "como",
 		"tampoco", "ahi", "no", "pero", "porque", "casi", "siempre", "sino", "aunque", "nada", "siempre"}
 
 	denied = lang.NewPhrases("no|nunca|tampoco|jamas", "imposible", "dudo", "dificil", "complica*|complicado", "evit*",
-		"muy|demasiado|poco|bastante|super|tan|ya|es temprano|tarde|pronto|justo|lejos", "mal|lejos|peor", "hubiera|habria", "ni pensarlo|hablar|loca|loco|modo", "imposibilitad*")
+		"muy|demasiado|poco|bastante|super|tan|ya|es temprano|tarde|pronto|justo|lejos", "mal|lejos|peor",
+		"hubiera|habria", "ni pensarlo|hablar|loca|loco|modo", "imposibilitad*")
 	// A "no" that asks, that turns down something else, or that only corrects.
-	allowed = lang.NewPhrases("no me|nos|se|te|les? pueden|tienen|tiene|tendran|tendra|hay|habra|podrian|queda|quedan", "no hay|importa|molesta", "no es urgente|problema|molestia", "no tengo nada|problema|inconveniente|preferencia|apuro|prisa",
-		"no puedo esperar", "no me? importa|molesta", "no esta|estaria|es mal|problema|urgente", "no el|la|las|los|a|al|mejor|perdon|digo|dije|espera|espere|quiero decir?",
+	allowed = lang.NewPhrases("no me|nos|se|te|les? pueden|tienen|tiene|tendran|tendra|hay|habra|podrian|queda|quedan",
+		"no hay|importa|molesta", "no es urgente|problema|molestia",
+		"no tengo nada|problema|inconveniente|preferencia|apuro|prisa",
+		"no puedo esperar", "no me? importa|molesta", "no esta|estaria|es mal|problema|urgente",
+		"no el|la|las|los|a|al|mejor|perdon|digo|dije|espera|espere|quiero decir?",
 		"no se si?", "si no", "por que no", "no solo|solamente", "sin problema", "muy bien")
-	statement = lang.NewPhrases("no puede|podria ser", "no quiero|quiere", "no es opcion|posible", "no hay forma|manera|modo")
+	statement = lang.NewPhrases("no puede|podria ser", "no quiero|quiere", "no es opcion|posible",
+		"no hay forma|manera|modo")
 
 	reasons = lang.NewPhrases("tengo|tenemos que|clase|clases|trabajo|escuela|reunion|cita|turno|boda|viaje|visita|visitas|planes|algo|ballet|examen|examenes|compromiso|fiesta|a",
-		"tengo|tenemos un|una|otro|otra|mi|el|la|los|mucho|mucha|unos|unas _", "mi|mis|su|el|la|los|las _ tiene|tienen", "necesita|necesitan el|la|los|las|mi|su",
+		"tengo|tenemos un|una|otro|otra|mi|el|la|los|mucho|mucha|unos|unas _", "mi|mis|su|el|la|los|las _ tiene|tienen",
+		"necesita|necesitan el|la|los|las|mi|su",
 		"estoy|estamos|esta|estan|estare|estaremos|estuve|estuvo|ando de|en|fuera|ocupad*|trabajando|viajando|cerrad*|anotad*|agendad*|programad*|apuntad*|citad*|esperando|llen*|con|ahi|alla|aca",
 		"me|nos|la|lo|estoy|quede|tienen|tiene|tengo|tenemos anot*|agendad*|agendaron|agendo|programad*|programaron|apunt*|citad*|citaron|dieron",
-		"habia|habiamos|he|hemos|ha|han _", "se? suponia", "trabajo|trabajamos|trabaja|trabajan", "viajo|viajamos|viaja|viajan|vuelo|volamos", "vacaciones|boda|funeral|cumpleanos",
-		"salgo|salimos|salen de|a|del|para", "iba|ibamos|volvia|volviamos|regresaba|regresabamos", "vuelvo|volvemos|vuelve|regreso|regresamos|regresa", "sale de|del", "a mi|su nombre", "me|nos tiene|tienen", "mi|el|la|su|tu _ dice|decia|dijo|indica", "cancel*", "me|nos|le toca", "oper*", "termino|terminamos|termina|terminan", "empiezo|empieza|empezamos|empiezan|empezo|empece|comienz*|comenz*",
-		"recog*|recojo", "almuerzo|almorzamos|desayuno|ceno|cenamos", "llevo|llevamos a|al", "cumplo|cumple", "me|se|nos opera|operan|operaron|casa|caso|muda|mudo|mudamos",
+		"habia|habiamos|he|hemos|ha|han _", "se? suponia", "trabajo|trabajamos|trabaja|trabajan",
+		"viajo|viajamos|viaja|viajan|vuelo|volamos", "vacaciones|boda|funeral|cumpleanos",
+		"salgo|salimos|salen de|a|del|para", "iba|ibamos|volvia|volviamos|regresaba|regresabamos",
+		"vuelvo|volvemos|vuelve|regreso|regresamos|regresa", "sale de|del", "a mi|su nombre",
+		"movieron|cambiaron|pasaron", "me|nos tiene|tienen", "mi|el|la|su|tu _ dice|decia|dijo|indica", "cancel*",
+		"me|nos|le toca", "oper*", "termino|terminamos|termina|terminan",
+		"empiezo|empieza|empezamos|empiezan|empezo|empece|comienz*|comenz*",
+		"recog*|recojo", "almuerzo|almorzamos|desayuno|ceno|cenamos", "llevo|llevamos a|al", "cumplo|cumple",
+		"me|se|nos opera|operan|operaron|casa|caso|muda|mudo|mudamos",
 		"voy|vamos|va|van a|al|de", "cierran", "nos vemos")
-	willing = lang.NewPhrases("voy|vamos a ir|querer|poder|necesitar|tomar|agendar|preferir|elegir", "voy|vamos a estar libre|libres|disponible|disponibles")
-	offers  = lang.NewPhrases("libre|libres", "disponible|disponibles", "disponibilidad", "tiempo", "chance", "espacio", "cupo", "ganas")
+	willing = lang.NewPhrases("voy|vamos a ir|querer|poder|necesitar|tomar|agendar|preferir|elegir",
+		"voy|vamos a estar libre|libres|disponible|disponibles")
+	offers = lang.NewPhrases("libre|libres", "disponible|disponibles", "disponibilidad", "tiempo", "chance", "espacio",
+		"cupo", "ganas")
 
-	wishes = lang.NewPhrases("quiero|quisiera|quisieramos|queremos|queria|gustaria|encantaria|prefiero|preferiria|preferimos", "necesito|necesitamos|necesitaba", "necesita|necesitan un|una|cita|que|ir|venir",
-		"puedo|podria|podemos|podriamos|puede|pueden|podrian|pueda|podre|podra", "agend*|reserv*|program*|apart*|pong*|ponga*|ponme|deme|denme|dame|anote*", "ir|venir|atender*|pasar|verme|vean|ven",
-		"*game|*eme|*dame|*same|*tame|*neme", "tenga|tengan|vamonos|vayamos|diria|diriamos|conform*", "como ve|ves", "es|esta mas _", "acomoda*|cuadra*|calza*|encaja*|agrada*|agradec*", "facil|sencillo|tranquilo|maravilla", "sirve|sirven|funciona|funcionan|conviene|convienen|va|van|viene|vienen|queda|quedan|quedaria", "bien|perfecto|mejor|ideal|excelente|genial|libre|libres|disponible|disponibles|posible|conveniente",
-		"hay|habra|tienen|tiene|tendran|tendra", "seria|sea|fuera|digamos|digo|dije|decia|creo|supongo|pienso", "que tal", "esperaba|pensaba|buscaba|busco", "tomo|quedo|elijo|escojo", "apunt*", "voy|vamos|ire|iria|iriamos", "cambi*|muev*|mover*|pase|paseme|pasame|pasar*|reprogram*|reagend*|adelant*",
-		"si|claro|dale|vale|ok|okay|bueno", "gusta|gustan|molesta|importa", "quise|quiero decir", "volver|volviera|vuelva|viniera|venga", "por favor", "solo|solamente|unicamente", "siempre", "tengo nada|tiempo|chance|espacio", "parece", "ahi estare|estaremos", "estare|estaremos ahi", "algo|alguna|algun|cualquier")
+	wishes = lang.NewPhrases("quiero|quisiera|quisieramos|queremos|queria|gustaria|encantaria|prefiero|preferiria|preferimos",
+		"necesito|necesitamos|necesitaba", "necesita|necesitan un|una|cita|que|ir|venir",
+		"puedo|podria|podemos|podriamos|puede|pueden|podrian|pueda|podre|podra",
+		"agend*|reserv*|program*|apart*|pong*|ponga*|ponme|deme|denme|dame|anote*",
+		"ir|venir|atender*|pasar|verme|vean|ven",
+		"*game|*eme|*dame|*same|*tame|*neme", "tenga|tengan|vamonos|vayamos|diria|diriamos|conform*", "como ve|ves",
+		"dejel*|dejem*", "es|esta mas _", "acomoda*|cuadra*|calza*|encaja*|agrada*|agradec*",
+		"facil|sencillo|tranquilo|maravilla",
+		"sirve|sirven|funciona|funcionan|conviene|convienen|va|van|viene|vienen|queda|quedan|quedaria",
+		"bien|perfecto|mejor|ideal|excelente|genial|libre|libres|disponible|disponibles|posible|conveniente",
+		"hay|habra|tienen|tiene|tendran|tendra", "seria|sea|fuera|digamos|digo|dije|decia|creo|supongo|pienso",
+		"que tal", "esperaba|pensaba|buscaba|busco", "tomo|quedo|elijo|escojo", "apunt*", "voy|vamos|ire|iria|iriamos",
+		"cambi*|muev*|mover*|pase|paseme|pasame|pasar*|reprogram*|reagend*|adelant*",
+		"si|claro|dale|vale|ok|okay|bueno", "gusta|gustan|molesta|importa", "quise|quiero decir",
+		"volver|volviera|vuelva|viniera|venga", "por favor", "solo|solamente|unicamente", "siempre",
+		"tengo nada|tiempo|chance|espacio", "parece", "ahi estare|estaremos", "estare|estaremos ahi",
+		"algo|alguna|algun|cualquier")
 	// Words that start a clause without being its verb.
-	small = append([]string{"un", "una", "unos", "para", "por", "de", "del", "al", "a", "en", "con", "y", "e", "o", "ni", "no", "pero", "entonces", "asi", "que", "cual", "cuando", "como", "tal", "vez", "quizas",
-		"quiza", "tambien", "mas", "menos", "casi", "temprano", "tarde", "ahora", "este", "esta", "ese", "esa", "proximo", "proxima", "algo", "nada", "primero", "hola", "oiga", "oye", "mire", "disculpe", "disculpa",
-		"perdon", "gracias", "buenos", "buenas", "buen", "dia", "dias", "tardes", "noches", "eh", "este", "pues", "bueno", "ay", "ah", "aja", "aunque", "sea", "desde", "hasta", "entre", "sobre", "tipo", "es", "seria",
-		"aqui", "ahi", "o", "medio", "cada", "todos", "todas", "ambos", "ambas", "cuarto", "faltan", "espere", "espera", "sin", "excepto", "salvo", "sino", "lugar", "horario", "turno", "cita", "consulta", "visita", "hora",
+	small = append([]string{"un", "una", "unos", "para", "por", "de", "del", "al", "a", "en", "con", "y", "e", "o",
+		"ni", "no", "pero", "entonces", "asi", "que", "cual", "cuando", "como", "tal", "vez", "quizas",
+		"quiza", "tambien", "mas", "menos", "casi", "temprano", "tarde", "ahora", "este", "esta", "ese", "esa",
+		"proximo", "proxima", "algo", "nada", "primero", "hola", "oiga", "oye", "mire", "disculpe", "disculpa",
+		"perdon", "gracias", "buenos", "buenas", "buen", "dia", "dias", "tardes", "noches", "eh", "este", "pues",
+		"bueno", "ay", "ah", "aja", "aunque", "sea", "desde", "hasta", "entre", "sobre", "tipo", "es", "seria",
+		"aqui", "ahi", "o", "medio", "cada", "todos", "todas", "ambos", "ambas", "cuarto", "faltan", "espere", "espera",
+		"sin", "excepto", "salvo", "sino", "lugar", "horario", "turno", "cita", "consulta", "visita", "hora",
 		"dentista", "doctor", "doctora", "semana", "mes", "mismo", "eso", "igual", "sale", "vale"}, numbers...)
-	owners = []string{"mi", "mis", "el", "la", "los", "las", "su", "nuestro", "nuestra", "alguien", "nadie", "yo", "ella", "ellos", "ustedes", "me", "se", "nos", "te", "le", "les", "lo"}
+	owners = []string{"mi", "mis", "el", "la", "los", "las", "su", "nuestro", "nuestra", "alguien", "nadie", "yo",
+		"ella", "ellos", "ustedes", "me", "se", "nos", "te", "le", "les", "lo"}
 
 	// "Pero está bien" takes a refusal back.
-	accepted = lang.NewPhrases("pero si|igual? esta bien", "pero me? si? sirve|funciona|acomoda|conviene", "pero si? puedo", "pero puedo ir")
-	conflict = lang.NewPhrases("pero ya? trabajo|trabajamos", "pero ya? tengo que|clase|trabajo|planes|algo|otra|otro|un|una", "pero estoy|estamos|estare|voy _")
+	accepted = lang.NewPhrases("pero si|igual? esta bien", "pero me? si? sirve|funciona|acomoda|conviene",
+		"pero si? puedo", "pero puedo ir")
+	undecided = lang.NewPhrases("no se si?", "no estoy segura|seguro")
+	conflict  = lang.NewPhrases("pero ya? trabajo|trabajamos",
+		"pero ya? tengo que|clase|trabajo|planes|algo|otra|otro|un|una", "pero estoy|estamos|estare|voy _")
 
 	// A clause of its own that turns down what came before: "pero no puedo".
-	cannot = lang.NewPhrases("pero? no puedo|podria|podemos|podre ir|venir|hacerlo|llegar? ese? dia|hora?", "pero? no me? sirve|conviene|funciona|queda|va|viene bien?", "pero? me|se? es|queda? imposible",
+	cannot = lang.NewPhrases("pero? no puedo|podria|podemos|podre ir|venir|hacerlo|llegar? ese? dia|hora?",
+		"pero? no me? sirve|conviene|funciona|queda|va|viene bien?", "pero? me|se? es|queda? imposible",
 		"pero? ese dia no puedo?", "pero? a? esa hora no puedo?")
 )
 
@@ -78,7 +115,8 @@ func (spanish) Splits(s lang.Sentence, a, b lang.Mention) int {
 	if !s.Only(a.To, b.From, "el", "la", "las", "los") && s.Only(a.To, b.From, "o", "y", "ni", "a", "al", "el", "la", "las", "los", "para", "hasta", "que", "del", "de", "en", "vez", "lugar", "antes", "sino") {
 		return 0
 	}
-	lead := s.Back(b.From, "el", "la", "las", "los", "a", "al", "de", "del", "para", "por", "no", "ni", "pero", "y", "o", "mejor", "hasta", "desde", "antes", "como", "solo", "tambien", "que", "tal", "en", "este",
+	lead := s.Back(b.From, "el", "la", "las", "los", "a", "al", "de", "del", "para", "por", "no", "ni", "pero", "y",
+		"o", "mejor", "hasta", "desde", "antes", "como", "solo", "tambien", "que", "tal", "en", "este",
 		"dia", "sino", "perdon", "digo", "es", "seria", "vez", "lugar")
 	lead = max(lead, a.To)
 	if s.Is(a.To, "no") && lead == a.To { // "el lunes no el martes"
@@ -106,7 +144,10 @@ func (spanish) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 	if at := refuses(s, c, c.From, first); at >= 0 {
 		return lang.Turned, at
 	}
-	if s.Is(c.From, "si") && first > c.From+1 {
+	if at := s.Find(c.From, first, undecided); at >= 0 && len(in) > 1 && in[0].Kind == in[1].Kind {
+		return lang.Because, at // "no sé si el lunes o el martes"
+	}
+	if s.Is(c.From, "si") && first > c.From+1 && !s.Is(c.From+1, "no") {
 		return lang.Supposed, c.From
 	}
 	for i := in[0].To; i < c.To; i++ {

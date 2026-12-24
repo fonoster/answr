@@ -27,7 +27,9 @@
       { "text": "I missed my appointment on Tuesday, can I come Friday", "value": "friday" },
       { "text": "I'd like my cleaning on Friday", "value": "friday" },
       { "text": "can I get my cleaning on Monday", "value": "monday" },
-      { "text": "cancel Friday", "value": null }
+      { "text": "cancel Friday", "value": null },
+      { "text": "there's an appointment under my name for Friday", "value": null },
+      { "text": "the reminder says Tuesday at nine", "value": null }
     ],
     "es": [
       { "text": "cambiar mi cita del jueves al viernes", "value": "friday" },
@@ -52,7 +54,9 @@
       { "text": "mi cita era el lunes a las nueve", "value": null },
       { "text": "falté a mi cita del martes, ¿puedo ir el viernes?", "value": "friday" },
       { "text": "me gustaría mi limpieza el viernes", "value": "friday" },
-      { "text": "cancelar el viernes", "value": null }
+      { "text": "cancelar el viernes", "value": null },
+      { "text": "hay una cita a mi nombre el viernes", "value": null },
+      { "text": "el recordatorio dice el martes a las nueve", "value": null }
     ]
   }
 }

@@ -37,7 +37,7 @@ var (
 		"is|are not good|great|ideal|possible|going", "is|are no good", "no good", "not good|great|ideal|possible", "is|are impossible|bad|out",
 		"i cant|cannot", "i can not", "im not free|available")
 
-	outside = lang.NewPhrases("until|till|til|before|since") // before a day or a time
+	outside = lang.NewPhrases("until|till|til|before|since|through") // before a day or a time
 	// Their week and their day, before the value and after it.
 	dayOut = lang.NewPhrases("i|we work", "im|were|is|shes|hes working|busy|away", "in|at school|work", "have the|my kids", "have work|school|class",
 		"see|to you")
@@ -371,7 +371,7 @@ func minuteWord(s lang.Sentence, i int) (minute, to int) {
 	if n := slices.Index(hours, s.Text(i)); n > 0 {
 		return n, i + 1
 	}
-	if ten := slices.Index(tens, s.Text(i)); ten > 1 {
+	if ten := slices.Index(tens, strings.TrimSuffix(s.Text(i), "s")); ten > 1 {
 		if n := slices.Index(hours, s.Text(i+1)); s.Stop(i+1) == 0 && n > 0 && n < 10 {
 			return ten*10 + n, i + 2
 		}

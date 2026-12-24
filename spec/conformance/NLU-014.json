@@ -44,7 +44,8 @@
       { "text": "las dos me quedan bien", "value": null, "expected": true },
       { "text": "somos cuatro", "value": null, "expected": true },
       { "text": "vivo en la calle 10", "value": null, "expected": true },
-      { "text": "las dos está bien", "value": "14:00", "expected": true }
+      { "text": "las dos está bien", "value": "14:00", "expected": true },
+      { "text": "la segunda de las dos", "value": null, "expected": true }
     ]
   }
 }

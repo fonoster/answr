@@ -27,7 +27,9 @@
       { "text": "my daughter has ballet on Thursday, could we do Friday", "value": "friday" },
       { "text": "I have Tuesday off", "value": "tuesday" },
       { "text": "I work nights so Tuesday at ten is good", "value": "tuesday" },
-      { "text": "It has to be Friday", "value": "friday" }
+      { "text": "It has to be Friday", "value": "friday" },
+      { "text": "Tuesday fits my calendar, Monday clashes with something", "value": "tuesday" },
+      { "text": "Monday I'm at the airport", "value": null }
     ],
     "es": [
       { "text": "el jueves, porque los miércoles tengo a los niños", "value": "thursday" },
@@ -49,7 +51,9 @@
       { "text": "Podemos el jueves. El viernes es el cumpleaños de mi hijo.", "value": "thursday" },
       { "text": "mi hija tiene ballet el jueves, ¿puede ser el viernes?", "value": "friday" },
       { "text": "El martes tengo libre", "value": "tuesday" },
-      { "text": "trabajo de noche, así que el martes está bien", "value": "tuesday" }
+      { "text": "trabajo de noche, así que el martes está bien", "value": "tuesday" },
+      { "text": "El martes me cuadra, el lunes choca con otra cosa", "value": "tuesday" },
+      { "text": "el lunes ando en el aeropuerto", "value": null }
     ]
   }
 }

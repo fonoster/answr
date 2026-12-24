@@ -25,7 +25,8 @@
       { "text": "nine fifty two", "problem": "invalid" },
       { "text": "quarter of three", "problem": "invalid" },
       { "text": "ten til three", "problem": "invalid" },
-      { "text": "five to ten", "problem": "invalid" }
+      { "text": "five to ten", "problem": "invalid" },
+      { "text": "Nine's out, nine thirty's in", "value": "09:30" }
     ],
     "es": [
       { "text": "las diez y media", "value": "10:30" },

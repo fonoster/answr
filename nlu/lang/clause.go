@@ -55,9 +55,12 @@ func anyOf(bs []bool) bool {
 
 // weigh changes the fates of days and times by what their clauses do with them.
 func (l language) weigh(s Sentence, all []Mention, fates []fate, things []Sentence) {
-	var before, listed []int // the values of the clause before, and those of it that a list can go on from
-	var rescued []int        // those that it turned down
-	var supposed []int
+	var (
+		before   []int // the values of the clause before
+		listed   []int // those that a list can go on from
+		rescued  []int // those that it turned down, until "but it'll do"
+		supposed []int // the values of every Supposed clause
+	)
 	var stance Stance
 	for _, c := range clauses(l.grammar, s, all) {
 		var in []int
