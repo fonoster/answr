@@ -1,0 +1,12 @@
+{
+  "id": "SPC-021",
+  "title": "A live branch needs its backup line",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/handlers/off_map/0", "value": {"then": "live"}}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/handlers/off_map/0"}
+  ]
+}

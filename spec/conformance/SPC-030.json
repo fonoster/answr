@@ -1,0 +1,10 @@
+{
+  "id": "SPC-030",
+  "title": "A step's own tool_error handler can go live with a backup line",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "add", "path": "/flows/book_visit/steps/3/handlers/tool_error", "value": [{"then": "live", "say": "common.not_understood"}]}
+  ],
+  "problems": []
+}

@@ -278,7 +278,13 @@
           "type": "object"
         },
         "outcomes": {
+          "description": "Everything the tool can answer. `error` is implied and can't be declared",
           "$ref": "#/$defs/named",
+          "propertyNames": {
+            "not": {
+              "const": "error"
+            }
+          },
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
@@ -587,6 +593,20 @@
               "say",
               "option",
               "set"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "then": {
+                "const": "live"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "say"
             ]
           }
         }

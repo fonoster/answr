@@ -64,7 +64,7 @@ const (
 	EffectWrite = "write"
 )
 
-// OutcomeError is the outcome every tool has without declaring it. Handlers cover it.
+// OutcomeError is the outcome every tool has, and none can declare. Handlers cover it.
 const OutcomeError = "error"
 
 // Tool is something outside, with a closed list of outcomes.

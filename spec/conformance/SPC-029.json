@@ -1,0 +1,12 @@
+{
+  "id": "SPC-029",
+  "title": "Every flow needs an intent that starts it",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "remove", "path": "/intents/find_opening"}
+  ],
+  "problems": [
+    {"code": "missing_intent", "path": "/flows/find_opening"}
+  ]
+}

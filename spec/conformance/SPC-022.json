@@ -1,0 +1,12 @@
+{
+  "id": "SPC-022",
+  "title": "A tool can't declare an outcome named error",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "add", "path": "/tools/check_availability/outcomes/error", "value": {}}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/tools/check_availability/outcomes"}
+  ]
+}

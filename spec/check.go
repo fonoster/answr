@@ -45,7 +45,7 @@ type checker struct {
 	findings []finding
 }
 
-// check finds what the schema can't: names that lead nowhere, missing parts, and lines that use a value too early.
+// check finds what the schema can't: names that lead nowhere, missing parts, and values used too early.
 func check(g *Graph) Problems {
 	c := &checker{graph: g, uses: map[string][]string{}}
 	atStart := set{}
@@ -83,9 +83,17 @@ func check(g *Graph) Problems {
 	}
 	c.handlers("/handlers", g.Handlers, atStart)
 	for id, flow := range g.Flows {
-		known := atStart
+		if g.Intents[id].Kind != KindFlow {
+			c.add(CodeMissingIntent, pointer("flows", id), id, "no intent of kind flow starts %q", id)
+		}
+		known, ids := atStart, set{}
 		for i, step := range flow.Steps {
-			known = c.step(pointer("flows", id, "steps", strconv.Itoa(i)), step, known)
+			at := pointer("flows", id, "steps", strconv.Itoa(i))
+			if ids[step.ID] {
+				c.add(CodeDuplicateID, at+"/id", step.ID, "another step of this flow has the id %q", step.ID)
+			}
+			ids[step.ID] = true
+			known = c.step(at, step, known)
 		}
 	}
 
@@ -123,9 +131,9 @@ func (c *checker) step(at string, s Step, known set) set {
 func (c *checker) call(at string, s Step, known set) set {
 	tool, toolExists := c.graph.Tools[s.Call]
 	if toolExists {
-		c.arguments(at, s, tool)
+		c.arguments(at, s, tool, known)
 		for _, outcome := range tool.Outcomes {
-			if _, ok := s.On[outcome.Name]; !ok && outcome.Name != OutcomeError {
+			if _, ok := s.On[outcome.Name]; !ok {
 				c.add(CodeMissingBranch, at+"/on", outcome.Name, "the outcome %q of %s has no branch", outcome.Name, s.Call)
 			}
 		}
@@ -133,35 +141,43 @@ func (c *checker) call(at string, s Step, known set) set {
 		c.unknown(at+"/call", "tool", s.Call)
 	}
 
-	after := known
+	var next []set // what each branch that goes on fills
 	for name, branch := range s.On {
 		place := at + "/on" + pointer(name)
 		outcome, ok := tool.Outcomes.Get(name)
-		if !ok || name == OutcomeError {
+		filled := set{}
+		for _, field := range outcome.Fields {
+			if field.Slot != "" {
+				filled[field.Slot] = true
+			}
+		}
+		if branch.Then == ThenNext {
+			next = append(next, filled)
+		}
+		if !ok {
 			if toolExists {
 				c.unknown(place, "outcome", name)
 			}
 			c.branch(place, branch, known)
 			continue
 		}
-		var filled []string
-		for _, field := range outcome.Fields {
-			if field.Slot != "" {
-				filled = append(filled, field.Slot)
-			}
-		}
 		if branch.From != "" && outcome.Fields[branch.From].Each == nil {
 			c.unknown(place+"/from", "list field", branch.From)
 		}
-		c.branch(place, branch, known.plus(filled...), slices.Collect(maps.Values(outcome.Fields[branch.From].Each))...)
-		if branch.Then == ThenNext {
-			after = after.plus(filled...)
-		}
+		c.branch(place, branch, known.plus(sortedKeys(filled)...), slices.Collect(maps.Values(outcome.Fields[branch.From].Each))...)
 	}
-	return after
+	if len(next) == 0 {
+		return known
+	}
+	// Any of those branches can be the one taken, so only what all of them fill is known.
+	always := next[0]
+	for _, filled := range next[1:] {
+		maps.DeleteFunc(always, func(slot string, _ bool) bool { return !filled[slot] })
+	}
+	return known.plus(sortedKeys(always)...)
 }
 
-func (c *checker) arguments(at string, s Step, tool Tool) {
+func (c *checker) arguments(at string, s Step, tool Tool, known set) {
 	properties, _ := tool.Parameters["properties"].(map[string]any)
 	for parameter, slot := range s.With {
 		place := at + "/with" + pointer(parameter)
@@ -169,6 +185,7 @@ func (c *checker) arguments(at string, s Step, tool Tool) {
 			c.unknown(place, "parameter", parameter)
 		}
 		c.slot(place, slot)
+		c.known(place, slot, known)
 	}
 	required, _ := tool.Parameters["required"].([]any)
 	for _, r := range required {
@@ -179,12 +196,17 @@ func (c *checker) arguments(at string, s Step, tool Tool) {
 	}
 }
 
-// branch checks what a branch names. Its option line can also use the slots of one option.
+// branch checks what a branch names. Its option line, and the set of a choose, can also use the slots of one option.
 func (c *checker) branch(at string, b Branch, known set, option ...string) {
 	c.line(at+"/say", b.Say, known)
 	c.line(at+"/again", b.Again, known)
 	c.line(at+"/more", b.More, known)
-	c.line(at+"/option", b.Option, known.plus(option...))
+	withOption := known.plus(option...)
+	c.line(at+"/option", b.Option, withOption)
+	sources := known
+	if b.Then == ThenChoose {
+		sources = withOption
+	}
 	for i, slot := range b.Clear {
 		c.slot(at+"/clear/"+strconv.Itoa(i), slot)
 	}
@@ -194,6 +216,7 @@ func (c *checker) branch(at string, b Branch, known set, option ...string) {
 		if from != to {
 			c.slot(place, from)
 		}
+		c.known(place, from, sources)
 	}
 }
 
@@ -225,6 +248,13 @@ func (c *checker) fields(at string, fields map[string]Field) {
 func (c *checker) slot(at, id string) {
 	if _, ok := c.graph.Slots[id]; !ok {
 		c.unknown(at, "slot", id)
+	}
+}
+
+// known checks that a slot has a value by then. A slot that doesn't exist is already a problem.
+func (c *checker) known(at, id string, known set) {
+	if _, ok := c.graph.Slots[id]; ok && !known[id] {
+		c.add(CodeValueNotKnown, at, id, "the slot %q isn't known here", id)
 	}
 }
 

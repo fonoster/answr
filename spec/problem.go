@@ -11,6 +11,8 @@ const (
 	CodeMissingArgument = "missing_argument"
 	CodeMissingLine     = "missing_line"
 	CodeValueNotKnown   = "value_not_known"
+	CodeDuplicateID     = "duplicate_id"
+	CodeMissingIntent   = "missing_intent"
 )
 
 // Problem is one thing wrong with a document.
