@@ -153,7 +153,7 @@ then the lowest `minSimilarity`.
 go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
 go test -run TestConformance ./providers/tools     # ENG
-go test -run TestConformance ./nlu/               # NLU
+go test -run TestConformance ./nlu/                # NLU
 go test -run TestConformance/SPC-011 ./spec/...
 go test -run TestConformance/NLU-043 ./nlu/
 ```
