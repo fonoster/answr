@@ -1,0 +1,42 @@
+{
+  "id": "NLU-015",
+  "title": "A time the caller turns down is not the time",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "not at 9, at 11", "value": "11:00" },
+      { "text": "at 11 instead of 9", "value": "11:00" },
+      { "text": "I can't do nine", "value": null, "expected": true },
+      { "text": "nine doesn't work", "value": null, "expected": true },
+      { "text": "at nine? no", "value": null },
+      { "text": "not at nine or ten", "value": null, "expected": true },
+      { "text": "why not at nine", "value": "09:00" },
+      { "text": "Ten, please. Nine is too early.", "value": "10:00", "expected": true },
+      { "text": "Nine doesn't work, ten does", "value": "10:00", "expected": true },
+      { "text": "Eleven works. Ten would be too early for me.", "value": "11:00", "expected": true },
+      { "text": "ten I can do, eleven I can't", "value": "10:00", "expected": true },
+      { "text": "I prefer ten to eleven", "value": "10:00", "expected": true },
+      { "text": "Friday at nine doesn't work, how about ten", "value": "10:00" },
+      { "text": "between nine and eleven", "value": null, "expected": true }
+    ],
+    "es": [
+      { "text": "a las nueve no, a las once", "value": "11:00" },
+      { "text": "a las once en vez de a las nueve", "value": "11:00" },
+      { "text": "en lugar de las nueve, a las once", "value": "11:00" },
+      { "text": "no a las nueve sino a las once", "value": "11:00" },
+      { "text": "no, a las nueve", "value": "09:00" },
+      { "text": "a las nueve no puedo", "value": null },
+      { "text": "no puedo a las nueve", "value": null },
+      { "text": "más o menos a las nueve", "value": "09:00" },
+      { "text": "a las nueve, ¿no?", "value": "09:00" },
+      { "text": "A las diez, a las nueve es muy temprano.", "value": "10:00", "expected": true },
+      { "text": "a las diez puedo, a las once no", "value": "10:00" },
+      { "text": "a las nueve no puedo pero a las diez sí", "value": "10:00" },
+      { "text": "prefiero las diez a las once", "value": "10:00", "expected": true },
+      { "text": "entre las nueve y las once", "value": null, "expected": true }
+    ]
+  }
+}

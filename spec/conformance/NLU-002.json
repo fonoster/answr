@@ -1,0 +1,34 @@
+{
+  "id": "NLU-002",
+  "title": "A day is heard relative to the date of the call",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "today", "value": "wednesday" },
+      { "text": "can I come in today", "value": "wednesday" },
+      { "text": "tomorrow", "value": "thursday" },
+      { "text": "tomorrow morning", "value": "thursday" },
+      { "text": "day after tomorrow", "value": "friday" },
+      { "text": "the day after tomorrow", "value": "friday" },
+      { "text": "sometime after tomorrow", "value": null },
+      { "text": "a week from today", "value": "wednesday" },
+      { "text": "a week from Friday", "problem": "invalid" },
+      { "text": "Monday next week", "value": "monday" },
+      { "text": "Friday next week", "problem": "invalid" }
+    ],
+    "es": [
+      { "text": "hoy", "value": "wednesday" },
+      { "text": "¿tienen algo para hoy?", "value": "wednesday" },
+      { "text": "mañana", "value": "thursday" },
+      { "text": "para mañana", "value": "thursday" },
+      { "text": "pasado mañana", "value": "friday" },
+      { "text": "pasado manana, por favor", "value": "friday" },
+      { "text": "el lunes de la próxima semana", "value": "monday" },
+      { "text": "el viernes de la próxima semana", "problem": "invalid" },
+      { "text": "el viernes de la semana que viene", "problem": "invalid" }
+    ]
+  }
+}

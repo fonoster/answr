@@ -1,0 +1,232 @@
+// Package lang hears and says values: days, times and choices. Its subpackages hold one language each.
+//
+// Values are canonical, the same in every language: "monday", "09:30", and a choice is its key in the entity's values.
+package lang
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/fonoster/answr/spec"
+)
+
+// Language hears and says values. Every method is pure and safe for concurrent use.
+type Language interface {
+	// Hear finds the value of an entity in a sentence. False: the sentence has none.
+	Hear(text string, e spec.Entity, h Hint) (Value, bool)
+	// Say writes a value as it is spoken.
+	Say(e spec.Entity, value any) string
+}
+
+// Hint is what is known about the call when a sentence is heard.
+type Hint struct {
+	Expected bool     // we just asked for this entity, so "nine" alone is a time
+	Date     string   // the date of the call, "2026-12-23"
+	Things   []string // what a visit can be for ("cleaning"), so "my cleaning on Thursday" is a visit they have
+}
+
+// Value is what was heard.
+type Value struct {
+	Value   any    // nil when Problem is spec.ProblemInvalid
+	Problem string // "", spec.ProblemInvalid or spec.ProblemPartial
+}
+
+// Entity types that this package understands.
+const (
+	typeChoice  = "choice"
+	typeWeekday = "weekday"
+	typeTime    = "time"
+)
+
+// Grammar is what a language package supplies. New makes a Language of it.
+type Grammar interface {
+	// Days finds every day in a sentence, in order.
+	Days(s Sentence, c Calendar) []Mention
+	// Times finds every time in a sentence, in order. The numbers of days are not times.
+	Times(s Sentence, days []Mention) []Mention
+	// Refused says that the caller turns a value down, by the words before it or by the words after it.
+	Refused(s Sentence, m Mention) (before, after bool)
+	// Elsewhere says that a day or time is not about the visit they want: it belongs to one they have, or to their own life.
+	Elsewhere(s Sentence, m Mention, all []Mention, things []Sentence) bool
+	// Opens says that a clause starts at the word i, although no punctuation comes before it: "but", "can I".
+	Opens(s Sentence, i int, all []Mention) bool
+	// Splits says where the clause of b starts, when a and b are of one kind and each has its own: "Friday works Monday
+	// doesn't". It is 0 when they share one, such as a list.
+	Splits(s Sentence, a, b Mention) int
+	// Stance says what a clause does with its values, and the word that decides it. A clause without values is Turned when
+	// it turns down what came before ("but I can't"), and Wanted when it takes it back ("but it'll do").
+	Stance(s Sentence, c Clause, in []Mention, things []Sentence) (stance Stance, at int)
+	// Joined says that b shares the fate of a, another value of its kind: "not Monday or Tuesday".
+	Joined(s Sentence, a, b Mention) bool
+	// Linked says that a day and a time are one moment: "my 10 o'clock on Thursday". Last is true when nothing follows b.
+	Linked(s Sentence, a, b Mention, last bool) bool
+	// SayDay writes a canonical day.
+	SayDay(day string) string
+	// SayTime writes a time of the 24-hour clock.
+	SayTime(hour, minute int) string
+}
+
+// New makes a Language of a Grammar.
+func New(g Grammar) Language { return language{g} }
+
+type language struct{ grammar Grammar }
+
+func (l language) Hear(text string, e spec.Entity, h Hint) (Value, bool) {
+	s := Parse(text)
+	switch e.Type {
+	case typeChoice:
+		if m, ok := last(l.keep(s, choices(s, e.Values), nil)); ok {
+			return Value{Value: m.choice}, true
+		}
+	case typeWeekday:
+		if m, ok := last(l.moments(s, h, Day)); ok {
+			return offered(Weekdays[max(m.Weekday, 0)], m.Weekday != NoWeekday && (e.Values == nil || has(e.Values, Weekdays[m.Weekday])))
+		}
+	case typeTime:
+		if len(e.Values) == 0 {
+			return Value{}, false
+		}
+		times := slices.DeleteFunc(l.moments(s, h, Time), func(m Mention) bool { return m.Weak && !h.Expected })
+		if m, ok := last(times); ok {
+			for _, hour := range m.hours() {
+				if key := fmt.Sprintf("%02d:%02d", hour, m.Minute); has(e.Values, key) {
+					return Value{Value: key}, true
+				}
+			}
+			return offered("", false)
+		}
+	}
+	return Value{}, false
+}
+
+func (l language) Say(e spec.Entity, value any) string {
+	text := fmt.Sprint(value)
+	if v := e.Values[text]; v.Say != "" {
+		return v.Say
+	}
+	switch e.Type {
+	case typeChoice:
+		return strings.ReplaceAll(text, "_", " ")
+	case typeWeekday:
+		if slices.Contains(Weekdays[:], text) {
+			return l.grammar.SayDay(text)
+		}
+	case typeTime:
+		if hour, minute, ok := clock(text); ok {
+			return l.grammar.SayTime(hour, minute)
+		}
+	}
+	return text
+}
+
+// moments are the days or times of the visit the caller wants. Both kinds are read, since one can say what the other is.
+func (l language) moments(s Sentence, h Hint, kind Kind) []Mention {
+	days := l.grammar.Days(s, newCalendar(h.Date))
+	all := slices.Concat(days, l.grammar.Times(s, days))
+	slices.SortStableFunc(all, func(a, b Mention) int { return a.From - b.From })
+	things := make([]Sentence, len(h.Things))
+	for i, thing := range h.Things {
+		things[i] = Parse(thing)
+	}
+	return slices.DeleteFunc(l.keep(s, all, things), func(m Mention) bool { return m.Kind != kind })
+}
+
+type fate int
+
+const (
+	kept fate = iota
+	refused
+	elsewhere
+)
+
+// keep drops what the caller turns down, and what is not about the visit they want.
+func (l language) keep(s Sentence, all []Mention, things []Sentence) []Mention {
+	fates := make([]fate, len(all))
+	linked := make([]bool, len(all)) // it got its fate from the other half of the same moment
+	for i, m := range all {
+		before, after := l.grammar.Refused(s, m)
+		switch {
+		case before || after:
+			fates[i] = refused
+		case m.Kind != Choice && l.grammar.Elsewhere(s, m, all, things):
+			fates[i] = elsewhere
+		}
+		for j := i - 1; j >= 0; j-- {
+			p := all[j]
+			switch {
+			case p.To > m.From:
+			case p.Kind == m.Kind && l.grammar.Joined(s, p, m):
+				if fates[i] == kept {
+					fates[i] = fates[j]
+				} else if after && fates[j] == kept { // "Monday and Tuesday don't work"
+					fates[j] = refused
+				}
+			// "Not at nine on Friday" turns down the time and keeps the day.
+			case p.Kind != m.Kind && fates[i] == kept && !linked[j] && !(fates[j] == refused && p.Kind == Time) &&
+				l.grammar.Linked(s, p, m, i == len(all)-1):
+				fates[i] = fates[j]
+				linked[i] = fates[j] != kept
+			}
+		}
+	}
+	if len(all) > 0 && all[0].Kind != Choice {
+		l.weigh(s, all, fates, things)
+	}
+	var out []Mention
+	for i, m := range all {
+		if fates[i] == kept {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// choices finds every name of a value. Of names inside one another, only the longest counts.
+func choices(s Sentence, values map[string]spec.EntityValue) []Mention {
+	var found []Mention
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		names := append([]string{strings.ReplaceAll(key, "_", " "), values[key].Say}, values[key].Synonyms...)
+		for _, name := range names {
+			words := Parse(name)
+			for i := range s {
+				if to, ok := s.Name(i, words); ok {
+					found = append(found, Mention{Kind: Choice, From: i, To: to, choice: key})
+				}
+			}
+		}
+	}
+	slices.SortStableFunc(found, func(a, b Mention) int {
+		if a.From != b.From {
+			return a.From - b.From
+		}
+		return b.To - a.To
+	})
+	var out []Mention
+	for _, m := range found {
+		if len(out) == 0 || m.To > out[len(out)-1].To {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func last(ms []Mention) (Mention, bool) {
+	if len(ms) == 0 {
+		return Mention{}, false
+	}
+	return ms[len(ms)-1], true
+}
+
+func offered(value string, ok bool) (Value, bool) {
+	if !ok {
+		return Value{Problem: spec.ProblemInvalid}, true
+	}
+	return Value{Value: value}, true
+}
+
+func has(values map[string]spec.EntityValue, key string) bool {
+	_, ok := values[key]
+	return ok
+}

@@ -1,0 +1,28 @@
+{
+  "id": "NLU-013",
+  "title": "A time that isn't offered is invalid",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "at 7", "problem": "invalid" },
+      { "text": "at 9:10", "problem": "invalid" },
+      { "text": "nine oh five", "problem": "invalid" },
+      { "text": "at nine ten", "problem": "invalid" },
+      { "text": "at nine twelve", "problem": "invalid" },
+      { "text": "8 am", "problem": "invalid" },
+      { "text": "seven", "problem": "invalid", "expected": true }
+    ],
+    "es": [
+      { "text": "a las 7", "problem": "invalid" },
+      { "text": "a las 9:10", "problem": "invalid" },
+      { "text": "las nueve y cinco", "problem": "invalid" },
+      { "text": "a las nueve y diez", "problem": "invalid" },
+      { "text": "a las 8 de la mañana", "problem": "invalid" },
+      { "text": "a las nueve menos diez", "problem": "invalid" },
+      { "text": "las siete", "problem": "invalid", "expected": true }
+    ]
+  }
+}
