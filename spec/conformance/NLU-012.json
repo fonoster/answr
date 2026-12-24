@@ -15,7 +15,12 @@
       { "text": "one please", "value": "13:00", "expected": true },
       { "text": "one", "value": null },
       { "text": "the 25th", "value": null, "expected": true },
-      { "text": "Friday the 25th", "value": null, "expected": true }
+      { "text": "Friday the 25th", "value": null, "expected": true },
+      { "text": "December 10", "value": null, "expected": true },
+      { "text": "December ten", "value": null, "expected": true },
+      { "text": "10 December", "value": null, "expected": true },
+      { "text": "the 10th of December", "value": null, "expected": true },
+      { "text": "December 10 at 11", "value": "11:00", "expected": true }
     ],
     "es": [
       { "text": "nueve", "value": "09:00", "expected": true },
@@ -25,7 +30,11 @@
       { "text": "diez, por favor", "value": "10:00", "expected": true },
       { "text": "el 25", "value": null, "expected": true },
       { "text": "el 10", "value": null, "expected": true },
-      { "text": "el viernes 25", "value": null, "expected": true }
+      { "text": "el viernes 25", "value": null, "expected": true },
+      { "text": "10 de diciembre", "value": null, "expected": true },
+      { "text": "diez de diciembre", "value": null, "expected": true },
+      { "text": "diciembre 10", "value": null, "expected": true },
+      { "text": "el 10 de diciembre a las 11", "value": "11:00", "expected": true }
     ]
   }
 }

@@ -28,6 +28,39 @@ func TestHearWithoutADate(t *testing.T) {
 	}
 }
 
+func TestADateIsNeverATime(t *testing.T) {
+	for language, texts := range map[string][]string{
+		"en": {"December 10", "December ten", "10 December", "10 of December", "December 10th", "the 10th"},
+		"es": {"10 de diciembre", "diez de diciembre", "diciembre 10", "el 10", "el día 10"},
+	} {
+		l := languages()[language]
+		e := entities(t, "entities", language)["time"]
+		for _, date := range []string{"", "2026-12-04", "2026-12-23"} {
+			for _, text := range texts {
+				if got, ok := l.Hear(text, e, lang.Hint{Date: date, Expected: true}); ok {
+					t.Errorf("%q on the date %q is the time %+v", text, date, got)
+				}
+			}
+		}
+	}
+}
+
+// At the end of the year, the first days of January are among the next seven.
+func TestTheFirstOfTheNextMonth(t *testing.T) {
+	for language, texts := range map[string][]string{
+		"en": {"the first of January", "January first", "January 1st", "the first of next month", "the 1st of next month"},
+		"es": {"el primero de enero", "primero de enero", "el uno de enero", "1 de enero", "el primero del próximo mes"},
+	} {
+		l := languages()[language]
+		for _, text := range texts {
+			got, _ := l.Hear(text, entities(t, "entities", language)["day"], lang.Hint{Date: "2026-12-28"})
+			if got.Value != "friday" {
+				t.Errorf("%q is %+v", text, got)
+			}
+		}
+	}
+}
+
 func TestOtherTypes(t *testing.T) {
 	for language, l := range languages() {
 		if got, ok := l.Hear("30", spec.Entity{Type: "integer"}, lang.Hint{Expected: true}); ok {

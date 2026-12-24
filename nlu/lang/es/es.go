@@ -18,8 +18,9 @@ var (
 	weekdays = strings.Fields("lunes martes miercoles jueves viernes sabado domingo")
 	numbers  = strings.Fields("cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis " +
 		"diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve")
-	tens   = strings.Fields("_ _ _ treinta cuarenta cincuenta")
-	months = strings.Fields("_ enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre")
+	tens     = strings.Fields("_ _ _ treinta cuarenta cincuenta")
+	ordinals = strings.Fields("_ primero segundo tercero")
+	months   = strings.Fields("_ enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre")
 
 	visits = []string{"cita", "citas", "visita", "visitas", "turno", "turnos", "reserva", "reservacion", "consulta", "hora"}
 	// Words between a refusal and its value: "en vez del lunes", "en lugar de a las nueve".
@@ -119,31 +120,38 @@ func weekday(s lang.Sentence, i int) int {
 	return slices.Index(weekdays, s.Text(i))
 }
 
-// date reads "25" after "el", "del", "al", "día" or a weekday, or "25 de diciembre", at i. When there is none, to is 0.
+// date reads "25" after "el", "del", "al", "día" or a weekday, "25 de diciembre" or "diciembre 25", at i. When there is none, to is 0.
 func date(s lang.Sentence, i int) (day, month int, digits bool, to int) {
-	day, digits = s.Number(i)
-	to = i + 1
-	if !digits {
-		if day, to = numberWord(s, i); to == 0 || day == 0 {
+	if month = monthAt(s, i); month > 0 {
+		day, digits, to = dayNumber(s, i+1)
+		if to == 0 || s.Stop(i+1) != 0 || day > 31 || countedAt(s, to) || s.After(to, timeAfter) {
 			return 0, 0, false, 0
 		}
+		return day, month, digits, to
 	}
-	if s.Is(to, "de") {
-		if m := slices.Index(months, strings.Replace(s.Text(to+1), "setiembre", "septiembre", 1)); m > 0 {
-			return day, m, digits, to + 2
+	if day, digits, to = dayNumber(s, i); to == 0 || day > 31 {
+		return 0, 0, false, 0
+	}
+	if s.Stop(to) == 0 {
+		next := to
+		if s.Is(next, "de") {
+			next++
+		}
+		if month = monthAt(s, next); month > 0 {
+			return day, month, digits, next + 1
+		}
+		if s.After(to, nextMonth) {
+			return day, lang.NextMonth, digits, to + 3
 		}
 	}
-	if s.Stop(i) != 0 || day > 31 || countedAt(s, to) || s.Stop(to) == 0 && s.Is(to, otherOnes...) {
-		return 0, 0, false, 0
+	if s.Stop(i) != 0 || slices.Contains(ordinals, s.Text(i)) || countedAt(s, to) || s.Stop(to) == 0 && s.Is(to, otherOnes...) {
+		return 0, 0, false, 0 // "el primero" points at an option
 	}
 	switch {
 	case s.Is(i-1, "el", "del", "al", "dia"):
 	case weekday(s, i-1) >= 0 && day > 12 && !s.After(to, timeAfter): // "el viernes 10" can be an hour, and "el viernes 25" can't
 	default:
 		return 0, 0, false, 0
-	}
-	if s.After(to, nextMonth) {
-		return day, lang.OtherMonth, digits, to + 1
 	}
 	return day, 0, digits, to
 }
@@ -152,6 +160,27 @@ var (
 	timeAfter = lang.NewPhrases("y", "horas|h|hs|hrs", "en punto", "am|pm", "de la manana|tarde|noche")
 	nextMonth = lang.NewPhrases("del proximo mes", "del mes que viene", "del mes proximo")
 )
+
+func monthAt(s lang.Sentence, i int) int {
+	if s.Is(i, "setiembre") {
+		return 9
+	}
+	return slices.Index(months, s.Text(i))
+}
+
+// dayNumber reads "25", "veinticinco" or "primero" at i. When there is none, to is 0.
+func dayNumber(s lang.Sentence, i int) (day int, digits bool, to int) {
+	if n, ok := s.Number(i); ok {
+		return n, true, i + 1
+	}
+	if n := slices.Index(ordinals, s.Text(i)); n > 0 {
+		return n, false, i + 1
+	}
+	if day, to = numberWord(s, i); day < 1 {
+		return 0, false, 0
+	}
+	return day, false, to
+}
 
 // numberWord reads a number up to 59 at i. When there is none, to is 0.
 func numberWord(s lang.Sentence, i int) (n, to int) {
@@ -183,6 +212,10 @@ func (spanish) Times(s lang.Sentence, days []lang.Mention) []lang.Mention {
 
 // timeAt reads the time at i. A To beyond i without a time says how much isn't one.
 func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
+	// Days leaves out a date it can't place, and its number is still not a time.
+	if _, _, _, to := date(s, i); to > 0 {
+		return lang.Mention{To: to}, false
+	}
 	m := lang.Mention{Kind: lang.Time, From: i, To: i + 1}
 	if s.Is(i, "mediodia") || s.Is(i, "medio") && s.Is(i+1, "dia") {
 		m.Hour, m.Half = 12, lang.Afternoon
@@ -216,7 +249,7 @@ func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 		}
 		m.Minute, m.To, said = minute, to, sure
 	}
-	halved := s.Is(m.To-1, "media", "cuarto")
+	minutes := m.To > i+1
 	if s.After(m.To, sharp) {
 		m.To += 2
 		said = true
@@ -234,10 +267,10 @@ func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 	// Three more numbers around it make it a piece of something longer, such as a phone number.
 	case hour < 1 || hour > 23, s.Stop(i) == 0 && s.Is(i-1, labels...), countedAt(s, m.To), s.Extra(i, m.To, isNumber) >= 3:
 		return m, false
-	case s.Is(i, "una") && !article && !halved: // "una limpieza"
+	case s.Is(i, "una") && !article && !minutes: // "una limpieza"
 		m.Weak = true
 		return m, m.To == i+1 && s.Alone(i, m.To, filler...)
-	case s.Is(i, "una") && !halved:
+	case s.Is(i, "una") && article:
 		m.Weak = false
 	case m.Weak && s.Stop(m.To) == 0 && strings.HasSuffix(s.Text(m.To), "s") && !s.Is(m.To, notCounted...):
 		return m, false // "dos cosas"

@@ -78,15 +78,18 @@ func (c Calendar) In(days int) (weekday int, ok bool) {
 	return index(c.today.AddDate(0, 0, days)), c.known
 }
 
-// OtherMonth is a month that is certainly not the one of the call: "the 25th of next month".
-const OtherMonth = -1
+// NextMonth is the month after the one of the call: "the 1st of next month".
+const NextMonth = -1
 
 // On is the weekday of a day of the month, today or in the next seven days. The month is 1 to 12, 0 when none was said, or
-// OtherMonth. Any other day is NoWeekday when it is certainly a day: it has a month, or it was said in digits. Otherwise it
+// NextMonth. Any other day is NoWeekday when it is certainly a day: it has a month, or it was said in digits. Otherwise it
 // is none, since "the fifth" can be an option.
 func (c Calendar) On(day, month int, digits bool) (weekday int, ok bool) {
 	if !c.known || day < 1 || day > 31 {
 		return 0, false
+	}
+	if month == NextMonth {
+		month = int(c.today.Month())%12 + 1
 	}
 	for i := range 8 {
 		if d := c.today.AddDate(0, 0, i); d.Day() == day {

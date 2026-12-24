@@ -117,37 +117,71 @@ func date(s lang.Sentence, i int) (day, month int, digits bool, to int) {
 		if day, digits, to = ordinal(s, next); to > 0 {
 			return day, month, digits, to
 		}
-		// "May 25" is a day, and "may 2 people" isn't.
-		if n, ok := s.Number(next); ok && n <= 31 && !s.Is(next+1, counted...) {
-			return n, month, true, next + 1
+		day, to = cardinal(s, next)
+		// "May 25" is a day. "May 2 people", "may 9 am" and "may ten" can be the verb.
+		if to == 0 || s.Is(to, counted...) || s.Is(to, "am", "pm", "oclock") || s.Is(i, "may") && !isDigits(s, next) {
+			return 0, 0, false, 0
 		}
-		return 0, 0, false, 0
+		return day, month, true, to
 	}
-	if day, digits, to = ordinal(s, i); to == 0 {
-		n, ok := s.Number(i)
-		month = slices.Index(months, s.Text(i+2))
-		if ok && s.Is(i+1, "of") && month > 0 {
-			return n, month, true, i + 3
+	if day, digits, to = ordinal(s, i); to > 0 {
+		if month, end := monthAfter(s, to); end > 0 {
+			return day, month, digits, end
 		}
-		return 0, 0, false, 0
-	}
-	if !digits && (day <= 3 || !s.Is(i-1, "the")) || s.Is(to, otherOnes...) {
-		return 0, 0, false, 0 // "the first" points at an option
-	}
-	if s.Is(to, "of") {
-		if s.Is(to+1, "next") && s.Is(to+2, "month") {
-			return day, lang.OtherMonth, digits, to + 3
-		}
-		if month = slices.Index(months, s.Text(to+1)); month > 0 {
-			return day, month, digits, to + 2
+		// Without a month, "the first" points at an option.
+		if !digits && (day <= 3 || !s.Is(i-1, "the")) || s.Is(to, otherOnes...) {
+			return 0, 0, false, 0
 		}
 		return day, 0, digits, to
 	}
-	// "The 25th may work" has no month.
-	if month = slices.Index(months, s.Text(to)); month > 0 && !s.Is(to, "may") {
-		return day, month, digits, to + 1
+	if day, to = cardinal(s, i); to > 0 {
+		if month, end := monthAfter(s, to); end > 0 {
+			return day, month, true, end
+		}
 	}
-	return day, 0, digits, to
+	return 0, 0, false, 0
+}
+
+// monthAfter reads the month that follows a day at i: "of January", "January" or "of next month". When there is none, to is 0.
+func monthAfter(s lang.Sentence, i int) (month, to int) {
+	if s.Stop(i) != 0 {
+		return 0, 0
+	}
+	if s.After(i, nextMonth) {
+		return lang.NextMonth, i + 3
+	}
+	of := s.Is(i, "of")
+	if of {
+		i++
+	}
+	// "The 25th may work" has no month.
+	if month = slices.Index(months, s.Text(i)); month < 1 || !of && s.Is(i, "may") {
+		return 0, 0
+	}
+	return month, i + 1
+}
+
+var nextMonth = lang.NewPhrases("of next month")
+
+func isDigits(s lang.Sentence, i int) bool {
+	_, ok := s.Number(i)
+	return ok
+}
+
+// cardinal reads the number of a day next to its month: "December 25" or "December twenty five". When there is none, to is 0.
+func cardinal(s lang.Sentence, i int) (day, to int) {
+	if s.Stop(i) != 0 && i > 0 {
+		return 0, 0
+	}
+	day, ok := s.Number(i)
+	to = i + 1
+	if !ok {
+		day, to = minuteWord(s, i)
+	}
+	if day < 1 || day > 31 || s.Is(i, "one") { // "in December one of us"
+		return 0, 0
+	}
+	return day, to
 }
 
 // ordinal reads "25th", "fifth" or "twenty fifth" at i. When there is none, to is 0.
@@ -179,6 +213,10 @@ func (english) Times(s lang.Sentence, days []lang.Mention) []lang.Mention {
 
 // timeAt reads the time at i. A To beyond i without a time says how much isn't one.
 func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
+	// Days leaves out a date it can't place, and its number is still not a time.
+	if _, _, _, to := date(s, i); to > 0 {
+		return lang.Mention{To: to}, false
+	}
 	m := lang.Mention{Kind: lang.Time, From: i, To: i + 1}
 	if s.Is(i, "noon", "midday") {
 		m.Hour, m.Half = 12, lang.Afternoon
