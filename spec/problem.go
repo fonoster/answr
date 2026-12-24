@@ -14,6 +14,7 @@ const (
 	CodeDuplicateID     = "duplicate_id"
 	CodeMissingIntent   = "missing_intent"
 	CodeNotCollected    = "not_collected"
+	CodeNewerFormat     = "newer_format"
 )
 
 // Problem is one thing wrong with a document.
@@ -23,7 +24,7 @@ type Problem struct {
 	Message string // for a person
 }
 
-// Problems is the error ParseAgent and ParseGraph return for an invalid document.
+// Problems is the error ParseAgent, ParseGraph and ParseManifest return for an invalid document.
 type Problems []Problem
 
 // Error has one line per problem.

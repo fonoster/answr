@@ -1,5 +1,5 @@
 // Package spec has the types of both Answr formats and of what goes in and out of the state machine, and checks
-// documents against the formats. It does no I/O.
+// documents against the formats. It opens no file: a bundle comes as bytes or as an fs.FS.
 package spec
 
 import (

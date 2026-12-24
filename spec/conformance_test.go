@@ -101,6 +101,8 @@ func parseProblems(t *testing.T, format string, data []byte) Problems {
 		_, err = ParseAgent(data)
 	case "graph":
 		_, err = ParseGraph(data)
+	case "manifest":
+		_, err = ParseManifest(data)
 	default:
 		t.Fatalf("unknown format %q", format)
 	}
