@@ -1,0 +1,11 @@
+{
+  "id": "SPC-038",
+  "title": "An offer that runs its call again doesn't count for what is known after it",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "add", "path": "/tools/check_availability/outcomes/open/fields", "value": {"first_time": "first_time"}},
+    {"op": "replace", "path": "/lines/book_visit.confirm/text", "value": "Shall I book it at {first_time}?"}
+  ],
+  "problems": []
+}

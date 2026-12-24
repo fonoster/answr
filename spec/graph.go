@@ -7,16 +7,17 @@ import (
 
 // Graph is graph.json, the compiled state machine. See answr.md.
 type Graph struct {
-	Answr    string            `json:"answr"`
-	Agent    GraphAgent        `json:"agent"`
-	Entities map[string]Entity `json:"entities"`
-	Slots    map[string]Slot   `json:"slots"`
-	Tools    map[string]Tool   `json:"tools"`
-	Intents  map[string]Intent `json:"intents"`
-	Flows    map[string]Flow   `json:"flows"`
-	Handlers Handlers          `json:"handlers"`
-	Lines    map[string]Line   `json:"lines"`
-	Policy   Policy            `json:"policy"`
+	Answr     string            `json:"answr"`
+	Agent     GraphAgent        `json:"agent"`
+	Entities  map[string]Entity `json:"entities"`
+	Slots     map[string]Slot   `json:"slots"`
+	Tools     map[string]Tool   `json:"tools"`
+	Intents   map[string]Intent `json:"intents"`
+	Flows     map[string]Flow   `json:"flows"`
+	Handlers  Handlers          `json:"handlers"`
+	Completed Completed         `json:"completed"`
+	Lines     map[string]Line   `json:"lines"`
+	Policy    Policy            `json:"policy"`
 }
 
 // GraphAgent says whose graph it is.
@@ -180,6 +181,12 @@ type Handlers struct {
 	No        []Branch `json:"no,omitzero"`
 	OffMap    []Branch `json:"off_map,omitzero"`
 	Silence   []Branch `json:"silence,omitzero"`
+}
+
+// Completed is what happens when a task is over and nothing else is open.
+type Completed struct {
+	Say string            `json:"say"`
+	On  map[string]Branch `json:"on"` // by the control intent of the reply: deny, thanks and affirm
 }
 
 // Line is something the agent says. {slot} inserts a value.

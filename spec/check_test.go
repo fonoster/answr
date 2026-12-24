@@ -76,6 +76,7 @@ func TestCheck(t *testing.T) {
 		{"an unknown slot leaves later lines without the value", []patch{set("/flows/find_opening/steps/0/collect", "nope")}, []string{
 			"unknown_ref /flows/find_opening/steps/0/collect",
 			"value_not_known /flows/find_opening/steps/1/on/found/say",
+			"not_collected /flows/find_opening/steps/1/on/full/clear/0",
 			"value_not_known /flows/find_opening/steps/1/on/full/say",
 			"value_not_known /flows/find_opening/steps/1/with/day",
 		}},
@@ -101,6 +102,19 @@ func TestCheck(t *testing.T) {
 		}},
 		{"a call with no next branch makes nothing known", []patch{set(check+"/on/open/then", "finish"), line("book_visit.name", "{offer_day}")},
 			[]string{"value_not_known /flows/book_visit/steps/4/ask"}},
+		{"no line for anything else, when nothing names it", []patch{
+			{"remove", "/lines/common.anything_else", nil},
+			{"replace", "/completed/say", "common.how_help"},
+		}, nil},
+		{"completed uses only context", []patch{set("/completed/on/thanks/say", "find_opening.first_opening.full")},
+			[]string{"value_not_known /completed/on/thanks/say"}},
+		{"the agent's handlers can clear what any flow collects, a step only what its own does", []patch{
+			set("/handlers/no/0/clear", []any{"service", "offer_day"}),
+			set("/flows/find_opening/steps/1/on/full/clear", []any{"day", "service"}),
+		}, []string{
+			"not_collected /flows/find_opening/steps/1/on/full/clear/1",
+			"not_collected /handlers/no/0/clear/1",
+		}},
 		{"an intent of another kind doesn't start a flow", []patch{set("/intents/find_opening/kind", "control")}, []string{"missing_intent /flows/find_opening"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

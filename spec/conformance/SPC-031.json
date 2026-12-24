@@ -1,0 +1,12 @@
+{
+  "id": "SPC-031",
+  "title": "Every graph says what happens when a task is over",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "remove", "path": "/completed"}
+  ],
+  "problems": [
+    {"code": "schema", "path": ""}
+  ]
+}

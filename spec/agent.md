@@ -62,6 +62,9 @@ evals:
 - **Errors, a no, silence and turns off the map** have standard behavior. To change it, say so in the prompt: "if the
   calendar is down, offer to call back". Without `models.live`, or when it fails, turns off the map get a
   recorded reply: the backup line of the `live` branch. The prompt can change that line too.
+- **How a call ends** has standard behavior too: when a task is over, the agent asks if there is anything else, and says
+  goodbye on a no or a thank-you. To change it, say so in the prompt: "when they need nothing else, remind them to
+  arrive ten minutes early and say goodbye". It becomes [`completed`](answr.md#when-a-task-is-over) in the bundle.
 - **A list of options** is an outcome field of type `array` whose items are objects, such as the open times of a day.
 - **`evals.simulations`**: a model plays the caller. Scenarios catch regressions; simulations find new failures.
 

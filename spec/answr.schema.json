@@ -13,6 +13,7 @@
     "intents",
     "flows",
     "handlers",
+    "completed",
     "lines",
     "policy"
   ],
@@ -81,6 +82,9 @@
         "off_map",
         "silence"
       ]
+    },
+    "completed": {
+      "$ref": "#/$defs/completed"
     },
     "lines": {
       "type": "object",
@@ -662,6 +666,59 @@
           "default": 0.7
         }
       }
+    },
+    "completed": {
+      "description": "What happens when a task is over and nothing else is open",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "say",
+        "on"
+      ],
+      "properties": {
+        "say": {
+          "$ref": "#/$defs/lineId"
+        },
+        "on": {
+          "description": "What a reply that is only a no, a thank-you or a yes does",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deny",
+            "thanks",
+            "affirm"
+          ],
+          "properties": {
+            "deny": {
+              "$ref": "#/$defs/completedBranch"
+            },
+            "thanks": {
+              "$ref": "#/$defs/completedBranch"
+            },
+            "affirm": {
+              "$ref": "#/$defs/completedBranch"
+            }
+          }
+        }
+      }
+    },
+    "completedBranch": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/branch"
+        },
+        {
+          "properties": {
+            "then": {
+              "enum": [
+                "stay",
+                "end",
+                "handoff"
+              ]
+            }
+          }
+        }
+      ]
     },
     "handlers": {
       "description": "What to do when a turn leaves the plan. A step overrides the agent's, one event at a time",

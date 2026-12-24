@@ -913,6 +913,23 @@
       }
     ]
   },
+  "completed": {
+    "say": "common.anything_else",
+    "on": {
+      "deny": {
+        "then": "end",
+        "say": "goodbye"
+      },
+      "thanks": {
+        "then": "end",
+        "say": "goodbye"
+      },
+      "affirm": {
+        "then": "stay",
+        "say": "common.how_help"
+      }
+    }
+  },
   "lines": {
     "greeting": {
       "text": "Thanks for calling Bright Smile Dental. How can I help you?"

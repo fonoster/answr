@@ -44,6 +44,7 @@ Unchanged sentences keep their clip between compiles.
 | **Flow** | The ordered steps of a task: `collect`, `confirm`, `call` | flow |
 | **Branch** | What happens on each outcome: `next`, `finish`, `ask`, `offer`, `choose`, `handoff`, `end` | `next` with `if` |
 | **Handler** | What happens when a turn leaves the plan: `tool_error`, `no`, `off_map`, `silence` | conversation repair pattern |
+| **Completed** | What the agent does when a task is over and nothing else is open | `pattern_completed` |
 | **Line** | Something the agent says, with several wordings and how usual each one is | response |
 | **Policy** | How much the wording varies | |
 
@@ -90,6 +91,30 @@ overrides an entry only when it needs something else. The closest one wins.
 
 This is how Dialogflow CX event handlers and Rasa's conversation repair work, reduced to one table.
 
+### When a task is over
+
+When a task is over and nothing else is open, the agent says the line in `say`. `on` has what a reply that is only a no, a
+thank-you or a yes does then:
+
+```json
+"completed": {
+  "say": "common.anything_else",
+  "on": {
+    "deny":   { "then": "end",  "say": "goodbye" },
+    "thanks": { "then": "end",  "say": "goodbye" },
+    "affirm": { "then": "stay", "say": "common.how_help" }
+  }
+}
+```
+
+- `say` and the three replies are required, so nothing is left for a runtime to invent. Each reply is a branch whose `then`
+  is `stay`, `end` or `handoff`.
+- Anything else the caller says, such as a question or a new request, is handled as at any other moment. So is `goodbye`,
+  which always ends the call.
+- **The agent's author decides, in the prompt.** The compiler fills the table in from there, and with the values above where
+  the prompt says nothing. The runtime only follows it, and ends a call by itself only on a `goodbye`.
+- As in the agent's `handlers`, its lines can only use `context` slots.
+
 ### Offering choices
 
 When a tool returns a list, `choose` reads the options out:
@@ -109,7 +134,7 @@ position ("the first one") or with any value that fits a single option ("Friday"
 
 ### Lines the runtime uses by name
 
-`greeting`, `goodbye`, `common.anything_else`, `common.how_help`, `common.stopped` and `common.welcome`. Every graph has them.
+`greeting`, `goodbye`, `common.how_help`, `common.stopped` and `common.welcome`. Every graph has them.
 
 ## How it runs
 
@@ -143,7 +168,8 @@ of [`wire.go`](wire.go).
 1. Go through the steps from the top. Stop at the first one that needs the caller or a tool.
 2. `collect` is skipped when its slot has a value.
 3. `confirm` and `call` remember the values they used. They are skipped while those values are the same, and **run again
-   when one changes**. So a correction at any point needs no extra steps.
+   when one changes**. So a correction at any point needs no extra steps. A `call` whose offer was accepted without changing
+   the call's own values is done too, and isn't asked again.
 4. An `answer`, or a flow with only `read` tools, can interrupt a flow. Afterwards the flow repeats its question (`again`).
 5. While a call is pending, new sentences wait. Only `stop_task` and `goodbye` are taken at once, and neither cancels a
    `write` that was already sent.
@@ -153,8 +179,10 @@ of [`wire.go`](wire.go).
 Only mechanics, the same for every agent:
 
 1. **The graph is complete.** Every outcome of a called tool has a branch, and every line, every value passed to a tool and
-   every `set` only uses values known at that point. After a call, those are the fields that every outcome with `next`
-   fills. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
+   every `set` only uses values known at that point. After a call, those are the ones that every branch that goes on gives,
+   by its outcome's `fields` or by its `set`. A branch goes on when it is a `next`, or an `offer` or `choose` whose `set`
+   changes none of the slots in the call's `with`; if it changes one, the call runs again. A `clear` only names slots that
+   a `collect` fills again. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
 2. **A retry is not a second call.** It carries the same call id, as an idempotency key.
 3. **The state is honest.** `interrupted` records what was really played, so the graph and the live model can know it.
 
@@ -166,6 +194,7 @@ the agent's author didn't ask for:
 | Behavior | Comes from | Checked by |
 | :--- | :--- | :--- |
 | What to do on an error, a no, silence or a turn off the map | `handlers`, in the bundle | Evals |
+| What to say when a task is over, and when to hang up then | The prompt, which becomes `completed` in the bundle | Evals |
 | Whether to confirm before booking, and what to read back | The prompt, which becomes a `confirm` step and its line | Evals |
 | Asking for a full name, or for its spelling | The prompt | Evals |
 | How sure to be before hanging up | `confidence` on that intent, in the bundle | Evals |
