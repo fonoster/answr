@@ -141,14 +141,17 @@ func TestSyntax(t *testing.T) {
 	for name, c := range map[string]struct {
 		format, text, code string
 	}{
-		"two YAML documents":     {"agent", "answr: '0.1'\n---\nanswr: '0.1'\n", CodeSyntax},
-		"broken YAML":            {"agent", "answr: [", CodeSyntax},
-		"not a number in JSON":   {"agent", "policy: { variety: .nan }", CodeSyntax},
-		"an empty agent":         {"agent", "", CodeSchema},
-		"only a comment":         {"agent", "# nothing\n", CodeSchema},
-		"YAML as a graph":        {"graph", "answr: '0.1'", CodeSyntax},
-		"a repeated key in JSON": {"graph", `{"answr": "0.1", "answr": "0.1"}`, CodeSyntax},
-		"an empty graph":         {"graph", "", CodeSyntax},
+		"two YAML documents":              {"agent", "answr: '0.1'\n---\nanswr: '0.1'\n", CodeSyntax},
+		"broken YAML":                     {"agent", "answr: [", CodeSyntax},
+		"a key repeated through an alias": {"agent", "{x: &k foo, *k : 1, foo: 2}", CodeSyntax},
+		"a list as a key":                 {"agent", "{x: &k [1], *k : 1}", CodeSyntax},
+		"an alias as a key":               {"agent", "{x: &k foo, *k : 1, k: [1, 2]}", CodeSchema},
+		"not a number in JSON":            {"agent", "policy: { variety: .nan }", CodeSyntax},
+		"an empty agent":                  {"agent", "", CodeSchema},
+		"only a comment":                  {"agent", "# nothing\n", CodeSchema},
+		"YAML as a graph":                 {"graph", "answr: '0.1'", CodeSyntax},
+		"a repeated key in JSON":          {"graph", `{"answr": "0.1", "answr": "0.1"}`, CodeSyntax},
+		"an empty graph":                  {"graph", "", CodeSyntax},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := parseProblems(t, c.format, []byte(c.text))
@@ -160,12 +163,67 @@ func TestSyntax(t *testing.T) {
 }
 
 func TestYAMLMergeAndAlias(t *testing.T) {
-	got, err := toJSON([]byte("base: &b { b: 1, a: 2026-12-24 }\nmerged: { <<: *b, c: 3 }\nalias: *b\n1: x\n"))
-	if err != nil {
-		t.Fatal(err)
+	for name, c := range map[string]struct{ yaml, want string }{
+		"an alias, a date and a number as a key": {
+			"base: &b { z: 1, a: 2026-12-24 }\nalias: *b\n1: x\n",
+			`{"base":{"z":1,"a":"2026-12-24"},"alias":{"z":1,"a":"2026-12-24"},"1":"x"}`,
+		},
+		"merged keys go where the merge is, with explicit values": {
+			"base: &b { z: 1, y: 1, x: 1 }\nmerged: { x: 2, <<: *b, y: 2, c: 2 }\n",
+			`{"base":{"z":1,"y":1,"x":1},"merged":{"x":2,"z":1,"y":2,"c":2}}`,
+		},
+		"the first of several merges wins, nested ones too": {
+			"a: &a { z: 1, y: 1 }\nb: &b { <<: *a, x: 2, y: 2 }\nm: { <<: [*b, { w: 3, z: 3 }] }\n",
+			`{"a":{"z":1,"y":1},"b":{"z":1,"y":2,"x":2},"m":{"z":1,"y":2,"x":2,"w":3}}`,
+		},
+		"an alias as a key": {
+			"{x: &k foo, *k : 1, k: [1, 2]}",
+			`{"x":"foo","foo":1,"k":[1,2]}`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := toJSON([]byte(c.yaml))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != c.want {
+				t.Errorf("got  %s\nwant %s", got, c.want)
+			}
+		})
 	}
-	if want := `{"base":{"b":1,"a":"2026-12-24"},"merged":{"c":3,"a":"2026-12-24","b":1},"alias":{"b":1,"a":"2026-12-24"},"1":"x"}`; string(got) != want {
-		t.Errorf("got  %s\nwant %s", got, want)
+}
+
+func TestMergedToolKeepsTheOrderOfItsOutcomes(t *testing.T) {
+	file := []byte(`
+answr: "0.1"
+name: Clinic
+language: en-US
+systemPrompt: Be brief.
+firstMessage: Hello.
+goodbyeMessage: Bye.
+tools:
+  - &tool
+    name: find
+    description: Find a visit.
+    effect: read
+    parameters: { type: object, properties: {} }
+    outcomes: { zulu: {}, alpha: {}, mike: {}, bravo: {}, yankee: {} }
+  - { <<: *tool, name: find_again }
+`)
+	want := []string{"zulu", "alpha", "mike", "bravo", "yankee"}
+	// Go maps have a random order, so once proves little.
+	for range 50 {
+		agent, err := ParseAgent(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, outcome := range agent.Tools[1].Outcomes {
+			got = append(got, outcome.Name)
+		}
+		if agent.Tools[1].Name != "find_again" || !slices.Equal(got, want) {
+			t.Fatalf("%s has outcomes %v, want %v", agent.Tools[1].Name, got, want)
+		}
 	}
 }
 

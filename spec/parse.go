@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -92,11 +91,15 @@ func toJSON(data []byte) ([]byte, error) {
 		return nil, err
 	}
 	keepAsWritten(&doc)
-	var v any
-	if err := doc.Decode(&v); err != nil {
+	// Decoding refuses anchors that contain themselves or expand without end, so ordered can follow them.
+	if err := doc.Decode(new(any)); err != nil {
 		return nil, err
 	}
-	return json.Marshal(inOrder(doc.Content[0], v))
+	v, err := ordered(doc.Content[0])
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(v)
 }
 
 // keepAsWritten makes dates, and keys of any type, plain strings.
@@ -112,31 +115,86 @@ func keepAsWritten(n *yaml.Node) {
 	}
 }
 
-// inOrder is v, decoded from n, with every object as Ordered. Keys that came from a merge go last.
-func inOrder(n *yaml.Node, v any) any {
+// ordered is the value of n, with every object as Ordered.
+func ordered(n *yaml.Node) (any, error) {
+	switch n = target(n); n.Kind {
+	case yaml.MappingNode:
+		keys, err := mappingKeys(n)
+		if err != nil {
+			return nil, err
+		}
+		out := Ordered[any]{}
+		for _, key := range keys {
+			value, err := ordered(key.Value)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, Entry[any]{key.Name, value})
+		}
+		return out, nil
+	case yaml.SequenceNode:
+		out := []any{}
+		for _, item := range n.Content {
+			value, err := ordered(item)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, value)
+		}
+		return out, nil
+	}
+	var v any
+	err := n.Decode(&v)
+	return v, err
+}
+
+// mappingKeys lists the keys of a mapping as it reads from the top, with merged keys where their merge is. A key of the
+// mapping itself replaces the value of a merged one, and the first of several merges wins.
+func mappingKeys(n *yaml.Node) (Ordered[*yaml.Node], error) {
+	var keys Ordered[*yaml.Node]
+	at, own := map[string]int{}, set{}
+	put := func(name string, value *yaml.Node, replace bool) {
+		if i, ok := at[name]; !ok {
+			at[name] = len(keys)
+			keys = append(keys, Entry[*yaml.Node]{name, value})
+		} else if replace {
+			keys[i].Value = value
+		}
+	}
+	for i := 0; i < len(n.Content); i += 2 {
+		if key := n.Content[i]; key.Kind != yaml.ScalarNode || key.ShortTag() != "!!merge" {
+			key = target(key)
+			if key.Kind != yaml.ScalarNode {
+				return nil, fmt.Errorf("line %d: a key is not a string", n.Content[i].Line)
+			}
+			if own[key.Value] {
+				return nil, fmt.Errorf("line %d: the key %q is repeated", n.Content[i].Line, key.Value)
+			}
+			own[key.Value] = true
+			put(key.Value, n.Content[i+1], true)
+			continue
+		}
+		merged := target(n.Content[i+1])
+		sources := []*yaml.Node{merged}
+		if merged.Kind == yaml.SequenceNode {
+			sources = merged.Content
+		}
+		for _, source := range sources {
+			inherited, err := mappingKeys(target(source))
+			if err != nil {
+				return nil, err
+			}
+			for _, key := range inherited {
+				put(key.Name, key.Value, false)
+			}
+		}
+	}
+	return keys, nil
+}
+
+func target(n *yaml.Node) *yaml.Node {
 	for n.Kind == yaml.AliasNode {
 		n = n.Alias
 	}
-	switch v := v.(type) {
-	case map[string]any:
-		out := Ordered[any]{}
-		for i := 0; i < len(n.Content); i += 2 {
-			name := n.Content[i].Value
-			if value, ok := v[name]; ok {
-				out = append(out, Entry[any]{name, inOrder(n.Content[i+1], value)})
-				delete(v, name)
-			}
-		}
-		for _, name := range sortedKeys(v) {
-			out = append(out, Entry[any]{name, v[name]})
-		}
-		return out
-	case []any:
-		out := slices.Clone(v)
-		for i := range out {
-			out[i] = inOrder(n.Content[i], out[i])
-		}
-		return out
-	}
-	return v
+	return n
 }

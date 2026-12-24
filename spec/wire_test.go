@@ -30,11 +30,16 @@ func TestWire(t *testing.T) {
 			            { "entity": "guests", "value": 2 },
 			            { "entity": "insured", "value": false }],
 			"complete": false, "aside": true } }`},
+		{"heard without values", event, `{ "type": "heard", "text": "yes", "reading": {
+			"intents": [{ "id": "affirm", "confidence": 0.99 }], "complete": true, "aside": false } }`},
 		{"tool_result", event, `{ "type": "tool_result", "call": "c1", "outcome": "taken", "fields": { "offer_day": "friday", "offer_time": "10:30" } }`},
 		{"tool_result with a list", event, `{ "type": "tool_result", "call": "c1", "outcome": "full", "fields": { "openings": [{ "day": "friday", "seats": 2, "note": null }] } }`},
 		{"tool_result error", event, `{ "type": "tool_result", "call": "c1", "outcome": "error" }`},
 		{"live_done answered", event, `{ "type": "live_done", "text": "We don't allow pets." }`},
 		{"live_done hands back", event, `{ "type": "live_done", "intent": "book_visit", "values": [] }`},
+		{"live_done with an empty intent", event, `{ "type": "live_done", "intent": "" }`},
+		{"live_done with empty text", event, `{ "type": "live_done", "text": "" }`},
+		{"heard with an empty slot", event, `{ "type": "live_done", "values": [{ "entity": "time", "slot": "", "value": "" }] }`},
 		{"interrupted", event, `{ "type": "interrupted", "heard": "Good news, nine is" }`},
 		{"interrupted before anything played", event, `{ "type": "interrupted", "heard": "" }`},
 		{"silence", event, `{ "type": "silence" }`},
@@ -43,6 +48,7 @@ func TestWire(t *testing.T) {
 		{"call", effect, `{ "type": "call", "call": "c1", "tool": "check_availability", "arguments": { "day": "friday", "time": "09:00" } }`},
 		{"ask_live", effect, `{ "type": "ask_live", "text": "can I bring my parrot?", "flow": "book_visit", "question": "book_visit.day" }`},
 		{"ask_live outside a flow", effect, `{ "type": "ask_live", "text": "can I bring my parrot?" }`},
+		{"ask_live with an empty flow and question", effect, `{ "type": "ask_live", "text": "x", "flow": "", "question": "" }`},
 		{"handoff", effect, `{ "type": "handoff" }`},
 		{"end", effect, `{ "type": "end" }`},
 	} {
@@ -89,6 +95,9 @@ func TestWire(t *testing.T) {
 		{"value that is a list", event, `{ "type": "live_done", "values": [{ "entity": "time", "value": ["09:00"] }] }`},
 		{"argument that is an object", effect, `{ "type": "call", "call": "c1", "tool": "t", "arguments": { "day": {} } }`},
 		{"live_done with both", event, `{ "type": "live_done", "text": "x", "intent": "book_visit" }`},
+		{"live_done with text and an empty intent", event, `{ "type": "live_done", "text": "x", "intent": "" }`},
+		{"live_done with text and no values", event, `{ "type": "live_done", "text": "x", "values": [] }`},
+		{"value with an empty problem", event, `{ "type": "live_done", "values": [{ "entity": "time", "value": "09:00", "problem": "" }] }`},
 		{"live_done with neither", event, `{ "type": "live_done" }`},
 	} {
 		t.Run(c.name, func(t *testing.T) {

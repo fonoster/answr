@@ -10,7 +10,7 @@ import (
 )
 
 // Event is what goes into the state machine: Start, Heard, ToolResult, LiveDone, Interrupted or Silence.
-// Marshaling one adds its "type".
+// Marshaling one adds its "type". An optional string is a pointer, so an empty one is not an absent one.
 type Event interface{ event() }
 
 // Effect is what comes out of the state machine: Say, Call, AskLive, Handoff or End. Marshaling one adds its "type".
@@ -35,7 +35,7 @@ type Heard struct {
 // Reading is what a sentence means.
 type Reading struct {
 	Intents  []IntentReading `json:"intents"`
-	Values   []ValueReading  `json:"values"`
+	Values   []ValueReading  `json:"values,omitzero"`
 	Complete bool            `json:"complete"`
 	Aside    bool            `json:"aside"`
 }
@@ -54,10 +54,10 @@ const (
 
 // ValueReading is a value in a sentence, or why there is none. A partial one can have both.
 type ValueReading struct {
-	Entity  string `json:"entity"`
-	Slot    string `json:"slot,omitzero"` // when a cue names one
-	Value   any    `json:"value,omitzero"`
-	Problem string `json:"problem,omitzero"`
+	Entity  string  `json:"entity"`
+	Slot    *string `json:"slot,omitzero"` // when a cue names one
+	Value   any     `json:"value,omitzero"`
+	Problem *string `json:"problem,omitzero"`
 }
 
 // ToolResult answers a Call.
@@ -70,7 +70,7 @@ type ToolResult struct {
 // LiveDone is either the Text the live model answered, or the Intent and Values it hands the turn back with.
 type LiveDone struct {
 	Text   *string        `json:"text,omitzero"`
-	Intent string         `json:"intent,omitzero"`
+	Intent *string        `json:"intent,omitzero"`
 	Values []ValueReading `json:"values,omitzero"`
 }
 
@@ -98,9 +98,9 @@ type Call struct {
 
 // AskLive gives the turn to the live model, with the question the graph is waiting on.
 type AskLive struct {
-	Text     string `json:"text"`
-	Flow     string `json:"flow,omitzero"`
-	Question string `json:"question,omitzero"`
+	Text     string  `json:"text"`
+	Flow     *string `json:"flow,omitzero"`
+	Question *string `json:"question,omitzero"`
 }
 
 // Handoff passes the call to a person.
@@ -236,7 +236,9 @@ func (v *ValueReading) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return fmt.Errorf("the value of %q is not a string, number or boolean", v.Entity)
 	}
 	switch {
-	case v.Problem == "" && v.Value != nil, v.Problem == ProblemInvalid && v.Value == nil, v.Problem == ProblemPartial:
+	case v.Problem == nil && v.Value != nil:
+		return nil
+	case v.Problem != nil && (*v.Problem == ProblemPartial || *v.Problem == ProblemInvalid && v.Value == nil):
 		return nil
 	}
 	return fmt.Errorf("%q needs a value, or the problem invalid or partial, and only partial can have both", v.Entity)
@@ -265,7 +267,7 @@ func isValue(v any) bool {
 }
 
 func (l LiveDone) valid() error {
-	if (l.Text != nil) == (l.Intent != "" || l.Values != nil) {
+	if (l.Text != nil) == (l.Intent != nil || l.Values != nil) {
 		return errors.New("live_done has either text, or intent and values")
 	}
 	return nil
