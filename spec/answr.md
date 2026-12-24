@@ -40,7 +40,8 @@ A bundle without `speech/` is a **text** bundle. A runtime says which it support
   `id` has the exact revision, `digest` is of the ONNX file, and `tokenizer` is the digest of its tokenizer. The cleaning
   `words-1` turns `’` into `'` and capitals into lower case. Every character that is not a Unicode letter, mark or number,
   `_`, `'` or `:` becomes a space, and runs of spaces become one.
-- No secrets. HTTP headers hold `secret://name` references, and the engine resolves them.
+- No secrets. HTTP headers hold `secret://name` references, and the engine resolves them. A header is one whole secret or
+  has none.
 
 ### The classifier
 
@@ -248,7 +249,8 @@ Only mechanics, the same for every agent:
    only on the last two. An `offer` or a `choose` that sends a `write` call again doesn't go on: the branches of the new
    call do. A `clear` only names slots that a `collect` fills again, and the `again` of that branch can't
    use them. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
-2. **A retry is not a second call.** It carries the same call id, as an idempotency key.
+2. **A retry is not a second call.** It carries the same idempotency key: the session id and the call id. See
+   [a tool over HTTP](agent.md#a-tool-over-http).
 3. **The state is honest.** `interrupted` records what was really played, so the graph and the live model can know it.
 
 ### What it does not decide
