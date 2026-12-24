@@ -1,0 +1,13 @@
+{
+  "id": "NLU-046",
+  "title": "A value exactly at both thresholds counts, and the first of two equal intents wins",
+  "format": "match",
+  "head": {
+    "intents": ["a", "b"], "coef": [[1, 0], [1, 0]], "bias": [0, 0],
+    "vectors": [[0.5, 0.8660254], [0, 1]], "owner": [0, 1],
+    "minConfidence": 0.5, "minSimilarity": 0.5
+  },
+  "vector": [1, 0],
+  "intent": "a",
+  "confidence": 0.5
+}
