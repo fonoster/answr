@@ -189,18 +189,22 @@ func (r *Reader) intents(text string, t spec.Turn, m Match, values []spec.ValueR
 	}
 	front := func(id string) { intents = slices.Insert(intents, 0, spec.IntentReading{ID: id, Confidence: 1}) }
 
-	switch t.Waiting {
-	case spec.WaitingConfirm, spec.WaitingOffer, spec.WaitingChange, spec.WaitingCompleted:
-		if m.Intent == goodbye {
-			// With only the goodbye, "Yes. Bye." would never be booked.
-			if (t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer) && r.lang.Answer(text) == "yes" {
-				front(affirm)
-			}
-		} else if !has(intents, affirm, deny, stopTask) {
-			if id := map[string]string{"yes": affirm, "no": deny}[r.lang.Answer(text)]; id != "" {
-				drop(spec.OffMap, inform)
-				front(id)
-			}
+	asked := t.Waiting != "" && t.Waiting != spec.WaitingSlot
+	during := t.Waiting == "" && t.Flow != "" // nothing is open, as during a call
+	switch {
+	case !asked && !during:
+	case m.Intent == goodbye:
+		// With only the goodbye, "Yes. Bye." would never be booked.
+		if (t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer) && r.lang.Answer(text) == "yes" {
+			front(affirm)
+		}
+	case has(intents, affirm, deny, stopTask):
+	default:
+		// During a call only a no counts. Without it, an agent with no confirm would book after the caller said no.
+		id := map[string]string{"yes": affirm, "no": deny}[r.lang.Answer(text)]
+		if id == deny || id == affirm && asked {
+			drop(spec.OffMap, inform)
+			front(id)
 		}
 	}
 	switch {
