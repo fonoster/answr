@@ -29,3 +29,18 @@ jobs:
       - run: go vet ./...
       - name: Tests with the race detector
         run: go test -race ./...
+      - name: Cache the matching model
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/answr
+          key: model-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scripts/fetch-model.sh') }}
+      - name: Download the matching model
+        run: .scripts/fetch-model.sh
+      - name: Tests of the matching model
+        env:
+          ANSWR_MODEL_TESTS: 1
+        run: go test -v -run TestModel ./nlu/...
+      - name: Concurrent matching with the race detector
+        env:
+          ANSWR_MODEL_TESTS: 1
+        run: go test -race -v -run TestModelConcurrent ./nlu/
