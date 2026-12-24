@@ -279,6 +279,51 @@ type caller struct {
 	asked map[string]bool // flows asked for and not carried out yet
 	maybe map[string]bool // slots named next to a question during a call, which only count if they are asked for
 	owed  string          // the flow whose write has to go out
+	waits []string        // flows asked for during a call, that wait for the active one
+}
+
+// queue follows which requests wait. It says whether the sentence only gives values, all for one of them.
+func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) (joins bool) {
+	flow, onlyValues, now, yes := "", len(r.Values) > 0, false, false
+	for _, intent := range r.Intents {
+		switch {
+		case g.Intents[intent.ID].Kind == spec.KindFlow:
+			onlyValues = false
+			if flow == "" && intent.ID != before.Task.Flow {
+				flow = intent.ID
+			}
+		case intent.ID == affirm:
+			yes = true
+		case intent.ID == deny, intent.ID == stopTask:
+			onlyValues, now = false, true
+			if intent.ID == stopTask && before.Pending != nil {
+				c.waits = nil
+			}
+		case intent.ID != inform && intent.ID != thanks:
+			onlyValues = false
+		}
+	}
+	if before.Pending == nil {
+		c.waits = slices.DeleteFunc(c.waits, func(f string) bool { return f == flow })
+		if yes && after.Pending != nil && after.Task.Flow == before.Task.Flow && flow != "" && writesIn(g, flow) && writesIn(g, after.Task.Flow) {
+			c.waits = append(c.waits, flow)
+		}
+		return false
+	}
+	if flow != "" && !now && writesIn(g, flow) && (writesIn(g, before.Task.Flow) || before.Aside != nil && before.Aside.Flow != flow) {
+		c.waits = append(c.waits, flow)
+	}
+	return onlyValues && slices.ContainsFunc(c.waits, func(f string) bool {
+		return !slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool {
+			return !slices.ContainsFunc(g.Flows[f].Steps, func(s spec.Step) bool {
+				return s.Collect != "" && g.Slots[s.Collect].Entity == v.Entity && (v.Slot == nil || *v.Slot == s.Collect)
+			})
+		})
+	})
+}
+
+func writesIn(g *spec.Graph, flow string) bool {
+	return slices.ContainsFunc(g.Flows[flow].Steps, func(s spec.Step) bool { return g.Tools[s.Call].Effect == spec.EffectWrite })
 }
 
 // owe follows which write has to go out. Anything that could be a change or a no clears it.
@@ -326,14 +371,12 @@ func (c *caller) owe(g *spec.Graph, before, after spec.State, e spec.Event, conf
 
 // hasEveryValue says that a flow with a write has all it asks for.
 func hasEveryValue(g *spec.Graph, s spec.State) bool {
-	writes := false
 	for _, step := range g.Flows[s.Task.Flow].Steps {
 		if _, ok := s.Task.Slots[step.Collect]; step.Collect != "" && !ok {
 			return false
 		}
-		writes = writes || g.Tools[step.Call].Effect == spec.EffectWrite
 	}
-	return writes
+	return writesIn(g, s.Task.Flow)
 }
 
 // lost says that the flow of the owed write is gone.
@@ -344,7 +387,7 @@ func (c *caller) lost(s spec.State) bool {
 func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 	switch e := e.(type) {
 	case spec.Heard:
-		if e.Reading.Complete && !e.Reading.Aside {
+		if e.Reading.Complete && !e.Reading.Aside && !c.queue(g, before, after, e.Reading) {
 			c.hear(g, before, after, e.Reading)
 		}
 	case spec.ToolResult:
@@ -364,6 +407,7 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 	if len(after.Kept) == 0 {
 		clear(c.maybe)
 	}
+	c.waits = slices.DeleteFunc(c.waits, func(flow string) bool { return flow == after.Task.Flow })
 	if before.Task.Flow != after.Task.Flow {
 		c.given = spec.Values{}
 	}

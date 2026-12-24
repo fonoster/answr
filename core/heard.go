@@ -61,9 +61,6 @@ func (t *turn) heard(h spec.Heard) error {
 	if t.state.Pending != nil {
 		return t.heardDuringCall(r)
 	}
-	if r.flow != "" {
-		t.forgetRequests(r.flow) // asked for again, so it doesn't wait anymore
-	}
 	if err := t.reply(r); err != nil {
 		return err
 	}

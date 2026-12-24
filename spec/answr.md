@@ -252,7 +252,11 @@ of [`wire.go`](wire.go).
      at that moment, so an answer or a `repeat` is followed by the walk.
    - A request for another flow that isn't a lookup doesn't run first: it waits until the active flow is over, however that
      ends. "Cancel my other visit", said during the check, books and then cancels. With a `deny` or a `stop_task` it doesn't
-     wait: "no, cancel my visit instead".
+     wait: "no, cancel my visit instead". Nor does it wait for a lookup, unless that lookup interrupted another
+     task, which would be lost.
+   - While a request waits, a later sentence that only gives values goes with it when the flow it asks for collects every one
+     of them, unless it has a `deny`. After "cancel my other visit", "it's for Leo Marsh" is the name for the cancellation,
+     and "make it Monday" still changes the booking. A request made again keeps the values it had while it waited.
    - Only a `deny` makes a value next to a question a correction. "Okay, and how much is a whitening?" changes nothing.
    - Asking again for a flow that has finished by then is dropped, with its values: it was about what was just done.
 

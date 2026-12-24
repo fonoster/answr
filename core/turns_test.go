@@ -31,6 +31,14 @@ func TestTurns(t *testing.T) {
 	refused := []spec.Event{start, bookFriday, result("c1", "open", nil), name,
 		result("c2", "taken", map[string]any{"day": "friday", "time": "10:30"}), sentence([]string{"deny"})}
 	confirmed := []spec.Event{start, bookFriday, result("c1", "open", nil), name, sentence([]string{"affirm"})}
+	// Nobody asks for a name, so only the caller's own words can give one.
+	confirmAfterCheck := []jsonpatch.Patch{
+		{Op: "remove", Path: "/flows/book/steps/3"},
+		{Op: "remove", Path: "/flows/book/steps/4/with/name"},
+		{Op: "remove", Path: "/tools/book/parameters/properties/name"},
+		{Op: "replace", Path: "/tools/book/parameters/required", Value: []any{"day", "time"}},
+		{Op: "replace", Path: "/lines/book.confirm/text", Value: "Shall I book it?"},
+	}
 	waited := []spec.Event{start, sentence([]string{"book"}, day("friday"), at("09:00"), name.Reading.Values[0]),
 		sentence([]string{"cancel"}), result("c1", "open", nil)}
 
@@ -133,9 +141,27 @@ func TestTurns(t *testing.T) {
 			append(waited[:len(waited):len(waited)], sentence([]string{"opening"}, day("friday")), result("c2", "found", map[string]any{"time": "09:00"}),
 				sentence([]string{"stop_task"})),
 			[]string{"common.stopped", "common.anything_else", "cancel.confirm"}},
+		{"values that a waiting request doesn't collect are for the booking", nil,
+			append(waited[:len(waited)-1:len(waited)-1], sentence([]string{"inform"}, day("monday"), name.Reading.Values[0]), result("c1", "open", nil)),
+			[]string{"book.confirm", "check"}},
+		{"a request made in a lookup that interrupted a booking waits for the booking", nil,
+			[]spec.Event{start, sentence([]string{"book"}, day("friday"), name.Reading.Values[0]), sentence([]string{"opening"}, day("monday")),
+				sentence([]string{"cancel"}), result("c1", "last_one", map[string]any{"time": "10:30"})},
+			[]string{"opening.last_one"}},
+		{"a request for the booking that a lookup interrupted doesn't wait", nil,
+			[]spec.Event{start, sentence([]string{"book"}, day("friday"), name.Reading.Values[0]), sentence([]string{"opening"}, day("monday")),
+				sentence([]string{"book"}, at("11:00")), result("c1", "last_one", map[string]any{"time": "10:30"})},
+			[]string{"opening.last_one", "check"}},
 		{"a request that waited and is made again runs once", nil,
 			append(waited[:len(waited):len(waited)], sentence([]string{"cancel"})),
 			[]string{"cancel.confirm"}},
+		{"a request made again keeps the name it was given while it waited", nil,
+			[]spec.Event{start, bookFriday, sentence([]string{"cancel"}, name.Reading.Values[0]), result("c1", "open", nil), sentence([]string{"cancel"})},
+			[]string{"cancel.confirm"}},
+		{"a yes with a request made again keeps the name it was given while it waited", confirmAfterCheck,
+			[]spec.Event{start, bookFriday, sentence([]string{"cancel"}, name.Reading.Values[0]), result("c1", "open", nil),
+				sentence([]string{"affirm", "cancel"}), result("c2", "booked", nil)},
+			[]string{"book.booked", "common.anything_else", "cancel.confirm"}},
 		{"a no with another request goes before the write", refusable[:1],
 			append(waited[:len(waited)-2:len(waited)-2], sentence([]string{"deny", "cancel"}), result("c1", "open", nil)),
 			[]string{"cancel.confirm"}},

@@ -1,9 +1,16 @@
 package core
 
-import "github.com/fonoster/answr/spec"
+import (
+	"slices"
+
+	"github.com/fonoster/answr/spec"
+)
 
 // enter starts the flow a sentence asks for, or goes back to it when it was set aside, and takes the values.
 func (t *turn) enter(r reading) error {
+	if !r.kept {
+		r.Values = slices.Concat(t.takeRequest(r.flow), r.Values)
+	}
 	var changed map[string]bool
 	if t.state.Aside != nil && t.state.Aside.Flow == r.flow {
 		changed = t.goBack(t.lasting(t.state.Task.Slots), false)

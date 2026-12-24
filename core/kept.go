@@ -41,7 +41,26 @@ func (t *turn) keepForLater(r reading) {
 	if len(left) < len(r.Intents) && saysNothing(spec.Reading{Intents: left, Values: r.Values}, t.state.Task.Flow) {
 		return
 	}
-	t.state.Kept = append(t.state.Kept, spec.Heard{Reading: r.Reading})
+	if !t.joinRequest(r) {
+		t.state.Kept = append(t.state.Kept, spec.Heard{Reading: r.Reading})
+	}
+}
+
+// joinRequest gives the values of a sentence to the last waiting request that collects them all: after "cancel my other
+// visit", "it's for Leo Marsh" is about that one. "No, it's for Leo Marsh" corrects the active flow.
+func (t *turn) joinRequest(r reading) bool {
+	if len(r.Values) == 0 || !r.only(inform, affirm, thanks) {
+		return false
+	}
+	for i, h := range slices.Backward(t.state.Kept) {
+		flow := t.read(h.Reading).flow
+		if t.canRun(h) || slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool { return !t.canUse(flow, v) }) {
+			continue
+		}
+		t.state.Kept[i].Reading.Values = slices.Concat(h.Reading.Values, r.Values)
+		return true
+	}
+	return false
 }
 
 // runKept takes the sentences that waited, until one of them starts another call.
@@ -68,10 +87,12 @@ func (t *turn) runKept() error {
 }
 
 // canRun says that a kept sentence doesn't have to wait for the active flow. "Cancel my other visit" does, and "no, cancel
-// my visit instead" doesn't.
+// my visit instead" doesn't. A lookup has nothing to lose, unless it interrupted another task.
 func (t *turn) canRun(h spec.Heard) bool {
 	r := t.read(h.Reading)
-	return t.state.Task.Flow == "" || r.flow == "" || t.isLookup(r.flow) || r.has(deny) || r.has(stopTask)
+	active, aside := t.state.Task.Flow, t.state.Aside
+	freeLookup := t.isLookup(active) && (aside == nil || aside.Flow == r.flow)
+	return active == "" || freeLookup || r.flow == "" || t.isLookup(r.flow) || r.has(deny) || r.has(stopTask)
 }
 
 // hold stops the walk before a write, so that what the caller said meanwhile runs first. No question is open then.
@@ -96,6 +117,18 @@ func (t *turn) forgetRequests(flow string) {
 		}
 	}
 	t.state.Kept = kept
+}
+
+// takeRequest ends the wait of a request that is made again, and returns the values it had.
+func (t *turn) takeRequest(flow string) []spec.ValueReading {
+	var values []spec.ValueReading
+	for _, h := range t.state.Kept {
+		if t.read(h.Reading).flow == flow {
+			values = append(values, h.Reading.Values...)
+		}
+	}
+	t.forgetRequests(flow)
+	return values
 }
 
 // stopWaits says that the caller asked to stop while a write was pending.
