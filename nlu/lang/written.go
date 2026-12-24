@@ -17,6 +17,7 @@ type Written struct {
 type run struct {
 	groups []string // the letters, in the groups the caller made: "s o f i a, k i m"
 	named  bool     // the first letter can be one they only talk about: "with an o s o f i a"
+	short  bool     // two letters, which are a whole word and not the start of one
 }
 
 // Words is a set of words, in lower case and without accents or apostrophes.
@@ -126,13 +127,23 @@ func (s Sentence) back(i, end int, p []slot) int {
 		return i
 	}
 	sl, rest := p[len(p)-1], p[:len(p)-1]
-	if i > 0 && (i == end || s.Stop(i) == 0) && (sl.words == nil || s.Is(i-1, sl.words...)) {
+	if i > 0 && (i == end || s.Stop(i) == 0) && sl.fits(s, i-1) {
 		if from := s.back(i-1, end, rest); from >= 0 {
 			return from
 		}
 	}
 	if sl.optional {
 		return s.back(i, end, rest)
+	}
+	return -1
+}
+
+// meant is where one of the phrases ends when it starts at i, or -1.
+func (s Sentence) meant(i int, ps Phrases) int {
+	for end := i + 1; i >= 0 && end < len(s) && end <= i+3; end++ {
+		if s.start(end, ps, true) == i {
+			return end
+		}
 	}
 	return -1
 }

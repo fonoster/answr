@@ -12,7 +12,9 @@
       { "text": "first name Sofia, last name Kim", "before": "Safia Bennett", "value": "Sofia Kim" },
       { "text": "my last name is de la Cruz", "before": "Safia Bennett", "value": "Safia de la Cruz" },
       { "text": "my surname is Kim", "before": "Ana Maria Chen", "value": "Ana Maria Kim" },
-      { "text": "my last name is Kim", "expected": true, "value": "Kim" }
+      { "text": "my last name is Kim", "expected": true, "value": "Kim" },
+      { "text": "my last name is l e", "before": "Owen Lee", "value": "Owen Le" },
+      { "text": "my last name is park", "before": "Daniel Clark", "value": "Daniel Park" }
     ],
     "es": [
       { "text": "mi apellido es Peres", "before": "Safía Pérez", "value": "Safía Peres" },
@@ -24,7 +26,9 @@
       { "text": "mi primer apellido es Soto", "before": "Ana López García", "value": "Ana Soto García" },
       { "text": "mi segundo apellido es Soto", "before": "Ana López García", "value": "Ana López Soto" },
       { "text": "mi apellido es Lopes", "before": "Ana López García", "value": "Ana Lopes García" },
-      { "text": "mi apellido es de la Cruz", "before": "Safía Pérez", "value": "Safía de la Cruz" }
+      { "text": "mi apellido es de la Cruz", "before": "Safía Pérez", "value": "Safía de la Cruz" },
+      { "text": "mi apellido es ele i", "before": "Ana Tello", "value": "Ana Li" },
+      { "text": "mi apellido es nieto", "before": "Juan Prieto", "value": "Juan Nieto" }
     ]
   }
 }

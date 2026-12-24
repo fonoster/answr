@@ -16,7 +16,9 @@
       { "text": "María del Carmen Fernández de la Vega", "expected": true, "value": "María del Carmen Fernández de la Vega" },
       { "text": "Ana Pérez de la clínica", "expected": true, "value": "Ana Pérez" },
       { "text": "Mi nombre es Ana Pérez Ruiz", "value": "Ana Pérez Ruiz" },
-      { "text": "Me llamo Ana Domingo", "value": "Ana Domingo" }
+      { "text": "Me llamo Ana Domingo", "value": "Ana Domingo" },
+      { "text": "juan carlos de la o", "expected": true, "value": "Juan Carlos de la O" },
+      { "text": "elena tello de la casa azul", "expected": true, "value": "Elena Tello", "problem": "partial" }
     ]
   }
 }

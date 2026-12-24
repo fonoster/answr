@@ -11,22 +11,27 @@ import (
 const alike = 0.5
 
 func (l language) Correct(text string, c Correction) (Value, bool) {
-	n := namer{l.grammar.Names(), nil}
-	w := l.spell(n.write(text))
+	n := namer{Names: l.grammar.Names(), grammar: l.grammar}
+	w := n.spell(n.write(text), c.Expected)
 	before := n.split(c.Before)
 	if name := n.correct(w, c, before); len(name) > 0 {
 		return Value{Value: join(name)}, true
 	}
-	if n.denied(w, before) || n.wrong(w, c.Expected) {
+	if refused, _ := n.refused(w, before); len(refused) > 0 || n.wrong(w, c.Expected) {
 		return Value{Problem: spec.ProblemInvalid}, true
 	}
 	return Value{}, false
 }
 
 func (n namer) correct(w Written, c Correction, before []piece) []piece {
+	refused, at := n.refused(w, before)
+	n.instead = len(refused) > 0
 	if parts := n.labelled(w, c.Expected, before); len(parts) > 0 {
 		name := before
 		for _, p := range parts {
+			if p.open {
+				return nil
+			}
 			name = setPart(name, p)
 			w.runs[p.from] = nil
 		}
@@ -50,15 +55,25 @@ func (n namer) correct(w Written, c Correction, before []piece) []piece {
 			f, ok = g, true
 		}
 	}
+	if len(refused) == 0 && len(f.instead) > 0 && sameName(before, f.instead) { // "Safia, no, Sofia"
+		refused = f.instead
+	}
+	ok = ok && !f.open
+	if !ok && len(refused) > 0 {
+		f.name = n.upTo(w, at) // "I said Liza, not Lisa"
+		ok = len(f.name) > 0
+	}
 	// Speech recognition writes names with a capital, so without one only a phrase or a likeness makes it a name.
-	if ok && !c.Expected && !f.strong && slices.ContainsFunc(f.name, func(p piece) bool {
+	if ok && !c.Expected && !f.strong && len(refused) == 0 && slices.ContainsFunc(f.name, func(p piece) bool {
 		_, like := closest(before, p)
 		return !p.upper && like < alike
 	}) {
 		ok = false
 	}
 	var name []piece
-	if ok {
+	if ok && len(refused) > 0 {
+		name = instead(before, refused, f.name)
+	} else if ok {
 		name = merge(before, f.name, c.Expected || f.strong || spelled)
 	}
 	if !spelled {
@@ -69,24 +84,25 @@ func (n namer) correct(w Written, c Correction, before []piece) []piece {
 		name = before
 	}
 	heard := ok
+	var apart []piece // words that resemble nothing in the name
 	for _, r := range w.runs {
 		if r == nil {
 			continue
 		}
 		next, like := spellInto(name, r)
 		if r.named && !ok && sameName(before, next) { // "with h, u, g, o" is Hugo and not the Ugo we have
-			next, like = spellInto(name, &run{groups: r.groups})
+			next, like = spellInto(name, &run{groups: r.groups, short: r.short})
 		}
-		if like < alike && len(before) > 0 && !ok { // nothing says which word it is for
-			if !c.Expected {
-				continue // "do you take P P O"
+		if like < alike && !ok {
+			switch {
+			case len(refused) > 0:
+				next = instead(before, refused, spellNew(r.groups))
+			case !c.Expected && (len(before) > 0 || !n.onlySpelling(w)): // "do you take P P O"
+				continue
+			default: // two words can be spelled apart: "p r i y a and n a i r"
+				apart = append(apart, spellNew(r.groups)...)
+				next = apart
 			}
-			next = spellNew(r.groups)
-		} else if like < alike && !c.Expected && !ok && !n.onlySpelling(w) {
-			continue
-		}
-		if len(name) > 0 && len(before) == 0 && !ok { // two words, spelled apart: "p r i y a and n a i r"
-			next = append(slices.Clone(name), spellNew(r.groups)...)
 		}
 		name, heard = next, true
 	}
@@ -96,13 +112,14 @@ func (n namer) correct(w Written, c Correction, before []piece) []piece {
 	return name
 }
 
-// spell makes one word of every three letters or more that the caller says one by one.
-func (l language) spell(w Written) Written {
-	n := l.grammar.Names()
+// spell makes one word of every three letters or more that the caller says one by one. Two are enough after a label, after
+// another word that was spelled, or when we asked and they say nothing else.
+func (n namer) spell(w Written, expected bool) Written {
 	type stretch struct {
 		from, to int
 		run      []string
 		named    bool
+		calls    int // the letters, as the caller counts them: "double t" is one
 	}
 	var all []stretch
 	spelled := false
@@ -110,7 +127,7 @@ func (l language) spell(w Written) Written {
 		s := stretch{from: i, to: i}
 		group := ""
 		for s.to < len(w.Sentence) && (s.to == i || !strings.ContainsRune("?!¿¡", w.Stop(s.to))) {
-			letters, to := l.grammar.Letter(w, s.to)
+			letters, to := n.grammar.Letter(w, s.to)
 			if to == 0 {
 				break
 			}
@@ -120,6 +137,7 @@ func (l language) spell(w Written) Written {
 			}
 			group += letters
 			s.to = to
+			s.calls++
 		}
 		if group != "" {
 			s.run = append(s.run, group)
@@ -127,13 +145,21 @@ func (l language) spell(w Written) Written {
 		if s.to == i {
 			continue
 		}
+		// "r a u l, y, m o t a"
+		for k := 1; k+1 < len(s.run); k++ {
+			if n.Breaks[s.run[k]] && len([]rune(s.run[k-1])) > 2 && len([]rune(s.run[k+1])) > 2 {
+				s.run = slices.Delete(s.run, k, k+1)
+			}
+		}
 		named := n.Naming[w.Text(i-1)]
 		if named && len(s.run) > 1 && len([]rune(s.run[0])) == 1 && len([]rune(s.run[1])) > 2 {
 			s.run, named = s.run[1:], false // "with a k, k r a n e"
 		}
 		size := len([]rune(plain(strings.Join(s.run, ""))))
 		s.named = named
-		if size < 3 || size > longest {
+		pair := size == 2 && s.calls == 2 && (n.afterLabel(w, s.from) || spelled && n.Space[w.Text(s.from-1)] ||
+			expected && n.nothingElse(w, s.from, s.to) && !n.everyday(plain(strings.Join(s.run, ""))))
+		if size < 3 && !pair || size > longest {
 			s.run = nil
 		}
 		if size > 1 {
@@ -152,7 +178,7 @@ func (l language) spell(w Written) Written {
 			out.add(w.Sentence[i], w.Raw[i], nil)
 		}
 		next = s.to
-		refused := w.Stop(s.from) == 0 && n.Refuse[w.Text(s.from-1)] && !(n.Filler[w.Text(s.from-1)] && w.opens(s.from-1))
+		refused := n.refuses(w, s.from-1)
 		stop := w.Stop(s.to)
 		if s.run == nil || refused { // letters that are no word
 			if k := len(out.Sentence); k > 0 && out.Sentence[k-1].Stop == 0 {
@@ -161,12 +187,29 @@ func (l language) spell(w Written) Written {
 			continue
 		}
 		word := capital(strings.Trim(strings.Join(s.run, ""), "'-"))
-		out.add(Word{Text: plain(word), Stop: stop}, word, &run{s.run, s.named})
+		out.add(Word{Text: plain(word), Stop: stop}, word, &run{groups: s.run, named: s.named, short: len(plain(word)) == 2})
 	}
 	for i := next; i < len(w.Sentence); i++ {
 		out.add(w.Sentence[i], w.Raw[i], nil)
 	}
 	return out
+}
+
+func (n namer) afterLabel(w Written, i int) bool {
+	for i > 0 && n.Filler[w.Text(i-1)] {
+		i--
+	}
+	return slices.ContainsFunc(n.Labels, func(l Label) bool { return !l.Weak && w.start(i, l.After, true) >= 0 })
+}
+
+// nothingElse says that a sentence only has small words around the words from from up to to.
+func (n namer) nothingElse(w Written, from, to int) bool {
+	for i, word := range w.Sentence {
+		if (i < from || i >= to) && !n.Filler[word.Text] && !n.Spelling[word.Text] {
+			return false
+		}
+	}
+	return true
 }
 
 // rest is the sentence without the words that were spelled.
@@ -247,6 +290,24 @@ func merge(before, said []piece, sure bool) []piece {
 	return out
 }
 
+// instead puts what the caller says in place of the part they turn down: "it's Nguyen, not Win".
+func instead(before, refused, said []piece) []piece {
+	from, to := len(before), 0
+	for i, p := range before {
+		if sameName(refused, []piece{p}) {
+			from, to = min(from, i), i+1
+		}
+	}
+	shares := slices.ContainsFunc(said, func(p piece) bool { return sameName(before, []piece{p}) })
+	if from >= to || len(said) > 1 && (shares || len(said) >= len(before)) {
+		return merge(before, said, true)
+	}
+	if len(said) == 1 && to-from == 1 {
+		return replace(before, from, to, keep(before[from], said[0]))
+	}
+	return replace(before, from, to, said...)
+}
+
 // setPart puts a labelled part into a name.
 func setPart(name []piece, l labelled) []piece {
 	size := len(name)
@@ -324,7 +385,7 @@ func spellInto(name []piece, r *run) ([]piece, float64) {
 		return spellNew(r.groups), 0
 	}
 	whole := strings.Trim(strings.Join(r.groups, ""), "'-")
-	out, like := spellWord(name, whole, r.named)
+	out, like := spellWord(name, whole, r.named, r.short)
 	if len(r.groups) < 2 || like == 1 {
 		return out, like
 	}
@@ -333,7 +394,7 @@ func spellInto(name []piece, r *run) ([]piece, float64) {
 		if len([]rune(plain(group))) < 3 {
 			return out, like
 		}
-		next, fit := spellWord(apart, strings.Trim(group, "'-"), false)
+		next, fit := spellWord(apart, strings.Trim(group, "'-"), false, false)
 		apart, worst = next, min(worst, fit)
 	}
 	if worst > like {
@@ -342,11 +403,11 @@ func spellInto(name []piece, r *run) ([]piece, float64) {
 	return out, like
 }
 
-func spellWord(name []piece, word string, named bool) ([]piece, float64) {
+func spellWord(name []piece, word string, named, short bool) ([]piece, float64) {
 	for _, p := range name { // already right, or cut off before the last letters
 		for _, have := range []string{p.word, p.String()} {
 			extra := signs(word, true)
-			if strings.HasPrefix(plain(have), plain(word)) && (extra == "" || strings.HasPrefix(signs(have, true), extra)) {
+			if (strings.HasPrefix(plain(have), plain(word)) && !short || plain(have) == plain(word)) && (extra == "" || strings.HasPrefix(signs(have, true), extra)) {
 				return name, 1
 			}
 		}
@@ -410,29 +471,35 @@ func (n namer) onlySpelling(w Written) bool {
 	return true
 }
 
-// denied says that the caller turns down the name we have: "it's not Safia".
-func (n namer) denied(w Written, before []piece) bool {
-	if len(before) == 0 {
-		return false
+// upTo is the longest name that ends right before the word at i.
+func (n namer) upTo(w Written, i int) []piece {
+	var best []piece
+	for start := i - 1; start >= 0 && w.runs[start] == nil; start-- {
+		if name, to, open := n.at(w, start, loneAny); name != nil && to == i && !open && len(name) > len(best) {
+			best = name
+		} else if len(best) > 0 {
+			break
+		}
 	}
+	return best
+}
+
+// refused is the part of the name we have that the caller turns down, and where they do: "it's not Safia".
+func (n namer) refused(w Written, before []piece) ([]piece, int) {
+	n.instead = true
 	for i := range w.Sentence {
-		if !n.Refuse[w.Text(i)] || w.Stop(i+1) != 0 {
+		if len(before) == 0 || !n.Refuse[w.Text(i)] || w.Stop(i+1) != 0 {
 			continue
 		}
-		start := i + 1
-		for end := i + 2; end < i+5; end++ {
-			if w.start(end, n.Strong, false) == i+1 || w.start(end, n.Weak, false) == i+1 {
-				start = end
-			}
-		}
-		if start == i+1 && n.Filler[w.Text(i)] && w.opens(i) {
+		start := n.skipPhrase(w, i+1)
+		if start == i+1 && !n.refuses(w, i) {
 			continue // "No Safía Pérez" is an answer
 		}
-		if name, _ := n.at(w, start); name != nil && sameName(before, name) {
-			return true
+		if name, _, _ := n.at(w, start, loneAny); name != nil && sameName(before, name) {
+			return name, i
 		}
 	}
-	return false
+	return nil, 0
 }
 
 // wrong says that the caller only tells that the name is wrong, or only says "the name".
@@ -478,7 +545,7 @@ func (n namer) wrongPart(w Written, from, to int, expected bool) bool {
 		about = about || name || w.start(i+1, n.Misspelt, true) >= from
 		mistake = mistake || n.Mistake[text]
 		withheld = withheld || n.Withheld[text]
-		bare = bare && (name || n.Pointing[text]) && !n.Mistake[text] && !n.Fine[text]
+		bare = bare && (name || n.Bare[text])
 		pointing = pointing && (n.Pointing[text] || n.Mistake[text] || n.Filler[text])
 	}
 	return about && (mistake && !withheld || bare) || expected && mistake && pointing

@@ -34,7 +34,15 @@
       { "text": "it's bob", "expected": true, "value": "Bob", "problem": "partial" },
       { "text": "under bob", "expected": true, "value": "Bob", "problem": "partial" },
       { "text": "That's Bob", "expected": true, "value": "Bob", "problem": "partial" },
-      { "text": "for bob", "expected": true, "value": "Bob", "problem": "partial" }
+      { "text": "for bob", "expected": true, "value": "Bob", "problem": "partial" },
+      { "text": "You can call me Des", "value": "Des", "problem": "partial" },
+      { "text": "you can call me des", "value": "Des", "problem": "partial" },
+      { "text": "just call me theo", "expected": true, "value": "Theo", "problem": "partial" },
+      { "text": "it's for my son Theo Lund", "value": "Theo Lund" },
+      { "text": "my name is will carter", "value": "Will Carter" },
+      { "text": "My name is June", "value": "June", "problem": "partial" },
+      { "text": "my name is june", "value": "June", "problem": "partial" },
+      { "text": "My name is Mary Beth Snow", "value": "Mary Beth Snow" }
     ],
     "es": [
       { "text": "Me llamo Ana Pérez.", "value": "Ana Pérez" },
@@ -51,7 +59,14 @@
       { "text": "soy bob", "expected": true, "value": "Bob", "problem": "partial" },
       { "text": "habla bob", "expected": true, "value": "Bob", "problem": "partial" },
       { "text": "es bob", "expected": true, "value": "Bob", "problem": "partial" },
-      { "text": "es para bob", "expected": true, "value": "Bob", "problem": "partial" }
+      { "text": "es para bob", "expected": true, "value": "Bob", "problem": "partial" },
+      { "text": "Me dicen Lalo", "value": "Lalo", "problem": "partial" },
+      { "text": "Puede llamarme Lalo", "value": "Lalo", "problem": "partial" },
+      { "text": "me dicen lalo", "value": "Lalo", "problem": "partial" },
+      { "text": "una cita para Ana Pérez", "value": "Ana Pérez" },
+      { "text": "una cita para mi hija Ana Pérez", "value": "Ana Pérez" },
+      { "text": "me llamo julio", "value": "Julio", "problem": "partial" },
+      { "text": "Me llamo Juan Manuel Claro", "value": "Juan Manuel Claro" }
     ]
   }
 }

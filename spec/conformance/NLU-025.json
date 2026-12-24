@@ -27,7 +27,12 @@
       { "text": "Hold on, let me check", "expected": true, "value": null },
       { "text": "This is Coastal Pharmacy calling", "value": null },
       { "text": "This is Ingrid's mother", "value": null },
-      { "text": "teeth whitening", "expected": true, "value": null }
+      { "text": "teeth whitening", "expected": true, "value": null },
+      { "text": "makes sense", "expected": true, "value": null },
+      { "text": "it's complicated", "expected": true, "value": null },
+      { "text": "it's fine", "expected": true, "value": null },
+      { "text": "call me back tomorrow", "value": null },
+      { "text": "my name is long", "value": null }
     ],
     "es": [
       { "text": "esto es un problema", "value": null },
@@ -49,7 +54,15 @@
       { "text": "Sí, por favor", "expected": true, "value": null },
       { "text": "soy de Santo Domingo", "value": null },
       { "text": "Soy la mamá de Camila", "value": null },
-      { "text": "blanqueamiento dental", "expected": true, "value": null }
+      { "text": "blanqueamiento dental", "expected": true, "value": null },
+      { "text": "tiene sentido", "expected": true, "value": null },
+      { "text": "es complicado", "expected": true, "value": null },
+      { "text": "está bien", "expected": true, "value": null },
+      { "text": "puede llamarme mañana", "value": null },
+      { "text": "una cita para Ana", "value": null },
+      { "text": "una cita para el viernes", "value": null },
+      { "text": "una cita para mi hija", "value": null },
+      { "text": "una cita para una limpieza", "value": null }
     ]
   }
 }

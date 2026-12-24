@@ -19,7 +19,17 @@
       { "text": "Sofia Perez", "before": "Safía Pérez", "value": "Sofia Pérez" },
       { "text": "It's O'Brien", "before": "John Obrian", "value": "John O'Brien" },
       { "text": "Bob", "expected": true, "value": "Bob" },
-      { "text": "It's de la Cruz", "before": "Juan de la Luz", "value": "Juan de la Cruz" }
+      { "text": "It's de la Cruz", "before": "Juan de la Luz", "value": "Juan de la Cruz" },
+      { "text": "It's Nguyen, not Win", "before": "Owen Win", "value": "Owen Nguyen" },
+      { "text": "it's nguyen not win", "before": "Owen Win", "value": "Owen Nguyen" },
+      { "text": "It's Khan, not Con.", "before": "Ana Con", "value": "Ana Khan" },
+      { "text": "sofia not safia", "before": "Safia Bennett", "value": "Sofia Bennett" },
+      { "text": "Not Win, Nguyen", "before": "Owen Win", "value": "Owen Nguyen" },
+      { "text": "I said Nguyen, not Win", "before": "Owen Win", "value": "Owen Nguyen" },
+      { "text": "It's Park, not Clark", "before": "Daniel Clark", "value": "Daniel Park" },
+      { "text": "no it's Daniel Park", "before": "Daniel Clark", "value": "Daniel Park" },
+      { "text": "Safia, no, Sofia", "before": "Safia Bennett", "value": "Sofia Bennett" },
+      { "text": "It's Kim, not Lee", "before": "Safia Bennett", "value": null }
     ],
     "es": [
       { "text": "No. Sofía Pérez.", "before": "Safía Pérez", "value": "Sofía Pérez" },
@@ -34,7 +44,15 @@
       { "text": "me llamo bob", "before": "Safía Pérez", "value": "Bob" },
       { "text": "Bob", "expected": true, "value": "Bob" },
       { "text": "Es de la Cruz", "before": "Juan de la Luz", "value": "Juan de la Cruz" },
-      { "text": "Ana Peres García", "before": "Ana Pérez García", "value": "Ana Peres García" }
+      { "text": "Ana Peres García", "before": "Ana Pérez García", "value": "Ana Peres García" },
+      { "text": "Es Rosas, no Rojas.", "before": "Rosa Rojas", "value": "Rosa Rosas" },
+      { "text": "rosas no rojas", "before": "Rosa Rojas", "value": "Rosa Rosas" },
+      { "text": "sofía no safía", "before": "Safía Pérez", "value": "Sofía Pérez" },
+      { "text": "Es Luis, no Juan", "before": "Juan Prieto", "value": "Luis Prieto" },
+      { "text": "Es Nieto, no Prieto", "before": "Juan Prieto", "value": "Juan Nieto" },
+      { "text": "Prieto no, Nieto", "before": "Juan Prieto", "value": "Juan Nieto" },
+      { "text": "no es Prieto sino Nieto", "before": "Juan Prieto", "value": "Juan Nieto" },
+      { "text": "Es Soto, no Mora", "before": "Safía Pérez", "value": null }
     ]
   }
 }

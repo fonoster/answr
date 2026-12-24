@@ -12,32 +12,38 @@ import (
 type Names struct {
 	Strong, Middle, Weak Phrases // what introduces a name, by how sure it is
 	Most                 int     // the words a name can have, besides particles and initials
+	Everyday             Words   // end a name
+	Common               Words   // end one too, but can be a surname: "park". Right after a name and at the end of a clause, they are
+	First                Words   // of those, the ones that are a first name too: "June"
+	Also                 Words   // everyday words that are names when they have a capital next to another: "Will Carter"
+	Paired               Words   // of those, the ones that are never a name alone: "domingo"
+	Particles            Words   // join the word after them: "de la Cruz"
+	Given                Words   // of those, the ones that are also a first name: "Van"
+	Titles               Words   // are not part of the name: "Dr."
+	Short                Words   // are written with a dot
+	Apart                Words   // are another word without their accent, so they keep it: "llamó"
+	Articles             Words   // can go before a title: "la señora"
+	Own                  string  // the end of a possessive, or ""
+	Kin                  Words   // are somebody else after a possessive: "Ingrid\'s mother". After an article, the name is theirs: "my son Leo"
+	Firms                Words   // after a name, make it a business: "Coastal Pharmacy"
 
-	Everyday  Words  // end a name
-	Also      Words  // of those, the ones that are names too when they have a capital next to another: "Will Carter"
-	Particles Words  // join the word after them: "de la Cruz"
-	Given     Words  // of those, the ones that are also a first name: "Van"
-	Titles    Words  // are not part of the name: "Dr."
-	Short     Words  // are written with a dot
-	Apart     Words  // are another word without their accent, so they keep it: "llamó"
-	Articles  Words  // can go before a title: "la señora"
-	Own       string // the end of a possessive, or ""
-	Kin       Words  // after a possessive, are somebody else: "Ingrid's mother"
-	Firms     Words  // after a name, make it a business: "Coastal Pharmacy"
-
-	Filler Words // around a name: "yes", "um", "please"
-	Breaks Words // start another part of a sentence: "and"
-	Refuse Words // turn down the name after them. One that is also Filler doesn't at the start of a sentence, where it answers
-	Fix    Words // say that the name after them replaces the one before: "sorry"
-	Seeks  Words // before a weak phrase, say that what follows in lower case is no name: "looking for parking"
-	Goes   Words // after a weak phrase and a word in lower case, say that it is no name: "I'm allergic to"
+	Filler    Words   // around a name: "yes", "um", "please"
+	Hesitates Words   // of those, the ones that can be inside a name: "um"
+	Breaks    Words   // start another part of a sentence: "and"
+	Refuse    Words   // turn down the name after them. One that is also Filler doesn't at the start of a sentence, where it answers
+	Fix       Words   // say that the name after them replaces the one before: "sorry"
+	Means     Phrases // the same, for more than one word: "I mean"
+	Seeks     Words   // before a weak phrase, say that what follows in lower case is no name: "looking for parking"
+	Goes      Words   // after a weak phrase and a word in lower case, say that it is no name: "I'm allergic to"
 
 	Labels []Label
 	Is     Words // the verb of a label
 
 	Spelling  Words   // around letters: "with", "spelled"
+	Space     Words   // between two words that are spelled: "space"
 	Naming    Words   // before a letter that they only talk about: "with an o"
 	About     Words   // the name itself: "name", "surname"
+	Bare      Words   // can be with a word of About when nothing else is said: "the"
 	NotAbout  Phrases // after About: "of", as in "the name of the doctor"
 	Mistake   Words   // "wrong", "not"
 	Fine      Words   // "right"
@@ -117,8 +123,10 @@ func capitals(name []piece) bool {
 type found struct {
 	name     []piece
 	from, to int
-	led      bool // after a phrase
-	strong   bool // after a phrase that is only for names
+	open     bool    // it isn't clear that the name ends here
+	instead  []piece // the name that the caller replaced with this one
+	led      bool    // after a phrase
+	strong   bool    // after a phrase that is only for names
 }
 
 func (f found) score() int {
@@ -132,32 +140,33 @@ func (f found) score() int {
 // namer reads the names of one sentence.
 type namer struct {
 	*Names
-	things Words // more everyday words
+	grammar Grammar
+	things  Words // more everyday words
+	instead bool  // the caller says which part is wrong, so an everyday word can be the right one: "it's Park, not Clark"
 }
 
 // hearName finds a person_name.
 func (l language) hearName(text string, e spec.Entity, h Hint) (Value, bool) {
-	n := namer{l.grammar.Names(), Words{}}
+	n := namer{Names: l.grammar.Names(), grammar: l.grammar, things: Words{}}
 	for _, thing := range h.Things {
 		for _, w := range Parse(thing) {
 			n.things[w.Text] = true
 		}
 	}
 	w := n.write(text)
-	var name []piece
-	if f, ok := n.find(w, h.Expected, nil); ok {
-		name = f.name
-	}
+	f, _ := n.find(w, h.Expected, nil)
+	name := f.name
 	if labelled := n.labelled(w, h.Expected, nil); len(labelled) > 1 || len(labelled) == 1 && len(name) < 2 {
-		name = nil
+		name, f.open = nil, false
 		for _, l := range labelled {
 			name = append(name, l.name...)
+			f.open = l.open
 		}
 	}
 	if len(name) == 0 {
 		return Value{}, false
 	}
-	if len(name) < e.MinWords {
+	if len(name) < e.MinWords || f.open {
 		return Value{Value: join(name), Problem: spec.ProblemPartial}, true
 	}
 	return Value{Value: join(name)}, true
@@ -173,15 +182,92 @@ func (n namer) find(w Written, expected bool, before []piece) (found, bool) {
 	slices.SortStableFunc(all, func(a, b found) int { return a.from - b.from })
 	var best found
 	for _, f := range all {
-		fixed := false
-		for i := best.to; i < f.from; i++ {
-			fixed = fixed || n.Fix[w.Text(i)]
-		}
-		if f.score() > best.score() || fixed && min(len(f.name), 2) >= min(len(best.name), 2) {
+		if f.score() > best.score() {
 			best = f
 		}
 	}
+	for len(best.name) > 0 {
+		next, fixed := n.fixed(w, best)
+		if !fixed {
+			break
+		}
+		best = next
+	}
+	// In Spanish, "nuria campos no nubia campos" can correct the first name or turn down the second.
+	if at := best.to; len(best.name) > 1 && before == nil && w.Stop(at) == 0 && n.Filler[w.Text(at)] && n.refuses(w, at) && n.plainWord(w, at+1) {
+		best.open = true
+	}
 	return best, len(best.name) > 0
+}
+
+// fixed is the name after the caller replaces the one they just said, or a part of it: "Ana Diaz, I mean Dias". It is empty
+// when nothing tells which part.
+func (n namer) fixed(w Written, f found) (found, bool) {
+	i, fixes := f.to, false
+	for i < len(w.Sentence) && !w.asks(i) {
+		if from := w.meant(i, n.Means); from > i {
+			i, fixes = from, true
+			continue
+		}
+		if n.refuses(w, i) || !n.Fix[w.Text(i)] && !n.Filler[w.Text(i)] {
+			break
+		}
+		fixes = fixes || n.Fix[w.Text(i)]
+		i++
+	}
+	if !fixes {
+		return f, false
+	}
+	i = n.skipPhrase(w, i)
+	name, to, open := n.at(w, i, loneCapital)
+	if name == nil || open || !n.ends(w, to) {
+		return f, false
+	}
+	next := found{name: name, from: i, to: to, led: f.led, strong: f.strong, instead: f.name}
+	if len(name) > 1 || len(f.name) == 1 {
+		return next, true
+	}
+	at, like := closest(f.name, name[0])
+	if like < alike {
+		if capitals(f.name) && !name[0].upper { // "Lisa Moon, no hurry"
+			return f, false
+		}
+		return found{}, true
+	}
+	next.name = replace(f.name, at, at+1, keep(f.name[at], name[0]))
+	next.name[at].upper = f.name[at].upper && name[0].upper
+	return next, true
+}
+
+// skipPhrase goes over a phrase that starts at i, such as "it's", and the filler after it.
+func (n namer) skipPhrase(w Written, i int) int {
+	at := i
+	for end := i + 1; end <= i+4 && end < len(w.Sentence); end++ {
+		if w.start(end, n.Strong, false) == i || w.start(end, n.Weak, false) == i {
+			at = end
+		}
+	}
+	return at
+}
+
+// refuses says that the word at i turns down the name after it.
+func (n namer) refuses(w Written, i int) bool {
+	return n.Refuse[w.Text(i)] && w.Stop(i+1) == 0 && !(n.Filler[w.Text(i)] && w.opens(i))
+}
+
+// ends says that a clause ends right before i, apart from words such as "please".
+func (n namer) ends(w Written, i int) bool {
+	for ; ; i++ {
+		switch {
+		case w.Stop(i) != 0, n.Breaks[w.Text(i)], w.meant(i, n.Means) > i, n.grammar.Opens(w.Sentence, i, nil):
+			return true
+		case n.refuses(w, i):
+			start := n.skipPhrase(w, i+1)
+			return n.plainWord(w, start) || n.commonWord(w, start)
+		case !n.Filler[w.Text(i)] && !n.Fix[w.Text(i)]:
+			return false
+		}
+	}
 }
 
 // introduced finds the names after a phrase.
@@ -207,7 +293,17 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 				}
 			}
 		}
-		name, to := n.at(w, start)
+		for n.Hesitates[w.Text(start)] && w.Stop(start+1) == 0 {
+			start++
+		}
+		lone := noLone
+		if strong {
+			lone = loneName
+		}
+		if n.instead {
+			lone = loneAny
+		}
+		name, to, open := n.at(w, start, lone)
 		if name == nil {
 			continue
 		}
@@ -215,20 +311,22 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 			continue
 		}
 		count, caps := len(name), capitals(name)
+		_, like := closest(before, name[0])
+		answers := before != nil && n.Refuse[w.Text(from-1)] // "no es Sofía"
 		ok := strong
 		switch {
 		case strong:
 		case before == nil && name[0].particles != "" && !w.upper(start): // "soy de Santo Domingo" is where they are from
 			ok = false
 		case expected:
-			ok = caps || !n.Seeks[w.Text(from-1)] && !(count == 1 && w.Stop(to) == 0 && n.Goes[w.Text(to)])
+			ok = caps || (answers || !n.Seeks[w.Text(from-1)]) && !(count == 1 && like < alike && w.Stop(to) == 0 && n.Goes[w.Text(to)])
 		case middle:
 			ok = name[0].upper
 		default:
 			ok = count > 1 && caps
 		}
 		if ok {
-			out = append(out, found{name: name, from: from, to: to, led: true, strong: strong})
+			out = append(out, found{name: name, from: from, to: to, open: open, led: true, strong: strong})
 		}
 	}
 	return out
@@ -238,7 +336,7 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 func (n namer) alone(w Written) []found {
 	var out []found
 	for i := range w.Sentence {
-		if w.Stop(i) == 0 && !n.Breaks[w.Text(i-1)] {
+		if w.Stop(i) == 0 && !n.Breaks[w.Text(i-1)] && w.meant(i-1, n.Means) != i && w.meant(i-2, n.Means) != i {
 			continue
 		}
 		start, refused := i, false
@@ -249,7 +347,11 @@ func (n namer) alone(w Written) []found {
 		if refused || start > i && w.Stop(start) != 0 {
 			continue
 		}
-		name, to := n.at(w, start)
+		lone := noLone
+		if n.instead {
+			lone = loneAny
+		}
+		name, to, open := n.at(w, start, lone)
 		if name == nil {
 			continue
 		}
@@ -257,37 +359,50 @@ func (n namer) alone(w Written) []found {
 		for w.Stop(end) == 0 && n.Filler[w.Text(end)] {
 			end++
 		}
-		whole := w.Stop(end) != 0 || n.Breaks[w.Text(end)]
+		whole := n.ends(w, to)
 		asks := w.asks(end) && !slices.ContainsFunc(name[1:], func(p piece) bool { return p.upper })
 		if asks || !whole && len(name) == 1 {
 			continue
 		}
-		out = append(out, found{name: name, from: start, to: to})
+		out = append(out, found{name: name, from: start, to: to, open: open})
 	}
 	return out
 }
 
+// lone is which everyday words can be a name with no other word.
+type lone int
+
+const (
+	noLone      lone = iota
+	loneCapital      // one with a capital
+	loneName         // also one that is a first name: "my name is june"
+	loneAny          // any that can be a surname: "my last name is park"
+)
+
 // at reads the name that starts at i, and where it ends. It is nil when there is none, or when it is too long to be one.
-func (n namer) at(w Written, i int) (name []piece, to int) {
-	if i < len(w.runs) && w.runs[i] != nil {
-		return []piece{{word: w.Raw[i], upper: true}}, i + 1
+// Open says that it can go on: a name is never cut without telling.
+func (n namer) at(w Written, i int, alone lone) (name []piece, to int, open bool) {
+	if i < 0 || i >= len(w.Sentence) {
+		return nil, i, false
 	}
-	for {
-		next := i
-		if n.Articles[w.Text(next)] && w.Stop(next+1) == 0 && n.Titles[w.Text(next+1)] {
-			next++
-		}
-		if !n.Titles[w.Text(next)] || w.Stop(next+1) != 0 {
-			break
-		}
-		i = next + 1
+	if w.runs[i] != nil {
+		return []piece{{word: w.Raw[i], upper: true}}, i + 1, false
 	}
+	i, kin := n.skipTitles(w, i)
 	cased := false // a capital that isn't there for the start of a sentence: from here on, a name has them
 	to = i
-	for j := i; j < len(w.Sentence) && (j == i || w.Stop(j) == 0) && len(name) < 3*n.Most; {
+	for j := i; j < len(w.Sentence) && len(name) < 3*n.Most; {
+		if j > i {
+			next := n.skipHesitation(w, j)
+			if next == j && w.Stop(j) != 0 {
+				break
+			}
+			j = next
+		}
 		if w.runs[j] != nil {
 			break
 		}
+		after := len(name) > 0 && name[len(name)-1].upper
 		if n.initial(w, j, len(name) > 0) {
 			name = append(name, piece{word: strings.ToUpper(w.Raw[j]), upper: w.upper(j), initial: true})
 			j++
@@ -295,65 +410,146 @@ func (n namer) at(w Written, i int) (name []piece, to int) {
 			continue
 		}
 		k := j
-		for w.Stop(k+1) == 0 && n.Particles[w.Text(k)] && !(len(name) == 0 && k == j && n.Given[w.Text(k)] && !n.Particles[w.Text(k+1)]) {
+		for w.Stop(k+1) == 0 && n.Particles[w.Text(k)] && !(len(name) == 0 && k == j && (n.Given[w.Text(k)] || n.Also[w.Text(k)]) && !n.Particles[w.Text(k+1)]) {
 			k++
 		}
 		if k > j && n.Everyday[w.Text(j)] && (len(name) == 0 || !w.upper(k)) {
 			break
 		}
-		if !n.word(w, k, k == j && len(name) > 0 && name[len(name)-1].upper) || cased && !w.upper(k) {
+		upper, ends := w.upper(k), n.ends(w, k+1)
+		takes, unclear := false, false
+		switch {
+		case n.plainWord(w, k):
+			takes = !cased || upper || ends
+			unclear = !takes
+		case k > j && n.letter(w, k): // "Juan Carlos de la O"
+			takes = ends
+		case n.commonWord(w, k):
+			switch {
+			case upper && (after || n.beforeCapital(w, k)):
+				takes = true
+			case k > j: // "Ana Pérez de la oficina"
+				takes = upper
+				unclear = !upper && !cased
+			case len(name) > 0:
+				takes = ends
+				unclear = !ends && !cased
+			default:
+				takes = ends && (alone == loneAny || alone >= loneCapital && upper || alone == loneName && n.First[w.Text(k)]) ||
+					(alone == loneName || n.First[w.Text(k)]) && w.Stop(k+1) == 0 && n.plainWord(w, k+1) // "june carter"
+			}
+		case n.Also[w.Text(k)] && !n.things[w.Text(k)] && upper:
+			takes = after || n.beforeCapital(w, k) || alone > noLone && ends && !n.Paired[w.Text(k)]
+		case n.Also[w.Text(k)] && !n.Paired[w.Text(k)] && len(name) == 0 && alone == loneName: // "my name is will carter"
+			takes = w.Stop(k+1) == 0 && n.plainWord(w, k+1)
+		case len(name) > 0 && !n.everyday(w.Text(k)) && (n.Particles[w.Text(k)] || n.letter(w, k)): // cut off: "Juan de"
+			unclear = !(w.Stop(k+1) == 0 && n.letter(w, k+1)) // "Lang, l a n g"
+		case len(name) > 0 && k == j && n.Firms[w.Text(k)]:
+			unclear = !cased
+		}
+		if !takes {
+			open = unclear && len(name) > 0
 			break
 		}
 		raw, own := w.Raw[k], false
 		if n.Own != "" {
 			raw, own = strings.CutSuffix(raw, n.Own)
 		}
-		name = append(name, piece{particles: strings.Join(w.Raw[j:k], " "), word: capital(raw), upper: w.upper(k)})
-		cased = cased || w.upper(k) && !(k == i && w.Stop(k) != 0)
+		name = append(name, piece{particles: strings.Join(w.Raw[j:k], " "), word: capital(raw), upper: upper})
+		cased = cased || upper && !(k == i && w.Stop(k) != 0)
 		j = k + 1
 		to = j
 		if own {
 			if w.Stop(j) == 0 && n.Kin[w.Text(j)] {
-				return nil, to // "Ingrid's mother"
+				return nil, to, false // "Ingrid's mother"
 			}
 			break
 		}
 	}
 	if w.Stop(to) == 0 && n.Firms[w.Text(to)] && w.upper(to) {
-		return nil, to // "Coastal Pharmacy"
+		return nil, to, false // "Coastal Pharmacy"
 	}
-	for len(name) > 1 && plain(name[0].String()) == plain(name[1].String()) { // "Leo Leo Ramirez", but "García García" stays
-		name = name[1:]
+	name = tidy(name)
+	if count := full(name); count == 0 || count > n.Most || kin && count == 1 && !name[0].upper {
+		return nil, to, false
+	}
+	return name, to, open
+}
+
+// skipTitles goes over "Dr.", "la señora" or "my son". Kin says that it was the last.
+func (n namer) skipTitles(w Written, i int) (to int, kin bool) {
+	for {
+		next := i
+		if n.Articles[w.Text(next)] && w.Stop(next+1) == 0 {
+			next++
+			if n.Kin[w.Text(next)] && w.Stop(next+1) == 0 && !n.Particles[w.Text(next+1)] {
+				return next + 1, true
+			}
+		}
+		if !n.Titles[w.Text(next)] || w.Stop(next+1) != 0 {
+			return i, false
+		}
+		i = next + 1
+	}
+}
+
+// skipHesitation goes over an "um" between two words of a name.
+func (n namer) skipHesitation(w Written, i int) int {
+	pause := func(i int) bool { return w.Stop(i) == 0 || w.Stop(i) == ',' }
+	next := i
+	for pause(next) && n.Hesitates[w.Text(next)] {
+		next++
+	}
+	if next > i && pause(next) && n.plainWord(w, next) {
+		return next
+	}
+	return i
+}
+
+// tidy drops what a caller says twice, and false starts: "Leo Leo Ramirez", "ed eduardo quiroga". "García García" stays.
+func tidy(name []piece) []piece {
+	for i := 0; i+1 < len(name); {
+		word, next := plain(name[i].String()), plain(name[i+1].String())
+		if !name[i].initial && strings.HasPrefix(next, word) && (word != next || i == 0) {
+			name = slices.Delete(name, i, i+1)
+			continue
+		}
+		i++
 	}
 	if half := len(name) / 2; half > 1 && len(name)%2 == 0 && plain(join(name[:half])) == plain(join(name[half:])) {
 		name = name[half:]
 	}
-	if count := full(name); count == 0 || count > n.Most {
-		return nil, to
-	}
-	return name, to
+	return name
 }
 
 func (n namer) everyday(word string) bool {
-	return n.Everyday[word] || n.Firms[word] || n.Filler[word] || n.things[word]
+	return n.Everyday[word] || n.Common[word] || n.Firms[word] || n.Filler[word] || n.things[word]
 }
 
-// word says that the word at i can be one of a name. After is true when the word before it is one, with a capital.
-func (n namer) word(w Written, i int, after bool) bool {
+// nameLike says that the word at i has the letters of a name.
+func (n namer) nameLike(w Written, i int) bool {
 	text := w.Text(i)
-	if size := len([]rune(text)); size < 2 || size > longest || strings.ContainsFunc(text, unicode.IsDigit) {
-		return false
-	}
-	if n.Particles[text] && !n.Given[text] {
-		return false
-	}
-	every := func(i int) bool {
-		return !slices.ContainsFunc(strings.Split(w.Raw[i], "-"), func(p string) bool { return !n.everyday(plain(p)) })
-	}
-	if !every(i) {
-		return true
-	}
-	return n.Also[text] && w.upper(i) && (after || w.Stop(i+1) == 0 && w.upper(i+1) && len(w.Text(i+1)) > 1 && !every(i+1))
+	size := len([]rune(text))
+	return size > 1 && size <= longest && !strings.ContainsFunc(text, unicode.IsDigit) && (!n.Particles[text] || n.Given[text])
+}
+
+// plainWord says that the word at i is no everyday word, so it can be a name anywhere.
+func (n namer) plainWord(w Written, i int) bool {
+	return n.nameLike(w, i) && slices.ContainsFunc(strings.Split(w.Raw[i], "-"), func(p string) bool { return !n.everyday(plain(p)) })
+}
+
+func (n namer) commonWord(w Written, i int) bool {
+	return n.nameLike(w, i) && n.Common[w.Text(i)] && !n.things[w.Text(i)]
+}
+
+// beforeCapital says that the word after i is a name with a capital.
+func (n namer) beforeCapital(w Written, i int) bool {
+	return w.Stop(i+1) == 0 && w.upper(i+1) && n.plainWord(w, i+1)
+}
+
+func (n namer) letter(w Written, i int) bool {
+	text := []rune(w.Text(i))
+	return len(text) == 1 && unicode.IsLetter(text[0])
 }
 
 // longest is the letters a word of a name can have.
@@ -361,18 +557,17 @@ const longest = 40
 
 // initial says that the word at i is a letter inside a name, or before one: "Ana M. Perez", "J. R. Carter".
 func (n namer) initial(w Written, i int, inside bool) bool {
-	letter := func(i int) bool { return len([]rune(w.Text(i))) == 1 && unicode.IsLetter([]rune(w.Text(i))[0]) }
-	if !letter(i) || !w.upper(i) && !inside || n.everyday(w.Text(i)) && !strings.HasSuffix(w.Raw[i], ".") {
+	if !n.letter(w, i) || !w.upper(i) && !inside || n.everyday(w.Text(i)) && !strings.HasSuffix(w.Raw[i], ".") {
 		return false
 	}
 	next := i + 1
-	for w.Stop(next) == 0 && letter(next) {
+	for w.Stop(next) == 0 && n.letter(w, next) {
 		next++
 	}
 	for w.Stop(next) == 0 && n.Particles[w.Text(next)] && !n.Given[w.Text(next)] {
 		next++
 	}
-	return w.Stop(next) == 0 && n.word(w, next, true) && w.upper(next) == w.upper(i)
+	return w.Stop(next) == 0 && (n.plainWord(w, next) || n.commonWord(w, next)) && w.upper(next) == w.upper(i)
 }
 
 // labelled finds the parts of a name that the caller names, in the order of a name.
@@ -388,16 +583,20 @@ func (n namer) labelled(w Written, expected bool, before []piece) []labelled {
 			for n.Filler[w.Text(start)] {
 				start++
 			}
-			name, to := n.at(w, start)
+			lone := loneAny
+			if label.Weak {
+				lone = loneName
+			}
+			name, to, open := n.at(w, start, lone)
 			if name == nil {
 				break
 			}
 			_, like := closest(before, name[0])
-			if !expected && !name[0].upper && !n.Is[w.Text(i-1)] && like < alike {
+			if !expected && !name[0].upper && !n.Is[w.Text(i-1)] && !n.instead && like < alike {
 				break
 			}
 			surname = surname || label.Part != Given
-			out = append(out, labelled{label.Part, label.Weak, name, start, w.runs[start] != nil})
+			out = append(out, labelled{label.Part, label.Weak, name, start, w.runs[start] != nil && !w.runs[start].short, open})
 			i = to - 1
 			break
 		}
@@ -413,4 +612,5 @@ type labelled struct {
 	name []piece
 	from int
 	cut  bool // it was spelled, so it can lack the last letters
+	open bool
 }
