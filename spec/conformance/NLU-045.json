@@ -1,0 +1,13 @@
+{
+  "id": "NLU-045",
+  "title": "Another intent's vector doesn't make up for too low a similarity",
+  "format": "match",
+  "head": {
+    "intents": ["a", "b"], "coef": [[2, 0], [0, 2]], "bias": [0, 0],
+    "vectors": [[0, 1], [1, 0]], "owner": [0, 1],
+    "minConfidence": 0.45, "minSimilarity": 0.55
+  },
+  "vector": [1, 0],
+  "intent": "off_map",
+  "confidence": 0.8808
+}
