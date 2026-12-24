@@ -59,7 +59,9 @@ Closing that gap is the main job here. We will publish the results for
 ## How it will look
 
 > [!NOTE]
-> **These commands don't work yet.** They show where we are going.
+> **Only `answr retrain` works so far.** It turns a finished graph and its example phrasings into a bundle, with no LLM:
+> `go run ./cmd/answr retrain examples/dental -o dental.answr`, after `.scripts/fetch-model.sh`. The commands below show
+> where we are going.
 
 You write an agent file:
 

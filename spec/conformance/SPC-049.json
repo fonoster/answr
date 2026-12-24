@@ -1,0 +1,10 @@
+{
+  "id": "SPC-049",
+  "title": "An unknown key in the manifest fails",
+  "format": "manifest",
+  "base": "manifests/text.json",
+  "change": [
+    { "op": "add", "path": "/voice", "value": "maria" }
+  ],
+  "problems": [{ "code": "schema", "path": "" }]
+}

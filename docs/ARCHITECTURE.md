@@ -147,8 +147,8 @@ type Heard struct {
   complete. Without it, `complete` says whether to wait for more, and `Final` never changes the intents or the values.
 - `Heard` has only text for now. The prototype's `listener` finds intents straight from audio, and can plug in here later
   without changing the core.
-- The classifier only fits the model it was trained on. `answr retrain --embedder <id>` trains it again from the
-  phrasings in the bundle, in seconds and without an LLM.
+- The classifier only fits the model it was trained on. `answr retrain <directory> -o <file>` trains it again from
+  the phrasings of an agent and writes a whole bundle, in seconds and without an LLM. There is only one model for now.
 - Rules for hearing and saying values depend on the language. English and Spanish are separate packages that pass the same
   numbered cases.
 
