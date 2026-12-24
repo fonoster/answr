@@ -40,17 +40,19 @@ type row struct {
 	Value    jsontext.Value `json:"value"` // nil when the row has none, and null when nothing is heard
 	Problem  string         `json:"problem"`
 	Expected bool           `json:"expected"`
+	Before   string         `json:"before"`
 	Say      string         `json:"say"`
 }
 
 // The keys of each format besides those that every case has, and the keys of its rows.
 var formats = map[string]struct{ file, row []string }{
-	"hear": {[]string{"entities", "entity", "date"}, []string{"entity", "text", "value", "problem", "expected"}},
-	"say":  {[]string{"entities", "entity"}, []string{"entity", "value", "say"}},
+	"hear":    {[]string{"entities", "entity", "date"}, []string{"entity", "text", "value", "problem", "expected"}},
+	"say":     {[]string{"entities", "entity"}, []string{"entity", "value", "say"}},
+	"correct": {nil, []string{"text", "value", "problem", "before", "expected"}},
 }
 
 // These belong to other parts of nlu, which have their own runners.
-var otherFormats = []string{"correct", "clean", "match", "train", "thresholds", "reading"}
+var otherFormats = []string{"clean", "match", "train", "thresholds", "reading"}
 
 var errOther = errors.New("a format of another runner")
 
@@ -153,6 +155,8 @@ func (r row) valid(format string) error {
 		return errors.New("needs a text")
 	case r.Value == nil && r.Problem == "":
 		return errors.New("needs a value or a problem")
+	case format == "correct" && r.Problem == spec.ProblemPartial:
+		return errors.New("a corrected name is never partial")
 	case r.Problem == "", r.Problem == spec.ProblemInvalid && r.Value == nil,
 		r.Problem == spec.ProblemPartial && (r.Value == nil || r.Value.Kind() != 'n'):
 		return nil
@@ -194,6 +198,13 @@ func things(es map[string]spec.Entity) []string {
 
 func runRows(t *testing.T, c valueCase, language string) {
 	l := languages()[language]
+	if c.Format == "correct" {
+		for _, r := range c.Sentences[language] {
+			got, heard := l.Correct(r.Text, lang.Correction{Before: r.Before, Expected: r.Expected})
+			check(t, fmt.Sprintf("%q before", r.Before), r, got, heard)
+		}
+		return
+	}
 	all := entities(t, c.Entities, language)
 	for _, r := range c.Sentences[language] {
 		id := c.Entity
@@ -204,33 +215,48 @@ func runRows(t *testing.T, c valueCase, language string) {
 		if !ok {
 			t.Fatalf("no entity %q", id)
 		}
-		var value any
-		if r.Value != nil {
-			if err := json.Unmarshal(r.Value, &value); err != nil {
-				t.Fatal(err)
-			}
-		}
 		if c.Format == "say" {
+			value := r.value(t)
 			if got := l.Say(e, value); got != r.Say {
 				t.Errorf("%s %v is said %q, want %q", id, value, got, r.Say)
 			}
 			continue
 		}
 		got, heard := l.Hear(r.Text, e, lang.Hint{Expected: r.Expected, Date: c.Date, Things: things(all)})
-		want := lang.Value{Value: value, Problem: r.Problem}
-		if got != want || heard != (want != lang.Value{}) {
-			t.Errorf("%s in %q (expected: %t)\n got %+v %t\nwant %+v", id, r.Text, r.Expected, got, heard, want)
-		}
+		check(t, id, r, got, heard)
 	}
 }
 
-func TestConformanceRejects(t *testing.T) {
-	const good = `{"id":"NLU-900","title":"t","format":"hear","entities":"entities","entity":"day","date":"2026-12-23",` +
-		`"sentences":{"en":[{"text":"Monday","value":"monday"}]}}`
-	if _, err := parseCase("NLU-900", []byte(good)); err != nil {
-		t.Fatalf("a good case fails: %v", err)
+func check(t *testing.T, about string, r row, got lang.Value, heard bool) {
+	t.Helper()
+	want := lang.Value{Value: r.value(t), Problem: r.Problem}
+	if got != want || heard != (want != lang.Value{}) {
+		t.Errorf("%s in %q (expected: %t)\n got %+v %t\nwant %+v", about, r.Text, r.Expected, got, heard, want)
 	}
-	for name, change := range map[string][2]string{
+}
+
+func (r row) value(t *testing.T) any {
+	t.Helper()
+	var value any
+	if r.Value != nil {
+		if err := json.Unmarshal(r.Value, &value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return value
+}
+
+func TestConformanceRejects(t *testing.T) {
+	const correct = `{"id":"NLU-900","title":"t","format":"correct","sentences":{"en":[{"text":"Ana","value":"Ana"}]}}`
+	testRejects(t, correct, map[string][2]string{
+		"correct with an entity":             {`"sentences"`, `"entity":"name","sentences"`},
+		"correct, neither value nor problem": {`,"value":"Ana"`, ``},
+		"correct, partial":                   {`"value":"Ana"`, `"value":"Ana","problem":"partial"`},
+		"correct with an entity in a row":    {`"value":"Ana"`, `"value":"Ana","entity":"name"`},
+	})
+	const hear = `{"id":"NLU-900","title":"t","format":"hear","entities":"entities","entity":"day","date":"2026-12-23",` +
+		`"sentences":{"en":[{"text":"Monday","value":"monday"}]}}`
+	testRejects(t, hear, map[string][2]string{
 		"unknown key":                   {`"title"`, `"tittle":"t","title"`},
 		"unknown key in a row":          {`"text"`, `"txet":"t","text"`},
 		"key of another format":         {`"format":"hear"`, `"format":"say"`},
@@ -241,7 +267,15 @@ func TestConformanceRejects(t *testing.T) {
 		"neither value nor problem":     {`,"value":"monday"`, ``},
 		"invalid with a value":          {`"value":"monday"`, `"value":"monday","problem":"invalid"`},
 		"language with no package":      {`"en"`, `"fr"`},
-	} {
+		"before in a hear row":          {`"text"`, `"before":"Ana","text"`},
+	})
+}
+
+func testRejects(t *testing.T, good string, changes map[string][2]string) {
+	if _, err := parseCase("NLU-900", []byte(good)); err != nil {
+		t.Fatalf("a good case fails: %v", err)
+	}
+	for name, change := range changes {
 		t.Run(name, func(t *testing.T) {
 			data := strings.Replace(good, change[0], change[1], 1)
 			if data == good {

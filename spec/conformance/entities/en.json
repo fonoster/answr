@@ -3,6 +3,7 @@
   "any_day": {"type": "weekday"},
   "time": {"type": "time", "values": {"09:00": {}, "09:30": {}, "10:00": {}, "10:30": {}, "11:00": {}, "11:30": {}, "12:00": {}, "12:30": {}, "13:00": {}, "13:30": {}, "14:00": {}, "14:30": {}, "15:00": {}, "15:30": {}, "16:00": {}, "16:30": {}}},
   "named_time": {"type": "time", "values": {"09:00": {"say": "nine in the morning"}, "12:00": {"say": "midday"}}},
+  "name": {"type": "person_name", "minWords": 2},
   "service": {
     "type": "choice",
     "values": {

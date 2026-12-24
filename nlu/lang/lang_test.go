@@ -80,6 +80,8 @@ func FuzzHear(f *testing.F) {
 		"", "'", "$", "a.m.", "move my 10 o'clock on Thursday to Friday at 11", "the twenty", "half past", "december the", "nine oh", "no",
 		"cambiar mi cita de las 10 al viernes a las 11", "el lunes, ¿no?", "cuarto para las", "treinta y", "la", "mañana por la", "9:99", "99:99 12/25",
 		"\xff\u0301İ", "la una y", "las 3 menos", "tengo una cita el",
+		"it's sofia not safia", "my last name is d'", "s o f i a - -", "double", "s as in", "not", "o apostrophe b r i e n", "Mrs.", "J. R.",
+		"my first name is ana my last name is", "mi apellido es de la", "ese o efe de", "be grande e te o con acento", "de", "no me llamo", "ñ ñ ñ",
 	} {
 		f.Add(text, "2026-12-23", true)
 		f.Add(text, "", false)
@@ -92,6 +94,12 @@ func FuzzHear(f *testing.F) {
 				v, ok := l.Hear(text, e, lang.Hint{Expected: expected, Date: date, Things: things(all[name])})
 				if !ok && v != (lang.Value{}) || ok && (v.Value == nil) != (v.Problem == spec.ProblemInvalid) {
 					t.Errorf("%s %s in %q: %+v %t", name, id, text, v, ok)
+				}
+			}
+			for _, before := range []string{"", "Safía Bennett", "Juan de la Cruz", text} {
+				v, ok := l.Correct(text, lang.Correction{Before: before, Expected: expected})
+				if !ok && v != (lang.Value{}) || ok && (v.Value == nil) != (v.Problem == spec.ProblemInvalid) || v.Problem == spec.ProblemPartial || v.Value == "" {
+					t.Errorf("%s corrects %q with %q: %+v %t", name, before, text, v, ok)
 				}
 			}
 		}
