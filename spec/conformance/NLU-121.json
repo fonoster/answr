@@ -50,7 +50,8 @@
       { "text": "¿ustedes atienden el viernes?", "value": "friday" },
       { "text": "llaman el lunes para confirmar", "value": null },
       { "text": "¿llaman el lunes para confirmar?", "value": null },
-      { "text": "¿la doctora viene el lunes?", "value": "monday" }
+      { "text": "¿la doctora viene el lunes?", "value": "monday" },
+      { "text": "me voy el martes, ¿me ven el lunes?", "value": "monday" }
     ]
   }
 }

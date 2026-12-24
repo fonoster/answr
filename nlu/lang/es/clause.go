@@ -241,7 +241,7 @@ func other(s lang.Sentence, from, to int, things []lang.Sentence) bool {
 		from++
 	}
 	at := verb(s, from, to, things)
-	return at >= 0 && (s.Is(at, "ella", "ellos", "alguien", "nadie") || s.Is(at-2, owners...) && !s.Is(at, "era"))
+	return at >= 0 && (s.Is(at, "ella", "ellos", "alguien", "nadie") || at-2 >= from && s.Is(at-2, owners...) && !s.Is(at, "era"))
 }
 
 // refuses finds a refusal whose first word is in the range.
