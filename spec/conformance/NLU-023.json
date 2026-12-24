@@ -1,0 +1,43 @@
+{
+  "id": "NLU-023",
+  "title": "A name alone counts only when it was asked for",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "name",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "Ana Perez", "expected": true, "value": "Ana Perez" },
+      { "text": "Ana Perez", "value": null },
+      { "text": "ana perez", "expected": true, "value": "Ana Perez" },
+      { "text": "It's John Carter", "expected": true, "value": "John Carter" },
+      { "text": "John O'Brien", "expected": true, "value": "John O'Brien" },
+      { "text": "O'Brien", "expected": true, "value": "O'Brien", "problem": "partial" },
+      { "text": "john o’neill", "expected": true, "value": "John O'Neill" },
+      { "text": "Ana Smith-Jones", "expected": true, "value": "Ana Smith-Jones" },
+      { "text": "ana smith-jones", "expected": true, "value": "Ana Smith-Jones" },
+      { "text": "Smith-Jones", "expected": true, "value": "Smith-Jones", "problem": "partial" },
+      { "text": "Leo. Leo Ramirez... yeah, buddy, one sec.", "expected": true, "value": "Leo Ramirez" },
+      { "text": "Sure, it's Maria Lopez.", "expected": true, "value": "Maria Lopez" },
+      { "text": "Leo Leo Ramirez, buddy.", "expected": true, "value": "Leo Ramirez" },
+      { "text": "T.J. Carter", "expected": true, "value": "T. J. Carter" },
+      { "text": "Ana Maria Lopez Garcia", "expected": true, "value": null },
+      { "text": "Ana Perez, no, Ana Lopez", "expected": true, "value": "Ana Lopez" }
+    ],
+    "es": [
+      { "text": "Ana Pérez", "expected": true, "value": "Ana Pérez" },
+      { "text": "Ana Pérez", "value": null },
+      { "text": "ana pérez", "expected": true, "value": "Ana Pérez" },
+      { "text": "Domingo Pérez", "expected": true, "value": "Domingo Pérez" },
+      { "text": "Domingo Pérez", "value": null },
+      { "text": "domingo", "expected": true, "value": null },
+      { "text": "Juan O'Brien", "expected": true, "value": "Juan O'Brien" },
+      { "text": "O'Brien", "expected": true, "value": "O'Brien", "problem": "partial" },
+      { "text": "Ana Smith-Jones", "expected": true, "value": "Ana Smith-Jones" },
+      { "text": "Sí, claro, es María López.", "expected": true, "value": "María López" },
+      { "text": "Para Ana Pérez", "expected": true, "value": "Ana Pérez" },
+      { "text": "Leo. Leo Ramírez, un segundito.", "expected": true, "value": "Leo Ramírez" },
+      { "text": "Ana Pérez, no, perdón, Ana López", "expected": true, "value": "Ana López" }
+    ]
+  }
+}

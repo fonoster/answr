@@ -1,0 +1,33 @@
+{
+  "id": "NLU-031",
+  "title": "Only that the name is wrong, or only the name, is invalid",
+  "format": "correct",
+  "sentences": {
+    "en": [
+      { "text": "No. The name is wrong.", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "Book's not my name.", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "No. The name.", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "the name", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "That's not my name", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "My name isn't Safia", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "It's not Safia", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "My last name is misspelled", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "That's wrong.", "before": "Safia Bennett", "expected": true, "problem": "invalid" },
+      { "text": "That's wrong.", "before": "Safia Bennett", "value": null },
+      { "text": "The name is wrong, it's Sofia", "before": "Safia Bennett", "value": "Sofia Bennett" }
+    ],
+    "es": [
+      { "text": "No. El nombre está mal.", "before": "Safía Pérez", "problem": "invalid" },
+      { "text": "Ese no es mi nombre.", "before": "Safía Pérez", "problem": "invalid" },
+      { "text": "No. El nombre.", "before": "Safía Pérez", "problem": "invalid" },
+      { "text": "el nombre", "before": "Safía Pérez", "problem": "invalid" },
+      { "text": "El nombre no es correcto", "before": "Safía Pérez", "problem": "invalid" },
+      { "text": "No me llamo así", "before": "Safía Pérez", "problem": "invalid" },
+      { "text": "No me llamo Safía", "before": "Safía Pérez", "problem": "invalid" },
+      { "text": "Mi apellido está mal escrito", "before": "Safía Pérez", "problem": "invalid" },
+      { "text": "Está mal.", "before": "Safía Pérez", "expected": true, "problem": "invalid" },
+      { "text": "Está mal.", "before": "Safía Pérez", "value": null },
+      { "text": "El nombre está mal, es Sofía", "before": "Safía Pérez", "value": "Sofía Pérez" }
+    ]
+  }
+}

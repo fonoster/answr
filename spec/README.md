@@ -89,7 +89,7 @@ In every case the service must get exactly one request.
 ### Hearing and saying values
 
 `NLU` cases hold sentences by language, and one case is one ability. The values are the same in every language, and a case
-about something that only one language has holds only that one. Two formats cover values:
+about something that only one language has holds only that one. Three formats cover values:
 
 ```json
 {
@@ -110,6 +110,7 @@ about something that only one language has holds only that one. Two formats cove
 | :--- | :--- | :--- |
 | `hear` | `entities`, `entity`, `date` | `text`, and `value`, `problem` or both. Optional `expected`: the agent just asked for it. Default false |
 | `say` | `entities`, `entity` | `value` and `say`: `{ "value": "09:30", "say": "nine thirty" }` |
+| `correct` | Nothing else | `text`, and `value` or `problem`. Optional `before`: the name we have, or had before the caller said it was wrong. Optional `expected`, as in `hear` |
 
 - `entities` is a directory next to the cases, with one file per language: entities by id, as in `graph.json`.
 - `entity` is the one the case is about. A row may have its own `entity`, which wins over the file's.
@@ -118,6 +119,8 @@ about something that only one language has holds only that one. Two formats cove
   `value` too.
 - What a visit can be for tells "my cleaning on Thursday", a visit the caller has, from a day they want. The runner takes
   these words (`Things`) from every `choice` in that language's entity file: the keys, each `say` and the synonyms.
+- `correct` is about a `person_name` after a correction or a spelling. It has no entity, so its `problem` is never `partial`:
+  `{ "text": "It's s o f i a.", "before": "Safia Bennett", "value": "Sofia Bennett" }`.
 - A key that the format doesn't list fails.
 - `TestConformance/NLU-006/es` runs one language of one case.
 
@@ -189,7 +192,7 @@ go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
 go test -run TestConformance ./providers/tools     # ENG
 go test -run TestConformance ./nlu/                # NLU, matching
-go test -run TestConformance ./nlu/lang/           # NLU, hear and say
+go test -run TestConformance ./nlu/lang/           # NLU, hear, say and correct
 go test -run TestConformance/SPC-011 ./spec/...
 go test -run TestConformance/NLU-043 ./nlu/
 ```
