@@ -24,13 +24,18 @@ func ParseAgent(data []byte) (*Agent, error) {
 	return parse[Agent](data, agentSchema)
 }
 
-// ParseGraph reads a graph.json. For an invalid one the error is Problems.
+// ParseGraph reads a graph.json. For an invalid one the error is Problems, or wraps the first 100 of them when there are
+// more.
 func ParseGraph(data []byte) (*Graph, error) {
 	g, err := parse[Graph](data, graphSchema)
 	if err != nil {
 		return nil, err
 	}
-	if problems := check(g); len(problems) > 0 {
+	problems, more := check(g)
+	if more {
+		return nil, fmt.Errorf("%w\nThere are more problems. Only the first %d are shown", problems, maxProblems)
+	}
+	if len(problems) > 0 {
 		return nil, problems
 	}
 	return g, nil

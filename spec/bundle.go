@@ -17,6 +17,7 @@ import (
 const (
 	manifestPath = "manifest.json"
 	maxFileSize  = 64 << 20
+	maxJSONSize  = 4 << 20 // decoded, JSON can take 50 times its size
 )
 
 // Bundle is what a .answr bundle has, checked.
@@ -135,12 +136,16 @@ func readFile(found map[string][]opener, path string) ([]byte, error) {
 	}
 	defer f.Close()
 	// The size in the header of a ZIP can be a lie, so it isn't used.
-	data, err := io.ReadAll(io.LimitReader(f, maxFileSize+1))
+	limit := maxFileSize
+	if strings.HasSuffix(path, ".json") {
+		limit = maxJSONSize
+	}
+	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", path, err)
 	}
-	if len(data) > maxFileSize {
-		return nil, fmt.Errorf("%s is over the limit of %d MiB", path, maxFileSize>>20)
+	if len(data) > limit {
+		return nil, fmt.Errorf("%s is over the limit of %d MiB", path, limit>>20)
 	}
 	return data, nil
 }

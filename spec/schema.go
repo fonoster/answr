@@ -62,20 +62,50 @@ func breaksSchema(schema string, doc any) (Problem, bool) {
 	}
 	worst := slices.MinFunc(leaves(invalid, 0), func(a, b leaf) int {
 		return cmp.Or(
-			-cmp.Compare(a.depth, b.depth),
-			strings.Compare(a.path, b.path),
+			-cmp.Compare(len(a.location), len(b.location)),
+			comparePointers(a.location, b.location),
 			cmp.Compare(a.misfit, b.misfit),
 			strings.Compare(a.message, b.message),
 		)
 	})
-	return Problem{Code: CodeSchema, Path: worst.path, Message: worst.message}, true
+	return Problem{Code: CodeSchema, Path: pointer(worst.location...), Message: worst.message}, true
 }
 
 type leaf struct {
-	path    string
-	depth   int
-	misfit  int // how far the oneOf alternative it comes from is from fitting
-	message string
+	location []string // not as a pointer: many leaves can be under one long key
+	misfit   int      // how far the oneOf alternative it comes from is from fitting
+	message  string
+}
+
+// comparePointers compares two locations of the same depth as strings.Compare does their pointers.
+func comparePointers(a, b []string) int {
+	for i := range min(len(a), len(b)) {
+		if a[i] == b[i] {
+			continue
+		}
+		same := 0
+		for same < min(len(a[i]), len(b[i])) && a[i][same] == b[i][same] {
+			same++
+		}
+		last := i == len(a)-1
+		return strings.Compare(pointerAt(a[i], same, last), pointerAt(b[i], same, last))
+	}
+	return 0
+}
+
+// pointerAt is what a pointer has for the byte i of a token, or after its end.
+func pointerAt(token string, i int, last bool) string {
+	switch {
+	case i == len(token) && last:
+		return ""
+	case i == len(token):
+		return "/"
+	case token[i] == '~':
+		return "~0"
+	case token[i] == '/':
+		return "~1"
+	}
+	return token[i : i+1]
 }
 
 func leaves(e *jsonschema.ValidationError, misfit int) []leaf {
@@ -109,7 +139,7 @@ func leaves(e *jsonschema.ValidationError, misfit int) []leaf {
 }
 
 func newLeaf(e *jsonschema.ValidationError, misfit int, message string) leaf {
-	return leaf{pointer(e.InstanceLocation...), len(e.InstanceLocation), misfit, message}
+	return leaf{e.InstanceLocation, misfit, message}
 }
 
 // misfitKeys counts the keys that are missing or not allowed. A step fails every alternative of its oneOf, and the one

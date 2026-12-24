@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json/jsontext"
 	"fmt"
+	"iter"
 	"maps"
 	"regexp"
 	"slices"
@@ -19,6 +20,9 @@ const (
 	LineStopped  = "common.stopped"
 	LineWelcome  = "common.welcome"
 )
+
+// maxProblems is how many a graph reports. A small graph can have millions: every slot of a line, wherever it is said.
+const maxProblems = 100
 
 var placeholder = regexp.MustCompile(`\{([^{}]*)\}`)
 
@@ -45,10 +49,40 @@ type checker struct {
 }
 
 // check finds what the schema can't: names that lead nowhere, missing parts, and values used too early.
-func check(g *Graph) Problems {
+// It stops when there are more than maxProblems, and more says so.
+func check(g *Graph) (problems Problems, more bool) {
 	c := &checker{graph: g, uses: map[string][]string{}}
+	more = c.stopsEarly()
+	slices.SortStableFunc(c.findings, func(a, b finding) int {
+		return cmp.Or(strings.Compare(a.Path, b.Path), strings.Compare(a.Code, b.Code), strings.Compare(a.name, b.name))
+	})
+	for _, f := range c.findings {
+		problems = append(problems, f.Problem)
+	}
+	return problems, more
+}
+
+// tooMany is what add panics with to leave the walk, however deep it is.
+type tooMany struct{}
+
+func (c *checker) stopsEarly() (stopped bool) {
+	defer func() {
+		switch r := recover(); r {
+		case nil:
+		case tooMany{}:
+			stopped = true
+		default:
+			panic(r)
+		}
+	}()
+	c.walk()
+	return false
+}
+
+func (c *checker) walk() {
+	g := c.graph
 	atStart := set{}
-	for id, slot := range g.Slots {
+	for id, slot := range sorted(g.Slots) {
 		if _, ok := g.Entities[slot.Entity]; !ok {
 			c.unknown(pointer("slots", id, "entity"), "entity", slot.Entity)
 		}
@@ -56,7 +90,7 @@ func check(g *Graph) Problems {
 			atStart[id] = true
 		}
 	}
-	for id, line := range g.Lines {
+	for id, line := range sorted(g.Lines) {
 		c.uses[id] = namesIn(line)
 		for _, name := range c.uses[id] {
 			c.slot(pointer("lines", id), name)
@@ -69,13 +103,13 @@ func check(g *Graph) Problems {
 		}
 		c.line(pointer("lines", id), id, atStart)
 	}
-	for id, intent := range g.Intents {
+	for id, intent := range sorted(g.Intents) {
 		c.line(pointer("intents", id, "line"), intent.Line, atStart)
 		if _, ok := g.Flows[id]; !ok && intent.Kind == KindFlow {
 			c.unknown(pointer("intents", id), "flow", id)
 		}
 	}
-	for id, tool := range g.Tools {
+	for id, tool := range sorted(g.Tools) {
 		for _, outcome := range tool.Outcomes {
 			c.fields(pointer("tools", id, "outcomes", outcome.Name, "fields"), outcome.Value.Fields)
 		}
@@ -86,10 +120,10 @@ func check(g *Graph) Problems {
 	}
 	c.handlers("/handlers", g.Handlers, atStart, inAnyFlow)
 	c.line("/completed/say", g.Completed.Say, atStart)
-	for reply, branch := range g.Completed.On {
+	for reply, branch := range sorted(g.Completed.On) {
 		c.listless(pointer("completed", "on", reply), branch, atStart, inAnyFlow)
 	}
-	for id, flow := range g.Flows {
+	for id, flow := range sorted(g.Flows) {
 		if g.Intents[id].Kind != KindFlow {
 			c.add(CodeMissingIntent, pointer("flows", id), id, "no intent of kind flow starts %q", id)
 		}
@@ -103,15 +137,6 @@ func check(g *Graph) Problems {
 			known = c.step(at, step, known, collected)
 		}
 	}
-
-	slices.SortStableFunc(c.findings, func(a, b finding) int {
-		return cmp.Or(strings.Compare(a.Path, b.Path), strings.Compare(a.Code, b.Code), strings.Compare(a.name, b.name))
-	})
-	var problems Problems
-	for _, f := range c.findings {
-		problems = append(problems, f.Problem)
-	}
-	return problems
 }
 
 func collectedBy(f Flow) set {
@@ -159,7 +184,7 @@ func (c *checker) call(at string, s Step, known, collected set) set {
 	}
 
 	var onward []set // what each branch that goes on gives a value
-	for name, branch := range s.On {
+	for name, branch := range sorted(s.On) {
 		place := at + "/on" + pointer(name)
 		outcome, ok := tool.Outcomes.Get(name)
 		filled := set{}
@@ -215,7 +240,7 @@ func sendsAgain(s Step, tool Tool, b Branch) bool {
 
 func (c *checker) arguments(at string, s Step, tool Tool, known set) {
 	properties, _ := tool.Parameters["properties"].(map[string]any)
-	for parameter, slot := range s.With {
+	for parameter, slot := range sorted(s.With) {
 		place := at + "/with" + pointer(parameter)
 		if _, ok := properties[parameter]; !ok {
 			c.unknown(place, "parameter", parameter)
@@ -255,7 +280,7 @@ func (c *checker) branch(at string, b Branch, known, collected set, option ...st
 			c.add(CodeNotCollected, place, slot, "no step collects the slot %q, so nothing would fill it again", slot)
 		}
 	}
-	for to, from := range b.Set {
+	for to, from := range sorted(b.Set) {
 		place := at + "/set" + pointer(to)
 		c.slot(place, to)
 		if from != to {
@@ -266,9 +291,9 @@ func (c *checker) branch(at string, b Branch, known, collected set, option ...st
 }
 
 func (c *checker) handlers(at string, h Handlers, known, collected set) {
-	for name, branches := range map[string][]Branch{
+	for name, branches := range sorted(map[string][]Branch{
 		"tool_error": h.ToolError, "no": h.No, "off_map": h.OffMap, "silence": h.Silence,
-	} {
+	}) {
 		for i, branch := range branches {
 			c.listless(at+pointer(name, strconv.Itoa(i)), branch, known, collected)
 		}
@@ -284,11 +309,11 @@ func (c *checker) listless(at string, b Branch, known, collected set) {
 }
 
 func (c *checker) fields(at string, fields map[string]Field) {
-	for name, field := range fields {
+	for name, field := range sorted(fields) {
 		if field.Each == nil {
 			c.slot(at+pointer(name), field.Slot)
 		}
-		for item, slot := range field.Each {
+		for item, slot := range sorted(field.Each) {
 			c.slot(at+pointer(name, "each", item), slot)
 		}
 	}
@@ -329,6 +354,9 @@ func (c *checker) unknown(at, what, name string) {
 }
 
 func (c *checker) add(code, path, name, format string, args ...any) {
+	if len(c.findings) == maxProblems {
+		panic(tooMany{})
+	}
 	c.findings = append(c.findings, finding{Problem{code, path, fmt.Sprintf(format, args...)}, name})
 }
 
@@ -348,6 +376,17 @@ func namesIn(l Line) []string {
 		add(way.Text)
 	}
 	return sortedKeys(names)
+}
+
+// sorted walks a map in the order of its keys, so checking always stops at the same problem.
+func sorted[M ~map[string]V, V any](m M) iter.Seq2[string, V] {
+	return func(yield func(string, V) bool) {
+		for _, key := range sortedKeys(m) {
+			if !yield(key, m[key]) {
+				return
+			}
+		}
+	}
 }
 
 func sortedKeys[M ~map[string]V, V any](m M) []string {
