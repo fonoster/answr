@@ -1,0 +1,12 @@
+{
+  "id": "SPC-017",
+  "title": "The error outcome belongs to handlers, not to a branch",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "add", "path": "/flows/book_visit/steps/3/on/error", "value": {"then": "finish", "say": "common.tool_error"}}
+  ],
+  "problems": [
+    {"code": "unknown_ref", "path": "/flows/book_visit/steps/3/on/error"}
+  ]
+}

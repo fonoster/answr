@@ -1,0 +1,125 @@
+package spec
+
+import (
+	"encoding/json/jsontext"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func replaceOnce(t *testing.T, text, from, to string) string {
+	t.Helper()
+	if strings.Count(text, from) != 1 {
+		t.Fatalf("%q isn't there exactly once", from)
+	}
+	return strings.Replace(text, from, to, 1)
+}
+
+func TestSchemaProblem(t *testing.T) {
+	const step = "/flows/book_visit/steps/0"
+	for _, c := range []struct {
+		name          string
+		change        patch
+		path, message string
+	}{
+		{"an unknown key names the key", patch{"add", step + "/prompt", "x"}, step, "additional properties 'prompt' not allowed"},
+		{"a missing key names the key", patch{"remove", step + "/invalid", nil}, step, "missing property 'invalid'"},
+		{"a bad name deep in the document", patch{"add", "/tools/find_visit/outcomes/Lost", map[string]any{}}, "/tools/find_visit/outcomes", `bad name "Lost"`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			data := change(t, dental(t), c.change)
+			// The library walks maps in random order, so once proves little.
+			for range 30 {
+				got := parseProblems(t, "graph", data)
+				if want := (Problem{CodeSchema, c.path, c.message}); len(got) != 1 || got[0] != want {
+					t.Fatalf("got %v, want %v", got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestCheck(t *testing.T) {
+	const check = "/flows/book_visit/steps/3"
+	set := func(path string, v any) patch { return patch{"add", jsontext.Pointer(path), v} }
+	line := func(id, text string) patch { return set("/lines/"+id, map[string]any{"text": text}) }
+
+	for _, c := range []struct {
+		name   string
+		change []patch
+		want   []string // code, path
+	}{
+		{"entity of a slot", []patch{set("/slots/day/entity", "nope")}, []string{"unknown_ref /slots/day/entity"}},
+		{"line of an answer", []patch{set("/intents/hours/line", "nope")}, []string{"unknown_ref /intents/hours/line"}},
+		{"flow of an intent", []patch{set("/intents/refund", map[string]any{"kind": "flow", "description": "d"})}, []string{"unknown_ref /intents/refund"}},
+		{"slot of a field", []patch{set("/tools/first_opening/outcomes/full/fields", map[string]any{"a/b": "nope", "list": map[string]any{"each": map[string]any{"x": "nope"}}})},
+			[]string{"unknown_ref /tools/first_opening/outcomes/full/fields/a~1b", "unknown_ref /tools/first_opening/outcomes/full/fields/list/each/x"}},
+		{"a name in a line, once for all wordings", []patch{set("/lines/greeting", map[string]any{"text": "{nope}", "ways": []any{map[string]any{"text": "{nope} {day}", "weight": 1.0}}})},
+			[]string{"unknown_ref /lines/greeting", "value_not_known /lines/greeting"}},
+		{"closing counts", []patch{set("/lines/greeting", map[string]any{"text": "Hi", "closing": []any{map[string]any{"text": "{day}", "weight": 1.0}}})},
+			[]string{"value_not_known /lines/greeting"}},
+		{"with: a parameter and a slot", []patch{set(check+"/with/nope", "nope")}, []string{"unknown_ref " + check + "/with/nope", "unknown_ref " + check + "/with/nope"}},
+		{"clear and both sides of set", []patch{
+			set(check+"/on/full/clear", []any{"day", "nope"}),
+			set(check+"/on/taken/set", map[string]any{"nope": "nope2"}),
+		}, []string{"unknown_ref " + check + "/on/full/clear/1", "unknown_ref " + check + "/on/taken/set/nope", "unknown_ref " + check + "/on/taken/set/nope"}},
+		{"from must be a list field", []patch{set(check+"/on/taken/from", "offer_day")}, []string{"unknown_ref " + check + "/on/taken/from"}},
+		{"an unknown tool skips with and outcomes, not the lines of its branches", []patch{
+			set("/flows/find_opening/steps/1/call", "nope"),
+			set("/flows/find_opening/steps/1/with", map[string]any{"nope": "nope"}),
+			set("/flows/find_opening/steps/1/on/full/again", "nope"),
+		}, []string{
+			"unknown_ref /flows/find_opening/steps/1/call",
+			"value_not_known /flows/find_opening/steps/1/on/found/say", // {first_time} came from the tool
+			"unknown_ref /flows/find_opening/steps/1/on/full/again",
+		}},
+		{"an unknown slot leaves later lines without the value", []patch{set("/flows/find_opening/steps/0/collect", "nope")}, []string{
+			"unknown_ref /flows/find_opening/steps/0/collect",
+			"value_not_known /flows/find_opening/steps/1/on/found/say",
+			"value_not_known /flows/find_opening/steps/1/on/full/say",
+		}},
+		{"invalid and partial can't use the slot being collected, ask can't either", []patch{line("find_opening.day.invalid", "{day}?"), line("find_opening.day", "{day}?")}, []string{
+			"value_not_known /flows/find_opening/steps/0/ask",
+			"value_not_known /flows/find_opening/steps/0/invalid",
+		}},
+		{"fields are known after a branch that goes on, not after others", []patch{line("move_visit.day", "{current_day}"), line("book_visit.name", "{offer_day}")},
+			[]string{"value_not_known /flows/book_visit/steps/4/ask"}},
+		{"only option can use the slots of each", []patch{
+			set("/tools/check_availability/outcomes/full/fields", map[string]any{"openings": map[string]any{"each": map[string]any{"day": "offer_day"}}}),
+			line("x.option", "{offer_day}"),
+			set(check+"/on/full", map[string]any{"then": "choose", "from": "openings", "say": "x.option", "option": "x.option", "more": "x.option", "set": map[string]any{"day": "offer_day"}}),
+		}, []string{"value_not_known " + check + "/on/full/more", "value_not_known " + check + "/on/full/say"}},
+		{"a step's handlers use what is known there, the agent's only context", []patch{
+			line("x", "{service} {time}"),
+			set("/flows/book_visit/steps/2/handlers", map[string]any{"silence": []any{map[string]any{"then": "stay", "say": "x"}}}),
+			set("/handlers/silence/0/say", "book_visit.confirm"),
+		}, []string{
+			"value_not_known /flows/book_visit/steps/2/handlers/silence/0/say", // {time}
+			"value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say",
+			"value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say",
+		}},
+		{"a declared error outcome needs no branch", []patch{set("/tools/check_availability/outcomes/error", map[string]any{})}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var got []string
+			for _, p := range parseProblems(t, "graph", change(t, dental(t), c.change...)) {
+				got = append(got, p.Code+" "+p.Path)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("\n got %s\nwant %s", strings.Join(got, "\n     "), strings.Join(c.want, "\n     "))
+			}
+		})
+	}
+}
+
+func TestProblemsAreSortedAndPrintOnePerLine(t *testing.T) {
+	got := parseProblems(t, "graph", change(t, dental(t),
+		patch{"remove", "/flows/book_visit/steps/3/with/day", nil},
+		patch{"remove", "/flows/book_visit/steps/3/with/time", nil},
+	)).Error()
+	want := `/flows/book_visit/steps/3/with: check_availability needs the parameter "day" (missing_argument)
+/flows/book_visit/steps/3/with: check_availability needs the parameter "time" (missing_argument)`
+	if got != want {
+		t.Errorf("got\n%s", got)
+	}
+}

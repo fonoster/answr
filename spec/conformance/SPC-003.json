@@ -1,0 +1,12 @@
+{
+  "id": "SPC-003",
+  "title": "An unknown key in an agent fails",
+  "format": "agent",
+  "base": "../../examples/dental/agent.yaml",
+  "change": [
+    {"op": "add", "path": "/models/compiler", "value": "anthropic/claude-opus-5-6"}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/models"}
+  ]
+}

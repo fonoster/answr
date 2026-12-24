@@ -1,0 +1,14 @@
+{
+  "id": "SPC-018",
+  "title": "Independent mistakes are all reported, in order",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "remove", "path": "/lines/common.stopped"},
+    {"op": "remove", "path": "/flows/book_visit/steps/3/on/full"}
+  ],
+  "problems": [
+    {"code": "missing_branch", "path": "/flows/book_visit/steps/3/on"},
+    {"code": "missing_line", "path": "/lines"}
+  ]
+}

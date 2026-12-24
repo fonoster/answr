@@ -1,0 +1,9 @@
+{
+  "id": "SPC-015",
+  "title": "A repeated YAML key fails",
+  "format": "agent",
+  "text": "answr: \"0.1\"\nname: Bright Smile Dental\nname: Another name\n",
+  "problems": [
+    {"code": "syntax", "path": ""}
+  ]
+}

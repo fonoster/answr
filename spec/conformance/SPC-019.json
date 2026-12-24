@@ -1,0 +1,12 @@
+{
+  "id": "SPC-019",
+  "title": "A slot with a bad name fails at the object that has it",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "add", "path": "/slots/Day", "value": {"entity": "weekday"}}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/slots"}
+  ]
+}

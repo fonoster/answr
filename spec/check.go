@@ -1,0 +1,284 @@
+package spec
+
+import (
+	"cmp"
+	"encoding/json/jsontext"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// The lines the runtime uses by name. Every graph has them.
+const (
+	LineGreeting     = "greeting"
+	LineGoodbye      = "goodbye"
+	LineAnythingElse = "common.anything_else"
+	LineHowHelp      = "common.how_help"
+	LineStopped      = "common.stopped"
+	LineWelcome      = "common.welcome"
+)
+
+var placeholder = regexp.MustCompile(`\{([^{}]*)\}`)
+
+// finding is a problem and the name it is about, which sorts problems with the same path and code.
+type finding struct {
+	Problem
+	name string
+}
+
+type set map[string]bool
+
+func (s set) plus(names ...string) set {
+	out := maps.Clone(s)
+	for _, name := range names {
+		out[name] = true
+	}
+	return out
+}
+
+type checker struct {
+	graph    *Graph
+	uses     map[string][]string // names in each line
+	findings []finding
+}
+
+// check finds what the schema can't: names that lead nowhere, missing parts, and lines that use a value too early.
+func check(g *Graph) Problems {
+	c := &checker{graph: g, uses: map[string][]string{}}
+	atStart := set{}
+	for id, slot := range g.Slots {
+		if _, ok := g.Entities[slot.Entity]; !ok {
+			c.unknown(pointer("slots", id, "entity"), "entity", slot.Entity)
+		}
+		if slot.FilledBy == FilledByContext {
+			atStart[id] = true
+		}
+	}
+	for id, line := range g.Lines {
+		c.uses[id] = namesIn(line)
+		for _, name := range c.uses[id] {
+			c.slot(pointer("lines", id), name)
+		}
+	}
+	for _, id := range []string{LineGreeting, LineGoodbye, LineAnythingElse, LineHowHelp, LineStopped, LineWelcome} {
+		if _, ok := g.Lines[id]; !ok {
+			c.add(CodeMissingLine, "/lines", id, "the runtime needs the line %q", id)
+			continue
+		}
+		c.line(pointer("lines", id), id, atStart)
+	}
+	for id, intent := range g.Intents {
+		c.line(pointer("intents", id, "line"), intent.Line, atStart)
+		if _, ok := g.Flows[id]; !ok && intent.Kind == KindFlow {
+			c.unknown(pointer("intents", id), "flow", id)
+		}
+	}
+	for id, tool := range g.Tools {
+		for _, outcome := range tool.Outcomes {
+			c.fields(pointer("tools", id, "outcomes", outcome.Name, "fields"), outcome.Value.Fields)
+		}
+	}
+	c.handlers("/handlers", g.Handlers, atStart)
+	for id, flow := range g.Flows {
+		known := atStart
+		for i, step := range flow.Steps {
+			known = c.step(pointer("flows", id, "steps", strconv.Itoa(i)), step, known)
+		}
+	}
+
+	slices.SortStableFunc(c.findings, func(a, b finding) int {
+		return cmp.Or(strings.Compare(a.Path, b.Path), strings.Compare(a.Code, b.Code), strings.Compare(a.name, b.name))
+	})
+	var problems Problems
+	for _, f := range c.findings {
+		problems = append(problems, f.Problem)
+	}
+	return problems
+}
+
+// step checks a step and returns what is known after it.
+func (c *checker) step(at string, s Step, known set) set {
+	c.handlers(at+"/handlers", s.Handlers, known)
+	switch {
+	case s.Collect != "":
+		c.slot(at+"/collect", s.Collect)
+		c.line(at+"/ask", s.Ask, known)
+		c.line(at+"/again", s.Again, known)
+		unheard := maps.Clone(known)
+		delete(unheard, s.Collect)
+		c.line(at+"/invalid", s.Invalid, unheard)
+		c.line(at+"/partial", s.Partial, unheard)
+		return known.plus(s.Collect)
+	case s.Confirm != "":
+		c.line(at+"/confirm", s.Confirm, known)
+		c.line(at+"/again", s.Again, known)
+		return known
+	}
+	return c.call(at, s, known)
+}
+
+func (c *checker) call(at string, s Step, known set) set {
+	tool, toolExists := c.graph.Tools[s.Call]
+	if toolExists {
+		c.arguments(at, s, tool)
+		for _, outcome := range tool.Outcomes {
+			if _, ok := s.On[outcome.Name]; !ok && outcome.Name != OutcomeError {
+				c.add(CodeMissingBranch, at+"/on", outcome.Name, "the outcome %q of %s has no branch", outcome.Name, s.Call)
+			}
+		}
+	} else {
+		c.unknown(at+"/call", "tool", s.Call)
+	}
+
+	after := known
+	for name, branch := range s.On {
+		place := at + "/on" + pointer(name)
+		outcome, ok := tool.Outcomes.Get(name)
+		if !ok || name == OutcomeError {
+			if toolExists {
+				c.unknown(place, "outcome", name)
+			}
+			c.branch(place, branch, known)
+			continue
+		}
+		var filled []string
+		for _, field := range outcome.Fields {
+			if field.Slot != "" {
+				filled = append(filled, field.Slot)
+			}
+		}
+		if branch.From != "" && outcome.Fields[branch.From].Each == nil {
+			c.unknown(place+"/from", "list field", branch.From)
+		}
+		c.branch(place, branch, known.plus(filled...), slices.Collect(maps.Values(outcome.Fields[branch.From].Each))...)
+		if branch.Then == ThenNext {
+			after = after.plus(filled...)
+		}
+	}
+	return after
+}
+
+func (c *checker) arguments(at string, s Step, tool Tool) {
+	properties, _ := tool.Parameters["properties"].(map[string]any)
+	for parameter, slot := range s.With {
+		place := at + "/with" + pointer(parameter)
+		if _, ok := properties[parameter]; !ok {
+			c.unknown(place, "parameter", parameter)
+		}
+		c.slot(place, slot)
+	}
+	required, _ := tool.Parameters["required"].([]any)
+	for _, r := range required {
+		parameter, _ := r.(string)
+		if _, ok := s.With[parameter]; !ok {
+			c.add(CodeMissingArgument, at+"/with", parameter, "%s needs the parameter %q", s.Call, parameter)
+		}
+	}
+}
+
+// branch checks what a branch names. Its option line can also use the slots of one option.
+func (c *checker) branch(at string, b Branch, known set, option ...string) {
+	c.line(at+"/say", b.Say, known)
+	c.line(at+"/again", b.Again, known)
+	c.line(at+"/more", b.More, known)
+	c.line(at+"/option", b.Option, known.plus(option...))
+	for i, slot := range b.Clear {
+		c.slot(at+"/clear/"+strconv.Itoa(i), slot)
+	}
+	for to, from := range b.Set {
+		place := at + "/set" + pointer(to)
+		c.slot(place, to)
+		if from != to {
+			c.slot(place, from)
+		}
+	}
+}
+
+func (c *checker) handlers(at string, h Handlers, known set) {
+	for name, branches := range map[string][]Branch{
+		"tool_error": h.ToolError, "no": h.No, "off_map": h.OffMap, "silence": h.Silence,
+	} {
+		for i, branch := range branches {
+			place := at + pointer(name, strconv.Itoa(i))
+			if branch.From != "" {
+				c.unknown(place+"/from", "list field", branch.From)
+			}
+			c.branch(place, branch, known)
+		}
+	}
+}
+
+func (c *checker) fields(at string, fields map[string]Field) {
+	for name, field := range fields {
+		if field.Each == nil {
+			c.slot(at+pointer(name), field.Slot)
+		}
+		for item, slot := range field.Each {
+			c.slot(at+pointer(name, "each", item), slot)
+		}
+	}
+}
+
+func (c *checker) slot(at, id string) {
+	if _, ok := c.graph.Slots[id]; !ok {
+		c.unknown(at, "slot", id)
+	}
+}
+
+// line checks a line named at a place, "" when the place names none.
+func (c *checker) line(at, id string, known set) {
+	if id == "" {
+		return
+	}
+	if _, ok := c.graph.Lines[id]; !ok {
+		c.unknown(at, "line", id)
+		return
+	}
+	for _, name := range c.uses[id] {
+		// A name that is no slot is already a problem of the line itself.
+		if _, ok := c.graph.Slots[name]; ok && !known[name] {
+			c.add(CodeValueNotKnown, at, name, "the line %q uses {%s}, which isn't known here", id, name)
+		}
+	}
+}
+
+func (c *checker) unknown(at, what, name string) {
+	c.add(CodeUnknownRef, at, name, "there is no %s %q", what, name)
+}
+
+func (c *checker) add(code, path, name, format string, args ...any) {
+	c.findings = append(c.findings, finding{Problem{code, path, fmt.Sprintf(format, args...)}, name})
+}
+
+// namesIn lists the {names} in every wording of a line, once each.
+func namesIn(l Line) []string {
+	names := set{}
+	add := func(text string) {
+		for _, match := range placeholder.FindAllStringSubmatch(text, -1) {
+			names[match[1]] = true
+		}
+	}
+	add(l.Text)
+	for _, way := range l.Ways {
+		add(way.Text)
+	}
+	for _, way := range l.Closing {
+		add(way.Text)
+	}
+	return sortedKeys(names)
+}
+
+func sortedKeys[M ~map[string]V, V any](m M) []string {
+	return slices.Sorted(maps.Keys(m))
+}
+
+func pointer(tokens ...string) string {
+	var p jsontext.Pointer
+	for _, token := range tokens {
+		p = p.AppendToken(token)
+	}
+	return string(p)
+}

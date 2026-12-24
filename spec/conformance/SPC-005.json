@@ -1,0 +1,12 @@
+{
+  "id": "SPC-005",
+  "title": "Every graph has a silence handler",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "remove", "path": "/handlers/silence"}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/handlers"}
+  ]
+}

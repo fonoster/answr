@@ -1,0 +1,12 @@
+{
+  "id": "SPC-016",
+  "title": "A branch can't name an outcome the tool doesn't have",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "add", "path": "/flows/book_visit/steps/3/on/closed", "value": {"then": "finish", "say": "goodbye"}}
+  ],
+  "problems": [
+    {"code": "unknown_ref", "path": "/flows/book_visit/steps/3/on/closed"}
+  ]
+}

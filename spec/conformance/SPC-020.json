@@ -1,0 +1,14 @@
+{
+  "id": "SPC-020",
+  "title": "Each missing required parameter is a problem",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "remove", "path": "/flows/book_visit/steps/3/with/day"},
+    {"op": "remove", "path": "/flows/book_visit/steps/3/with/time"}
+  ],
+  "problems": [
+    {"code": "missing_argument", "path": "/flows/book_visit/steps/3/with"},
+    {"code": "missing_argument", "path": "/flows/book_visit/steps/3/with"}
+  ]
+}

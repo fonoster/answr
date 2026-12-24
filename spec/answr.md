@@ -132,7 +132,8 @@ step(graph, state, event) -> (state, effects)
 | `ask_live` | The turn, the state, and the question the graph is waiting on |
 | `handoff`, `end` | For the host to carry out |
 
-State is plain JSON, so a session can be saved, moved or replayed.
+State is plain JSON, so a session can be saved, moved or replayed. The exact JSON of each event and effect is in the Go types
+of [`wire.go`](wire.go).
 
 ### Walking a flow
 
@@ -187,8 +188,9 @@ format for conversations. Answr pins the draft that Fonoster uses, today core dr
 
 ## Conformance
 
-`spec/conformance/` will hold cases as JSON: a graph, a list of events and the effects they must give. Cases need no model, network
-or audio. A runtime in any language is an Answr runtime when it passes them.
+[`spec/conformance/`](README.md#conformance-cases) has the cases as JSON: a document and the problems it must give, and later a
+graph, a list of events and the effects they must give. Cases need no model, network or audio. A runtime in any language
+is an Answr runtime when it passes them.
 
 ## Not in 0.1
 

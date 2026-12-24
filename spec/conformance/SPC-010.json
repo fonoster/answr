@@ -1,0 +1,12 @@
+{
+  "id": "SPC-010",
+  "title": "A collect can't name a slot that doesn't exist",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/flows/cancel_visit/steps/0/collect", "value": "full_name"}
+  ],
+  "problems": [
+    {"code": "unknown_ref", "path": "/flows/cancel_visit/steps/0/collect"}
+  ]
+}

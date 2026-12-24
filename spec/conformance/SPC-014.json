@@ -1,0 +1,12 @@
+{
+  "id": "SPC-014",
+  "title": "A call needs every required parameter",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "remove", "path": "/flows/book_visit/steps/3/with/time"}
+  ],
+  "problems": [
+    {"code": "missing_argument", "path": "/flows/book_visit/steps/3/with"}
+  ]
+}
