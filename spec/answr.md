@@ -98,8 +98,9 @@ header (little-endian), a JSON header, then the data. With L intents, D dimensio
 | `vectors` | F32 [N, D] | The training phrasings |
 | `owner` | I32 [N] | The intent of each vector, by position in `intents` |
 
-The tensors come in this order with no gaps, and the header is padded with spaces to a multiple of 8, so the same classifier
-always has the same bytes. A header over 1 MB is refused.
+Answr writes the tensors in this order with no gaps, and pads the header with spaces to a multiple of 8, so the same
+classifier always has the same bytes. It reads them in any order, as long as there are no gaps or overlaps, because other
+safetensors writers choose their own. A header over 1 MB is refused.
 
 In `__metadata__` safetensors allows only strings. All five keys are required:
 
