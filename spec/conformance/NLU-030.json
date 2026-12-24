@@ -1,0 +1,34 @@
+{
+  "id": "NLU-030",
+  "title": "The first or the last name by its label",
+  "format": "correct",
+  "sentences": {
+    "en": [
+      { "text": "my last name is Bennet", "before": "Safia Bennett", "value": "Safia Bennet" },
+      { "text": "Yes. But my last name is Benner.", "before": "Safia Bennett", "value": "Safia Benner" },
+      { "text": "my first name is Bob", "before": "Safia Bennett", "value": "Bob Bennett" },
+      { "text": "the last name is kim", "before": "Safia Bennett", "value": "Safia Kim" },
+      { "text": "my last name is k i m", "before": "Safia Bennett", "value": "Safia Kim" },
+      { "text": "first name Sofia, last name Kim", "before": "Safia Bennett", "value": "Sofia Kim" },
+      { "text": "my last name is de la Cruz", "before": "Safia Bennett", "value": "Safia de la Cruz" },
+      { "text": "my surname is Kim", "before": "Ana Maria Chen", "value": "Ana Maria Kim" },
+      { "text": "my last name is Kim", "expected": true, "value": "Kim" },
+      { "text": "my last name is l e", "before": "Owen Lee", "value": "Owen Le" },
+      { "text": "my last name is park", "before": "Daniel Clark", "value": "Daniel Park" }
+    ],
+    "es": [
+      { "text": "mi apellido es Peres", "before": "Safía Pérez", "value": "Safía Peres" },
+      { "text": "Sí. Pero mi apellido es Paredes.", "before": "Safía Pérez", "value": "Safía Paredes" },
+      { "text": "mi primer nombre es Bob", "before": "Safía Pérez", "value": "Bob Pérez" },
+      { "text": "el apellido es kim", "before": "Safía Pérez", "value": "Safía Kim" },
+      { "text": "mi apellido es k i m", "before": "Safía Pérez", "value": "Safía Kim" },
+      { "text": "mis apellidos son Kim Soto", "before": "Ana López García", "value": "Ana Kim Soto" },
+      { "text": "mi primer apellido es Soto", "before": "Ana López García", "value": "Ana Soto García" },
+      { "text": "mi segundo apellido es Soto", "before": "Ana López García", "value": "Ana López Soto" },
+      { "text": "mi apellido es Lopes", "before": "Ana López García", "value": "Ana Lopes García" },
+      { "text": "mi apellido es de la Cruz", "before": "Safía Pérez", "value": "Safía de la Cruz" },
+      { "text": "mi apellido es ele i", "before": "Ana Tello", "value": "Ana Li" },
+      { "text": "mi apellido es nieto", "before": "Juan Prieto", "value": "Juan Nieto" }
+    ]
+  }
+}

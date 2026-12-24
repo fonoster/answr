@@ -1,0 +1,34 @@
+{
+  "id": "COR-055",
+  "title": "Events that can't happen in this state are errors",
+  "graph": "graphs/trips.json",
+  "steps": [
+    { "event": {"type": "heard", "text": "hi", "reading": {"intents": [{"id": "greet", "confidence": 1}], "complete": true, "aside": false}},
+      "error": true },
+    { "event": {"type": "start", "context": {"account": "4417"}, "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "values": {"account": "4417"}, "text": "Hello, account 4417."}
+      ] },
+    { "event": {"type": "start", "context": {"account": "4417"}, "date": "2026-12-21", "seed": 1},
+      "error": true },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "runs"},
+      "error": true },
+    { "event": {"type": "heard", "text": "a trip from Boston to Austin at nine", "reading": {"intents": [{"id": "trip", "confidence": 1}], "values": [{"entity": "city", "slot": "from", "value": "boston"}, {"entity": "city", "slot": "to", "value": "austin"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check_route", "arguments": {"from": "boston", "to": "austin", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c9", "outcome": "runs"},
+      "error": true },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "none"},
+      "effects": [
+        {"type": "say", "line": "trip.none", "text": "No bus goes there. Let me get someone."},
+        {"type": "handoff"}
+      ] },
+    { "event": {"type": "heard", "text": "hi", "reading": {"intents": [{"id": "greet", "confidence": 1}], "complete": true, "aside": false}},
+      "error": true },
+    { "event": {"type": "silence"},
+      "error": true },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "none"},
+      "error": true }
+  ]
+}

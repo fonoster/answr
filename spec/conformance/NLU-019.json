@@ -1,0 +1,36 @@
+{
+  "id": "NLU-019",
+  "title": "«Una» is a time, and an article before a noun",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "es": [
+      { "text": "a la una", "value": "13:00" },
+      { "text": "la una", "value": "13:00", "expected": true },
+      { "text": "a la una de la tarde", "value": "13:00" },
+      { "text": "a la 1", "value": "13:00" },
+      { "text": "una y media", "value": "13:30" },
+      { "text": "a la una y media", "value": "13:30" },
+      { "text": "una y cuarto", "problem": "invalid" },
+      { "text": "una treinta", "value": "13:30" },
+      { "text": "una y treinta", "value": "13:30" },
+      { "text": "una 30", "value": "13:30" },
+      { "text": "una quince", "problem": "invalid" },
+      { "text": "una cita", "value": null, "expected": true },
+      { "text": "una cita a las diez y media", "value": "10:30" },
+      { "text": "la una treinta", "value": "13:30" },
+      { "text": "una", "value": "13:00", "expected": true },
+      { "text": "una, por favor", "value": "13:00", "expected": true },
+      { "text": "una", "value": null },
+      { "text": "una limpieza", "value": null, "expected": true },
+      { "text": "quiero una limpieza", "value": null, "expected": true },
+      { "text": "para una persona", "value": null, "expected": true },
+      { "text": "una hora y media", "value": null, "expected": true },
+      { "text": "quiero una cita a las tres", "value": "15:00" },
+      { "text": "una de la tarde", "value": "13:00", "expected": true },
+      { "text": "una en punto", "value": "13:00", "expected": true }
+    ]
+  }
+}

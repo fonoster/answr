@@ -48,6 +48,36 @@ The codes, and the place each one points to:
 `syntax` is checked first, then `schema`, then the rest together, sorted by path, code and missing name. Two missing things are two
 problems.
 
+### State machine cases
+
+A `COR` case is a graph, the events that go in and the effects that must come out:
+
+```json
+{
+  "id": "COR-001",
+  "title": "A flow asks for the first slot it lacks",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": { "type": "start", "date": "2026-12-21", "seed": 1 },
+      "effects": [{ "type": "say", "line": "greeting", "text": "Hello." }] },
+    { "event": { "type": "heard", "text": "book Friday", "reading": { "intents": [{ "id": "book", "confidence": 1 }], "values": [{ "entity": "weekday", "value": "friday" }], "complete": true, "aside": false } },
+      "effects": [{ "type": "say", "line": "book.time", "text": "What time?" }] }
+  ]
+}
+```
+
+| Key | What |
+| :--- | :--- |
+| `graph` | The graph to run, relative to the case file. It is valid |
+| `change` | JSON Patch operations on it, as above |
+| `steps` | The events of one session, in order. The first one meets a session that hasn't started |
+| `effects` | What the event must give, exactly and in order |
+| `error` | `true` instead of `effects`, when the event can't happen then. The state stays as it was. Messages are not compared |
+| `turn` | What a matcher may know after the event: `date`, `flow`, `waiting`, `slot`, `slots`, `partial`, `asked`, `rejected` and `answered`. A key left out is empty |
+
+A runner saves and loads the state between every two steps and runs each step twice. A case fails if the state loses
+something or the two runs differ. The keys of the state are private to each runtime.
+
 ### Tools over HTTP
 
 A case with the format `tool_http` is one call of a tool: the answer of its service, and the result it must give.
@@ -85,6 +115,44 @@ A case with the format `tool_http` is one call of a tool: the answer of its serv
 | `result` | The exact `tool_result` event, without its `type` |
 
 In every case the service must get exactly one request.
+
+### Hearing and saying values
+
+`NLU` cases hold sentences by language, and one case is one ability. The values are the same in every language, and a case
+about something that only one language has holds only that one. Three formats cover values:
+
+```json
+{
+  "id": "NLU-006",
+  "title": "A day the caller turns down is not the day",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [{ "text": "Tuesday instead of Monday", "value": "tuesday" }, { "text": "not Monday", "value": null }],
+    "es": [{ "text": "el lunes no, mejor el martes", "value": "tuesday" }]
+  }
+}
+```
+
+| Format | Needs | A row |
+| :--- | :--- | :--- |
+| `hear` | `entities`, `entity`, `date` | `text`, and `value`, `problem` or both. Optional `expected`: the agent just asked for it. Default false |
+| `say` | `entities`, `entity` | `value` and `say`: `{ "value": "09:30", "say": "nine thirty" }` |
+| `correct` | Nothing else | `text`, and `value` or `problem`. Optional `before`: the name we have, or had before the caller said it was wrong. Optional `expected`, as in `hear` |
+
+- `entities` is a directory next to the cases, with one file per language: entities by id, as in `graph.json`.
+- `entity` is the one the case is about. A row may have its own `entity`, which wins over the file's.
+- `date` is the date of the call.
+- **`"value": null` means that nothing is heard.** A `problem` is `invalid` or `partial`, and only `partial` can have a
+  `value` too.
+- What a visit can be for tells "my cleaning on Thursday", a visit the caller has, from a day they want. The runner takes
+  these words (`Things`) from every `choice` in that language's entity file: the keys, each `say` and the synonyms.
+- `correct` is about a `person_name` after a correction or a spelling. It has no entity, so its `problem` is never `partial`:
+  `{ "text": "It's s o f i a.", "before": "Safia Bennett", "value": "Sofia Bennett" }`.
+- A key that the format doesn't list fails.
+- `TestConformance/NLU-006/es` runs one language of one case.
 
 ### Matching cases
 
@@ -147,13 +215,15 @@ then the lowest `minSimilarity`.
 | `CMP` | Compiler stages, with recorded LLM answers |
 | `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP |
 
-`SPC`, `NLU` and `ENG` have cases so far. Run them all, one family, or one case:
+`SPC`, `COR`, `NLU` and `ENG` have cases so far. Run them all, one family, or one case:
 
 ```bash
 go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
+go test -run TestConformance ./core/...            # COR
 go test -run TestConformance ./providers/tools     # ENG
-go test -run TestConformance ./nlu/                # NLU
+go test -run TestConformance ./nlu/                # NLU, matching
+go test -run TestConformance ./nlu/lang/           # NLU, hear, say and correct
 go test -run TestConformance/SPC-011 ./spec/...
 go test -run TestConformance/NLU-043 ./nlu/
 ```

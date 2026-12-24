@@ -1,0 +1,26 @@
+{
+  "id": "COR-031",
+  "title": "A repeat says the last reply word for word",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"}
+      ] },
+    { "event": {"type": "heard", "text": "say that again?", "reading": {"intents": [{"id": "repeat", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"}
+      ],
+      "turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "time", "slots": {"day": "friday"}, "answered": ["hours"]} }
+  ]
+}

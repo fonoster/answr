@@ -1,0 +1,23 @@
+{
+  "id": "COR-032",
+  "title": "A greeting offers help, or comes back to the question",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "hi", "reading": {"intents": [{"id": "greet", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.how_help", "text": "How can I help?"}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] },
+    { "event": {"type": "heard", "text": "hello?", "reading": {"intents": [{"id": "greet", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"}
+      ] }
+  ]
+}

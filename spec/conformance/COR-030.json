@@ -1,0 +1,20 @@
+{
+  "id": "COR-030",
+  "title": "Thanks in the middle comes back to the question",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] },
+    { "event": {"type": "heard", "text": "thanks", "reading": {"intents": [{"id": "thanks", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.welcome", "text": "You're welcome."},
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"}
+      ] }
+  ]
+}

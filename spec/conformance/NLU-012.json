@@ -1,0 +1,50 @@
+{
+  "id": "NLU-012",
+  "title": "A bare number is a time only when we asked for one",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "nine", "value": "09:00", "expected": true },
+      { "text": "nine", "value": null },
+      { "text": "maybe four", "value": "16:00", "expected": true },
+      { "text": "ten please", "value": "10:00", "expected": true },
+      { "text": "one", "value": "13:00", "expected": true },
+      { "text": "one please", "value": "13:00", "expected": true },
+      { "text": "one", "value": null },
+      { "text": "the 25th", "value": null, "expected": true },
+      { "text": "Friday the 25th", "value": null, "expected": true },
+      { "text": "December 10", "value": null, "expected": true },
+      { "text": "December ten", "value": null, "expected": true },
+      { "text": "10 December", "value": null, "expected": true },
+      { "text": "the 10th of December", "value": null, "expected": true },
+      { "text": "December 10 at 11", "value": "11:00", "expected": true },
+      { "text": "let's go with one", "value": "13:00", "expected": true },
+      { "text": "one works for me", "value": "13:00", "expected": true },
+      { "text": "two's good", "value": "14:00", "expected": true },
+      { "text": "ten is fine", "value": "10:00", "expected": true },
+      { "text": "Friday at nine, sorry, ten", "value": "10:00" },
+      { "text": "at ten, no wait, eleven", "value": "11:00" },
+      { "text": "nine thirty, actually ten", "value": "10:00" }
+    ],
+    "es": [
+      { "text": "nueve", "value": "09:00", "expected": true },
+      { "text": "nueve", "value": null },
+      { "text": "las nueve", "value": "09:00", "expected": true },
+      { "text": "tal vez a eso de las cuatro", "value": "16:00", "expected": true },
+      { "text": "diez, por favor", "value": "10:00", "expected": true },
+      { "text": "el 25", "value": null, "expected": true },
+      { "text": "el 10", "value": null, "expected": true },
+      { "text": "el viernes 25", "value": null, "expected": true },
+      { "text": "10 de diciembre", "value": null, "expected": true },
+      { "text": "diez de diciembre", "value": null, "expected": true },
+      { "text": "diciembre 10", "value": null, "expected": true },
+      { "text": "el 10 de diciembre a las 11", "value": "11:00", "expected": true },
+      { "text": "el viernes a las nueve, perdón, diez", "value": "10:00" },
+      { "text": "a las diez, no, espere, once", "value": "11:00" },
+      { "text": "a las nueve, digo, diez", "value": "10:00" }
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "id": "NLU-032",
+  "title": "A sentence that isn't about the name is nothing",
+  "format": "correct",
+  "sentences": {
+    "en": [
+      { "text": "go ahead", "before": "Safia Bennett", "value": null },
+      { "text": "perfect", "before": "Peter Ferber", "value": null },
+      { "text": "Perfect.", "before": "Peter Ferber", "value": null },
+      { "text": "Bennett with double t", "before": "Safia Bennett", "value": null },
+      { "text": "Yes, please. Go ahead.", "before": "Safia Bennett", "value": null },
+      { "text": "No, make it Thursday.", "before": "Safia Bennett", "value": null },
+      { "text": "Can I do a cleaning instead?", "before": "Safia Bennett", "value": null },
+      { "text": "Sounds good.", "before": "Safia Bennett", "value": null },
+      { "text": "It's Monday", "before": "Safia Bennett", "value": null },
+      { "text": "The name sounds right. But I'd like Thursday, not Friday.", "before": "Safia Bennett", "value": null },
+      { "text": "The name is right but not the day", "before": "Safia Bennett", "value": null },
+      { "text": "I'd rather not give my name", "expected": true, "value": null },
+      { "text": "Do you take p p o", "before": "Safia Bennett", "value": null },
+      { "text": "Yes, that's my name.", "before": "John Carter", "value": null },
+      { "text": "that's the right name", "before": "John Carter", "value": null },
+      { "text": "John Carter, that's right", "before": "John Carter", "value": "John Carter" }
+    ],
+    "es": [
+      { "text": "adelante", "before": "Safía Pérez", "value": null },
+      { "text": "perfecto", "before": "Pedro Ferrer", "value": null },
+      { "text": "Pérez con zeta", "before": "Safía Pérez", "value": null },
+      { "text": "Sí, por favor. Adelante.", "before": "Safía Pérez", "value": null },
+      { "text": "No, mejor el jueves.", "before": "Safía Pérez", "value": null },
+      { "text": "¿Puede ser una limpieza?", "before": "Safía Pérez", "value": null },
+      { "text": "Suena bien.", "before": "Safía Pérez", "value": null },
+      { "text": "Es lunes", "before": "Safía Pérez", "value": null },
+      { "text": "El nombre está bien, pero la hora no", "before": "Safía Pérez", "value": null },
+      { "text": "El nombre está bien. Pero quiero el jueves, no el viernes.", "before": "Safía Pérez", "value": null },
+      { "text": "no quiero dar mi nombre", "expected": true, "value": null },
+      { "text": "quiero ese o ese", "before": "Safía Pérez", "value": null },
+      { "text": "Sí, ese es mi nombre.", "before": "Ana Pérez", "value": null },
+      { "text": "así me llamo", "before": "Ana Pérez", "value": null },
+      { "text": "Sí, Ana Pérez es mi nombre", "before": "Ana Pérez", "value": "Ana Pérez" }
+    ]
+  }
+}

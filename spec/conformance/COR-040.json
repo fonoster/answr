@@ -1,0 +1,25 @@
+{
+  "id": "COR-040",
+  "title": "Naming the flow set aside goes back to it with its values",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] },
+    { "event": {"type": "heard", "text": "what's the first opening?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "opening.day", "text": "Which day should I check?"}
+      ],
+      "turn": {"date": "2026-12-21", "flow": "opening", "waiting": "slot", "slot": "day"} },
+    { "event": {"type": "heard", "text": "no, just book it", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"}
+      ],
+      "turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "time", "slots": {"day": "friday"}} }
+  ]
+}
