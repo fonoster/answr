@@ -115,7 +115,8 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `spec` | Types for both formats and for events, effects and state, validation, reading and writing bundles | |
 | `core` | The state machine. No I/O, no goroutines, no clock | spec |
 | `nlu` | Sentence and state in, reading out. Trains the classifier. One package per language for values | spec |
-| `providers` | LLM, TTS and STT clients behind three interfaces | |
+| `providers` | LLM, TTS and STT clients behind three interfaces | spec |
+| `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
 | `evals` | Scenarios, simulated callers, judge | spec, core, nlu, providers |
 | `engine` | The server | spec, core, nlu, providers |
@@ -216,6 +217,9 @@ The approach that worked for Roomr and Fonoster: the fake is the real thing with
 | :--- | :--- | :--- |
 | Fake providers | Answr's own tests | LLM, TTS, STT and tool servers with set answers, delays and failures |
 | `answr-fake` | Everyone who calls Answr, such as Autopilot | The real engine with fake providers and a control API |
+
+[`FAKES.md`](FAKES.md) says how to start the fake providers from a Go test, script them and read what they were asked. The
+LLM and the tools are servers. The voice and the recognizer are fakes inside the process until milestone 5.
 
 Cases are numbered, language-neutral files in `spec/conformance/`:
 
