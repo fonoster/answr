@@ -77,6 +77,7 @@ func TestCheck(t *testing.T) {
 			"unknown_ref /flows/find_opening/steps/0/collect",
 			"value_not_known /flows/find_opening/steps/1/on/found/say",
 			"value_not_known /flows/find_opening/steps/1/on/full/say",
+			"value_not_known /flows/find_opening/steps/1/with/day",
 		}},
 		{"invalid and partial can't use the slot being collected, ask can't either", []patch{line("find_opening.day.invalid", "{day}?"), line("find_opening.day", "{day}?")}, []string{
 			"value_not_known /flows/find_opening/steps/0/ask",
@@ -98,7 +99,9 @@ func TestCheck(t *testing.T) {
 			"value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say",
 			"value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say",
 		}},
-		{"a declared error outcome needs no branch", []patch{set("/tools/check_availability/outcomes/error", map[string]any{})}, nil},
+		{"a call with no next branch makes nothing known", []patch{set(check+"/on/open/then", "finish"), line("book_visit.name", "{offer_day}")},
+			[]string{"value_not_known /flows/book_visit/steps/4/ask"}},
+		{"an intent of another kind doesn't start a flow", []patch{set("/intents/find_opening/kind", "control")}, []string{"missing_intent /flows/find_opening"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var got []string

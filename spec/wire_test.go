@@ -39,6 +39,7 @@ func TestWire(t *testing.T) {
 		{"live_done hands back", event, `{ "type": "live_done", "intent": "book_visit", "values": [] }`},
 		{"live_done with an empty intent", event, `{ "type": "live_done", "intent": "" }`},
 		{"live_done with empty text", event, `{ "type": "live_done", "text": "" }`},
+		{"live_done failed", event, `{ "type": "live_done", "failed": true }`},
 		{"heard with an empty slot", event, `{ "type": "live_done", "values": [{ "entity": "time", "slot": "", "value": "" }] }`},
 		{"interrupted", event, `{ "type": "interrupted", "heard": "Good news, nine is" }`},
 		{"interrupted before anything played", event, `{ "type": "interrupted", "heard": "" }`},
@@ -98,6 +99,11 @@ func TestWire(t *testing.T) {
 		{"live_done with text and an empty intent", event, `{ "type": "live_done", "text": "x", "intent": "" }`},
 		{"live_done with text and no values", event, `{ "type": "live_done", "text": "x", "values": [] }`},
 		{"value with an empty problem", event, `{ "type": "live_done", "values": [{ "entity": "time", "value": "09:00", "problem": "" }] }`},
+		{"live_done failed with text", event, `{ "type": "live_done", "failed": true, "text": "" }`},
+		{"live_done failed with an intent", event, `{ "type": "live_done", "failed": true, "intent": "" }`},
+		{"live_done failed with values", event, `{ "type": "live_done", "failed": true, "values": [] }`},
+		{"live_done with failed false", event, `{ "type": "live_done", "failed": false }`},
+		{"live_done with text and failed false", event, `{ "type": "live_done", "text": "x", "failed": false }`},
 		{"live_done with neither", event, `{ "type": "live_done" }`},
 	} {
 		t.Run(c.name, func(t *testing.T) {

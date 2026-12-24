@@ -67,11 +67,13 @@ type ToolResult struct {
 	Fields  map[string]any `json:"fields,omitzero"` // any JSON, since a choose reads lists
 }
 
-// LiveDone is either the Text the live model answered, or the Intent and Values it hands the turn back with.
+// LiveDone is one of three: the Text the live model answered, the Intent and Values it hands the turn back with, or
+// Failed when it couldn't answer. Failed is a pointer because only true is valid.
 type LiveDone struct {
 	Text   *string        `json:"text,omitzero"`
 	Intent *string        `json:"intent,omitzero"`
 	Values []ValueReading `json:"values,omitzero"`
+	Failed *bool          `json:"failed,omitzero"`
 }
 
 // Interrupted says how much of the last reply was really played.
@@ -267,8 +269,17 @@ func isValue(v any) bool {
 }
 
 func (l LiveDone) valid() error {
-	if (l.Text != nil) == (l.Intent != nil || l.Values != nil) {
-		return errors.New("live_done has either text, or intent and values")
+	forms := 0
+	for _, present := range []bool{l.Text != nil, l.Intent != nil || l.Values != nil, l.Failed != nil} {
+		if present {
+			forms++
+		}
+	}
+	if forms != 1 {
+		return errors.New("live_done has either text, or intent and values, or failed")
+	}
+	if l.Failed != nil && !*l.Failed {
+		return errors.New("failed can only be true")
 	}
 	return nil
 }

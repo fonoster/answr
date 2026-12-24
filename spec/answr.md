@@ -69,7 +69,8 @@ overrides an entry only when it needs something else. The closest one wins.
 "handlers": {
   "tool_error": [{ "then": "retry", "say": "common.one_moment" }, { "then": "finish", "say": "common.tool_error" }],
   "no":         [{ "then": "ask", "say": "common.what_change" }],
-  "off_map":    [{ "then": "live" }, { "then": "live" }, { "then": "end", "say": "common.give_up" }],
+  "off_map":    [{ "then": "live", "say": "common.not_understood" }, { "then": "live", "say": "common.not_understood" },
+                 { "then": "end", "say": "common.give_up" }],
   "silence":    [{ "then": "stay", "say": "common.still_there" }, { "then": "end", "say": "goodbye" }]
 }
 ```
@@ -78,6 +79,8 @@ overrides an entry only when it needs something else. The closest one wins.
   conversation moves forward.
 - Handlers use the same branches as outcomes, plus `retry` (the same call, with the same id), `stay` (say something and keep
   waiting) and `live` (the live model takes the turn).
+- **A `live` branch names its backup line in `say`.** When the live model fails, times out or isn't configured, that line
+  plays and the open question is asked again. While the live model works, the line isn't said.
 - **A handler never loses the task.** Slots stay filled, and the flow goes on from where it was, unless the branch clears a
   slot, finishes or ends.
 - `tool_error` covers a timeout, a failed request, and an answer that matches no outcome. `no` is a no to a `confirm`, an
@@ -121,7 +124,7 @@ step(graph, state, event) -> (state, effects)
 | `start` | Session begins. Context values, date, seed |
 | `heard` | A sentence and its reading: intents with confidence, values, whether it is complete |
 | `tool_result` | Outcome and fields for a call id |
-| `live_done` | The live model answered, or hands the turn back with a topic and values |
+| `live_done` | The live model answered, hands the turn back with a topic and values, or `failed`: it couldn't answer |
 | `interrupted` | How much of the last reply was really played |
 | `silence` | The host's idle timer fired |
 
@@ -149,8 +152,9 @@ of [`wire.go`](wire.go).
 
 Only mechanics, the same for every agent:
 
-1. **The graph is complete.** Every outcome of a called tool has a branch, and every line only uses values known at that
-   point. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
+1. **The graph is complete.** Every outcome of a called tool has a branch, and every line, every value passed to a tool and
+   every `set` only uses values known at that point. After a call, those are the fields that every outcome with `next`
+   fills. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
 2. **A retry is not a second call.** It carries the same call id, as an idempotency key.
 3. **The state is honest.** `interrupted` records what was really played, so the graph and the live model can know it.
 

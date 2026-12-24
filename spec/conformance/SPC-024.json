@@ -1,0 +1,12 @@
+{
+  "id": "SPC-024",
+  "title": "A line can use a field that every next outcome fills",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "add", "path": "/tools/check_availability/outcomes/open/fields", "value": {"offer_day": "offer_day"}},
+    {"op": "replace", "path": "/flows/book_visit/steps/3/on/taken", "value": {"then": "next"}},
+    {"op": "replace", "path": "/lines/book_visit.confirm/text", "value": "Shall I book it on {offer_day}?"}
+  ],
+  "problems": []
+}

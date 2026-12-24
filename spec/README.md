@@ -40,7 +40,9 @@ The codes, and the place each one points to:
 | `missing_branch` | A called tool has an outcome with no branch | The step's `on` |
 | `missing_argument` | A required tool parameter isn't in `with` | The step's `with` |
 | `missing_line` | One of the lines the runtime uses by name is missing | `/lines` |
-| `value_not_known` | A line uses a value that isn't known at that point | The place that names the line |
+| `value_not_known` | A line, a `with` or a `set` uses a value that isn't known at that point | The place that names the line, the parameter in `with`, or the slot in `set` |
+| `duplicate_id` | Two steps of one flow share an `id` | The second step's `id` |
+| `missing_intent` | A flow has no `flow` intent with its id, so nothing can start it | The flow |
 
 `syntax` is checked first, then `schema`, then the rest together, sorted by path, code and missing name. Two missing things are two
 problems.

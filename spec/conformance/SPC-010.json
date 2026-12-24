@@ -4,7 +4,7 @@
   "format": "graph",
   "base": "../../examples/dental/graph.json",
   "change": [
-    {"op": "replace", "path": "/flows/cancel_visit/steps/0/collect", "value": "full_name"}
+    {"op": "add", "path": "/flows/cancel_visit/steps/0", "value": {"id": "full_name", "collect": "full_name", "ask": "cancel_visit.name", "invalid": "cancel_visit.name.invalid"}}
   ],
   "problems": [
     {"code": "unknown_ref", "path": "/flows/cancel_visit/steps/0/collect"}

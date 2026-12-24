@@ -1,0 +1,13 @@
+{
+  "id": "SPC-023",
+  "title": "A line can't use a field that only one of two next outcomes fills",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/flows/book_visit/steps/3/on/taken", "value": {"then": "next"}},
+    {"op": "replace", "path": "/lines/book_visit.confirm/text", "value": "Shall I book it on {offer_day}?"}
+  ],
+  "problems": [
+    {"code": "value_not_known", "path": "/flows/book_visit/steps/5/confirm"}
+  ]
+}

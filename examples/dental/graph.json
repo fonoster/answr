@@ -890,10 +890,12 @@
     ],
     "off_map": [
       {
-        "then": "live"
+        "then": "live",
+        "say": "common.not_understood"
       },
       {
-        "then": "live"
+        "then": "live",
+        "say": "common.not_understood"
       },
       {
         "then": "end",

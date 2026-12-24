@@ -1,0 +1,12 @@
+{
+  "id": "SPC-028",
+  "title": "Two steps of a flow can't share an id",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/flows/book_visit/steps/5/id", "value": "name"}
+  ],
+  "problems": [
+    {"code": "duplicate_id", "path": "/flows/book_visit/steps/5/id"}
+  ]
+}
