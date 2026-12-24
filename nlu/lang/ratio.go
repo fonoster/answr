@@ -33,3 +33,25 @@ func matching(a, b []rune) int {
 	}
 	return size + matching(a[:fromA], b[:fromB]) + matching(a[fromA+size:], b[fromB+size:])
 }
+
+// distance is the letters to add, drop or change to make a of b.
+func distance(a, b string) int {
+	x, y := []rune(a), []rune(b)
+	row := make([]int, len(y)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i := range x {
+		corner := row[0]
+		row[0] = i + 1
+		for j := range y {
+			change := corner
+			if x[i] != y[j] {
+				change++
+			}
+			corner = row[j+1]
+			row[j+1] = min(change, row[j]+1, row[j+1]+1)
+		}
+	}
+	return row[len(y)]
+}
