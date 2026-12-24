@@ -116,6 +116,8 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `core` | The state machine. No I/O, no goroutines, no clock | spec |
 | `nlu` | Sentence and `spec.Turn` in, reading out. Trains the classifier. One package per language for values | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
+| `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
+| `providers/secret` | Reads secrets from their references and keeps them out of logs | |
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
 | `evals` | Scenarios, simulated callers, judge | spec, core, nlu, providers |
@@ -196,7 +198,7 @@ providers.
 ### Tools
 
 A tool with `http` is called by the engine. A tool without it is sent to the client as a function call, and the client
-returns the outcome.
+returns the outcome. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says what is sent and how the answer is read.
 
 ### Which speech and models to use
 

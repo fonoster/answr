@@ -78,6 +78,44 @@ A `COR` case is a graph, the events that go in and the effects that must come ou
 A runner saves and loads the state between every two steps and runs each step twice. A case fails if the state loses
 something or the two runs differ. The keys of the state are private to each runtime.
 
+### Tools over HTTP
+
+A case with the format `tool_http` is one call of a tool: the answer of its service, and the result it must give.
+
+```json
+{
+  "id": "ENG-005",
+  "title": "The first outcome that fits wins",
+  "format": "tool_http",
+  "tool": {
+    "description": "Check a time.",
+    "effect": "read",
+    "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
+    "outcomes": {
+      "open": { "when": { "status": [200] } },
+      "taken": { "when": { "match": { "/status": "taken" } } }
+    },
+    "http": { "method": "POST", "url": "/tools/check" }
+  },
+  "session": "s1",
+  "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
+  "answer": { "status": 200, "body": { "status": "taken" } },
+  "request": { "method": "POST", "path": "/tools/check", "headers": { "Idempotency-Key": "\"s1/c1\"" }, "body": { "day": "friday" } },
+  "result": { "call": "c1", "outcome": "open" }
+}
+```
+
+| Key | What |
+| :--- | :--- |
+| `tool` | A tool as in `graph.json`. The runner puts the address of its server before `url` |
+| `session` | The session id |
+| `call` | The `call` effect, without its `type` |
+| `answer` | `status` with `body` (any JSON) or `text` (sent as it is), and optional `headers`. Or `"timeout"`: no answer comes |
+| `request` | Optional: what the service must get. `path` has the query, with its names in byte order and a space as `+`. Only the headers listed are compared. Without `body`, there must be none |
+| `result` | The exact `tool_result` event, without its `type` |
+
+In every case the service must get exactly one request.
+
 ### Families
 
 | Family | Covers |
@@ -86,14 +124,16 @@ something or the two runs differ. The keys of the state are private to each runt
 | `COR` | State machine: events in, effects out |
 | `NLU` | Values and matching, per language |
 | `CMP` | Compiler stages, with recorded LLM answers |
-| `ENG` | HTTP and WebSocket contracts |
+| `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP |
 
-Run them all, or one:
+`SPC`, `COR` and `ENG` have cases so far. Run them all, one family, or one case:
 
 ```bash
-go test -run TestConformance ./spec/... ./core/...
+go test -run TestConformance ./...
+go test -run TestConformance ./spec/...            # SPC
+go test -run TestConformance ./core/...            # COR
+go test -run TestConformance ./providers/tools     # ENG
 go test -run TestConformance/SPC-011 ./spec/...
-go test -run TestConformance/COR-011 ./core/...
 ```
 
 A new case takes the next free number. **A number is never reused**, even when its case is removed.

@@ -1,0 +1,19 @@
+{
+  "id": "ENG-007",
+  "title": "An outcome by the values it matches",
+  "format": "tool_http",
+  "tool": {
+    "description": "Check a time.",
+    "effect": "read",
+    "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
+    "outcomes": {
+      "open": { "when": { "match": { "/status": "open" } } },
+      "taken": { "fields": { "offer_time": "offer_time" }, "when": { "match": { "/status": "taken", "/reasons/0/code": "busy" } } }
+    },
+    "http": { "method": "POST", "url": "/tools/check" }
+  },
+  "session": "s1",
+  "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
+  "answer": { "status": 200, "body": { "status": "taken", "reasons": [{ "code": "busy" }], "offer_time": "10:30" } },
+  "result": { "call": "c1", "outcome": "taken", "fields": { "offer_time": "10:30" } }
+}

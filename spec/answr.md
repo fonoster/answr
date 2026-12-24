@@ -24,7 +24,8 @@ A bundle without `speech/` is a **text** bundle. A runtime says which it support
 - A runtime refuses a bundle with a newer minor version while the format is 0.x.
 - `nlu.model` has an id, a digest, the vector size, the pooling and the text cleaning rules. **A runtime refuses to run
   the classifier on any other model**, because its weights only mean something for that one.
-- No secrets. HTTP headers hold `secret://name` references, and the engine resolves them.
+- No secrets. HTTP headers hold `secret://name` references, and the engine resolves them. A header is one whole secret or
+  has none.
 
 ### Speech index
 
@@ -241,7 +242,8 @@ Only mechanics, the same for every agent:
    only on the last two. An `offer` or a `choose` that sends a `write` call again doesn't go on: the branches of the new
    call do. A `clear` only names slots that a `collect` fills again, and the `again` of that branch can't
    use them. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
-2. **A retry is not a second call.** It carries the same call id, as an idempotency key.
+2. **A retry is not a second call.** It carries the same idempotency key: the session id and the call id. See
+   [a tool over HTTP](agent.md#a-tool-over-http).
 3. **The state is honest.** `interrupted` records what was really played, so the graph and the live model can know it.
 
 ### What it does not decide

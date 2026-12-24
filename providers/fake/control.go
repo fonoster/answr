@@ -16,7 +16,7 @@ func errorBody(code, message string) any {
 	return object{"error": object{"code": code, "message": message}}
 }
 
-// Control is the control API, over HTTP: the same as Set, Requests and Reset, but it hides the keys. See docs/FAKES.md.
+// Control is the control API, over HTTP: the same as Set, Requests and Reset, but it hides what may be a key. See docs/FAKES.md.
 func (p *Providers) Control() http.Handler {
 	fakes := map[string]interface {
 		put(data []byte) error
@@ -72,6 +72,7 @@ type controlRequest struct {
 	Body    jsontext.Value    `json:"body,omitzero"`
 }
 
+// hideKeys shows the values of a few headers that never hold a key. Any other may, since a tool can use any name for it.
 func hideKeys(headers http.Header) map[string]string {
 	if headers == nil {
 		return nil
@@ -79,10 +80,10 @@ func hideKeys(headers http.Header) map[string]string {
 	out := map[string]string{}
 	for name, values := range headers {
 		switch name {
-		case "Authorization", "X-Api-Key":
-			out[name] = "[redacted]"
-		default:
+		case "Accept", "Accept-Encoding", "Anthropic-Version", "Content-Length", "Content-Type", "Idempotency-Key", "User-Agent":
 			out[name] = strings.Join(values, ", ")
+		default:
+			out[name] = "[redacted]"
 		}
 	}
 	return out
