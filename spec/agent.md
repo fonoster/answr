@@ -57,7 +57,9 @@ evals:
 - **`effect`**: `read` or `write`. A fact about the tool: a `read` changes nothing, so it can run in the middle of another
   task. It doesn't add a confirmation. If the agent should confirm before booking, the prompt says so.
 - **`when`**: how an HTTP answer becomes an outcome, by status or by exact values. There is no expression language. A
-  service that needs more returns `{"outcome": "taken", "fields": {...}}` itself, which needs no `when`.
+  service that needs more returns `{"outcome": "taken", "fields": {...}}` itself, which needs no `when`. See
+  [the answer](#the-answer).
+- **`http`**: the request that runs the tool. See [a tool over HTTP](#a-tool-over-http).
 - **No `http`**: the engine hands the call to the connected client, as an OpenAI function call.
 - **Errors, a no, silence and turns off the map** have standard behavior. To change it, say so in the prompt: "if the
   calendar is down, offer to call back". Without `models.live`, or when it fails, turns off the map get a
@@ -67,6 +69,59 @@ evals:
   arrive ten minutes early and say goodbye". It becomes [`completed`](answr.md#when-a-task-is-over) in the bundle.
 - **A list of options** is an outcome field of type `array` whose items are objects, such as the open times of a day.
 - **`evals.simulations`**: a model plays the caller. Scenarios catch regressions; simulations find new failures.
+
+### A tool over HTTP
+
+The `check_availability` above, asked about Friday at nine, sends this:
+
+```http
+POST /availability HTTP/1.1
+Authorization: <the value of the secret>
+Content-Type: application/json
+Idempotency-Key: "s-81f3/c1"
+
+{"day":"friday","time":"09:00"}
+```
+
+- **Arguments**: a JSON object in the body for `POST`, `PUT` and `PATCH`, `{}` when there are none. For `GET` and `DELETE`,
+  query parameters added to those in the URL, and no body. There, a string goes as it is and any other value as JSON: `3`,
+  `true`. An argument with the name of a parameter in the URL replaces it.
+- **`Idempotency-Key`**: on every call, as in the
+  [IETF draft](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), a quoted string: the session id,
+  `/`, the call id. Call ids start at `c1` in every session, so the call id alone would make two callers look like one. A
+  `retry` sends the same key, so a service that honors it never books twice.
+- **`url`**: absolute, `http` or `https`, with no user, password or secret in it.
+- **`headers`**: a value is one whole `secret://name`, `Bearer` included in the secret, or has no secret. The agent can't
+  set `Idempotency-Key` or `Content-Type`.
+- **`timeoutMs`**: covers everything up to the last byte of the answer. Default 5000.
+
+#### The answer
+
+```json
+{ "status": "taken", "offer_day": "friday", "offer_time": "10:30" }
+```
+
+The outcome is the first of these that applies:
+
+1. The first outcome in the tool's order whose `when` fits. `status` fits when the answer's status is in the list. `match`
+   fits when each JSON Pointer finds exactly that JSON value: `1` is `1.0` and isn't `"1"`. With both, both must fit. An
+   empty `when` never fits.
+2. A 2xx answer that is `{"outcome": "taken", "fields": {...}}` and names a declared outcome. A missing `fields` is `{}`.
+3. `error`.
+
+`error` is also the outcome of a timeout, a failed connection, a redirect (never followed), or a body over 1 MiB, before any
+`when` is tried.
+
+The fields come from the outcome that was chosen. By `when`, they are the members of the answer's top level with the declared
+names. By `outcome`, the same from `fields`. Others are dropped, also inside the items of a list. The outcome becomes `error`,
+and no other is tried, when a declared field:
+
+- is missing or null;
+- is a list or an object where a value is expected. A value is a string, a number or a boolean;
+- isn't a list of objects with every declared key where a list is expected. An empty list is a list.
+
+A reply would need a value that isn't there. The body has to be JSON only when something reads it, so an outcome chosen by
+`status`, with no fields, stands with an empty body or an HTML page.
 
 ## What it leaves out
 
