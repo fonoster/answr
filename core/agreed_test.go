@@ -14,7 +14,8 @@ import (
 
 // TestRandomWritesAreAgreed holds random conversations, also during calls. A write only goes out with the last values the
 // caller gave, and for a request that wasn't carried out yet. With a confirm before each write, it also needs the caller to
-// agree to its values, by a yes to a confirm or an offer they had heard, and one yes sends one write.
+// agree to its values, by a yes to a confirm or an offer they had heard, and one yes sends one write. And a write the caller
+// is owed does go out: once they agreed, or without a confirm gave every value, and then neither changed nor dropped it.
 func TestRandomWritesAreAgreed(t *testing.T) {
 	visits, trips := cases+"/graphs/visits.json", cases+"/graphs/trips.json"
 	refusal := []jsonpatch.Patch{
@@ -26,6 +27,18 @@ func TestRandomWritesAreAgreed(t *testing.T) {
 	clearing := []jsonpatch.Patch{{Op: "add", Path: "/handlers/no/0", Value: map[string]any{"then": "ask", "clear": []any{"time"}}}}
 	staying := []jsonpatch.Patch{{Op: "add", Path: "/handlers/no/0", Value: map[string]any{"then": "stay", "say": "common.what_change"}}}
 
+	// The caller confirms before the check, so sentences wait between the yes and the write.
+	early := []jsonpatch.Patch{
+		{Op: "remove", Path: "/flows/book/steps/2"},
+		{Op: "add", Path: "/flows/book/steps/4", Value: map[string]any{
+			"id": "check", "call": "check", "with": map[string]any{"day": "day", "time": "time"},
+			"on": map[string]any{
+				"open":  map[string]any{"then": "next"},
+				"taken": map[string]any{"then": "offer", "say": "book.taken", "set": map[string]any{"day": "offer_day", "time": "offer_time"}},
+				"full":  map[string]any{"then": "ask", "say": "book.full", "clear": []any{"day"}},
+			},
+		}},
+	}
 	unconfirmed := []jsonpatch.Patch{{Op: "remove", Path: "/flows/book/steps/4"}, {Op: "remove", Path: "/flows/cancel/steps/1"}}
 
 	for _, c := range []struct {
@@ -35,6 +48,7 @@ func TestRandomWritesAreAgreed(t *testing.T) {
 	}{
 		{"visits", loadGraph(t, visits), true},
 		{"visits that can be refused", loadGraph(t, visits, refusal...), true},
+		{"visits confirmed before the check", loadGraph(t, visits, early...), true},
 		{"visits without a confirm", loadGraph(t, visits, unconfirmed...), false},
 		{"visits without a confirm that can be refused", loadGraph(t, visits, append(refusal, unconfirmed...)...), false},
 		{"trips", loadGraph(t, trips), true},
@@ -63,7 +77,7 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 		t.Fatal(err)
 	}
 	var agreed spec.Values // nil when there is no yes to spend
-	said := caller{given: spec.Values{}, asked: map[string]bool{}}
+	said := caller{given: spec.Values{}, asked: map[string]bool{}, maybe: map[string]bool{}}
 	var log []string
 	calls := map[string]string{}
 	for range 40 {
@@ -73,16 +87,28 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			if !strings.Contains(err.Error(), "not supported yet") {
 				t.Fatalf("%s: %v", encode(t, e), err)
 			}
-			if s.Pending != nil {
-				return writes
+			if s.Pending != nil || len(s.Kept) > 0 {
+				return writes // a sentence that waits needs a handler that isn't supported yet
 			}
 			continue
 		}
 		log = append(log, encode(t, e)+"\n    "+encode(t, effects))
 		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && s.Pending == nil {
-			agreed = agreement(g, s, h.Reading, agreed)
+			now := agreement(g, s, h.Reading, agreed)
+			if s.Aside != nil && agreed != nil {
+				// Only an accepted offer of a lookup changes what was agreed for the task it interrupted.
+				both := maps.Clone(agreed)
+				maps.Copy(both, now)
+				now = both
+			}
+			agreed = now
 		}
 		said.follow(g, s, next, e)
+		said.owe(g, s, next, e, confirms, agreed != nil)
+		if said.lost(next) {
+			t.Errorf("the write of %s never goes out\n%s", said.owed, strings.Join(log, "\n"))
+			return writes
+		}
 		for _, effect := range effects {
 			call, ok := effect.(spec.Call)
 			if !ok {
@@ -102,12 +128,66 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 				return writes
 			}
 			agreed = nil
+			if next.Task.Flow == said.owed {
+				said.owed = ""
+			}
 		}
 		if s = next; s.Ended {
-			break
+			return writes
 		}
 	}
+	if said.owed != "" && !carriedOut(t, g, s, said.owed) {
+		t.Errorf("the write of %s never goes out\n%s", said.owed, strings.Join(log, "\n"))
+	}
 	return writes
+}
+
+// carriedOut plays a caller who only answers what is asked, and tools that work, until the write of a flow goes out.
+func carriedOut(t *testing.T, g *spec.Graph, s spec.State, flow string) bool {
+	for range 20 {
+		var e spec.Event
+		switch waiting := s.Task.Waiting; {
+		case s.Pending != nil:
+			step := stepOf(g, s)
+			for _, outcome := range g.Tools[step.Call].Outcomes {
+				if then := step.On[outcome.Name].Then; then == spec.ThenNext || then == spec.ThenFinish {
+					fields := map[string]any{}
+					for name, field := range outcome.Value.Fields {
+						fields[name] = valueOf(g, field.Slot, rand.New(rand.NewPCG(1, 1)))
+					}
+					e = spec.ToolResult{Call: s.Pending.ID, Outcome: outcome.Name, Fields: fields}
+				}
+			}
+		case waiting.For == spec.WaitingSlot:
+			value := valueOf(g, waiting.Slot, rand.New(rand.NewPCG(1, 1)))
+			e = sentence([]string{inform}, spec.ValueReading{Entity: g.Slots[waiting.Slot].Entity, Slot: &waiting.Slot, Value: value})
+		default:
+			e = sentence([]string{affirm})
+		}
+		next, effects, err := Step(g, s, e)
+		if err != nil {
+			return strings.Contains(err.Error(), "not supported yet") // nothing to learn from this one
+		}
+		for _, effect := range effects {
+			if call, ok := effect.(spec.Call); ok && next.Task.Flow == flow && g.Tools[call.Tool].Effect == spec.EffectWrite {
+				return true
+			}
+		}
+		if s = next; s.Ended {
+			return false
+		}
+	}
+	return false
+}
+
+// stepOf is the step whose call is pending.
+func stepOf(g *spec.Graph, s spec.State) spec.Step {
+	for _, step := range g.Flows[s.Task.Flow].Steps {
+		if s.Pending != nil && step.ID == s.Pending.Step {
+			return step
+		}
+	}
+	return spec.Step{}
 }
 
 // agreement is what the caller has agreed to after a sentence, worked out apart from the runtime.
@@ -197,6 +277,68 @@ func covers(g *spec.Graph, s spec.State, call spec.Call, agreed spec.Values) boo
 type caller struct {
 	given spec.Values     // the last value of each slot of the active flow
 	asked map[string]bool // flows asked for and not carried out yet
+	maybe map[string]bool // slots named next to a question during a call, which only count if they are asked for
+	owed  string          // the flow whose write has to go out
+}
+
+// owe follows which write has to go out. Anything that could be a change or a no clears it.
+func (c *caller) owe(g *spec.Graph, before, after spec.State, e spec.Event, confirms, agreed bool) {
+	switch e := e.(type) {
+	case spec.ToolResult:
+		if p := before.Pending; p != nil && p.ID == e.Call && before.Task.Flow == c.owed {
+			if then := stepOf(g, before).On[e.Outcome].Then; then != spec.ThenNext && then != spec.ThenFinish {
+				c.owed = "" // the tool refused it
+			}
+		}
+	case spec.Heard:
+		if !e.Reading.Complete || e.Reading.Aside {
+			return
+		}
+		another := false
+		for _, intent := range e.Reading.Intents {
+			switch {
+			case intent.ID == deny, intent.ID == stopTask, intent.ID == goodbye:
+				c.owed = ""
+			case g.Intents[intent.ID].Kind == spec.KindFlow && intent.ID != before.Task.Flow:
+				another = true
+				if before.Pending == nil {
+					c.owed = "" // it is asked for now, so it can replace the task
+				}
+			}
+		}
+		for _, v := range e.Reading.Values {
+			for _, step := range g.Flows[c.owed].Steps {
+				if step.Collect != "" && g.Slots[step.Collect].Entity == v.Entity {
+					c.owed = ""
+				}
+			}
+		}
+		yes := before.Pending == nil && before.Task.Waiting.For == spec.WaitingConfirm &&
+			slices.ContainsFunc(e.Reading.Intents, func(i spec.IntentReading) bool { return i.ID == affirm })
+		if confirms && yes && agreed && (!another || after.Pending != nil) && after.Task.Flow == before.Task.Flow {
+			c.owed = before.Task.Flow
+		}
+	}
+	if !confirms && after.Pending != nil && (before.Pending == nil || after.Pending.ID != before.Pending.ID) && hasEveryValue(g, after) {
+		c.owed = after.Task.Flow
+	}
+}
+
+// hasEveryValue says that a flow with a write has all it asks for.
+func hasEveryValue(g *spec.Graph, s spec.State) bool {
+	writes := false
+	for _, step := range g.Flows[s.Task.Flow].Steps {
+		if _, ok := s.Task.Slots[step.Collect]; step.Collect != "" && !ok {
+			return false
+		}
+		writes = writes || g.Tools[step.Call].Effect == spec.EffectWrite
+	}
+	return writes
+}
+
+// lost says that the flow of the owed write is gone.
+func (c *caller) lost(s spec.State) bool {
+	return c.owed != "" && !s.Ended && s.Task.Flow != c.owed && (s.Aside == nil || s.Aside.Flow != c.owed)
 }
 
 func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
@@ -211,8 +353,16 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 				if step.ID == p.Step && g.Tools[step.Call].Effect == spec.EffectWrite && step.On[e.Outcome].Then == spec.ThenFinish {
 					delete(c.asked, before.Task.Flow)
 				}
+				if step.ID == p.Step && step.On[e.Outcome].Then != spec.ThenNext {
+					for slot := range c.maybe {
+						delete(c.given, slot)
+					}
+				}
 			}
 		}
+	}
+	if len(after.Kept) == 0 {
+		clear(c.maybe)
 	}
 	if before.Task.Flow != after.Task.Flow {
 		c.given = spec.Values{}
@@ -232,7 +382,7 @@ func (c *caller) hear(g *spec.Graph, before, after spec.State, r spec.Reading) {
 		case intent.ID == deny:
 			corrects, denies = true, true
 		case intent.ID == affirm:
-			corrects = true
+			corrects = corrects || before.Pending == nil // during a call, a yes corrects nothing
 		}
 	}
 	if waiting.For == spec.WaitingOffer && after.Task.Waiting.For != spec.WaitingOffer {
@@ -254,6 +404,8 @@ func (c *caller) hear(g *spec.Graph, before, after spec.State, r spec.Reading) {
 			case question && (!corrects || waiting.For == spec.WaitingSlot):
 				if waiting.Slot == slot {
 					c.given[slot] = v.Value
+				} else if _, filled := before.Task.Slots[slot]; before.Pending != nil && filled {
+					c.maybe[slot] = true
 				} else if before.Pending != nil {
 					delete(c.given, slot) // it depends on what is asked when the sentence runs
 				}

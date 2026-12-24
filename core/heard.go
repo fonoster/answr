@@ -26,7 +26,7 @@ type reading struct {
 	answers []string // in the order of the reading
 
 	kept     bool // said during a call, so before the open question was asked
-	corrects bool // kept, and it had a yes or a no
+	corrects bool // kept, and it had a no
 }
 
 func (t *turn) read(r spec.Reading) reading {
@@ -61,7 +61,13 @@ func (t *turn) heard(h spec.Heard) error {
 	if t.state.Pending != nil {
 		return t.heardDuringCall(r)
 	}
-	return t.reply(r)
+	if r.flow != "" {
+		t.forgetRequests(r.flow) // asked for again, so it doesn't wait anymore
+	}
+	if err := t.reply(r); err != nil {
+		return err
+	}
+	return t.runKept() // the flow a request waited for may be over
 }
 
 // reply takes a sentence in the order of one turn, from row 2 of the table in spec/answr.md. The first row that applies

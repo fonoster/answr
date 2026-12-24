@@ -16,7 +16,7 @@ func (t *turn) walk() error {
 	case step.Collect != "":
 		t.ask(t.slotQuestion(step), step.Ask)
 		return nil
-	case t.isWrite(step) && len(t.state.Kept) > 0:
+	case t.isWrite(step) && slices.ContainsFunc(t.state.Kept, t.canRun):
 		t.hold()
 		return nil
 	}

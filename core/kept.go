@@ -46,10 +46,14 @@ func (t *turn) keepForLater(r reading) {
 
 // runKept takes the sentences that waited, until one of them starts another call.
 func (t *turn) runKept() error {
-	for len(t.state.Kept) > 0 && t.state.Pending == nil {
-		r := t.read(t.state.Kept[0].Reading)
-		t.state.Kept = t.state.Kept[1:]
-		r.kept, r.corrects = true, r.has(affirm) || r.has(deny)
+	for t.state.Pending == nil {
+		i := slices.IndexFunc(t.state.Kept, t.canRun)
+		if i < 0 {
+			return nil
+		}
+		r := t.read(t.state.Kept[i].Reading)
+		t.state.Kept = slices.Delete(t.state.Kept, i, i+1)
+		r.kept, r.corrects = true, r.has(deny)
 		r.Intents = without(r.Intents, affirm, deny, thanks)
 		if err := t.reply(r); err != nil {
 			return err
@@ -61,6 +65,13 @@ func (t *turn) runKept() error {
 		}
 	}
 	return nil
+}
+
+// canRun says that a kept sentence doesn't have to wait for the active flow. "Cancel my other visit" does, and "no, cancel
+// my visit instead" doesn't.
+func (t *turn) canRun(h spec.Heard) bool {
+	r := t.read(h.Reading)
+	return t.state.Task.Flow == "" || r.flow == "" || t.isLookup(r.flow) || r.has(deny) || r.has(stopTask)
 }
 
 // hold stops the walk before a write, so that what the caller said meanwhile runs first. No question is open then.

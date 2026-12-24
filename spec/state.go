@@ -20,7 +20,7 @@ type State struct {
 	Calls   int          `json:"calls,omitzero"` // how many went out, for their ids
 	Pending *PendingCall `json:"pending,omitzero"`
 	Late    []string     `json:"late,omitzero"` // calls whose result no longer matters
-	Kept    []Heard      `json:"kept,omitzero"` // sentences that wait for the pending call
+	Kept    []Heard      `json:"kept,omitzero"` // sentences that wait for the pending call, or for the active flow to be over
 
 	Reply    []Say    `json:"reply,omitzero"`    // everything said since the last sentence we heard
 	Answered []string `json:"answered,omitzero"` // answer intents in Reply

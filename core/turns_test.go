@@ -31,6 +31,8 @@ func TestTurns(t *testing.T) {
 	refused := []spec.Event{start, bookFriday, result("c1", "open", nil), name,
 		result("c2", "taken", map[string]any{"day": "friday", "time": "10:30"}), sentence([]string{"deny"})}
 	confirmed := []spec.Event{start, bookFriday, result("c1", "open", nil), name, sentence([]string{"affirm"})}
+	waited := []spec.Event{start, sentence([]string{"book"}, day("friday"), at("09:00"), name.Reading.Values[0]),
+		sentence([]string{"cancel"}), result("c1", "open", nil)}
 
 	for _, c := range []struct {
 		title  string
@@ -124,6 +126,19 @@ func TestTurns(t *testing.T) {
 			append(confirmed[:len(confirmed)-1:len(confirmed)-1], sentence([]string{"affirm"}, at("11:00")),
 				sentence([]string{"deny", "hours"}, day("monday")), result("c2", "open", nil)),
 			[]string{"answer.hours", "check"}},
+		{"a request that waited runs when the flow is stopped", nil,
+			append(waited[:len(waited):len(waited)], sentence([]string{"stop_task"})),
+			[]string{"common.stopped", "common.anything_else", "cancel.confirm"}},
+		{"a request that waited runs after the flow that took over", nil,
+			append(waited[:len(waited):len(waited)], sentence([]string{"opening"}, day("friday")), result("c2", "found", map[string]any{"time": "09:00"}),
+				sentence([]string{"stop_task"})),
+			[]string{"common.stopped", "common.anything_else", "cancel.confirm"}},
+		{"a request that waited and is made again runs once", nil,
+			append(waited[:len(waited):len(waited)], sentence([]string{"cancel"})),
+			[]string{"cancel.confirm"}},
+		{"a no with another request goes before the write", refusable[:1],
+			append(waited[:len(waited)-2:len(waited)-2], sentence([]string{"deny", "cancel"}), result("c1", "open", nil)),
+			[]string{"cancel.confirm"}},
 		{"a repeat during a call is followed by the write", refusable[:1],
 			append(refused[:2:2], name, sentence([]string{"repeat"}), result("c1", "open", nil)),
 			[]string{"book.name", "book"}},

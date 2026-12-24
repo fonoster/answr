@@ -250,6 +250,10 @@ of [`wire.go`](wire.go).
    - **No `write` goes out while a sentence is waiting.** When the walk reaches one, the sentences that wait run first, and
      then it walks again: "no, make it Monday", said while Friday is being checked, never books Friday. No question is open
      at that moment, so an answer or a `repeat` is followed by the walk.
+   - A request for another flow that isn't a lookup doesn't run first: it waits until the active flow is over, however that
+     ends. "Cancel my other visit", said during the check, books and then cancels. With a `deny` or a `stop_task` it doesn't
+     wait: "no, cancel my visit instead".
+   - Only a `deny` makes a value next to a question a correction. "Okay, and how much is a whitening?" changes nothing.
    - Asking again for a flow that has finished by then is dropped, with its values: it was about what was just done.
 
 ### The order of one turn
