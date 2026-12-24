@@ -7,7 +7,7 @@ require (
 	github.com/sugarme/tokenizer v0.3.0
 	github.com/yalue/onnxruntime_go v1.38.0
 	go.yaml.in/yaml/v3 v3.0.6
-	golang.org/x/text v0.25.0
+	golang.org/x/text v0.41.0
 )
 
 require (

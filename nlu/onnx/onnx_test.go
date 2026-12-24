@@ -85,6 +85,24 @@ func TestModelTokenizerPanicIsAnError(t *testing.T) {
 	wantError(t, err, "panicked")
 }
 
+func TestModelTokenizerReplacesInvalidUTF8(t *testing.T) {
+	tokens, err := loadTokenizer(config(t).Tokenizer, model.MaxTokens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := tokens.encode("book \uFFFD a cleaning")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := tokens.encode("book \xff\xcc a cleaning")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestModelOpen(t *testing.T) {
 	c := config(t)
 	wrong := filepath.Join(t.TempDir(), "wrong")

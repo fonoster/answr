@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	hf "github.com/sugarme/tokenizer"
 	"github.com/sugarme/tokenizer/pretrained"
@@ -53,7 +54,8 @@ func (s sugarme) encode(text string) (ids []int64, err error) {
 		}
 	}()
 	// The library can't read an accent that is a character of its own, as in an "n" and a tilde.
-	encoding, err := s.EncodeSingle(norm.NFC.String(text), true)
+	text = norm.NFC.String(strings.ToValidUTF8(text, "\uFFFD"))
+	encoding, err := s.EncodeSingle(text, true)
 	if err != nil {
 		return nil, err
 	}
