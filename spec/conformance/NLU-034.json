@@ -22,7 +22,8 @@
       { "entity": "named_time", "value": "12:00", "say": "midday" },
       { "entity": "named_time", "value": "09:30", "say": "nine thirty" },
       { "entity": "service", "value": "checkup", "say": "dental checkup" },
-      { "entity": "service", "value": "root_canal", "say": "root canal" }
+      { "entity": "service", "value": "root_canal", "say": "root canal" },
+      { "entity": "name", "value": "John O'Brien", "say": "John O'Brien" }
     ],
     "es": [
       { "entity": "day", "value": "monday", "say": "lunes" },
@@ -39,7 +40,8 @@
       { "value": "14:30", "say": "las dos y media" },
       { "entity": "named_time", "value": "09:00", "say": "las nueve de la mañana" },
       { "entity": "named_time", "value": "12:00", "say": "el mediodía" },
-      { "entity": "service", "value": "checkup", "say": "revisión" }
+      { "entity": "service", "value": "checkup", "say": "revisión" },
+      { "entity": "name", "value": "María del Carmen López", "say": "María del Carmen López" }
     ]
   }
 }
