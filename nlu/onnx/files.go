@@ -1,0 +1,63 @@
+package onnx
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"io"
+	"os"
+
+	hf "github.com/sugarme/tokenizer"
+	"github.com/sugarme/tokenizer/pretrained"
+)
+
+func checkDigest(what, path, want string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("the %s: %w", what, err)
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return fmt.Errorf("the %s: %w", what, err)
+	}
+	if got := fmt.Sprintf("sha256:%x", h.Sum(nil)); got != want {
+		return fmt.Errorf("the %s %s has the digest %s, not %s", what, path, got, want)
+	}
+	return nil
+}
+
+// tokenizer splits a sentence into the ids that the model reads. It is safe for concurrent use.
+type tokenizer interface {
+	encode(text string) ([]int64, error)
+}
+
+type sugarme struct{ *hf.Tokenizer }
+
+func loadTokenizer(path string, maxTokens int) (tokenizer, error) {
+	t, err := pretrained.FromFile(path)
+	if err != nil {
+		return nil, err
+	}
+	// The file asks to fill every sentence up to 128 tokens.
+	t.WithPadding(nil)
+	t.WithTruncation(&hf.TruncationParams{MaxLength: maxTokens, Strategy: hf.LongestFirst})
+	return sugarme{t}, nil
+}
+
+func (s sugarme) encode(text string) (ids []int64, err error) {
+	// The library panics when a letter and its accent are two characters, which would end every call of the process.
+	defer func() {
+		if r := recover(); r != nil {
+			ids, err = nil, fmt.Errorf("the tokenizer panicked: %v", r)
+		}
+	}()
+	encoding, err := s.EncodeSingle(text, true)
+	if err != nil {
+		return nil, err
+	}
+	ids = make([]int64, len(encoding.Ids))
+	for i, id := range encoding.Ids {
+		ids[i] = int64(id)
+	}
+	return ids, nil
+}

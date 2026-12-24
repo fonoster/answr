@@ -2,6 +2,7 @@ package nlu
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"encoding/json/v2"
 	"errors"
@@ -54,7 +55,7 @@ type tensor struct {
 	Offsets [2]int `json:"data_offsets"`
 }
 
-// layout is the only one a head can have: these types and shapes, in this order, with no gaps.
+// layout is how Bytes writes the tensors: these types and shapes, in this order, with no gaps.
 func layout(intents, dimensions, vectors int) (coef, bias, vecs, owner tensor) {
 	end := 0
 	next := func(dtype string, shape ...int) tensor {
@@ -227,15 +228,27 @@ func (head header) checkTensors(intents, dimensions, size int) error {
 		return fmt.Errorf("%d vectors of %d dimensions don't fit in %d bytes", vectors, dimensions, size)
 	}
 	coef, bias, vecs, owner := layout(intents, dimensions, vectors)
-	for _, t := range []struct {
+	type entry struct {
 		name      string
 		got, want tensor
-	}{{"coef", head.Coef, coef}, {"bias", head.Bias, bias}, {"vectors", head.Vectors, vecs}, {"owner", head.Owner, owner}} {
-		if t.got.Type != t.want.Type || !slices.Equal(t.got.Shape, t.want.Shape) || t.got.Offsets != t.want.Offsets {
-			return fmt.Errorf("tensor %s is %v, not %v", t.name, t.got, t.want)
+	}
+	tensors := []entry{{"coef", head.Coef, coef}, {"bias", head.Bias, bias}, {"vectors", head.Vectors, vecs}, {"owner", head.Owner, owner}}
+	for _, t := range tensors {
+		if t.got.Type != t.want.Type || !slices.Equal(t.got.Shape, t.want.Shape) {
+			return fmt.Errorf("tensor %s is %s %v, not %s %v", t.name, t.got.Type, t.got.Shape, t.want.Type, t.want.Shape)
 		}
 	}
-	if end := owner.Offsets[1]; end != size {
+	// Other writers choose their own order.
+	slices.SortFunc(tensors, func(a, b entry) int { return cmp.Compare(a.got.Offsets[0], b.got.Offsets[0]) })
+	end := 0
+	for _, t := range tensors {
+		want := [2]int{end, end + t.want.Offsets[1] - t.want.Offsets[0]}
+		if t.got.Offsets != want {
+			return fmt.Errorf("tensor %s is at %v, not %v, which leaves a gap or an overlap", t.name, t.got.Offsets, want)
+		}
+		end = want[1]
+	}
+	if end != size {
 		return fmt.Errorf("the tensors take %d bytes, and the file has %d", end, size)
 	}
 	return nil
