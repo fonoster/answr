@@ -27,7 +27,7 @@ func (t *turn) startFlow(flow string) {
 	interrupted := t.state.Task
 	switch {
 	case !t.isLookup(flow):
-		t.state.Aside = nil
+		t.state.Aside, t.state.Refused = nil, false
 	case interrupted.Flow != "" && !t.isLookup(interrupted.Flow):
 		t.state.Aside = &interrupted
 	}
@@ -38,6 +38,7 @@ func (t *turn) startFlow(flow string) {
 		}
 	}
 	t.state.Carried = nil
+	t.startOver(refusal)
 }
 
 // isLookup says that a flow changes nothing outside, so it can run in the middle of another.
@@ -71,6 +72,7 @@ func (t *turn) finish() error {
 // replace, only empty slots take a value.
 func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
 	t.state.Task, t.state.Aside = *t.state.Aside, nil
+	t.startOver(refusal)
 	question := t.state.Task.Waiting
 	t.state.Task.Before = &question
 	changed := map[string]bool{}
@@ -83,6 +85,7 @@ func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
 		}
 		t.fill(slot, value)
 		changed[slot] = true
+		t.valuesChanged()
 	}
 	return changed
 }
@@ -90,7 +93,8 @@ func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
 // drop leaves the active flow and one set aside. The values that outlive a flow stay.
 func (t *turn) drop() {
 	t.state.Task = spec.Task{Slots: t.lasting(t.state.Task.Slots)}
-	t.state.Aside = nil
+	t.state.Aside, t.state.Refused = nil, false
+	t.startOver(refusal)
 }
 
 func (t *turn) lasting(slots spec.Values) spec.Values {

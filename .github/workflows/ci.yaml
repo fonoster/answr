@@ -29,3 +29,7 @@ jobs:
       - run: go vet ./...
       - name: Tests with the race detector
         run: go test -race ./...
+      - name: More random conversations
+        run: go test -run TestRandomWritesAreAgreed ./core/
+        env:
+          ANSWR_TEST_SESSIONS: 30000

@@ -89,7 +89,7 @@ func (t *turn) answersOffer(v slotValue) bool {
 // unless it has a different value for something the question was about.
 func (t *turn) accepts(r reading, values []slotValue) bool {
 	waiting := t.state.Task.Waiting
-	if r.kept || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
+	if r.kept || r.rest || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
 		return false
 	}
 	about := t.valuesOf(t.step(waiting.Step))
@@ -107,13 +107,14 @@ func (t *turn) accepts(r reading, values []slotValue) bool {
 		}
 		named = named || t.isNew(v)
 	}
-	return named || r.has(affirm)
+	return named && !r.unnamed || r.has(affirm)
 }
 
 // accept carries out a yes to the open question. An offer leaves alone the slots the caller chose for themselves.
 func (t *turn) accept(chosen map[string]bool) {
 	waiting := t.state.Task.Waiting
 	step := t.step(waiting.Step)
+	t.startOver(refusal)
 	t.state.Task.Waiting = spec.Waiting{}
 	if waiting.For == spec.WaitingConfirm {
 		t.remember(step)
@@ -188,10 +189,10 @@ func (t *turn) yesAnd(r reading, values []slotValue) error {
 	}
 	if t.state.Pending != nil {
 		request.Values = slices.Concat(t.takeRequest(r.flow), request.Values)
-		t.state.Kept = append(t.state.Kept, spec.Heard{Reading: request})
+		t.state.Kept = append(t.state.Kept, spec.Heard{Text: r.text, Reading: request})
 		return nil
 	}
-	next := t.read(request)
+	next := t.read(spec.Heard{Text: r.text, Reading: request})
 	if next.flow == "" {
 		return nil // the yes already led there
 	}
@@ -215,6 +216,7 @@ func (t *turn) take(r reading, values []slotValue, changed map[string]bool) erro
 		if t.isNew(v) {
 			changed[v.slot] = true
 			t.keep(v)
+			t.valuesChanged()
 		}
 	}
 	if t.askAboutProblem(r, values) {

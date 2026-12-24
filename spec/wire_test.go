@@ -45,6 +45,7 @@ func TestWire(t *testing.T) {
 		{"interrupted before anything played", event, `{ "type": "interrupted", "heard": "" }`},
 		{"silence", event, `{ "type": "silence" }`},
 		{"say", effect, `{ "type": "say", "line": "book_visit.day", "values": { "day": "friday" }, "text": "What day works for you?" }`},
+		{"say of the live model", effect, `{ "type": "say", "text": "Parrots can wait outside." }`},
 		{"say without values", effect, `{ "type": "say", "line": "greeting", "text": "Hi" }`},
 		{"call", effect, `{ "type": "call", "call": "c1", "tool": "check_availability", "arguments": { "day": "friday", "time": "09:00" } }`},
 		{"ask_live", effect, `{ "type": "ask_live", "text": "can I bring my parrot?", "flow": "book_visit", "question": "book_visit.day" }`},
@@ -122,5 +123,11 @@ func TestWireWithEncodingJSON(t *testing.T) {
 	}
 	if want := `[{"type":"call","call":"c1","tool":"list_doctors","arguments":{}},{"type":"end"}]`; string(got) != want {
 		t.Errorf("got %s", got)
+	}
+}
+
+func TestSayWithAnEmptyLine(t *testing.T) {
+	if _, err := UnmarshalEffect([]byte(`{ "type": "say", "line": "", "text": "Hi" }`)); err == nil {
+		t.Error("an empty line isn't an absent one, but it decodes")
 	}
 }

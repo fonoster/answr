@@ -142,18 +142,54 @@ overrides an entry only when it needs something else. The closest one wins.
 }
 ```
 
-- Each entry is a list: the first time, the second time, and so on. The last one repeats. The count starts over when the
-  conversation moves forward.
+- Each entry is a list: the first time, the second time, and so on. The last one repeats, except a `retry`: `[retry]` sends a
+  call twice and then finishes, or a tool that is down would be called for ever.
+- Each handler has one count for the whole call, whatever the flow. It starts over when:
+
+  | Count | Starts over when |
+  | :--- | :--- |
+  | `off_map` | A sentence, or the rest of one, takes a row from 3 to 14 of [the table below](#the-order-of-one-turn), or the live model gives a `text` or hands back something that works |
+  | `tool_error` | A tool gives an outcome of its own, with all its fields |
+  | `no` | A value changes, a yes is taken, or a flow starts, ends or is dropped |
 - Handlers use the same branches as outcomes, plus `retry` (the same call, with the same id), `stay` (say something and keep
   waiting) and `live` (the live model takes the turn).
 - **A `live` branch names its backup line in `say`.** When the live model fails, times out or isn't configured, that line
   plays and the open question is asked again. While the live model works, the line isn't said.
 - **A handler never loses the task.** Slots stay filled, and the flow goes on from where it was, unless the branch clears a
   slot, finishes or ends.
-- `tool_error` covers a timeout, a failed request, and an answer that matches no outcome. `no` is a no to a `confirm`, an
-  `offer` or a `choose`.
+- `no` is a no to a `confirm`, an `offer` or a `choose`, or to a `write` that hasn't gone out yet.
 - The four entries are required, so nothing is left for a runtime to invent. The compiler takes them from the prompt, and
   from a standard set where the prompt says nothing.
+
+**`off_map`** uses the list of the step that asked the open question, else the graph's. **The rest** is what else the sentence
+has: another flow, answers, and values that aren't `invalid`. The rest runs after the handler as if it was said next, except
+that it never accepts a `confirm` or an `offer`. When there is no rest to run, the open question comes back:
+
+| `then` | On a sentence off the map |
+| :--- | :--- |
+| `live` | `ask_live`. Nothing is said yet |
+| `stay` | The line. The question stays open and isn't asked again. With no `say`, the open question |
+| `ask` | As in a branch: the line, the `clear`. With no flow, as `stay` |
+| `finish` | The line. With a flow, a failed finish. With none, the open question |
+| `handoff`, `end` | As in a branch |
+
+**`tool_error`** uses the list of the step that called, else the graph's. It covers a timeout or a failed request (`error`), an
+outcome the tool doesn't declare, and a declared field that is missing, `null` or of the wrong type. A `call` whose value
+isn't known never goes out, and is an error too. So is an `offer` when a value of its `set` isn't known.
+
+| `then` | On a tool error |
+| :--- | :--- |
+| `retry` | The line, and the same call: same id, and the arguments it first had. Sentences go on waiting |
+| `ask` | As in a branch. With no `say` and nothing to `clear`, as `finish` |
+| `stay`, `live` | The line, then wait for a change. With no `say`, as `finish`. `live` doesn't ask the live model: it can't know that the tool failed |
+| `finish` | The line, then a failed finish |
+| `handoff`, `end` | As in a branch |
+
+- **When `retry` can't be**, the next entry that isn't `retry` is used, or `finish` with no line. That is when the call never
+  went out, when the list is used up, and for a `write` when the caller said `deny`, `stop_task` or another value for this
+  flow while it was pending.
+- **A failed finish** ends the flow and goes back to the one set aside, or says `completed.say`. It only passes on values of
+  open entities, such as a name. A lookup that failed gives nothing to the flow it interrupted.
 
 This is how Dialogflow CX event handlers and Rasa's conversation repair work, reduced to one table.
 
@@ -221,9 +257,9 @@ step(graph, state, event) -> (state, effects)
 
 | Effect | |
 | :--- | :--- |
-| `say` | Line, values, final text |
+| `say` | Line, values, final text. The words of the live model have no line |
 | `call` | Tool, arguments, call id |
-| `ask_live` | The turn, the state, and the question the graph is waiting on |
+| `ask_live` | The sentence, the flow and the open question. The host answers each one with one `live_done`, in order |
 | `handoff`, `end` | For the host to carry out |
 
 State is plain JSON, so a session can be saved, moved or replayed. The exact JSON of each event and effect is in the Go types
@@ -248,8 +284,9 @@ of [`wire.go`](wire.go).
      late result is then ignored.
    - A `write` that was sent can't be taken back, so `stop_task` waits for its result. If the flow is over then, the result
      is the answer and the stop is dropped. If not, the flow is dropped before another call goes out.
-   - `affirm`, `deny` and `thanks` are taken out of a sentence that waits: they can't be a reply to a question the caller
-     hasn't heard. Nor can a value in it accept an offer. If nothing else is left, the sentence isn't kept.
+   - `affirm`, `deny`, `thanks`, `repeat` and `greet` are taken out of a sentence that waits: they can't be a reply to a
+     question the caller hasn't heard. Nor can a value in it accept an offer. If nothing else is left, the sentence isn't
+     kept. A `deny` still counts against the next `write`, as below.
    - **No `write` goes out while a sentence is waiting.** When the walk reaches one, the sentences that wait run first, and
      then it walks again: "no, make it Monday", said while Friday is being checked, never books Friday. No question is open
      at that moment, so an answer or a `repeat` is followed by the walk.
@@ -262,6 +299,23 @@ of [`wire.go`](wire.go).
      and "make it Monday" still changes the booking. A request made again keeps the values it had while it waited.
    - Only a `deny` makes a value next to a question a correction. "Okay, and how much is a whitening?" changes nothing.
    - Asking again for a flow that has finished by then is dropped, with its values: it was about what was just done.
+   - A request that waits and has no `confirm` before its `write` is dropped after a `deny`, a `stop_task` or a failed finish,
+     so that no `write` follows one by itself. With a `confirm` it goes on waiting, since it asks first.
+6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
+   - `goodbye` and `stop_task` are taken at once, and discard what waits. The answer that still comes is ignored, also after
+     `end`.
+   - With a `text`, its words are said, and then the rest of the sentence runs, without its answers. With `failed`, a blank
+     `text`, or something the graph can't use, the backup line is said, and then the rest runs.
+   - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a
+     `deny` heard meanwhile wins over it, and a sentence that had waited can't answer a question asked after it was said.
+7. A `write` is **held** when the walk has reached it and a sentence still waits or is with the live model.
+   - After a sentence that was handled, or a `text`, the `write` goes out.
+   - After a backup line, or any other line of `off_map`, it doesn't go out in that event. The agent has just said that it
+     didn't understand, so the caller's next sentence comes first.
+   - **A no stops it**: a `deny` said during a call or a live turn, while the `write` is held, in a sentence off the map, or
+     handed back. When the walk gets to the next `write`, the `no` handler runs in its place, and there `stay` and `finish`
+     work as on a tool error. The no stops counting once a question is asked, a value of the flow changes, or the flow is
+     over.
 
 ### The order of one turn
 
@@ -270,19 +324,19 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | # | When | Then |
 | :--- | :--- | :--- |
 | 1 | `aside`, or `complete` is false | Nothing. The host decides how long to wait |
-| 2 | The reading has `off_map`, or no intent and no value | The `off_map` handler. A flow or value heard in the same sentence is kept |
+| 2 | The reading has `off_map`, or no intent and no value | The `off_map` handler. [The rest](#handlers) of the sentence runs after it: another flow, answers and values, never its yes or no |
 | 3 | A `flow` intent that isn't the active flow | Start it, or go back to it if it was set aside. Take the values as in row 5. Walk |
 | 4 | `stop_task`, with a flow active | Drop the flow, and one set aside: `common.stopped`, then `completed.say` |
 | 5 | A value the active flow can use, and it is new, invalid or partial | Keep the good ones and walk. If one is invalid or partial, say its line and wait for that slot instead |
 | 6 | `affirm`, waiting on a `confirm` or `offer` | The confirm is done, or the offer's `set` is applied. Walk |
-| 7 | `deny`, waiting on a `confirm`, an `offer` or a change | The `no` handler |
+| 7 | `deny`, waiting on a `confirm`, an `offer` or a change, or with a `write` held | The `no` handler. With a `write` held, nothing now: the walk runs the handler in place of the `write` |
 | 8 | `goodbye` | `goodbye`, then `end` |
 | 9 | `deny`, `thanks` or `affirm`, waiting on `completed`, with no `answer` intent | The branch in `completed.on` |
 | 10 | An `answer` intent | Back to the open question |
 | 11 | `repeat` | The last reply again, word for word |
 | 12 | `thanks` | `common.welcome`, then back to the open question |
 | 13 | `greet` or `affirm` | With a flow, back to the open question; after "what would you like to change?", walk, so the confirm is asked again. With no flow, `common.how_help` |
-| 14 | The active flow's own intent, or only values we already have | Back to the open question |
+| 14 | The active flow's own intent, or only values we already have | Back to the open question. After "what would you like to change?", the flow's own intent walks as in row 13, and with no `confirm` it sends the `write` |
 | 15 | Anything else | The `off_map` handler |
 
 - **Answers come first.** In rows 3 to 10, the lines of `answer` intents are said before anything else, in the order of the
@@ -335,7 +389,9 @@ Only mechanics, the same for every agent:
    call do. A `clear` only names slots that a `collect` fills again, and the `again` of that branch can't
    use them. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
 2. **A retry is not a second call.** It carries the same idempotency key: the session id and the call id. See
-   [a tool over HTTP](agent.md#a-tool-over-http).
+   [a tool over HTTP](agent.md#a-tool-over-http). A `write` that ended in an error may have been done, so when the same tool
+   goes out again with the same arguments, also from a later flow, it has the first id. That ends once the id gets an outcome
+   of its own. Only a `retry` goes out without a new yes.
 3. **The state is honest.** `interrupted` records what was really played, so the graph and the live model can know it.
 
 ### What it does not decide

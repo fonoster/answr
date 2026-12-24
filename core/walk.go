@@ -19,6 +19,11 @@ func (t *turn) walk() error {
 	case t.isWrite(step) && slices.ContainsFunc(t.state.Kept, t.canRun):
 		t.hold()
 		return nil
+	case t.isWrite(step) && t.state.Refused:
+		return t.refuse(step)
+	case t.isWrite(step) && t.puzzled:
+		t.hold()
+		return nil
 	}
 	delete(t.state.Task.Done, step.ID)
 	if step.Confirm != "" {
@@ -61,10 +66,27 @@ func (t *turn) walkAgain(changed map[string]bool) error {
 	return t.walk()
 }
 
+// walkAnyway is for "book it" after "what would you like to change?". The confirm is asked again, and without one the write
+// goes out.
+func (t *turn) walkAnyway() error {
+	if step, ok := t.next(); ok && t.isWrite(step) && t.confirmBefore(step) == "" {
+		return t.walk()
+	}
+	return t.walkAgain(nil)
+}
+
 // confirmAgain makes the closest confirm before a step not done. It says if there is one.
 func (t *turn) confirmAgain(step spec.Step) bool {
+	confirm := t.confirmBefore(step)
+	delete(t.state.Task.Done, confirm)
+	return confirm != ""
+}
+
+func (t *turn) confirmBefore(step spec.Step) string { return closestConfirm(t.steps(), step) }
+
+func closestConfirm(steps []spec.Step, step spec.Step) string {
 	confirm := ""
-	for _, s := range t.steps() {
+	for _, s := range steps {
 		if s.ID == step.ID {
 			break
 		}
@@ -72,8 +94,7 @@ func (t *turn) confirmAgain(step spec.Step) bool {
 			confirm = s.ID
 		}
 	}
-	delete(t.state.Task.Done, confirm)
-	return confirm != ""
+	return confirm
 }
 
 // question is what we wait for after a line, and how to ask it again.
@@ -81,7 +102,7 @@ func (t *turn) question(waitingFor string, step spec.Step, first, again string) 
 	if again == "" {
 		again = first
 	}
-	return spec.Waiting{For: waitingFor, Step: step.ID, Text: t.render(first).Text, Again: t.render(again)}
+	return spec.Waiting{For: waitingFor, Step: step.ID, Line: first, Text: t.render(first).Text, Again: t.render(again)}
 }
 
 func (t *turn) slotQuestion(step spec.Step) spec.Waiting {
@@ -96,6 +117,9 @@ func (t *turn) wait(w spec.Waiting) {
 		t.confirmAgain(t.step(left.Step))
 	}
 	t.state.Task.Waiting, t.state.Task.Before = w, nil
+	if w.For != "" {
+		t.state.Refused = false
+	}
 }
 
 // ask opens the question of a step. When it was already open before a detour, it is asked with its `again`.
@@ -228,7 +252,7 @@ func (t *turn) branchOffer(b spec.Branch, step spec.Step) error {
 	for slot, from := range b.Set {
 		value, ok := t.state.Task.Slots[from]
 		if !ok {
-			return t.toolError() // nobody can accept an offer without one of its values
+			return t.failed(step, nil) // nobody can accept an offer without one of its values
 		}
 		waiting.Offer[slot] = value
 	}

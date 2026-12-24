@@ -1,0 +1,27 @@
+{
+  "id": "COR-083",
+  "title": "A call without one of its values never goes out, so it isn't retried",
+  "graph": "graphs/trips.json",
+  "change": [
+    {"op": "replace", "path": "/handlers/tool_error", "value": [{"then": "retry", "say": "common.still_there"}, {"then": "finish", "say": "common.tool_error"}]}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello, account ."}
+      ] },
+    { "event": {"type": "heard", "text": "from Boston to Austin at nine", "reading": {"intents": [{"id": "trip", "confidence": 1}], "values": [{"entity": "city", "slot": "from", "value": "boston"}, {"entity": "city", "slot": "to", "value": "austin"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check_route", "arguments": {"from": "boston", "to": "austin", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "runs"},
+      "effects": [
+        {"type": "say", "line": "trip.confirm", "values": {"from": "boston", "to": "austin", "time": "09:00"}, "text": "Boston to Austin at nine, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

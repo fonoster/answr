@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"maps"
 	"math/rand/v2"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -15,7 +17,8 @@ import (
 // TestRandomWritesAreAgreed holds random conversations, also during calls. A write only goes out with the last values the
 // caller gave, and for a request that wasn't carried out yet. With a confirm before each write, it also needs the caller to
 // agree to its values, by a yes to a confirm or an offer they had heard, and one yes sends one write. And a write the caller
-// is owed does go out: once they agreed, or without a confirm gave every value, and then neither changed nor dropped it.
+// is owed does go out: once they agreed, or without a confirm gave every value, and then neither changed nor dropped it. After
+// a no, none goes out until there is a later value, yes, request or question.
 func TestRandomWritesAreAgreed(t *testing.T) {
 	visits, trips := cases+"/graphs/visits.json", cases+"/graphs/trips.json"
 	refusal := []jsonpatch.Patch{
@@ -26,6 +29,14 @@ func TestRandomWritesAreAgreed(t *testing.T) {
 	}
 	clearing := []jsonpatch.Patch{{Op: "add", Path: "/handlers/no/0", Value: map[string]any{"then": "ask", "clear": []any{"time"}}}}
 	staying := []jsonpatch.Patch{{Op: "add", Path: "/handlers/no/0", Value: map[string]any{"then": "stay", "say": "common.what_change"}}}
+
+	patient := []jsonpatch.Patch{
+		{Op: "replace", Path: "/handlers/tool_error", Value: []any{
+			map[string]any{"then": "retry", "say": "common.still_there"}, map[string]any{"then": "ask", "say": "common.what_change"}}},
+		{Op: "replace", Path: "/handlers/off_map", Value: []any{
+			map[string]any{"then": "live", "say": "common.not_understood"}, map[string]any{"then": "stay", "say": "common.not_understood"},
+			map[string]any{"then": "finish"}}},
+	}
 
 	// The caller confirms before the check, so sentences wait between the yes and the write.
 	early := []jsonpatch.Patch{
@@ -41,6 +52,10 @@ func TestRandomWritesAreAgreed(t *testing.T) {
 	}
 	unconfirmed := []jsonpatch.Patch{{Op: "remove", Path: "/flows/book/steps/4"}, {Op: "remove", Path: "/flows/cancel/steps/1"}}
 
+	sessions := 1500
+	if more, err := strconv.Atoi(os.Getenv("ANSWR_TEST_SESSIONS")); err == nil {
+		sessions = more // CI plays more of them without the race detector
+	}
 	for _, c := range []struct {
 		title    string
 		graph    *spec.Graph
@@ -49,6 +64,8 @@ func TestRandomWritesAreAgreed(t *testing.T) {
 		{"visits", loadGraph(t, visits), true},
 		{"visits that can be refused", loadGraph(t, visits, refusal...), true},
 		{"visits confirmed before the check", loadGraph(t, visits, early...), true},
+		{"visits that retry", loadGraph(t, visits, patient...), true},
+		{"visits without a confirm that retry", loadGraph(t, visits, append(patient, unconfirmed...)...), false},
 		{"visits without a confirm", loadGraph(t, visits, unconfirmed...), false},
 		{"visits without a confirm that can be refused", loadGraph(t, visits, append(refusal, unconfirmed...)...), false},
 		{"trips", loadGraph(t, trips), true},
@@ -58,13 +75,13 @@ func TestRandomWritesAreAgreed(t *testing.T) {
 	} {
 		t.Run(c.title, func(t *testing.T) {
 			writes := 0
-			for seed := range uint64(1500) {
+			for seed := range uint64(sessions) {
 				writes += agreedSession(t, c.graph, c.confirms, rand.New(rand.NewPCG(seed, 1)))
 				if t.Failed() {
 					return
 				}
 			}
-			if writes < 30 {
+			if writes < sessions/75 {
 				t.Errorf("only %d writes went out, so this shows little", writes)
 			}
 		})
@@ -80,6 +97,7 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 	said := caller{given: spec.Values{}, asked: map[string]bool{}, maybe: map[string]bool{}}
 	var log []string
 	calls := map[string]string{}
+	questions := questionsOf(g)
 	for range 40 {
 		e := randomEvent(g, s, calls, random)
 		next, effects, err := Step(g, s, e)
@@ -87,13 +105,10 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			if !strings.Contains(err.Error(), "not supported yet") {
 				t.Fatalf("%s: %v", encode(t, e), err)
 			}
-			if s.Pending != nil || len(s.Kept) > 0 {
-				return writes // a sentence that waits needs a handler that isn't supported yet
-			}
 			continue
 		}
 		log = append(log, encode(t, e)+"\n    "+encode(t, effects))
-		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && s.Pending == nil {
+		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && !busy(s) && !hasIntent(h.Reading, offMap) {
 			now := agreement(g, s, h.Reading, agreed)
 			if s.Aside != nil && agreed != nil {
 				// Only an accepted offer of a lookup changes what was agreed for the task it interrupted.
@@ -103,6 +118,9 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			}
 			agreed = now
 		}
+		if done, ok := e.(spec.LiveDone); ok && s.Stale == 0 {
+			agreed = handedAgreement(g, s, done, agreed)
+		}
 		said.follow(g, s, next, e)
 		said.owe(g, s, next, e, confirms, agreed != nil)
 		if said.lost(next) {
@@ -110,6 +128,9 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			return writes
 		}
 		for _, effect := range effects {
+			if line, ok := effect.(spec.Say); ok && questions[line.Line] {
+				said.no = false
+			}
 			call, ok := effect.(spec.Call)
 			if !ok {
 				continue
@@ -118,10 +139,21 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			if g.Tools[call.Tool].Effect != spec.EffectWrite {
 				continue
 			}
+			if r, ok := e.(spec.ToolResult); ok && s.Pending != nil && s.Pending.ID == r.Call && r.Call == call.Call && len(next.Kept) >= len(s.Kept) {
+				if said.objected {
+					t.Errorf("a retry the caller didn't want\n%s", strings.Join(log, "\n"))
+					return writes
+				}
+				continue // a retry needs no new yes
+			}
+			said.objected = false
 			writes++
 			problem := said.contradicts(g, next, call)
 			if confirms && !covers(g, next, call, agreed) {
 				problem = "nobody agreed to it, only to " + encode(t, agreed)
+			}
+			if said.no {
+				problem = "nothing answered the no"
 			}
 			if problem != "" {
 				t.Errorf("a wrong write: %s\n%s", problem, strings.Join(log, "\n"))
@@ -158,6 +190,8 @@ func carriedOut(t *testing.T, g *spec.Graph, s spec.State, flow string) bool {
 					e = spec.ToolResult{Call: s.Pending.ID, Outcome: outcome.Name, Fields: fields}
 				}
 			}
+		case s.Live != nil:
+			e = liveFailed()
 		case waiting.For == spec.WaitingSlot:
 			value := valueOf(g, waiting.Slot, rand.New(rand.NewPCG(1, 1)))
 			e = sentence([]string{inform}, spec.ValueReading{Entity: g.Slots[waiting.Slot].Entity, Slot: &waiting.Slot, Value: value})
@@ -178,6 +212,58 @@ func carriedOut(t *testing.T, g *spec.Graph, s spec.State, flow string) bool {
 		}
 	}
 	return false
+}
+
+// handedAgreement is what the caller has agreed to after the live model hands a sentence back.
+func handedAgreement(g *spec.Graph, s spec.State, done spec.LiveDone, before spec.Values) spec.Values {
+	if done.Intent == nil && len(done.Values) == 0 || s.Task.Waiting.For != spec.WaitingConfirm && s.Task.Waiting.For != spec.WaitingOffer {
+		return before
+	}
+	r := spec.Reading{Values: done.Values}
+	if len(r.Values) == 0 {
+		r.Values = s.Live.Rest.Reading.Values
+	}
+	if done.Intent != nil {
+		r.Intents = []spec.IntentReading{{ID: *done.Intent}}
+	}
+	now := agreement(g, s, r, nil)
+	if now == nil || s.Live.Waited || s.Live.Denied || len(done.Values) == 0 && !hasIntent(r, affirm) {
+		if s.Aside != nil {
+			return before
+		}
+		return nil
+	}
+	both := spec.Values{}
+	if s.Aside != nil {
+		maps.Copy(both, before)
+	}
+	maps.Copy(both, now)
+	return both
+}
+
+func hasIntent(r spec.Reading, id string) bool {
+	return slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == id })
+}
+
+// questionsOf are the lines that ask something.
+func questionsOf(g *spec.Graph) map[string]bool {
+	questions := map[string]bool{g.Completed.Say: true}
+	branches := slices.Concat(g.Handlers.No, g.Handlers.ToolError)
+	for _, flow := range g.Flows {
+		for _, step := range flow.Steps {
+			for _, line := range []string{step.Ask, step.Confirm, step.Again, step.Invalid, step.Partial} {
+				questions[line] = true
+			}
+			branches = slices.Concat(branches, step.Handlers.No, step.Handlers.ToolError)
+			branches = slices.AppendSeq(branches, maps.Values(step.On))
+		}
+	}
+	for _, b := range branches {
+		if b.Then == spec.ThenAsk || b.Then == spec.ThenOffer {
+			questions[b.Say], questions[b.Again] = true, true
+		}
+	}
+	return questions
 }
 
 // stepOf is the step whose call is pending.
@@ -280,6 +366,64 @@ type caller struct {
 	maybe map[string]bool // slots named next to a question during a call, which only count if they are asked for
 	owed  string          // the flow whose write has to go out
 	waits []string        // flows asked for during a call, that wait for the active one
+
+	no       bool // the caller said no, and since then no value, yes, request or question
+	objected bool // they said no or stop since the last write went out
+}
+
+// live follows a sentence that the live model hands back. Its values can run late, so nothing is certain about those slots.
+func (c *caller) live(g *spec.Graph, s spec.State, done spec.LiveDone) {
+	if done.Intent == nil && len(done.Values) == 0 {
+		return
+	}
+	r := spec.Reading{Intents: slices.Clone(s.Live.Rest.Reading.Intents), Values: slices.Concat(done.Values, s.Live.Rest.Reading.Values)}
+	if done.Intent != nil {
+		r.Intents = append(r.Intents, spec.IntentReading{ID: *done.Intent})
+		if g.Intents[*done.Intent].Kind == spec.KindFlow {
+			if s.Live.Waited && *done.Intent != s.Task.Flow {
+				c.waits = append(c.waits, *done.Intent)
+			}
+		}
+	}
+	c.owed = ""
+	if hasIntent(r, deny) || hasIntent(r, stopTask) {
+		c.dropUnconfirmed(g)
+	}
+	for _, intent := range r.Intents {
+		c.asked[intent.ID] = c.asked[intent.ID] || g.Intents[intent.ID].Kind == spec.KindFlow // "forget it, cancel my visit"
+	}
+	c.forget(g, s, r.Values)
+	for slot := range s.Task.Waiting.Offer {
+		delete(c.given, slot) // they may have accepted it
+	}
+	c.answer(g, s.Task.Flow, r)
+}
+
+// answer follows a no until something answers it. "No, cancel my visit" is answered by the other flow, and "no, and when is
+// the first opening?" isn't.
+func (c *caller) answer(g *spec.Graph, active string, r spec.Reading) {
+	no := hasIntent(r, deny)
+	if no {
+		c.no = true
+	}
+	request := slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool {
+		return g.Intents[i.ID].Kind == spec.KindFlow && (!no || i.ID != active && writesIn(g, i.ID))
+	})
+	if len(r.Values) > 0 || request || hasIntent(r, affirm) {
+		c.no = false
+	}
+	c.objected = c.objected || no || hasIntent(r, stopTask)
+}
+
+// forget drops what we knew about the slots these values can go to.
+func (c *caller) forget(g *spec.Graph, s spec.State, values []spec.ValueReading) {
+	for _, v := range values {
+		for _, step := range g.Flows[s.Task.Flow].Steps {
+			if step.Collect != "" && g.Slots[step.Collect].Entity == v.Entity {
+				delete(c.given, step.Collect)
+			}
+		}
+	}
 }
 
 // queue follows which requests wait. It says whether the sentence only gives values, all for one of them.
@@ -299,11 +443,14 @@ func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) 
 			if intent.ID == stopTask && before.Pending != nil {
 				c.waits = nil
 			}
-		case intent.ID != inform && intent.ID != thanks:
+		case !slices.Contains([]string{inform, thanks, greet, repeat}, intent.ID):
 			onlyValues = false
 		}
 	}
-	if before.Pending == nil {
+	if !busy(before) {
+		if hasIntent(r, offMap) {
+			return false
+		}
 		c.waits = slices.DeleteFunc(c.waits, func(f string) bool { return f == flow })
 		if yes && after.Pending != nil && after.Task.Flow == before.Task.Flow && flow != "" && writesIn(g, flow) && writesIn(g, after.Task.Flow) {
 			c.waits = append(c.waits, flow)
@@ -322,6 +469,18 @@ func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) 
 	})
 }
 
+// dropUnconfirmed takes back the requests that wait and wouldn't ask before they write: after a no, a stop or a failure, those
+// need to be asked for again.
+func (c *caller) dropUnconfirmed(g *spec.Graph) {
+	c.waits = slices.DeleteFunc(c.waits, func(flow string) bool {
+		if slices.ContainsFunc(g.Flows[flow].Steps, func(s spec.Step) bool { return s.Confirm != "" }) {
+			return false
+		}
+		delete(c.asked, flow)
+		return true
+	})
+}
+
 func writesIn(g *spec.Graph, flow string) bool {
 	return slices.ContainsFunc(g.Flows[flow].Steps, func(s spec.Step) bool { return g.Tools[s.Call].Effect == spec.EffectWrite })
 }
@@ -331,8 +490,9 @@ func (c *caller) owe(g *spec.Graph, before, after spec.State, e spec.Event, conf
 	switch e := e.(type) {
 	case spec.ToolResult:
 		if p := before.Pending; p != nil && p.ID == e.Call && before.Task.Flow == c.owed {
-			if then := stepOf(g, before).On[e.Outcome].Then; then != spec.ThenNext && then != spec.ThenFinish {
-				c.owed = "" // the tool refused it
+			then := stepOf(g, before).On[e.Outcome].Then
+			if then != spec.ThenNext && then != spec.ThenFinish || !worked(g, p.Tool, e) {
+				c.owed = "" // the tool refused it, or failed
 			}
 		}
 	case spec.Heard:
@@ -346,7 +506,7 @@ func (c *caller) owe(g *spec.Graph, before, after spec.State, e spec.Event, conf
 				c.owed = ""
 			case g.Intents[intent.ID].Kind == spec.KindFlow && intent.ID != before.Task.Flow:
 				another = true
-				if before.Pending == nil {
+				if !busy(before) {
 					c.owed = "" // it is asked for now, so it can replace the task
 				}
 			}
@@ -358,13 +518,14 @@ func (c *caller) owe(g *spec.Graph, before, after spec.State, e spec.Event, conf
 				}
 			}
 		}
-		yes := before.Pending == nil && before.Task.Waiting.For == spec.WaitingConfirm &&
+		yes := !busy(before) && !hasIntent(e.Reading, offMap) && before.Task.Waiting.For == spec.WaitingConfirm &&
 			slices.ContainsFunc(e.Reading.Intents, func(i spec.IntentReading) bool { return i.ID == affirm })
 		if confirms && yes && agreed && (!another || after.Pending != nil) && after.Task.Flow == before.Task.Flow {
 			c.owed = before.Task.Flow
 		}
 	}
-	if !confirms && after.Pending != nil && (before.Pending == nil || after.Pending.ID != before.Pending.ID) && hasEveryValue(g, after) {
+	noWaits := slices.ContainsFunc(after.Kept, func(h spec.Heard) bool { return hasIntent(h.Reading, deny) })
+	if !confirms && !c.no && !noWaits && after.Pending != nil && (before.Pending == nil || after.Pending.ID != before.Pending.ID) && hasEveryValue(g, after) {
 		c.owed = after.Task.Flow
 	}
 }
@@ -387,11 +548,35 @@ func (c *caller) lost(s spec.State) bool {
 func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 	switch e := e.(type) {
 	case spec.Heard:
-		if e.Reading.Complete && !e.Reading.Aside && !c.queue(g, before, after, e.Reading) {
+		if !e.Reading.Complete || e.Reading.Aside {
+			return
+		}
+		if hasIntent(e.Reading, deny) || hasIntent(e.Reading, stopTask) {
+			c.dropUnconfirmed(g)
+		}
+		c.answer(g, before.Task.Flow, e.Reading)
+		for _, intent := range e.Reading.Intents {
+			if g.Intents[intent.ID].Kind == spec.KindFlow && (intent.ID != before.Task.Flow || !busy(before)) {
+				c.asked[intent.ID] = true
+			}
+		}
+		joins := c.queue(g, before, after, e.Reading)
+		if hasIntent(e.Reading, offMap) || before.Live != nil && (joins || len(e.Reading.Intents) > 0 && !onlyInforms(e.Reading)) {
+			c.forget(g, before, e.Reading.Values) // it isn't certain when these run, and for which flow
+		} else if !joins {
 			c.hear(g, before, after, e.Reading)
+		}
+	case spec.LiveDone:
+		if before.Stale == 0 {
+			c.live(g, before, e)
 		}
 	case spec.ToolResult:
 		if p := before.Pending; p != nil && p.ID == e.Call {
+			stopped := slices.ContainsFunc(before.Kept, func(h spec.Heard) bool { return hasIntent(h.Reading, stopTask) })
+			if !worked(g, p.Tool, e) && !stopped && before.Aside == nil && after.Aside == nil && after.Task.Flow != before.Task.Flow {
+				delete(c.asked, before.Task.Flow)
+				c.dropUnconfirmed(g)
+			}
 			for _, step := range g.Flows[before.Task.Flow].Steps {
 				if step.ID == p.Step && g.Tools[step.Call].Effect == spec.EffectWrite && step.On[e.Outcome].Then == spec.ThenFinish {
 					delete(c.asked, before.Task.Flow)
@@ -407,10 +592,16 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 	if len(after.Kept) == 0 {
 		clear(c.maybe)
 	}
-	c.waits = slices.DeleteFunc(c.waits, func(flow string) bool { return flow == after.Task.Flow })
+	c.waits = slices.DeleteFunc(c.waits, func(flow string) bool {
+		return flow == after.Task.Flow || after.Aside != nil && flow == after.Aside.Flow
+	})
 	if before.Task.Flow != after.Task.Flow {
 		c.given = spec.Values{}
 	}
+}
+
+func onlyInforms(r spec.Reading) bool {
+	return !slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID != inform })
 }
 
 func (c *caller) hear(g *spec.Graph, before, after spec.State, r spec.Reading) {
@@ -418,7 +609,7 @@ func (c *caller) hear(g *spec.Graph, before, after spec.State, r spec.Reading) {
 	question, another, corrects, denies := false, false, false, false
 	for _, intent := range r.Intents {
 		switch kind := g.Intents[intent.ID].Kind; {
-		case kind == spec.KindFlow && (intent.ID != flow || before.Pending == nil):
+		case kind == spec.KindFlow && (intent.ID != flow || !busy(before)):
 			c.asked[intent.ID] = true
 			another = another || intent.ID != flow
 		case kind == spec.KindAnswer:
@@ -426,7 +617,7 @@ func (c *caller) hear(g *spec.Graph, before, after spec.State, r spec.Reading) {
 		case intent.ID == deny:
 			corrects, denies = true, true
 		case intent.ID == affirm:
-			corrects = corrects || before.Pending == nil // during a call, a yes corrects nothing
+			corrects = corrects || !busy(before) // during a call, a yes corrects nothing
 		}
 	}
 	if waiting.For == spec.WaitingOffer && after.Task.Waiting.For != spec.WaitingOffer {

@@ -36,6 +36,7 @@ func randomSession(t *testing.T, g *spec.Graph, random *rand.Rand) bool {
 		t.Fatal(err)
 	}
 	calls, wrote := map[string]string{}, false // tool by call id
+	sent, unsure := map[string]spec.Call{}, map[string]bool{}
 	for range 60 {
 		e := randomEvent(g, s, calls, random)
 		next, effects, err := pureStep(t, g, s, e)
@@ -43,23 +44,23 @@ func randomSession(t *testing.T, g *spec.Graph, random *rand.Rand) bool {
 			if !strings.Contains(err.Error(), "not supported yet") {
 				t.Fatalf("%s: %v", encode(t, e), err)
 			}
-			if s.Pending != nil {
-				return wrote // a sentence kept for later isn't supported, so no result of this call will be
-			}
 			continue
 		}
-		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && s.Pending == nil && len(effects) == 0 {
+		if matters(s, e) && len(effects) == 0 {
 			t.Fatalf("nothing answers %s in %s", encode(t, e), encode(t, s))
+		}
+		if r, ok := e.(spec.ToolResult); ok && s.Pending != nil && r.Call == s.Pending.ID {
+			unsure[r.Call] = !worked(g, calls[r.Call], r)
 		}
 		if r, ok := e.(spec.ToolResult); ok && g.Tools[calls[r.Call]].Effect == spec.EffectWrite {
 			wrote = true
 		}
 		for _, effect := range effects {
 			if c, ok := effect.(spec.Call); ok {
-				if calls[c.Call] != "" {
-					t.Fatalf("the call id %s went out twice", c.Call)
+				if problem := sameCall(g, sent, unsure, c); problem != "" {
+					t.Fatalf("%s: %s", encode(t, c), problem)
 				}
-				calls[c.Call] = c.Tool
+				calls[c.Call], sent[c.Call] = c.Tool, c
 			}
 		}
 		if s = saveAndLoad(t, next); s.Ended {
@@ -69,6 +70,44 @@ func randomSession(t *testing.T, g *spec.Graph, random *rand.Rand) bool {
 	return wrote
 }
 
+// matters says that an event has to give an effect. The others are ignored, or wait.
+func matters(s spec.State, e spec.Event) bool {
+	switch e := e.(type) {
+	case spec.Heard:
+		return e.Reading.Complete && !e.Reading.Aside && !busy(s)
+	case spec.ToolResult:
+		return s.Pending != nil && e.Call == s.Pending.ID
+	case spec.LiveDone:
+		return s.Stale == 0
+	}
+	return false
+}
+
+func busy(s spec.State) bool { return s.Pending != nil || s.Live != nil }
+
+// worked says that a tool gave an outcome of its own, with all its fields.
+func worked(g *spec.Graph, tool string, r spec.ToolResult) bool {
+	outcome, ok := g.Tools[tool].Outcomes.Get(r.Outcome)
+	for name := range outcome.Fields {
+		ok = ok && r.Fields[name] != nil
+	}
+	return ok
+}
+
+// sameCall says what is wrong with the id of a call, or "". Only a call that ended in an error can use its id again, and a
+// write that did has to.
+func sameCall(g *spec.Graph, sent map[string]spec.Call, unsure map[string]bool, c spec.Call) string {
+	if before, ok := sent[c.Call]; ok && !(unsure[c.Call] && before.Tool == c.Tool && maps.Equal(before.Arguments, c.Arguments)) {
+		return "its id was for something else, or that call worked"
+	}
+	for id, before := range sent {
+		if unsure[id] && id != c.Call && g.Tools[c.Tool].Effect == spec.EffectWrite && before.Tool == c.Tool && maps.Equal(before.Arguments, c.Arguments) {
+			return "nobody knows if " + id + " did the same"
+		}
+	}
+	return ""
+}
+
 func randomEvent(g *spec.Graph, s spec.State, calls map[string]string, random *rand.Rand) spec.Event {
 	if len(s.Late) > 0 && random.IntN(3) == 0 {
 		return randomResult(g, s.Late[0], calls[s.Late[0]], random)
@@ -76,9 +115,11 @@ func randomEvent(g *spec.Graph, s spec.State, calls map[string]string, random *r
 	if s.Pending != nil && random.IntN(3) > 0 {
 		return randomResult(g, s.Pending.ID, calls[s.Pending.ID], random)
 	}
+	if s.Live != nil && random.IntN(3) > 0 || s.Stale > 0 && random.IntN(3) == 0 {
+		return randomLiveDone(g, random)
+	}
 	intents := slices.Sorted(maps.Keys(g.Intents))
-	// Not off_map, which ends most sessions early.
-	intents = append(intents, affirm, affirm, affirm, affirm, deny, stopTask, repeat, thanks, greet, inform, inform, inform)
+	intents = append(intents, offMap, affirm, affirm, affirm, affirm, deny, stopTask, repeat, thanks, greet, inform, inform, inform)
 	if random.IntN(20) == 0 {
 		intents = []string{goodbye}
 	}
@@ -110,8 +151,35 @@ func randomValue(g *spec.Graph, random *rand.Rand) spec.ValueReading {
 	return v
 }
 
+func randomLiveDone(g *spec.Graph, random *rand.Rand) spec.LiveDone {
+	switch random.IntN(4) {
+	case 0:
+		return liveFailed()
+	case 1:
+		text := pick([]string{"Parrots can wait outside.", " "}, random)
+		return spec.LiveDone{Text: &text}
+	}
+	var done spec.LiveDone
+	if random.IntN(4) > 0 {
+		intent := pick(append(slices.Sorted(maps.Keys(g.Intents)), affirm, affirm, affirm, deny, stopTask, repeat, "unknown"), random)
+		done.Intent = &intent
+	}
+	for range random.IntN(3) {
+		done.Values = append(done.Values, randomValue(g, random))
+	}
+	if done.Intent == nil && done.Values == nil {
+		return liveFailed()
+	}
+	return done
+}
+
 func randomResult(g *spec.Graph, call, tool string, random *rand.Rand) spec.ToolResult {
-	outcome := pick(g.Tools[tool].Outcomes, random)
+	if random.IntN(8) == 0 {
+		return spec.ToolResult{Call: call, Outcome: spec.OutcomeError}
+	}
+	// Patching a graph shuffles its outcomes, and a seed has to give the same session every time.
+	outcomes := slices.SortedFunc(slices.Values(g.Tools[tool].Outcomes), func(a, b spec.Entry[spec.Outcome]) int { return strings.Compare(a.Name, b.Name) })
+	outcome := pick(outcomes, random)
 	r := spec.ToolResult{Call: call, Outcome: outcome.Name, Fields: map[string]any{}}
 	for _, name := range slices.Sorted(maps.Keys(outcome.Value.Fields)) {
 		if random.IntN(20) > 0 {

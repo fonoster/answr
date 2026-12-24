@@ -126,6 +126,10 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 
 The rule that matters: **`core` and `spec` never import a provider, a model or a network**.
 
+So `core` only asks for things, and whoever hosts it does them: the terminal, the engine or the evals. A host answers each
+`ask_live` with exactly one `live_done`, in the order they were asked, since they have no id. For a request it canceled, or
+with no live model, it sends `failed`.
+
 ## Understanding
 
 ```go
