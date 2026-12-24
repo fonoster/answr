@@ -1,0 +1,12 @@
+{
+  "id": "SPC-032",
+  "title": "Completed says what a thank-you does",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "remove", "path": "/completed/on/thanks"}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/completed/on"}
+  ]
+}

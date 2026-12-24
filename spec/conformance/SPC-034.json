@@ -1,0 +1,12 @@
+{
+  "id": "SPC-034",
+  "title": "Completed can't name a line that doesn't exist",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/completed/on/deny/say", "value": "nope"}
+  ],
+  "problems": [
+    {"code": "unknown_ref", "path": "/completed/on/deny/say"}
+  ]
+}

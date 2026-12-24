@@ -1,0 +1,12 @@
+{
+  "id": "SPC-033",
+  "title": "A reply to completed can't go to a next step",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/completed/on/affirm/then", "value": "next"}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/completed/on/affirm/then"}
+  ]
+}

@@ -13,12 +13,11 @@ import (
 
 // The lines the runtime uses by name. Every graph has them.
 const (
-	LineGreeting     = "greeting"
-	LineGoodbye      = "goodbye"
-	LineAnythingElse = "common.anything_else"
-	LineHowHelp      = "common.how_help"
-	LineStopped      = "common.stopped"
-	LineWelcome      = "common.welcome"
+	LineGreeting = "greeting"
+	LineGoodbye  = "goodbye"
+	LineHowHelp  = "common.how_help"
+	LineStopped  = "common.stopped"
+	LineWelcome  = "common.welcome"
 )
 
 var placeholder = regexp.MustCompile(`\{([^{}]*)\}`)
@@ -63,7 +62,7 @@ func check(g *Graph) Problems {
 			c.slot(pointer("lines", id), name)
 		}
 	}
-	for _, id := range []string{LineGreeting, LineGoodbye, LineAnythingElse, LineHowHelp, LineStopped, LineWelcome} {
+	for _, id := range []string{LineGreeting, LineGoodbye, LineHowHelp, LineStopped, LineWelcome} {
 		if _, ok := g.Lines[id]; !ok {
 			c.add(CodeMissingLine, "/lines", id, "the runtime needs the line %q", id)
 			continue
@@ -81,19 +80,27 @@ func check(g *Graph) Problems {
 			c.fields(pointer("tools", id, "outcomes", outcome.Name, "fields"), outcome.Value.Fields)
 		}
 	}
-	c.handlers("/handlers", g.Handlers, atStart)
+	inAnyFlow := set{}
+	for _, flow := range g.Flows {
+		maps.Copy(inAnyFlow, collectedBy(flow))
+	}
+	c.handlers("/handlers", g.Handlers, atStart, inAnyFlow)
+	c.line("/completed/say", g.Completed.Say, atStart)
+	for reply, branch := range g.Completed.On {
+		c.listless(pointer("completed", "on", reply), branch, atStart, inAnyFlow)
+	}
 	for id, flow := range g.Flows {
 		if g.Intents[id].Kind != KindFlow {
 			c.add(CodeMissingIntent, pointer("flows", id), id, "no intent of kind flow starts %q", id)
 		}
-		known, ids := atStart, set{}
+		known, collected, ids := atStart, collectedBy(flow), set{}
 		for i, step := range flow.Steps {
 			at := pointer("flows", id, "steps", strconv.Itoa(i))
 			if ids[step.ID] {
 				c.add(CodeDuplicateID, at+"/id", step.ID, "another step of this flow has the id %q", step.ID)
 			}
 			ids[step.ID] = true
-			known = c.step(at, step, known)
+			known = c.step(at, step, known, collected)
 		}
 	}
 
@@ -107,9 +114,19 @@ func check(g *Graph) Problems {
 	return problems
 }
 
-// step checks a step and returns what is known after it.
-func (c *checker) step(at string, s Step, known set) set {
-	c.handlers(at+"/handlers", s.Handlers, known)
+func collectedBy(f Flow) set {
+	slots := set{}
+	for _, step := range f.Steps {
+		if step.Collect != "" {
+			slots[step.Collect] = true
+		}
+	}
+	return slots
+}
+
+// step checks a step and returns what is known after it. A clear can only name the slots its flow collects.
+func (c *checker) step(at string, s Step, known, collected set) set {
+	c.handlers(at+"/handlers", s.Handlers, known, collected)
 	switch {
 	case s.Collect != "":
 		c.slot(at+"/collect", s.Collect)
@@ -125,10 +142,10 @@ func (c *checker) step(at string, s Step, known set) set {
 		c.line(at+"/again", s.Again, known)
 		return known
 	}
-	return c.call(at, s, known)
+	return c.call(at, s, known, collected)
 }
 
-func (c *checker) call(at string, s Step, known set) set {
+func (c *checker) call(at string, s Step, known, collected set) set {
 	tool, toolExists := c.graph.Tools[s.Call]
 	if toolExists {
 		c.arguments(at, s, tool, known)
@@ -141,7 +158,7 @@ func (c *checker) call(at string, s Step, known set) set {
 		c.unknown(at+"/call", "tool", s.Call)
 	}
 
-	var next []set // what each branch that goes on fills
+	var onward []set // what each branch that goes on gives a value
 	for name, branch := range s.On {
 		place := at + "/on" + pointer(name)
 		outcome, ok := tool.Outcomes.Get(name)
@@ -151,30 +168,47 @@ func (c *checker) call(at string, s Step, known set) set {
 				filled[field.Slot] = true
 			}
 		}
-		if branch.Then == ThenNext {
-			next = append(next, filled)
+		if goesOn(branch, s.With) {
+			onward = append(onward, filled.plus(sortedKeys(branch.Set)...))
 		}
 		if !ok {
 			if toolExists {
 				c.unknown(place, "outcome", name)
 			}
-			c.branch(place, branch, known)
+			c.branch(place, branch, known, collected)
 			continue
 		}
 		if branch.From != "" && outcome.Fields[branch.From].Each == nil {
 			c.unknown(place+"/from", "list field", branch.From)
 		}
-		c.branch(place, branch, known.plus(sortedKeys(filled)...), slices.Collect(maps.Values(outcome.Fields[branch.From].Each))...)
+		c.branch(place, branch, known.plus(sortedKeys(filled)...), collected, slices.Collect(maps.Values(outcome.Fields[branch.From].Each))...)
 	}
-	if len(next) == 0 {
+	if len(onward) == 0 {
 		return known
 	}
-	// Any of those branches can be the one taken, so only what all of them fill is known.
-	always := next[0]
-	for _, filled := range next[1:] {
-		maps.DeleteFunc(always, func(slot string, _ bool) bool { return !filled[slot] })
+	// Any of those branches can be the one taken, so only what all of them give is known.
+	always := onward[0]
+	for _, given := range onward[1:] {
+		maps.DeleteFunc(always, func(slot string, _ bool) bool { return !given[slot] })
 	}
 	return known.plus(sortedKeys(always)...)
+}
+
+// goesOn says whether the flow can go past a call by this branch. An accepted offer that changes a value of the call runs
+// it again instead, and then another branch decides.
+func goesOn(b Branch, with map[string]string) bool {
+	switch b.Then {
+	case ThenNext:
+		return true
+	case ThenOffer, ThenChoose:
+		for _, slot := range with {
+			if _, changed := b.Set[slot]; changed {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 func (c *checker) arguments(at string, s Step, tool Tool, known set) {
@@ -197,7 +231,7 @@ func (c *checker) arguments(at string, s Step, tool Tool, known set) {
 }
 
 // branch checks what a branch names. Its option line, and the set of a choose, can also use the slots of one option.
-func (c *checker) branch(at string, b Branch, known set, option ...string) {
+func (c *checker) branch(at string, b Branch, known, collected set, option ...string) {
 	c.line(at+"/say", b.Say, known)
 	c.line(at+"/again", b.Again, known)
 	c.line(at+"/more", b.More, known)
@@ -208,7 +242,11 @@ func (c *checker) branch(at string, b Branch, known set, option ...string) {
 		sources = withOption
 	}
 	for i, slot := range b.Clear {
-		c.slot(at+"/clear/"+strconv.Itoa(i), slot)
+		place := at + "/clear/" + strconv.Itoa(i)
+		c.slot(place, slot)
+		if _, ok := c.graph.Slots[slot]; ok && !collected[slot] {
+			c.add(CodeNotCollected, place, slot, "no step collects the slot %q, so nothing would fill it again", slot)
+		}
 	}
 	for to, from := range b.Set {
 		place := at + "/set" + pointer(to)
@@ -220,18 +258,22 @@ func (c *checker) branch(at string, b Branch, known set, option ...string) {
 	}
 }
 
-func (c *checker) handlers(at string, h Handlers, known set) {
+func (c *checker) handlers(at string, h Handlers, known, collected set) {
 	for name, branches := range map[string][]Branch{
 		"tool_error": h.ToolError, "no": h.No, "off_map": h.OffMap, "silence": h.Silence,
 	} {
 		for i, branch := range branches {
-			place := at + pointer(name, strconv.Itoa(i))
-			if branch.From != "" {
-				c.unknown(place+"/from", "list field", branch.From)
-			}
-			c.branch(place, branch, known)
+			c.listless(at+pointer(name, strconv.Itoa(i)), branch, known, collected)
 		}
 	}
+}
+
+// listless checks a branch that follows no outcome, so it has no list to choose from.
+func (c *checker) listless(at string, b Branch, known, collected set) {
+	if b.From != "" {
+		c.unknown(at+"/from", "list field", b.From)
+	}
+	c.branch(at, b, known, collected)
 }
 
 func (c *checker) fields(at string, fields map[string]Field) {

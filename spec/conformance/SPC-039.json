@@ -1,0 +1,12 @@
+{
+  "id": "SPC-039",
+  "title": "A clear can't name a slot that only a tool fills",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/flows/book_visit/steps/3/on/full/clear", "value": ["offer_day"]}
+  ],
+  "problems": [
+    {"code": "not_collected", "path": "/flows/book_visit/steps/3/on/full/clear/0"}
+  ]
+}

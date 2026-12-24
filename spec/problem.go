@@ -13,6 +13,7 @@ const (
 	CodeValueNotKnown   = "value_not_known"
 	CodeDuplicateID     = "duplicate_id"
 	CodeMissingIntent   = "missing_intent"
+	CodeNotCollected    = "not_collected"
 )
 
 // Problem is one thing wrong with a document.
