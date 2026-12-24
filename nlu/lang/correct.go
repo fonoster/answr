@@ -398,8 +398,13 @@ func spellInto(name []piece, r *run) ([]piece, float64) {
 		next, fit := spellWord(apart, strings.Trim(group, "'-"), false, size == 2)
 		apart, worst = next, min(worst, fit)
 	}
-	// The pause decides when each group is a word of its own: "e r i k, o l s e n". In "c a s, t i l l o" it is one word.
-	if worst >= alike && each(apart, r.groups) {
+	one := 0.0
+	for _, p := range name {
+		one = max(one, ratio(plain(whole), plain(p.word)))
+	}
+	// The pause decides when each group is a word of its own, "e r i k, o l s e n", and fits it better than all the letters
+	// fit one word. In "m a r, t i n e z" they fit Martines better than "m a r" and "t i n e z" fit Maria and Martines.
+	if worst >= alike && worst > one && each(apart, r.groups) {
 		return apart, worst
 	}
 	return out, like
