@@ -8796,7 +8796,7 @@
          "fill": "$text-secondary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "The LLM and the voice do their work before the call. During it, the answers are ready.",
+         "content": "The LLM and the voice do their work before the call.\nDuring it, the answers are ready.",
          "lineHeight": 1.45,
          "fontFamily": "$font-sans",
          "fontSize": 19,

@@ -1,4 +1,4 @@
-<a href="https://github.com/fonoster/answr"><img src="./assets/banner.svg" alt="Answr: the compiler for voice agents. The LLM and the voice do their work before the call. During it, the answers are ready." width="100%"></a>
+<a href="https://github.com/fonoster/answr"><img src="./assets/banner.svg" alt="Answr: Ahead-of-Time compiler and runtime for Voice AI agents. The LLM and the voice do their work before the call. During it, the answers are ready." width="100%"></a>
 
 > [!WARNING]
 > **We're just getting started.** Answr is being designed and built in the open, and there is nothing to install yet.
@@ -6,14 +6,15 @@
 
 [![Discord](https://img.shields.io/discord/1016419835455996076?color=5865F2&label=Discord&logo=discord&logoColor=white)](https://discord.gg/4QWgSz4hTC) ![License](https://img.shields.io/github/license/fonoster/answr?color=%2347b96d)
 
-# The compiler for voice agents.
+# Ahead-of-Time compiler and runtime for Voice AI agents.
 
-Most voice agents ask an LLM what to say and a speech service to say it, on every turn, while the caller waits. Answr does
-that work **once, before the call**. You write a prompt and list your tools. Answr compiles them into one `.answr` file: what
-callers may want, the steps of each task, and the replies, already recorded.
+Most voice agents ask an LLM what to say, and a speech service to say it, on every turn, while the caller waits. Answr does
+that work **ahead of time**.
 
-During the call, a small local model works out what the caller wants and the right recording plays. A live LLM steps in
-only when the conversation leaves the map.
+- **The compiler** runs once, before the call. It turns your prompt and tools into one `.answr` file: what callers may want,
+  the steps of each task, and the replies, already recorded.
+- **The runtime** works during the call. A small local model works out what the caller wants, and the right recording plays. A
+  live LLM steps in only when the conversation leaves the map.
 
 ```mermaid
 flowchart LR
@@ -30,21 +31,37 @@ flowchart LR
   end
 ```
 
+## What the prototype showed
+
+We tested the idea in a [prototype](https://github.com/psanders/AoTVoiceAI), with one dental agent and a small number of
+simulated calls. It was much faster and cheaper. It also **completed fewer calls**.
+
+| | Compiled | Usual pipeline |
+| :--- | ---: | ---: |
+| Wait before the agent is heard, median | 0.57 s | 2.12 s |
+| LLM and speech cost per audio call | $0.0004 | $0.043 |
+| Calls completed, text (24 each) | **75%** | **96%** |
+| Calls completed, audio (8 each) | **38%** | **88%** |
+
+Closing that gap is the main job here. We will publish the results for
+[eight benchmark agents](docs/ARCHITECTURE.md#benchmark-agents), in English and Spanish.
+
 ## What you will get
 
 - **A plain agent file.** A prompt, a first message, tools and evals in YAML. No flow charts to draw.
-- **One file to ship.** The `.answr` bundle holds the conversation, the trained matcher and the recordings. The
-  [format is documented](spec/answr.md), so any runtime can support it.
-- **An engine you can plug in.** OpenAI-style APIs: Chat Completions for the stack you already have, and Realtime for
-  speech to speech.
-- **Your choice of models.** Swap the LLM that compiles, the one that judges and the one that steps in live, and the speech
-  providers too.
-- **Evals built in.** The same command line that compiles an agent tests it, with scripted calls and simulated callers.
+- **One file to ship.** The `.answr` format is [documented](spec/answr.md), so any runtime can support it.
+- **A server that fits your stack.** OpenAI-style APIs: Chat Completions for text, and Realtime for speech.
+- **Your choice of models.** Pick the LLM that compiles, the one that judges, the one that steps in live, and the speech
+  providers.
+- **Evals built in.** Test an agent with scripted calls and simulated callers, from the same command line.
 - **A fake for your tests.** `answr-fake` is the real engine with scripted models, so your tests are fast and free.
 
 ## How it will look
 
-These commands don't work yet. They show where we are going.
+> [!NOTE]
+> **These commands don't work yet.** They show where we are going.
+
+You write an agent file:
 
 ```yaml
 # agent.yaml
@@ -71,6 +88,8 @@ tools:
       full: { description: Nothing is open that day. }
 ```
 
+You compile it, test it and serve it:
+
 ```sh
 answr compile agent.yaml -o front-desk.answr   # the LLM and the voice work here, once
 answr eval front-desk.answr                    # scripted calls and simulated callers
@@ -78,18 +97,13 @@ answr run front-desk.answr                     # talk to it in your terminal
 answr serve                                    # OpenAI-style APIs for your app
 ```
 
+Your app calls it like any OpenAI-style API:
+
 ```sh
 curl localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" -H "Answr-Session: call-1" \
   -d '{"model": "front-desk", "messages": [{"role": "user", "content": "Are you open on Friday?"}]}'
 ```
-
-## Why we think it works
-
-In a [prototype](https://github.com/psanders/AoTVoiceAI) with one agent and a small number of simulated calls, the compiled
-agent answered in **0.57 s against 2.12 s** for a usual pipeline, at about a hundredth of the LLM and speech cost. It also
-**completed fewer calls**: 75% against 96% in text. Closing that gap comes first here, and we will publish the results for
-[eight benchmark agents](docs/ARCHITECTURE.md#benchmark-agents), in English and Spanish.
 
 ## Read more
 
@@ -105,6 +119,13 @@ agent answered in **0.57 s against 2.12 s** for a usual pipeline, at about a hun
 Answr is part of [Fonoster](https://github.com/fonoster/fonoster), and is built to be used on its own.
 [Routr](https://github.com/fonoster/routr) routes the call, [Roomr](https://github.com/fonoster/roomr) carries the audio,
 and Answr knows what to say.
+
+## Thanks
+
+Thank you to Kelsey Hightower for the inspiration. The talk
+[Zero Token Architecture](https://www.youtube.com/watch?v=WtPoI8jrBLs) makes the case for inferring once and running the
+result everywhere, as reliable, deterministic code. Answr applies that idea to phone calls: the LLM does its work before the
+call, and a live one answers only what is off the map.
 
 ## Community
 

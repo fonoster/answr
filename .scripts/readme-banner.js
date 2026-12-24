@@ -72,16 +72,17 @@ push(`<g clip-path="url(#card)">
 </g>`);
 
 /* ---------- Logo: Poppins SemiBold wordmark and an accent dot on the baseline ---------- */
-const word = tp(F.semi, "answr", 64, 99.5, 44, C.t1, { ls: -0.0227 });
+const word = tp(F.semi, "answr", 64, 83.5, 44, C.t1, { ls: -0.0227 });
 push(word.svg);
-push(`<circle cx="${r1(64 + word.w + 7.5)}" cy="95.2" r="4.5" fill="${C.accent}"/>`);
+push(`<circle cx="${r1(64 + word.w + 7.5)}" cy="79.2" r="4.5" fill="${C.accent}"/>`);
 
 /* ---------- Copy ---------- */
-push(tp(F.semi, "The compiler for", 64, 202.3, 52, C.t1, { ls: -0.0288 }).svg);
-push(tp(F.semi, "voice agents.", 64, 258.5, 52, C.t1, { ls: -0.0288 }).svg);
-push(tp(F.reg, "The LLM and the voice do their work before the call.", 64, 310.4, 19, C.t3).svg);
-push(tp(F.reg, "During it, the answers are ready.", 64, 338, 19, C.t3).svg);
-push(tp(F.mono, "github.com/fonoster/answr", 64, 401.7, 15, C.t4).svg);
+push(tp(F.semi, "Ahead-of-Time", 64, 174.3, 52, C.t1, { ls: -0.0288 }).svg);
+push(tp(F.semi, "compiler and runtime", 64, 230.5, 52, C.t1, { ls: -0.0288 }).svg);
+push(tp(F.semi, "for Voice AI agents.", 64, 286.7, 52, C.t1, { ls: -0.0288 }).svg);
+push(tp(F.reg, "The LLM and the voice do their work before the call.", 64, 338.4, 19, C.t3).svg);
+push(tp(F.reg, "During it, the answers are ready.", 64, 366, 19, C.t3).svg);
+push(tp(F.mono, "github.com/fonoster/answr", 64, 417.7, 15, C.t4).svg);
 
 const ICONS = {
   "message-circle": `<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" />`,
@@ -160,7 +161,7 @@ ${Array.from(glyphDefs, ([id, d]) => `<path id="${id}" d="${d}"/>`).join("\n")}
 </defs>`;
 
 const doc = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="t d">
-<title id="t">Answr: the compiler for voice agents.</title>
+<title id="t">Answr: Ahead-of-Time compiler and runtime for Voice AI agents.</title>
 <desc id="d">The LLM and the voice do their work before the call. A panel shows a compiled bundle answering three callers in turn: two with recorded replies, one with the live LLM.</desc>
 <style>${css}</style>
 ${defs}
