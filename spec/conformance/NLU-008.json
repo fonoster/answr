@@ -1,0 +1,33 @@
+{
+  "id": "NLU-008",
+  "title": "A day about their own life is not the day",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "Thursday might do, since Wednesday's when I have Tommy", "value": "thursday" },
+      { "text": "Thursday, because Wednesdays I have the kids", "value": "thursday" },
+      { "text": "I work on Mondays", "value": null },
+      { "text": "Tuesday, because on Wednesday I have to work", "value": "tuesday" },
+      { "text": "Friday I have time", "value": "friday" },
+      { "text": "I'm away until Thursday", "value": null },
+      { "text": "I think that's everything for today", "value": null },
+      { "text": "that's it for today, thanks", "value": null },
+      { "text": "how are you today", "value": null },
+      { "text": "see you tomorrow", "value": null }
+    ],
+    "es": [
+      { "text": "el jueves, porque los miércoles tengo a los niños", "value": "thursday" },
+      { "text": "el jueves, porque el miércoles tengo que trabajar", "value": "thursday" },
+      { "text": "los lunes trabajo", "value": null },
+      { "text": "el viernes tengo tiempo", "value": "friday" },
+      { "text": "estoy de viaje hasta el jueves", "value": null },
+      { "text": "es todo por hoy", "value": null },
+      { "text": "nada más por hoy, gracias", "value": null },
+      { "text": "¿cómo está hoy?", "value": null },
+      { "text": "hasta mañana", "value": null }
+    ]
+  }
+}

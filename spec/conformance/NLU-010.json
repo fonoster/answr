@@ -1,0 +1,39 @@
+{
+  "id": "NLU-010",
+  "title": "Halves and quarters of an hour",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "half past ten", "value": "10:30" },
+      { "text": "ten thirty", "value": "10:30" },
+      { "text": "ten-thirty", "value": "10:30" },
+      { "text": "10:30", "value": "10:30" },
+      { "text": "10.30", "value": "10:30" },
+      { "text": "10 30", "value": "10:30" },
+      { "text": "quarter to three", "problem": "invalid" },
+      { "text": "quarter past two", "problem": "invalid" },
+      { "text": "a quarter after ten", "problem": "invalid" },
+      { "text": "two fifteen", "problem": "invalid" },
+      { "text": "nine forty-five", "problem": "invalid" }
+    ],
+    "es": [
+      { "text": "las diez y media", "value": "10:30" },
+      { "text": "diez y media", "value": "10:30" },
+      { "text": "diez treinta", "value": "10:30" },
+      { "text": "las 10 y 30", "value": "10:30" },
+      { "text": "10:30", "value": "10:30" },
+      { "text": "10.30", "value": "10:30" },
+      { "text": "las quince treinta", "value": "15:30" },
+      { "text": "cuarto para las tres", "problem": "invalid" },
+      { "text": "un cuarto para las tres", "problem": "invalid" },
+      { "text": "diez para las tres", "problem": "invalid" },
+      { "text": "las tres menos cuarto", "problem": "invalid" },
+      { "text": "a las dos y cuarto", "problem": "invalid" },
+      { "text": "dos quince", "problem": "invalid" },
+      { "text": "nueve cuarenta y cinco", "problem": "invalid" }
+    ]
+  }
+}

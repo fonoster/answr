@@ -1,0 +1,30 @@
+{
+  "id": "NLU-021",
+  "title": "The last choice that isn't turned down wins",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "service",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "a cleaning, no, a checkup", "value": "checkup" },
+      { "text": "a cleaning and a whitening", "value": "whitening" },
+      { "text": "not a cleaning, a checkup", "value": "checkup" },
+      { "text": "a checkup instead of a cleaning", "value": "checkup" },
+      { "text": "a checkup, not a teeth cleaning", "value": "checkup" },
+      { "text": "not a teeth cleaning", "value": null },
+      { "text": "I don't need a cleaning", "value": null },
+      { "text": "not a cleaning or a checkup", "value": null }
+    ],
+    "es": [
+      { "text": "una limpieza, no, una revisión", "value": "checkup" },
+      { "text": "una limpieza y un blanqueamiento", "value": "whitening" },
+      { "text": "la limpieza no, la revisión", "value": "checkup" },
+      { "text": "una revisión en vez de una limpieza dental", "value": "checkup" },
+      { "text": "no una limpieza sino una revisión", "value": "checkup" },
+      { "text": "no una limpieza sino otra cosa", "value": null },
+      { "text": "no quiero una limpieza dental", "value": null },
+      { "text": "no, una limpieza", "value": "cleaning" }
+    ]
+  }
+}

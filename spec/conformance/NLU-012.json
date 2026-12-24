@@ -1,0 +1,31 @@
+{
+  "id": "NLU-012",
+  "title": "A bare number is a time only when we asked for one",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "nine", "value": "09:00", "expected": true },
+      { "text": "nine", "value": null },
+      { "text": "maybe four", "value": "16:00", "expected": true },
+      { "text": "ten please", "value": "10:00", "expected": true },
+      { "text": "one", "value": "13:00", "expected": true },
+      { "text": "one please", "value": "13:00", "expected": true },
+      { "text": "one", "value": null },
+      { "text": "the 25th", "value": null, "expected": true },
+      { "text": "Friday the 25th", "value": null, "expected": true }
+    ],
+    "es": [
+      { "text": "nueve", "value": "09:00", "expected": true },
+      { "text": "nueve", "value": null },
+      { "text": "las nueve", "value": "09:00", "expected": true },
+      { "text": "tal vez a eso de las cuatro", "value": "16:00", "expected": true },
+      { "text": "diez, por favor", "value": "10:00", "expected": true },
+      { "text": "el 25", "value": null, "expected": true },
+      { "text": "el 10", "value": null, "expected": true },
+      { "text": "el viernes 25", "value": null, "expected": true }
+    ]
+  }
+}

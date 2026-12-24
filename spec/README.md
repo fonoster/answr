@@ -50,7 +50,7 @@ problems.
 
 | Family | Covers |
 | :--- | :--- |
-| `SPC` | Formats and validation. The only family with cases so far |
+| `SPC` | Formats and validation |
 | `COR` | State machine: events in, effects out |
 | `NLU` | Values and matching, per language |
 | `CMP` | Compiler stages, with recorded LLM answers |
@@ -62,6 +62,47 @@ Run them all, or one:
 go test -run TestConformance ./spec/...
 go test -run TestConformance/SPC-011 ./spec/...
 ```
+
+### Hearing and saying values
+
+`NLU` cases hold sentences by language, and one case is one ability. The values are the same in every language, and a case
+about something that only one language has holds only that one. Two formats cover values:
+
+```json
+{
+  "id": "NLU-006",
+  "title": "A day the caller turns down is not the day",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [{ "text": "Tuesday instead of Monday", "value": "tuesday" }, { "text": "not Monday", "value": null }],
+    "es": [{ "text": "el lunes no, mejor el martes", "value": "tuesday" }]
+  }
+}
+```
+
+| Format | Needs | A row |
+| :--- | :--- | :--- |
+| `hear` | `entities`, `entity`, `date` | `text`, and `value`, `problem` or both. Optional `expected`: the agent just asked for it. Default false |
+| `say` | `entities`, `entity` | `value` and `say`: `{ "value": "09:30", "say": "nine thirty" }` |
+
+- `entities` is a directory next to the cases, with one file per language: entities by id, as in `graph.json`.
+- `entity` is the one the case is about. A row may have its own `entity`, which wins over the file's.
+- `date` is the date of the call.
+- **`"value": null` means that nothing is heard.** A `problem` is `invalid` or `partial`, and only `partial` can have a
+  `value` too.
+- What a visit can be for tells "my cleaning on Thursday", a visit the caller has, from a day they want. The runner takes
+  these words (`Things`) from every `choice` in that language's entity file: the keys, each `say` and the synonyms.
+- A key that the format doesn't list fails.
+
+```bash
+go test -run TestConformance ./nlu/lang/...
+go test -run TestConformance/NLU-006/es ./nlu/lang/...
+```
+
+### Numbers
 
 A new case takes the next free number. **A number is never reused**, even when its case is removed.
 

@@ -1,0 +1,45 @@
+{
+  "id": "NLU-034",
+  "title": "A value is said with its own words, or with those of the language",
+  "format": "say",
+  "entities": "entities",
+  "entity": "time",
+  "sentences": {
+    "en": [
+      { "entity": "day", "value": "monday", "say": "Monday" },
+      { "entity": "any_day", "value": "sunday", "say": "Sunday" },
+      { "value": "09:00", "say": "nine" },
+      { "value": "09:05", "say": "nine oh five" },
+      { "value": "09:10", "say": "nine ten" },
+      { "value": "09:15", "say": "nine fifteen" },
+      { "value": "09:30", "say": "nine thirty" },
+      { "value": "09:45", "say": "nine forty-five" },
+      { "value": "12:00", "say": "noon" },
+      { "value": "12:30", "say": "twelve thirty" },
+      { "value": "13:00", "say": "one" },
+      { "value": "14:30", "say": "two thirty" },
+      { "entity": "named_time", "value": "09:00", "say": "nine in the morning" },
+      { "entity": "named_time", "value": "12:00", "say": "midday" },
+      { "entity": "named_time", "value": "09:30", "say": "nine thirty" },
+      { "entity": "service", "value": "checkup", "say": "dental checkup" },
+      { "entity": "service", "value": "root_canal", "say": "root canal" }
+    ],
+    "es": [
+      { "entity": "day", "value": "monday", "say": "lunes" },
+      { "entity": "day", "value": "wednesday", "say": "miércoles" },
+      { "entity": "any_day", "value": "saturday", "say": "sábado" },
+      { "value": "09:00", "say": "las nueve" },
+      { "value": "09:05", "say": "las nueve y cinco" },
+      { "value": "09:10", "say": "las nueve y diez" },
+      { "value": "09:15", "say": "las nueve y cuarto" },
+      { "value": "09:16", "say": "las nueve y dieciséis" },
+      { "value": "09:45", "say": "las nueve y cuarenta y cinco" },
+      { "value": "12:00", "say": "las doce" },
+      { "value": "13:00", "say": "la una" },
+      { "value": "14:30", "say": "las dos y media" },
+      { "entity": "named_time", "value": "09:00", "say": "las nueve de la mañana" },
+      { "entity": "named_time", "value": "12:00", "say": "el mediodía" },
+      { "entity": "service", "value": "checkup", "say": "revisión" }
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "NLU-006",
+  "title": "A day the caller turns down is not the day",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "Tuesday instead of Monday", "value": "tuesday" },
+      { "text": "instead of Monday, Tuesday", "value": "tuesday" },
+      { "text": "not Monday", "value": null },
+      { "text": "not Monday, Tuesday", "value": "tuesday" },
+      { "text": "not Monday or Tuesday", "value": null },
+      { "text": "Tuesday, not Monday", "value": "tuesday" },
+      { "text": "Tuesday rather than Monday", "value": "tuesday" },
+      { "text": "I can't do Monday", "value": null },
+      { "text": "I can't make it on Monday", "value": null },
+      { "text": "Monday doesn't work", "value": null },
+      { "text": "Tuesday is fine but Monday won't work", "value": "tuesday" },
+      { "text": "Monday and Tuesday don't work", "value": null },
+      { "text": "not at nine on Friday", "value": "friday" }
+    ],
+    "es": [
+      { "text": "el lunes no, mejor el martes", "value": "tuesday" },
+      { "text": "en vez del lunes, el martes", "value": "tuesday" },
+      { "text": "el martes en vez del lunes", "value": "tuesday" },
+      { "text": "el martes en lugar del lunes", "value": "tuesday" },
+      { "text": "no el lunes sino el martes", "value": "tuesday" },
+      { "text": "no el lunes sino otro día", "value": null },
+      { "text": "no el lunes", "value": "monday" },
+      { "text": "no, el lunes", "value": "monday" },
+      { "text": "el lunes no", "value": null },
+      { "text": "el lunes no puedo", "value": null },
+      { "text": "el lunes por la mañana no", "value": null },
+      { "text": "no puedo el lunes", "value": null },
+      { "text": "no puedo el lunes ni el martes", "value": null },
+      { "text": "el lunes y el martes no puedo", "value": null },
+      { "text": "cualquier día menos el lunes", "value": null },
+      { "text": "mejor el martes que el lunes", "value": "tuesday" },
+      { "text": "creo que el lunes", "value": "monday" },
+      { "text": "el lunes, ¿no?", "value": "monday" },
+      { "text": "el lunes no hay problema", "value": "monday" },
+      { "text": "El lunes. No tengo seguro.", "value": "monday" }
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "NLU-007",
+  "title": "The day of a visit they already have is not the day",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "move my Thursday visit to Friday", "value": "friday" },
+      { "text": "move my Thursday visit", "value": null },
+      { "text": "my cleaning on Thursday", "value": null },
+      { "text": "my cleanings on Thursday", "value": null },
+      { "text": "cancel my appointment tomorrow", "value": null },
+      { "text": "I have an appointment on Thursday", "value": null },
+      { "text": "can I have an appointment on Thursday", "value": "thursday" },
+      { "text": "book my cleaning for Thursday", "value": "thursday" },
+      { "text": "I'll take the Thursday appointment", "value": "thursday" },
+      { "text": "move my 10 o'clock on Thursday", "value": null },
+      { "text": "move my 10 o'clock on Thursday to Friday", "value": "friday" },
+      { "text": "move my appointment to Friday", "value": "friday" },
+      { "text": "to Friday from Thursday", "value": "friday" },
+      { "text": "my appointment on the 25th", "value": null }
+    ],
+    "es": [
+      { "text": "cambiar mi cita del jueves al viernes", "value": "friday" },
+      { "text": "cambiar mi cita del jueves", "value": null },
+      { "text": "mi limpieza del jueves", "value": null },
+      { "text": "mi limpieza dental del jueves", "value": null },
+      { "text": "cancelar mi cita de mañana", "value": null },
+      { "text": "tengo una cita el jueves", "value": null },
+      { "text": "tengo cita el jueves", "value": null },
+      { "text": "quiero una cita para el jueves", "value": "thursday" },
+      { "text": "agendar mi limpieza para el jueves", "value": "thursday" },
+      { "text": "quiero la cita del jueves", "value": "thursday" },
+      { "text": "cambiar mi cita de las 10 del jueves", "value": null },
+      { "text": "cambiar mi cita de las 10 del jueves al viernes", "value": "friday" },
+      { "text": "cambiar mi cita al viernes", "value": "friday" },
+      { "text": "cambiar mi cita para el viernes", "value": "friday" },
+      { "text": "cambiar la del jueves al viernes", "value": "friday" },
+      { "text": "mi cita del 25", "value": null },
+      { "text": "a las 10 del jueves", "value": "thursday" }
+    ]
+  }
+}

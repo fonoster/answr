@@ -1,0 +1,43 @@
+{
+  "id": "NLU-001",
+  "title": "A day is heard by its name",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "Friday please", "value": "friday" },
+      { "text": "FRIDAY", "value": "friday" },
+      { "text": "Friday's good", "value": "friday" },
+      { "text": "Fridays work for me", "value": "friday" },
+      { "text": "uh, how about Tuesday?", "value": "tuesday" },
+      { "text": "why not Monday", "value": "monday" },
+      { "text": "a cleaning for my son Tyler on Thursday", "value": "thursday" },
+      { "text": "next Friday at nine", "value": "friday" },
+      { "text": "does Friday work at nine", "value": "friday" },
+      { "text": "hello", "value": null },
+      { "entity": "any_day", "text": "Saturday", "value": "saturday" },
+      { "entity": "any_day", "text": "Sunday morning", "value": "sunday" },
+      { "entity": "any_day", "text": "Monday", "value": "monday" }
+    ],
+    "es": [
+      { "text": "el viernes, por favor", "value": "friday" },
+      { "text": "EL VIERNES", "value": "friday" },
+      { "text": "lunes", "value": "monday" },
+      { "text": "el martes", "value": "tuesday" },
+      { "text": "el miércoles", "value": "wednesday" },
+      { "text": "miercoles", "value": "wednesday" },
+      { "text": "¿puede ser el jueves?", "value": "thursday" },
+      { "text": "los viernes me van bien", "value": "friday" },
+      { "text": "una limpieza para mi hijo el jueves", "value": "thursday" },
+      { "text": "el próximo viernes a las nueve", "value": "friday" },
+      { "text": "más o menos el lunes", "value": "monday" },
+      { "text": "¿por qué no el lunes?", "value": "monday" },
+      { "text": "hola", "value": null },
+      { "entity": "any_day", "text": "el sábado", "value": "saturday" },
+      { "entity": "any_day", "text": "sabado", "value": "saturday" },
+      { "entity": "any_day", "text": "el domingo por la mañana", "value": "sunday" }
+    ]
+  }
+}

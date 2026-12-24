@@ -1,0 +1,22 @@
+{
+  "id": "NLU-005",
+  "title": "The last of several days wins",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "Thursday, no, Friday", "value": "friday" },
+      { "text": "from monday to tuesday", "value": "tuesday" },
+      { "text": "Saturday, sorry, Friday", "value": "friday" },
+      { "text": "Friday, I mean Monday", "value": "monday" }
+    ],
+    "es": [
+      { "text": "el jueves, no, el viernes", "value": "friday" },
+      { "text": "del lunes al martes", "value": "tuesday" },
+      { "text": "el sábado, perdón, el viernes", "value": "friday" },
+      { "text": "el viernes, digo, el lunes", "value": "monday" }
+    ]
+  }
+}

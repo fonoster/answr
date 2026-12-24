@@ -1,0 +1,460 @@
+// Package en hears and says values in English.
+package en
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/fonoster/answr/nlu/lang"
+)
+
+// New returns English.
+func New() lang.Language { return lang.New(english{}) }
+
+type english struct{}
+
+var (
+	hours = strings.Fields("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen " +
+		"sixteen seventeen eighteen nineteen")
+	tens     = strings.Fields("_ _ twenty thirty forty fifty")
+	ordinals = strings.Fields("zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth " +
+		"thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth")
+	months = strings.Fields("_ january february march april may june july august september october november december")
+
+	visits = []string{"visit", "visits", "appointment", "appointments", "booking", "bookings", "reservation"}
+	// Words between a refusal and its value: "instead of on the Monday".
+	articles = []string{"on", "a", "an", "at", "the", "my", "for", "in", "this", "next", "around", "about"}
+)
+
+var (
+	refusedBefore = lang.NewPhrases("not", "instead of", "rather than", "than", "except", "except for",
+		"anything|anytime|day|time but", "dont|doesnt|cant|cannot|wont|couldnt|didnt do|make|want|need|like|come it?",
+		"do|can|does not make|want|need|like|do|come it?")
+	invited      = lang.NewPhrases("why not") // "why not Monday" is a yes to Monday
+	refusedAfter = lang.NewPhrases("wont|doesnt|dont|didnt work|do|suit", "will|does|do not work|do|suit", "isnt|arent good|great|ideal|possible|going",
+		"is|are not good|great|ideal|possible|going", "is|are no good", "no good", "not good|great|ideal|possible", "is|are impossible|bad|out",
+		"i cant|cannot", "i can not", "im not free|available")
+
+	liked   = lang.NewPhrases("good|fine|great|better|ok|okay|perfect|best|ideal", "are|is|work|works|would|sound|sounds good|fine|great|better|ok|okay|perfect|best|ideal|for")
+	outside = lang.NewPhrases("until|till|til|before") // before a day or a time
+	// Their week and their day, before the value and after it.
+	dayOut = lang.NewPhrases("i|we work", "im|were|is|shes|hes working|busy|away", "in|at school|work", "have the|my kids", "have work|school|class",
+		"see|to you")
+	busy = lang.NewPhrases("when", "is when", "i|we work", "im|were busy|away|working", "i|we have the|my kids", "i|we have to|work|school|class|another",
+		"i|we have a|an meeting|class|appointment")
+	hourOut = lang.NewPhrases("class|school|meeting|job|shift is|starts|ends|finishes? at|around|about",
+		"i|we|my|at|to|from|start|starts|finish|leave|have work is|starts|ends|finishes? at|around|about", // not "does it work at nine"
+		"get|gets off|out work? at|around|about")
+	dueBy    = lang.NewPhrases("by")
+	todayOut = lang.NewPhrases("everything|all|enough|done|finished|set for?", "thats it for?", "be it for?", "how are you doing?", "help me? for?")
+
+	wanting = lang.NewPhrases("book|schedule|make|do|need|want|booking|scheduling")
+	taking  = lang.NewPhrases("take|want|book|like|prefer|do")
+	asking  = lang.NewPhrases("can|could|may|should|if|do")
+	theirs  = lang.NewPhrases("i|we have a|an|my", "ive|weve|i|we got a|an|my")
+
+	otherOnes = []string{"one", "ones", "time", "opening", "openings", "slot", "slots", "available", "option", "options", "visit", "appointment",
+		"grade", "floor", "street", "avenue", "birthday"}
+	counted = []string{"dollar", "dollars", "bucks", "cents", "percent", "%", "$", "€", "minute", "minutes", "hour", "hours", "day", "days",
+		"week", "weeks", "month", "months", "year", "years", "people", "person", "persons", "guests", "adults", "children", "child", "kids", "kid",
+		"visits", "appointments", "teeth", "tooth", "times", "of", "st", "nd", "rd", "th"}
+	notCounted = []string{"works", "sounds", "is", "its", "seems", "suits", "please", "thanks", "yes", "was", "this", "mondays", "tuesdays",
+		"wednesdays", "thursdays", "fridays"}
+	labels = []string{"number", "option", "room", "suite", "press", "$", "€"}
+	filler = []string{"maybe", "um", "uh", "yes", "yeah", "yep", "ok", "okay", "how", "about", "please", "so", "well", "lets", "say", "is", "fine",
+		"works", "good", "great", "then", "sure"}
+)
+
+// Days are named, relative or of the month.
+func (english) Days(s lang.Sentence, c lang.Calendar) []lang.Mention {
+	var out []lang.Mention
+	add := func(from, to, weekday int, date bool) {
+		for s.Stop(to) == 0 && (s.Is(to, "morning", "afternoon", "evening", "night") || s.Is(to, "next") && s.Is(to+1, "week") ||
+			s.Is(to, "week") && s.Is(to-1, "next")) {
+			to++
+		}
+		out = append(out, lang.Mention{Kind: lang.Day, From: from, To: to, Weekday: weekday, Date: date})
+	}
+	relative := func(from, to, days int) {
+		if weekday, ok := c.In(days); ok {
+			add(from, to, weekday, false)
+		}
+	}
+	for i := 0; i < len(s); i++ {
+		if d := slices.Index(lang.Weekdays[:], strings.TrimSuffix(s.Text(i), "s")); d >= 0 {
+			add(i, i+1, d, false)
+			continue
+		}
+		switch {
+		case s.Is(i, "today"):
+			relative(i, i+1, 0)
+		case s.Is(i, "tomorrow") && !s.Is(i-1, "after"):
+			relative(i, i+1, 1)
+		case s.Is(i, "day") && s.Is(i+1, "after") && s.Is(i+2, "tomorrow"):
+			relative(i, i+3, 2)
+			i += 2
+		default:
+			day, month, digits, to := date(s, i)
+			if to == 0 {
+				continue
+			}
+			if weekday, ok := c.On(day, month, digits); ok {
+				add(i, to, weekday, true)
+			}
+			i = to - 1
+		}
+	}
+	return lang.MergeDays(s, out, "the")
+}
+
+// date reads "25th", "fifth", "25th of December" or "December the 25th" at i. When there is none, to is 0.
+func date(s lang.Sentence, i int) (day, month int, digits bool, to int) {
+	if month = slices.Index(months, s.Text(i)); month > 0 {
+		next := i + 1
+		if s.Is(next, "the") {
+			next++
+		}
+		if day, digits, to = ordinal(s, next); to > 0 {
+			return day, month, digits, to
+		}
+		// "May 25" is a day, and "may 2 people" isn't.
+		if n, ok := s.Number(next); ok && n <= 31 && !s.Is(next+1, counted...) {
+			return n, month, true, next + 1
+		}
+		return 0, 0, false, 0
+	}
+	if day, digits, to = ordinal(s, i); to == 0 {
+		n, ok := s.Number(i)
+		month = slices.Index(months, s.Text(i+2))
+		if ok && s.Is(i+1, "of") && month > 0 {
+			return n, month, true, i + 3
+		}
+		return 0, 0, false, 0
+	}
+	if !digits && (day <= 3 || !s.Is(i-1, "the")) || s.Is(to, otherOnes...) {
+		return 0, 0, false, 0 // "the first" points at an option
+	}
+	if s.Is(to, "of") {
+		if s.Is(to+1, "next") && s.Is(to+2, "month") {
+			return day, lang.OtherMonth, digits, to + 3
+		}
+		if month = slices.Index(months, s.Text(to+1)); month > 0 {
+			return day, month, digits, to + 2
+		}
+		return day, 0, digits, to
+	}
+	// "The 25th may work" has no month.
+	if month = slices.Index(months, s.Text(to)); month > 0 && !s.Is(to, "may") {
+		return day, month, digits, to + 1
+	}
+	return day, 0, digits, to
+}
+
+// ordinal reads "25th", "fifth" or "twenty fifth" at i. When there is none, to is 0.
+func ordinal(s lang.Sentence, i int) (day int, digits bool, to int) {
+	if n, ok := s.Number(i); ok {
+		if s.Is(i+1, "st", "nd", "rd", "th") {
+			return n, true, i + 2
+		}
+		return 0, false, 0
+	}
+	if s.Is(i, "thirtieth") {
+		return 30, false, i + 1
+	}
+	if n := slices.Index(ordinals, s.Text(i)); n > 0 {
+		return n, false, i + 1
+	}
+	if ten := slices.Index(tens, s.Text(i)); ten == 2 || ten == 3 {
+		if n := slices.Index(ordinals, s.Text(i+1)); n > 0 && n < 10 {
+			return ten*10 + n, false, i + 2
+		}
+	}
+	return 0, false, 0
+}
+
+// Times have a marker, or are a bare number.
+func (english) Times(s lang.Sentence, days []lang.Mention) []lang.Mention {
+	return lang.ScanTimes(s, days, timeAt)
+}
+
+// timeAt reads the time at i. A To beyond i without a time says how much isn't one.
+func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
+	m := lang.Mention{Kind: lang.Time, From: i, To: i + 1}
+	if s.Is(i, "noon", "midday") {
+		m.Hour, m.Half = 12, lang.Afternoon
+		return m, true
+	}
+	if hour, minute, to := past(s, i); to > 0 {
+		m.Hour, m.Minute, m.To = hour, minute, to
+		return half(s, m), true
+	}
+	hour, ok := number(s, i)
+	minutes := false
+	if h, minute, isClock := s.Clock(i); isClock {
+		hour, m.Minute, ok, minutes = h, minute, true, true
+	}
+	if !ok {
+		return lang.Mention{}, false
+	}
+	marked := s.Stop(i) == 0 && (s.Is(i-1, "at", "around", "about", "say") || s.Is(i-1, "it") && s.Is(i-2, "make") ||
+		s.Is(i-1, "to", "for") && slices.ContainsFunc(s[:i], moves))
+	if !minutes {
+		if minute, to := minuteAfter(s, m.To, marked); to > 0 {
+			m.Minute, m.To, minutes = minute, to, true
+		}
+	}
+	m.Hour = hour
+	oclock := s.Stop(m.To) == 0 && s.Is(m.To, "oclock", "oclocks")
+	if oclock {
+		m.To++
+	} else if s.After(m.To, oClock) {
+		oclock = true
+		m.To += 2
+	}
+	m = half(s, m)
+	m.Weak = !marked && !minutes && !oclock && m.Half == lang.NoHalf
+	switch {
+	// Three more numbers around it make it a piece of something longer, such as a phone number.
+	case hour < 1 || hour > 23, s.Is(i-1, labels...), s.Stop(m.To) == 0 && s.Is(m.To, counted...), s.Extra(i, m.To, isNumber) >= 3:
+		return m, false
+	case m.Weak && s.Is(i, "one"):
+		return m, s.Alone(i, m.To, filler...) // "the first one", "that one"
+	case m.Weak && s.Stop(m.To) == 0 && strings.HasSuffix(s.Text(m.To), "s") && !s.Is(m.To, notCounted...):
+		return m, false // "two things"
+	}
+	return m, true
+}
+
+var oClock = lang.NewPhrases("o clock")
+
+// past reads "half past ten" or "quarter to three" at i. When there is none, to is 0.
+func past(s lang.Sentence, i int) (hour, minute, to int) {
+	hour, ok := number(s, i+2)
+	if !ok || hour < 1 || hour > 12 {
+		return 0, 0, 0
+	}
+	switch before := s.Is(i+1, "to", "till"); {
+	case s.Is(i, "half") && s.Is(i+1, "past"):
+		return hour, 30, i + 3
+	case s.Is(i, "quarter") && s.Is(i+1, "past", "after"):
+		return hour, 15, i + 3
+	case s.Is(i, "quarter") && before:
+		return (hour+10)%12 + 1, 45, i + 3
+	case s.Is(i, "five", "ten", "twenty") && s.Is(i+1, "past"):
+		minute, _ = minuteWord(s, i)
+		return hour, minute, i + 3
+	}
+	return 0, 0, 0
+}
+
+func number(s lang.Sentence, i int) (int, bool) {
+	if n, ok := s.Number(i); ok {
+		return n, true
+	}
+	n := slices.Index(hours, s.Text(i))
+	return n, n > 0 && n <= 12
+}
+
+// minuteAfter reads the minutes that follow an hour at i. When there are none, to is 0.
+func minuteAfter(s lang.Sentence, i int, marked bool) (minute, to int) {
+	if s.Stop(i) != 0 {
+		return 0, 0
+	}
+	if n, ok := s.Number(i); ok {
+		if n == 15 || n == 30 || n == 45 || marked && n >= 10 && n < 60 {
+			return n, i + 1
+		}
+		return 0, 0
+	}
+	if s.Is(i, "oh", "o", "zero") {
+		if n := slices.Index(hours, s.Text(i+1)); n > 0 && n < 10 {
+			return n, i + 2
+		}
+		return 0, 0
+	}
+	// "Ten eleven twelve" is a list. "At nine twelve" is a time.
+	if minute, to = minuteWord(s, i); minute < 10 || minute%5 != 0 && !marked {
+		return 0, 0
+	}
+	return minute, to
+}
+
+func minuteWord(s lang.Sentence, i int) (minute, to int) {
+	if n := slices.Index(hours, s.Text(i)); n > 0 {
+		return n, i + 1
+	}
+	if ten := slices.Index(tens, s.Text(i)); ten > 1 {
+		if n := slices.Index(hours, s.Text(i+1)); s.Stop(i+1) == 0 && n > 0 && n < 10 {
+			return ten*10 + n, i + 2
+		}
+		return ten * 10, i + 1
+	}
+	return 0, 0
+}
+
+var (
+	halfAfter  = lang.NewPhrases("in the")
+	dayBetween = append(slices.Clone(lang.Weekdays[:]), "tomorrow")
+)
+
+// half reads the half of the day around a time: "9 in the morning", "9 on Friday morning", "tomorrow afternoon at 2".
+func half(s lang.Sentence, m lang.Mention) lang.Mention {
+	at := m.To
+	if s.Stop(at) == 0 {
+		switch {
+		case s.Is(at, "am"):
+			m.Half, m.To = lang.Morning, at+1
+			return m
+		case s.Is(at, "pm"):
+			m.Half, m.To = lang.Afternoon, at+1
+			return m
+		case s.After(at, halfAfter) && partOfDay(s.Text(at+2)) != lang.NoHalf:
+			m.Half, m.To = partOfDay(s.Text(at+2)), at+3
+			return m
+		case s.Is(at, "at", "this") && partOfDay(s.Text(at+1)) != lang.NoHalf:
+			m.Half, m.To = partOfDay(s.Text(at+1)), at+2
+			return m
+		case s.Is(at, "tonight"):
+			m.Half, m.To = lang.Night, at+1
+			return m
+		}
+		if s.Is(at, "on") {
+			at++
+		}
+		if s.Is(at, dayBetween...) && s.Stop(at+1) == 0 {
+			m.Half = partOfDay(s.Text(at + 1))
+		}
+	}
+	if before := s.Back(m.From, "at", "around", "about"); m.Half == lang.NoHalf && s.Stop(before) == 0 && !s.Is(before-2, "good") {
+		m.Half = partOfDay(s.Text(before - 1))
+	}
+	return m
+}
+
+func partOfDay(word string) lang.Half {
+	switch word {
+	case "morning":
+		return lang.Morning
+	case "afternoon", "evening":
+		return lang.Afternoon
+	case "night", "tonight":
+		return lang.Night
+	}
+	return lang.NoHalf
+}
+
+func isNumber(word string) bool {
+	return slices.Contains(hours, word) || slices.Contains(tens, word)
+}
+
+// moves says that a word is about changing a visit.
+func moves(w lang.Word) bool {
+	return slices.ContainsFunc([]string{"mov", "chang", "switch", "push", "resched", "swap", "bring", "shift"},
+		func(stem string) bool { return strings.HasPrefix(w.Text, stem) })
+}
+
+// Refused is a value the caller turns down.
+func (english) Refused(s lang.Sentence, m lang.Mention) (before, after bool) {
+	start := s.Back(m.From, articles...)
+	before = s.Before(start, refusedBefore) && !s.Before(start, invited)
+	after = s.After(m.To, refusedAfter) || s.Stop(m.To) == '?' && s.Is(m.To, "no", "nope") && s.Stop(m.To+1) != 0
+	return before, after
+}
+
+// Elsewhere is a visit they have, or their own life.
+func (e english) Elsewhere(s lang.Sentence, m lang.Mention, all []lang.Mention, things []lang.Sentence) bool {
+	start := s.Back(m.From, "on", "for", "at", "is", "the", "this", "next", "around", "about")
+	if s.Before(s.Back(m.From, "the", "this", "next", "around", "about"), outside) || s.After(m.To, busy) {
+		return true
+	}
+	if m.Kind == lang.Day {
+		plural := m.To == m.From+1 && strings.HasSuffix(s.Text(m.From), "s") // also "Wednesday's when I have the kids"
+		if plural && !s.After(m.To, liked) || s.Before(s.Back(m.From, "on"), dayOut) || s.Is(m.From, "today") && s.Before(m.From, todayOut) {
+			return true
+		}
+		if s.Before(start, fromOrOne) {
+			return true
+		}
+	} else {
+		if s.Before(m.From, dueBy) || s.Before(m.From, hourOut) || s.Is(m.From-1, "from") && s.Is(m.To, "to") {
+			return true
+		}
+		for _, d := range all { // "my 10 o'clock to Friday at 11": the new time can only come after the new day
+			if d.Kind == lang.Day && d.From > m.From && s.Is(d.From-1, "to") {
+				return true
+			}
+		}
+	}
+	return s.Before(start, my) && !s.Before(start-1, wanting) || e.visit(s, m, start, things)
+}
+
+var (
+	my        = lang.NewPhrases("my")
+	fromOrOne = lang.NewPhrases("from", "the one on")
+)
+
+// visit says that the value names a visit they have: "my cleaning on Thursday" or "the Thursday visit".
+func (english) visit(s lang.Sentence, m lang.Mention, start int, things []lang.Sentence) bool {
+	if s.Stop(start) == 0 {
+		for from := start - 1; from >= 0 && from >= start-6; from-- {
+			if !(s.Is(from, visits...) && start == from+1 || s.Named(from, start, things)) {
+				continue
+			}
+			if s.Before(from, theirs) {
+				return !s.Before(s.Back(from, "i", "we", "have", "got", "a", "an", "my"), asking)
+			}
+			for owner := from - 1; owner >= 0 && owner >= from-3; owner-- { // "my next cleaning", "my son's cleaning"
+				if s.Stop(owner+1) != 0 || s.Is(owner, "a", "an", "the", "and", "for", "to") {
+					break
+				}
+				if s.Is(owner, "my") {
+					return !s.Before(owner, wanting)
+				}
+			}
+		}
+	}
+	if s.Stop(m.To) != 0 || !s.Is(m.From-1, "the") {
+		return false
+	}
+	changes := slices.ContainsFunc(s[:m.From], func(w lang.Word) bool { return moves(w) || strings.HasPrefix(w.Text, "cancel") })
+	if s.Is(m.To, "one") {
+		return changes
+	}
+	named := false
+	for to := m.To + 1; to <= min(m.To+5, len(s)); to++ {
+		named = named || (s.Is(m.To, visits...) && to == m.To+1 || s.Named(m.To, to, things))
+	}
+	return named && (changes || m.Kind == lang.Day && !s.Before(m.From-1, taking))
+}
+
+// Joined is a list: "not Monday or Tuesday".
+func (english) Joined(s lang.Sentence, a, b lang.Mention) bool {
+	return s.Is(a.To, "or", "and", "nor") && s.Only(a.To, b.From, append([]string{"or", "and", "nor"}, articles...)...)
+}
+
+// Linked is one moment: "my 10 o'clock on Thursday".
+func (english) Linked(s lang.Sentence, a, b lang.Mention, _ bool) bool {
+	return s.Only(a.To, b.From, "on", "at", "the", "around", "about")
+}
+
+// SayDay writes "Monday".
+func (english) SayDay(day string) string { return strings.ToUpper(day[:1]) + day[1:] }
+
+// SayTime writes "nine", "nine oh five" or "nine forty-five".
+func (english) SayTime(hour, minute int) string {
+	if hour == 12 && minute == 0 {
+		return "noon"
+	}
+	text := hours[(hour+11)%12+1]
+	switch {
+	case minute == 0:
+		return text
+	case minute < 10:
+		return text + " oh " + hours[minute]
+	case minute < 20:
+		return text + " " + hours[minute]
+	case minute%10 == 0:
+		return text + " " + tens[minute/10]
+	}
+	return text + " " + tens[minute/10] + "-" + hours[minute%10]
+}

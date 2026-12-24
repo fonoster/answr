@@ -56,6 +56,9 @@ not expressions, so the compiler can prove that each one has a reply; and correc
 `choice`, `boolean`, `integer`, `number`, `digits`, `date`, `weekday`, `time`, `phone`, `email`, `person_name`, `text`.
 
 - Values are canonical: `09:30`, `2026-12-24`, `+15551234567`.
+- **Canonical values are the same in every language.** A weekday is `monday` to `sunday`, a time is `HH:MM` on the 24-hour
+  clock, and a choice is its key in `values`. "El lunes a las nueve" is `monday` and `09:00`, for the graph and for the
+  tools. Only what the agent hears and says changes with the language.
 - An entity with `values` is **closed**, so every sentence that uses it can be recorded. Any other is **open**, and the
   sentence that contains it is spoken live.
 - When a flow has two slots of one entity, a value goes to the slot that was just asked. Otherwise to the slot whose

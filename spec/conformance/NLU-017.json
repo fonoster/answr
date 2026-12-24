@@ -1,0 +1,36 @@
+{
+  "id": "NLU-017",
+  "title": "The new time of a visit counts, and the old one doesn't",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "move my 10 o'clock to Friday at 11", "value": "11:00" },
+      { "text": "move my 10 o'clock to 11", "value": "11:00" },
+      { "text": "move my 10 o'clock to eleven thirty", "value": "11:30" },
+      { "text": "change my 10 o'clock", "value": null },
+      { "text": "move my ten o'clock on Thursday to Friday", "value": null },
+      { "text": "my appointment at 10", "value": null },
+      { "text": "move my Thursday at 10 to Friday at 11", "value": "11:00" },
+      { "text": "change my appointment to 11", "value": "11:00" },
+      { "text": "cancel the 10 o'clock appointment", "value": null },
+      { "text": "I'll take the 10 o'clock appointment", "value": "10:00" },
+      { "text": "move it from 10 to 11", "value": "11:00" }
+    ],
+    "es": [
+      { "text": "cambiar mi cita de las 10 al viernes a las 11", "value": "11:00" },
+      { "text": "cambiar mi cita de las 10 a las 11", "value": "11:00" },
+      { "text": "cambiar mi cita de las 10", "value": null },
+      { "text": "cambiar mi cita de las 10 del jueves al viernes", "value": null },
+      { "text": "cambiar mi cita del jueves a las 10 al viernes a las 11", "value": "11:00" },
+      { "text": "mi cita es a las 10", "value": null },
+      { "text": "cambiar mi cita a las 11", "value": "11:00" },
+      { "text": "cancelar mi cita de las 10", "value": null },
+      { "text": "cambiar la de las 10 a las 11", "value": "11:00" },
+      { "text": "pasar mi cita del jueves a las 11", "value": "11:00" },
+      { "text": "quiero la cita de las 10", "value": "10:00", "expected": true }
+    ]
+  }
+}

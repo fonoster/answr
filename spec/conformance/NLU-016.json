@@ -1,0 +1,24 @@
+{
+  "id": "NLU-016",
+  "title": "A time about their own day is not the time",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "three thirty, she's in school until three", "value": "15:30", "expected": true },
+      { "text": "I need to be back by two", "value": null, "expected": true },
+      { "text": "I get off work at three", "value": null },
+      { "text": "I have a class at ten", "value": null },
+      { "text": "at three thirty, I have to be at work at nine", "value": "15:30" }
+    ],
+    "es": [
+      { "text": "a las tres y media, está en el colegio hasta las tres", "value": "15:30" },
+      { "text": "tengo que volver antes de las dos", "value": null, "expected": true },
+      { "text": "salgo del trabajo a las tres", "value": null },
+      { "text": "tengo clase a las diez", "value": null },
+      { "text": "a las tres y media, tengo clase hasta las tres", "value": "15:30" }
+    ]
+  }
+}
