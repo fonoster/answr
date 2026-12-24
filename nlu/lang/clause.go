@@ -1,5 +1,7 @@
 package lang
 
+import "slices"
+
 // Clause is a part of a sentence that says one thing: the words from From up to To.
 type Clause struct{ From, To int }
 
@@ -8,10 +10,11 @@ type Stance int
 
 // The stances. A clause that is only values and small words, such as "Friday at nine, please", is Open.
 const (
-	Open    Stance = iota
-	Wanted         // "Friday works"
-	Turned         // "Friday doesn't work"
-	Because        // it tells something else: "I'm flying out on Friday"
+	Open     Stance = iota
+	Wanted          // "Friday works"
+	Turned          // "Friday doesn't work"
+	Supposed        // "if Friday is full": it counts only when no other clause has a value of the kind
+	Because         // it tells something else: "I'm flying out on Friday"
 )
 
 // clauses cuts a sentence into clauses: at the punctuation, where the grammar says that one opens, and between two values of
@@ -53,6 +56,8 @@ func anyOf(bs []bool) bool {
 // weigh changes the fates of days and times by what their clauses do with them.
 func (l language) weigh(s Sentence, all []Mention, fates []fate, things []Sentence) {
 	var before, listed []int // the values of the clause before, and those of it that a list can go on from
+	var rescued []int        // those that it turned down
+	var supposed []int
 	var stance Stance
 	for _, c := range clauses(l.grammar, s, all) {
 		var in []int
@@ -66,21 +71,27 @@ func (l language) weigh(s Sentence, all []Mention, fates []fate, things []Senten
 		var at int
 		stance, at = l.grammar.Stance(s, c, ms, things)
 		if len(in) == 0 {
-			if stance == Turned { // "Friday would be nice, but I can't"
+			switch stance {
+			case Turned: // "Friday would be nice, but I can't"
 				set(fates, before, refused)
+			case Wanted: // "Friday isn't great, but it'll do"
+				for _, i := range rescued {
+					fates[i] = kept
+				}
 			}
+			rescued = nil
 			continue
 		}
 		// "I can't do Monday, Tuesday or Wednesday" goes on after the comma.
 		if len(listed) > 0 && stance == Open && len(in) > 1 && s.Stop(c.From) == ',' && ms[0].From-c.From <= 1 && l.grammar.Joined(s, ms[0], ms[1]) {
 			stance, at = was, c.From
 		}
-		listed = nil
+		listed, rescued = nil, nil
 		switch stance {
 		case Turned:
 			hit := l.turned(s, all, in, at)
 			set(fates, hit, refused)
-			listed = hit
+			listed, rescued = hit, hit
 			// "Monday, Tuesday and Wednesday are out" starts before the comma.
 			if at >= ms[len(ms)-1].To && len(hit) > 1 && was == Open && s.Stop(c.From) == ',' && len(before) == 1 && all[before[0]].To == c.From {
 				set(fates, before, refused)
@@ -88,6 +99,8 @@ func (l language) weigh(s Sentence, all []Mention, fates []fate, things []Senten
 		case Because:
 			set(fates, in, elsewhere)
 			listed = in
+		case Supposed:
+			supposed = append(supposed, in...)
 		case Open:
 			for _, i := range in {
 				if all[i].Habit { // "on Fridays" is about every week
@@ -96,6 +109,13 @@ func (l language) weigh(s Sentence, all []Mention, fates []fate, things []Senten
 			}
 		}
 		before = in
+	}
+	for _, i := range supposed {
+		for j, m := range all {
+			if m.Kind == all[i].Kind && fates[j] == kept && !slices.Contains(supposed, j) {
+				set(fates, []int{i}, elsewhere)
+			}
+		}
 	}
 	// "Monday? No, Monday doesn't work" turns down both. "Friday at nine doesn't work" leaves another Friday alone.
 	for i, m := range all {

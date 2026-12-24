@@ -146,7 +146,7 @@ func (s Sentence) Back(i int, words ...string) int {
 
 // Name says that a name starts at i, and where it ends. Any word of it can be plural.
 func (s Sentence) Name(i int, name Sentence) (to int, ok bool) {
-	if len(name) == 0 || i+len(name) > len(s) {
+	if len(name) == 0 || i < 0 || i+len(name) > len(s) {
 		return 0, false
 	}
 	for j, w := range name {
@@ -200,7 +200,7 @@ func (s Sentence) Clock(i int) (hour, minute int, ok bool) {
 }
 
 // Phrases are patterns of words. In a pattern, "a|b" is either word, "a|b?" may be missing, "travel*" is any word that starts
-// so, and "_" is any word.
+// so, "*ed" any that ends so, and "_" is any word.
 type Phrases [][]slot
 
 type slot struct {
@@ -231,6 +231,9 @@ func (sl slot) fits(s Sentence, i int) bool {
 	return slices.ContainsFunc(sl.words, func(word string) bool {
 		if stem, ok := strings.CutSuffix(word, "*"); ok {
 			return strings.HasPrefix(s.Text(i), stem)
+		}
+		if ending, ok := strings.CutPrefix(word, "*"); ok {
+			return strings.HasSuffix(s.Text(i), ending)
 		}
 		return s.Is(i, word)
 	})

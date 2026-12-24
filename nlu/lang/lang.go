@@ -56,7 +56,7 @@ type Grammar interface {
 	// doesn't". It is 0 when they share one, such as a list.
 	Splits(s Sentence, a, b Mention) int
 	// Stance says what a clause does with its values, and the word that decides it. A clause without values is Turned when
-	// it turns down what came before: "but I can't".
+	// it turns down what came before ("but I can't"), and Wanted when it takes it back ("but it'll do").
 	Stance(s Sentence, c Clause, in []Mention, things []Sentence) (stance Stance, at int)
 	// Joined says that b shares the fate of a, another value of its kind: "not Monday or Tuesday".
 	Joined(s Sentence, a, b Mention) bool

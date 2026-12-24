@@ -27,7 +27,7 @@ var (
 )
 
 var (
-	refusedBefore = lang.NewPhrases("not", "instead of", "rather than", "than", "over", "without", "except", "except for",
+	refusedBefore = lang.NewPhrases("not", "instead of", "rather than", "than", "over", "beats", "without", "except", "except for",
 		"anything|anytime|day|time but")
 	// A service has no clause to say this for it.
 	unwanted = lang.NewPhrases("dont|doesnt|cant|cannot|wont|couldnt|didnt do|make|want|need|like|come it?",

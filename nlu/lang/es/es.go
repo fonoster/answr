@@ -293,7 +293,7 @@ func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 
 var (
 	counters = []string{"los", "esos", "estos", "esas", "estas", "ambos", "ambas", "somos", "son", "otros", "otras", "vamos"}
-	ofThem   = lang.NewPhrases("cualquiera|ninguna|una|alguna|ambas de")
+	ofThem   = lang.NewPhrases("cualquiera|ninguna|una|alguna|ambas|primera|segunda|ultima|otra de")
 	plural   = lang.NewPhrases("me|nos|te|le? quedan|sirven|van|vienen|estan|son|funcionan|gustan|convienen")
 	between  = lang.NewPhrases("entre") // "entre las 9 y 11" is not 9:11
 	sharp    = lang.NewPhrases("en punto")
@@ -557,6 +557,9 @@ func (spanish) visit(s lang.Sentence, m lang.Mention, things []lang.Sentence) bo
 		end--
 	}
 	for _, to := range []int{start, end} {
+		if s.Stop(start) != 0 {
+			break // "Tengo turno. El miércoles."
+		}
 		for from := to - 1; from >= 0 && from >= to-6; from-- {
 			if !(s.Is(from, visits...) && to == from+1 || s.Named(from, to, things)) {
 				continue
