@@ -82,7 +82,7 @@ var (
 	accepted = lang.NewPhrases("but|though it|that|thats|its|ill|i|itll|thatll _? _? do|works|work|fine|ok|okay|manage",
 		"but|though i can make it|do? work?")
 	// Words that can follow a value without saying anything about it.
-	small = strings.Fields("on at in the a an for with by from to of and or then too also please thanks thank instead first early late later earlier anytime sometime " +
+	fillers = strings.Fields("on at in the a an for with by from to of and or then too also please thanks thank instead first early late later earlier anytime sometime " +
 		"around about maybe actually just or so not no yes yeah sorry right after before if when though next this that week morning afternoon evening night possibly only one ones " +
 		"slot appointment visit cleaning checkup time oh um uh hmm well now again it as any all day am pm sharp o clock")
 	auxiliary = lang.NewPhrases("is|are|be|would|will|could|might|should|may|seems|looks|sounds|really|probably|definitely|also|actually|just|still|kinda|always|usually|already")
@@ -220,7 +220,7 @@ func unknown(s lang.Sentence, i, to int) bool {
 		// "Friday at nine I have a toothache" is still a Friday.
 		return s.Find(i, to, wishes) < 0 && !s.Is(i+1, "have", "need", "got") && !s.Is(i, "ive", "id")
 	}
-	return s.Find(i, to, wishes) != i && !s.Is(i, small...) && !s.Is(i, notCounted...) && (i > start || inflected(s.Text(i)))
+	return s.Find(i, to, wishes) != i && !s.Is(i, fillers...) && !s.Is(i, notCounted...) && (i > start || inflected(s.Text(i)))
 }
 
 // inflected says that a word can be a verb about someone: "clashes", "offered".

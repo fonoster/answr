@@ -69,7 +69,7 @@ var (
 		"tengo nada|tiempo|chance|espacio", "parece", "ahi estare|estaremos", "estare|estaremos ahi",
 		"algo|alguna|algun|cualquier")
 	// Words that start a clause without being its verb.
-	small = append([]string{"un", "una", "unos", "para", "por", "de", "del", "al", "a", "en", "con", "y", "e", "o",
+	fillers = append([]string{"un", "una", "unos", "para", "por", "de", "del", "al", "a", "en", "con", "y", "e", "o",
 		"ni", "no", "pero", "entonces", "asi", "que", "cual", "cuando", "como", "tal", "vez", "quizas",
 		"quiza", "tambien", "mas", "menos", "casi", "temprano", "tarde", "ahora", "este", "esta", "ese", "esa",
 		"proximo", "proxima", "algo", "nada", "primero", "hola", "oiga", "oye", "mire", "disculpe", "disculpa",
@@ -178,7 +178,7 @@ func (spanish) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 	if at := verb(s, c.From, first, things); at >= 0 {
 		return lang.Because, at
 	}
-	if last < c.To && s.Stop(last) == 0 && !s.Is(last, small...) && !named(s, last, things) { // "el lunes llega mi hermana"
+	if last < c.To && s.Stop(last) == 0 && !s.Is(last, fillers...) && !named(s, last, things) { // "el lunes llega mi hermana"
 		return lang.Because, last
 	}
 	return lang.Open, 0
@@ -211,18 +211,18 @@ func refuses(s lang.Sentence, c lang.Clause, from, to int) int {
 // "mi hija canta el jueves".
 func verb(s lang.Sentence, from, to int, things []lang.Sentence) int {
 	start := from
-	for start < to && s.Is(start, small...) && !s.Is(start, "un", "una", "para", "con", "de") {
+	for start < to && s.Is(start, fillers...) && !s.Is(start, "un", "una", "para", "con", "de") {
 		start++
 	}
 	lead := s.Back(to, "el", "la", "las", "los", "a", "al", "de", "del", "para", "por", "en", "este", "como")
 	switch {
-	case start >= lead || s.Is(start, small...) || named(s, start, things) || named(s, start+1, things):
+	case start >= lead || s.Is(start, fillers...) || named(s, start, things) || named(s, start+1, things):
 		return -1
 	case !s.Is(start, owners...):
 		return start
 	case start+1 < lead && s.Is(start, "me", "se", "nos", "te", "le", "les", "lo", "alguien", "nadie", "yo", "ella", "ellos", "ustedes"):
 		return start
-	case start+2 < lead && !s.Is(start+2, small...):
+	case start+2 < lead && !s.Is(start+2, fillers...):
 		return start + 2
 	}
 	return -1
