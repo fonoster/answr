@@ -457,8 +457,12 @@ func (all *readings) read(name []piece, r *run) {
 		all.place(name, i, letters, 0, pauses, 0)
 	}
 	if r.named && len(letters) > 3 {
+		cost := costHalf
+		if pauses[1] { // it counts as in the other readings: "con ese, o, efe, i, a"
+			cost += costOdd
+		}
 		for i := range slices.Backward(name) {
-			all.place(name, i, letters, 1, pauses, costHalf)
+			all.place(name, i, letters, 1, pauses, cost)
 		}
 	}
 }

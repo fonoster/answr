@@ -38,6 +38,7 @@
       { "text": "no es hassan adam hassan", "before": "Adam Hasan", "value": "Adam Hassan" },
       { "text": "no es hassan adam hassan", "before": "Adam Hasan", "expected": true, "value": "Adam Hassan" },
       { "text": "es li no le", "before": "Ana Le", "value": "Ana Li" },
+      { "text": "Es con ese, o, efe de Francisco, i, a", "before": "Safía Pérez", "value": "Sofia Pérez" },
       { "text": "No Marco, Marcos", "before": "Marco", "value": "Marcos" },
       { "text": "Marco, no, Marcos", "before": "Marco", "value": "Marcos" },
       { "text": "Marco no, Marcos", "before": "Marco", "value": "Marcos" },
