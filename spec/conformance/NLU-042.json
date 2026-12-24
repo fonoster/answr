@@ -1,0 +1,11 @@
+{
+  "id": "NLU-042",
+  "title": "Clean text in Spanish",
+  "format": "clean",
+  "rows": [
+    { "text": "¿Tienen algo el miércoles?", "clean": "tienen algo el miércoles" },
+    { "text": "AÑO", "clean": "año" },
+    { "text": "«Sí» — “mañana”, a las 9:30", "clean": "sí mañana a las 9:30" },
+    { "text": "El nin\u0303o", "clean": "el nin\u0303o" }
+  ]
+}

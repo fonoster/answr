@@ -86,6 +86,57 @@ A case with the format `tool_http` is one call of a tool: the answer of its serv
 
 In every case the service must get exactly one request.
 
+### Matching cases
+
+These `NLU` cases are about finding the intent of a sentence. Their vectors have 2 dimensions, so no case needs a model.
+Every key is required, and an unknown one fails.
+
+`clean` prepares sentences for the model:
+
+```json
+{ "id": "NLU-041", "title": "Clean text in English", "format": "clean",
+  "rows": [{ "text": "Yes! It's 9:30, right?", "clean": "yes it's 9:30 right" }] }
+```
+
+`match` runs a classifier on the vector of a sentence. `head` has what [`head.safetensors`](answr.md#the-classifier) has,
+apart from the model. `confidence` is compared within 0.0001:
+
+```json
+{ "id": "NLU-043", "title": "The best intent and its probability", "format": "match",
+  "head": { "intents": ["a", "b"], "coef": [[2, 0], [0, 2]], "bias": [0, 0], "vectors": [[1, 0], [0, 1]], "owner": [0, 1],
+            "minConfidence": 0.45, "minSimilarity": 0.55 },
+  "vector": [1, 0], "intent": "a", "confidence": 0.8808 }
+```
+
+`train` trains only the weights. The vectors stand for the phrasings of each intent, and `coef` has a row for each intent, in
+sorted order:
+
+```json
+{ "id": "NLU-047", "title": "Training finds the one minimum", "format": "train",
+  "vectors": { "a": [[1, 0], [0.9, 0.1], [0.8, 0.3]], "b": [[0, 1], [0.2, 0.9]], "c": [[-1, 0]] },
+  "coef": [[2.4472, -1.6284], [-0.1205, 3.0035], [-2.3267, -1.3751]], "bias": [0.5194, -0.8093, 0.2899], "tolerance": 0.001 }
+```
+
+The weights are the one minimum of this function whose biases add up to zero, so any correct method finds them. Here n is the
+number of phrasings, L of intents, and `wᵢ = n / (L · count(yᵢ))`:
+
+`(1/n) Σ wᵢ · −log softmax(coef·xᵢ + bias)[yᵢ]  +  (0.05 / 2n) · ‖coef‖²`
+
+`thresholds` sets both thresholds. A row is one `check` phrasing, with the intent it should get and its best intent before any
+threshold:
+
+```json
+{ "id": "NLU-048", "title": "A wrong intent costs three misses", "format": "thresholds",
+  "rows": [{ "want": "off_map", "intent": "a", "confidence": 0.52, "similarity": 0.9 },
+           { "want": "a", "intent": "a", "confidence": 0.47, "similarity": 0.9 },
+           { "want": "a", "intent": "a", "confidence": 0.48, "similarity": 0.9 }],
+  "minConfidence": 0.55, "minSimilarity": 0.3 }
+```
+
+`minConfidence` is tried from 0.20 to 0.70 and `minSimilarity` from 0.30 to 0.70, in steps of 0.05. A row costs 0 when right, 1
+when it falls to `off_map`, and 3 when it gets any other wrong intent. The lowest cost wins, then the lowest `minConfidence`,
+then the lowest `minSimilarity`.
+
 ### Families
 
 | Family | Covers |
@@ -96,13 +147,15 @@ In every case the service must get exactly one request.
 | `CMP` | Compiler stages, with recorded LLM answers |
 | `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP |
 
-`SPC` and `ENG` have cases so far. Run them all, one family, or one case:
+`SPC`, `NLU` and `ENG` have cases so far. Run them all, one family, or one case:
 
 ```bash
 go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
 go test -run TestConformance ./providers/tools     # ENG
+go test -run TestConformance ./nlu/                # NLU
 go test -run TestConformance/SPC-011 ./spec/...
+go test -run TestConformance/NLU-043 ./nlu/
 ```
 
 A new case takes the next free number. **A number is never reused**, even when its case is removed.
