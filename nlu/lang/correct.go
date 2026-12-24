@@ -14,6 +14,9 @@ func (l language) Correct(text string, c Correction) (Value, bool) {
 	n := namer{Names: l.grammar.Names(), grammar: l.grammar}
 	w := n.spell(n.write(text), c.Expected)
 	before := n.split(c.Before)
+	if refused, _ := n.refused(w, before); c.Refused && len(refused) == 0 {
+		return Value{}, false
+	}
 	if name := n.correct(w, c, before); len(name) > 0 {
 		return Value{Value: join(name)}, true
 	}

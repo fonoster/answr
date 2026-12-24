@@ -480,7 +480,7 @@ func (r *Reader) rest(e entity, text string, v lang.Value, t spec.Turn) lang.Val
 			v.Problem = ""
 		}
 		return v
-	case r.lang.Answer(text) == "no": // "No, Marcos" replaces Marco
+	case r.lang.Answer(text) == "no", r.refuses(text, part): // "No, Marcos" replaces Marco
 		return v
 	case ok && strings.EqualFold(fmt.Sprint(whole.Value), part+" "+name):
 		return whole
@@ -490,4 +490,10 @@ func (r *Reader) rest(e entity, text string, v lang.Value, t spec.Turn) lang.Val
 		whole.Problem = spec.ProblemPartial
 	}
 	return whole
+}
+
+// refuses says that the caller turns down the name we have: "It's Marcos, not Marco".
+func (r *Reader) refuses(text, name string) bool {
+	_, ok := r.lang.Correct(text, lang.Correction{Before: name, Expected: true, Refused: true})
+	return ok
 }

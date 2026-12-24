@@ -40,6 +40,7 @@ type Language interface {
 type Correction struct {
 	Before   string // the name we have, or had before the caller said it was wrong. Empty when there was none
 	Expected bool   // we just asked for the name
+	Refused  bool   // only a sentence that turns Before down is a correction: "it's Sofia, not Safia"
 }
 
 // Hint is what is known about the call when a sentence is heard.
