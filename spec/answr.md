@@ -175,10 +175,18 @@ of [`wire.go`](wire.go).
    with the values after its `set`. **The exception is a `write` call, when that `set` names a slot in the call's `with`**:
    it was refused, so after the yes it goes out again with the new values, as a new call with a new id. An accepted offer
    repeats no earlier step either: each `confirm` and `call` before it that was done stays done, with the values after `set`.
+   **One yes sends one `write`.** When a write was refused and the caller doesn't accept its offer, the `confirm` before it
+   is asked again before another write goes out, even with the same values.
 4. An `answer` can interrupt a flow. So can another flow whose tools, if it has any, are all `read`, and that has no
    `confirm`. Afterwards the interrupted flow repeats its question (`again`).
-5. While a call is pending, new sentences wait. Only `stop_task` and `goodbye` are taken at once, and neither cancels a
-   `write` that was already sent.
+5. While a call is pending, new sentences wait, and run in order after its result.
+   - `goodbye` is taken at once, and so is `stop_task` when the call is a `read`. Both discard the sentences that wait. A
+     late result is then ignored.
+   - A `write` that was sent can't be taken back, so `stop_task` waits for its result. If the flow is over then, the result
+     is the answer and the stop is dropped. If not, the flow is dropped before another call goes out.
+   - `affirm`, `deny` and `thanks` are taken out of a sentence that waits: they can't be a reply to a question the caller
+     hasn't heard. Nor can a value in it accept an offer. If nothing else is left, the sentence isn't kept.
+   - Asking again for a flow that has finished by then is dropped, with its values: it was about what was just done.
 
 ### The order of one turn
 
@@ -207,6 +215,15 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 - The active flow's own intent is ignored when the reading has anything else: "yes, book it" at the confirm is a yes.
 - With an answer and no other flow named, only the value of the slot being asked for is taken: "how long is a whitening?"
   doesn't choose whitening. At a `confirm` or an `offer` no slot is being asked for, so an answer there takes no values.
+  **With an `affirm` or a `deny` in the sentence, a different value is taken, question or not**: "yes, but make it eleven.
+  And when do you open?" is eleven, never a yes to nine.
+- **A yes with another request.** `affirm` at a `confirm` or an `offer`, with a `flow` intent that isn't the active one: the
+  yes comes first, and the request is then handled as if said next. It waits when the yes sent a call. "Yes, and cancel my
+  other visit" books, then cancels. A value that the other flow can use goes to it. When such a value is different from what
+  was asked, the sentence isn't a yes: a lookup runs and comes back to the question, and for any other flow the question is
+  asked again.
+- **A yes only confirms what was asked.** After a refused offer or `confirm`, `affirm` never sends a `write`: the `confirm`
+  before it is asked again, or without one the open question.
 - **A yes with values.** At an `offer`, `affirm` accepts it unless the sentence has a different value for a slot in the
   offer's `set` or the call's `with`. At a `confirm`, unless it has a different value for a slot the line uses. Then row 5
   applies. Any other value is kept, after the yes: "yes, it's for Ana Diaz" accepts and gives the name. Naming what was

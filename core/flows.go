@@ -47,6 +47,7 @@ func (t *turn) isLookup(flow string) bool {
 func (t *turn) finish() error {
 	t.state.Helped = true
 	done := t.state.Task
+	t.forgetRequests(done.Flow)
 	if t.state.Aside != nil {
 		return t.goOn(t.goBack(done.Slots, done.Accepted))
 	}

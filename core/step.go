@@ -88,7 +88,9 @@ func (t *turn) result(e spec.ToolResult) error {
 	for len(t.state.Kept) > 0 && t.state.Pending == nil {
 		reading := t.state.Kept[0].Reading
 		t.state.Kept = t.state.Kept[1:]
-		if err := t.reply(t.read(reading)); err != nil {
+		r := t.read(reading)
+		r.kept = true
+		if err := t.reply(r); err != nil {
 			return err
 		}
 	}

@@ -19,6 +19,19 @@ func TestTurns(t *testing.T) {
 	bookFriday := sentence([]string{"book"}, day("friday"), at("09:00"))
 	offerMonday := result("c1", "taken", map[string]any{"day": "monday", "time": "10:30"})
 
+	// The write of book can be refused, and nothing confirms it.
+	refusable := []jsonpatch.Patch{
+		{Op: "remove", Path: "/flows/book/steps/4"},
+		{Op: "add", Path: "/tools/book/outcomes/taken", Value: map[string]any{"fields": map[string]any{"time": "offer_time", "day": "offer_day"}}},
+		{Op: "add", Path: "/flows/book/steps/4/on/taken", Value: map[string]any{"then": "offer", "say": "book.taken", "set": map[string]any{"time": "offer_time"}}},
+	}
+	invalid := spec.ProblemInvalid
+	noDay := spec.ValueReading{Entity: "weekday", Problem: &invalid}
+	name := sentence([]string{"inform"}, spec.ValueReading{Entity: "person_name", Value: "Ana Diaz"})
+	refused := []spec.Event{start, bookFriday, result("c1", "open", nil), name,
+		result("c2", "taken", map[string]any{"day": "friday", "time": "10:30"}), sentence([]string{"deny"})}
+	confirmed := []spec.Event{start, bookFriday, result("c1", "open", nil), name, sentence([]string{"affirm"})}
+
 	for _, c := range []struct {
 		title  string
 		change []jsonpatch.Patch
@@ -52,6 +65,60 @@ func TestTurns(t *testing.T) {
 			[]jsonpatch.Patch{{Op: "remove", Path: "/completed/on/affirm/say"}},
 			[]spec.Event{start, sentence([]string{"hours"}), sentence([]string{"affirm"}), sentence([]string{"repeat"})},
 			[]string{"common.anything_else"}},
+		{"a yes after refusing a write, without a confirm to ask again, asks the open question", refusable,
+			append(refused, sentence([]string{"affirm"})), []string{"common.what_change"}},
+		{"and so does a lookup that changed nothing", refusable,
+			append(refused, sentence([]string{"opening"}, day("friday")), result("c3", "found", map[string]any{"time": "09:00"})),
+			[]string{"opening.found", "common.what_change"}},
+		{"after refusing a write, another time sends it", refusable,
+			append(refused, sentence([]string{"inform"}, at("11:00")), result("c3", "open", nil)), []string{"book"}},
+		{"a time said during a write doesn't accept the offer of that time", refusable,
+			append(refused[:len(refused)-2:len(refused)-2], sentence([]string{"inform"}, at("10:30")), refused[len(refused)-2]),
+			[]string{"book.taken", "check"}},
+		{"a stop during a write that is refused drops the task", refusable,
+			append(refused[:len(refused)-2:len(refused)-2], sentence([]string{"stop_task"}), refused[len(refused)-2]),
+			[]string{"book.taken", "common.stopped", "common.anything_else"}},
+		{"a stop during a write that goes on sends no other call",
+			append(refusable, jsonpatch.Patch{Op: "add", Path: "/flows/book/steps/-", Value: map[string]any{"id": "more", "call": "cancel", "with": map[string]any{"name": "name"}, "on": map[string]any{"canceled": map[string]any{"then": "finish"}}}},
+				jsonpatch.Patch{Op: "replace", Path: "/flows/book/steps/4/on/booked/then", Value: "next"}),
+			append(refused[:len(refused)-2:len(refused)-2], sentence([]string{"stop_task"}), result("c2", "booked", nil)),
+			[]string{"book.booked", "common.stopped", "common.anything_else"}},
+		{"another request with a stop during a write starts after its result", nil,
+			append(confirmed, sentence([]string{"stop_task", "cancel"}), result("c2", "booked", nil)),
+			[]string{"book.booked", "common.anything_else", "cancel.confirm"}},
+		{"a question next to a repeated request is still answered", nil,
+			append(confirmed, sentence([]string{"book", "hours"}, day("friday")), result("c2", "booked", nil)),
+			[]string{"book.booked", "common.anything_else", "answer.hours", "common.anything_else"}},
+		{"a yes with another time and another request takes the time first", nil,
+			append(confirmed[:len(confirmed)-1:len(confirmed)-1], sentence([]string{"affirm", "cancel"}, at("11:00"))),
+			[]string{"check"}},
+		{"a yes with a lookup of another day sends no write, and the confirm comes back", nil,
+			append(confirmed[:len(confirmed)-1:len(confirmed)-1], sentence([]string{"affirm", "opening"}, day("monday")), result("c2", "found", map[string]any{"time": "09:00"})),
+			[]string{"opening.found", "book.confirm.again"}},
+		{"a yes with a request for another name asks the confirm again", nil,
+			append(confirmed[:len(confirmed)-1:len(confirmed)-1], sentence([]string{"affirm", "cancel"}, spec.ValueReading{Entity: "person_name", Value: "Leo Marsh"})),
+			[]string{"book.confirm.again"}},
+		{"a refused write offered again after an invalid day needs a new confirm",
+			[]jsonpatch.Patch{refusable[1], {Op: "add", Path: "/flows/book/steps/5/on/taken", Value: refusable[2].Value}},
+			append(confirmed, refused[len(refused)-2], sentence([]string{"inform"}, noDay), sentence([]string{"inform"}, day("friday"))),
+			[]string{"book.confirm"}},
+		{"after a refused write, going back to its values needs a new confirm",
+			[]jsonpatch.Patch{refusable[1], {Op: "add", Path: "/flows/book/steps/5/on/taken", Value: refusable[2].Value}},
+			append(confirmed, refused[len(refused)-2], sentence([]string{"inform"}, at("11:00")), result("c3", "full", nil),
+				sentence([]string{"inform"}, day("friday"), at("09:00")), result("c4", "open", nil)),
+			[]string{"book.confirm"}},
+		{"so does a write that asks for a value and gets the same one",
+			[]jsonpatch.Patch{{Op: "add", Path: "/tools/book/outcomes/full", Value: map[string]any{}},
+				{Op: "add", Path: "/flows/book/steps/5/on/full", Value: map[string]any{"then": "ask", "say": "book.full", "clear": []any{"day"}}}},
+			append(confirmed, result("c2", "full", nil), sentence([]string{"inform"}, day("friday"))),
+			[]string{"book.confirm"}},
+		{"another value for a slot a refused write doesn't take leaves its offer open",
+			append(refusable[:2:2],
+				jsonpatch.Patch{Op: "replace", Path: "/tools/book/parameters/required", Value: []any{"time", "name"}},
+				jsonpatch.Patch{Op: "remove", Path: "/flows/book/steps/4/with/day"},
+				jsonpatch.Patch{Op: "add", Path: "/flows/book/steps/4/on/taken", Value: map[string]any{"then": "offer", "say": "book.taken", "set": map[string]any{"day": "offer_day", "time": "offer_time"}}}),
+			append(refused[:len(refused)-1:len(refused)-1], sentence([]string{"inform"}, day("monday"))),
+			[]string{"book.taken"}},
 	} {
 		t.Run(c.title, func(t *testing.T) {
 			g := loadGraph(t, cases+"/graphs/visits.json", c.change...)

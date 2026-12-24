@@ -31,13 +31,7 @@ func TestRandom(t *testing.T) {
 
 // randomSession says whether a write went out and got its result.
 func randomSession(t *testing.T, g *spec.Graph, random *rand.Rand) bool {
-	context := spec.Values{}
-	for id, slot := range g.Slots {
-		if slot.FilledBy == spec.FilledByContext {
-			context[id] = "4417"
-		}
-	}
-	s, _, err := pureStep(t, g, spec.State{}, spec.Start{Context: context, Date: "2026-12-21"})
+	s, _, err := pureStep(t, g, spec.State{}, spec.Start{Context: contextOf(g), Date: "2026-12-21"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,26 +7,70 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// walk goes through the steps from the top, and stops at the first one that needs the caller or a tool.
+// walk goes to the first step that needs the caller or a tool. Without one, the flow is finished.
 func (t *turn) walk() error {
+	step, ok := t.next()
+	switch {
+	case !ok:
+		return t.finish()
+	case step.Collect != "":
+		t.ask(t.slotQuestion(step), step.Ask)
+		return nil
+	}
+	delete(t.state.Task.Done, step.ID)
+	if step.Confirm != "" {
+		t.ask(t.question(spec.WaitingConfirm, step, step.Confirm, step.Again), step.Confirm)
+		return nil
+	}
+	return t.call(step)
+}
+
+// next is the first step from the top that isn't done.
+func (t *turn) next() (spec.Step, bool) {
 	for _, step := range t.steps() {
-		switch {
-		case step.Collect != "":
+		if step.Collect != "" {
 			if _, ok := t.state.Task.Slots[step.Collect]; !ok {
-				t.ask(t.slotQuestion(step), step.Ask)
-				return nil
+				return step, true
 			}
-		case t.isDone(step):
-		case step.Confirm != "":
-			delete(t.state.Task.Done, step.ID)
-			t.ask(t.question(spec.WaitingConfirm, step, step.Confirm, step.Again), step.Confirm)
-			return nil
-		default:
-			delete(t.state.Task.Done, step.ID)
-			return t.call(step)
+		} else if !t.isDone(step) {
+			return step, true
 		}
 	}
-	return t.finish()
+	return spec.Step{}, false
+}
+
+// walkAgain walks after "what would you like to change?". A write only goes out when one of its values changed: a yes there
+// agrees to nothing, so the confirm before it is asked again, or without one the open question.
+func (t *turn) walkAgain(changed map[string]bool) error {
+	step, ok := t.next()
+	if !ok || !t.isWrite(step) {
+		return t.walk()
+	}
+	for slot := range changed {
+		if takes(step, slot) {
+			return t.walk()
+		}
+	}
+	if !t.confirmAgain(step) {
+		t.backToQuestion()
+		return nil
+	}
+	return t.walk()
+}
+
+// confirmAgain makes the closest confirm before a step not done. It says if there is one.
+func (t *turn) confirmAgain(step spec.Step) bool {
+	confirm := ""
+	for _, s := range t.steps() {
+		if s.ID == step.ID {
+			break
+		}
+		if s.Confirm != "" {
+			confirm = s.ID
+		}
+	}
+	delete(t.state.Task.Done, confirm)
+	return confirm != ""
 }
 
 // question is what we wait for after a line, and how to ask it again.
@@ -43,7 +87,11 @@ func (t *turn) slotQuestion(step spec.Step) spec.Waiting {
 	return waiting
 }
 
+// wait opens a question. An offer still open then was turned down, so what the caller confirmed before it no longer counts.
 func (t *turn) wait(w spec.Waiting) {
+	if left := t.state.Task.Waiting; left.For == spec.WaitingOffer {
+		t.confirmAgain(t.step(left.Step))
+	}
 	t.state.Task.Waiting, t.state.Task.Before = w, nil
 }
 
@@ -116,11 +164,17 @@ func (t *turn) branch(b spec.Branch, step spec.Step) error {
 	case spec.ThenNext:
 		t.sayIfAny(b.Say)
 		t.remember(step)
+		if _, more := t.next(); more && t.stopWaits() {
+			return nil // the stop runs now, before another call goes out
+		}
 		return t.walk()
 	case spec.ThenFinish:
 		t.sayIfAny(b.Say)
 		return t.finish()
 	case spec.ThenAsk:
+		if t.isWrite(step) {
+			t.confirmAgain(step) // one yes sends one write, and that one is spent
+		}
 		t.branchAsk(b, step)
 		return nil
 	case spec.ThenOffer:
@@ -178,6 +232,10 @@ func (t *turn) branchOffer(b spec.Branch, step spec.Step) error {
 	t.wait(waiting)
 	t.say(b.Say)
 	return nil
+}
+
+func (t *turn) isWrite(step spec.Step) bool {
+	return t.graph.Tools[step.Call].Effect == spec.EffectWrite
 }
 
 func (t *turn) steps() []spec.Step { return t.graph.Flows[t.state.Task.Flow].Steps }

@@ -24,6 +24,7 @@ type reading struct {
 	spec.Reading
 	flow    string   // the flow it asks for, when that isn't the active one
 	answers []string // in the order of the reading
+	kept    bool     // said during a call, so before the open question was asked
 }
 
 func (t *turn) read(r spec.Reading) reading {
@@ -56,30 +57,9 @@ func (t *turn) heard(h spec.Heard) error {
 		return nil
 	}
 	if t.state.Pending != nil {
-		return t.heardDuringCall(r, h)
+		return t.heardDuringCall(r)
 	}
 	return t.reply(r)
-}
-
-// heardDuringCall keeps a sentence until the result comes. Only goodbye and stop_task don't wait.
-func (t *turn) heardDuringCall(r reading, h spec.Heard) error {
-	switch {
-	case r.has(goodbye):
-		t.beginReply(r)
-		t.goodbye()
-	case r.has(stopTask):
-		t.forgetCall()
-		t.beginReply(r)
-		if r.flow != "" {
-			return t.enter(r)
-		}
-		t.stop()
-	case len(r.Values) == 0 && len(r.Intents) > 0 && r.only(affirm, deny, thanks):
-		// It can't be a reply to an offer the caller hasn't heard.
-	default:
-		t.state.Kept = append(t.state.Kept, h)
-	}
-	return nil
 }
 
 // reply takes a sentence in the order of one turn, from row 2 of the table in spec/answr.md. The first row that applies
@@ -96,6 +76,8 @@ func (t *turn) reply(r reading) error {
 	accepted := t.accepts(r, values)
 
 	switch {
+	case r.flow != "" && r.has(affirm) && !r.has(stopTask) && (waiting == spec.WaitingConfirm || waiting == spec.WaitingOffer):
+		return t.yesAnd(r, values) // row 6, and then row 3
 	case r.flow != "": // row 3
 		return t.enter(r)
 	case r.has(stopTask) && inFlow: // row 4
@@ -123,7 +105,7 @@ func (t *turn) reply(r reading) error {
 		case !inFlow:
 			t.say(spec.LineHowHelp)
 		case waiting == spec.WaitingChange:
-			return t.walk()
+			return t.walkAgain(nil)
 		default:
 			t.backToQuestion()
 		}

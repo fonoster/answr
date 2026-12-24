@@ -23,8 +23,9 @@ func (t *turn) fit(r reading) []slotValue {
 		if slot == "" {
 			continue
 		}
-		// "How long is a whitening?" doesn't choose whitening.
-		if len(r.answers) > 0 && r.flow == "" && slot != waiting.Slot {
+		// "How long is a whitening?" doesn't choose whitening. "Yes, but make it eleven. How long is it?" does choose eleven.
+		corrects := waiting.For != spec.WaitingSlot && (r.has(affirm) || r.has(deny))
+		if len(r.answers) > 0 && r.flow == "" && slot != waiting.Slot && !corrects {
 			continue
 		}
 		value := slotValue{slot: slot, value: v.Value}
@@ -88,7 +89,7 @@ func (t *turn) answersOffer(v slotValue) bool {
 // unless it has a different value for something the question was about.
 func (t *turn) accepts(r reading, values []slotValue) bool {
 	waiting := t.state.Task.Waiting
-	if waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
+	if r.kept || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
 		return false
 	}
 	about := t.valuesOf(t.step(waiting.Step))
@@ -136,7 +137,7 @@ func (t *turn) accept(chosen map[string]bool) {
 
 // wasRefused says that a write offered other values for itself. Nothing was booked, so after a yes it goes out again.
 func (t *turn) wasRefused(step spec.Step, offer spec.Values) bool {
-	if t.graph.Tools[step.Call].Effect != spec.EffectWrite {
+	if !t.isWrite(step) {
 		return false
 	}
 	for slot := range offer {
@@ -155,6 +156,52 @@ func takes(call spec.Step, slot string) bool {
 		}
 	}
 	return false
+}
+
+// yesAnd takes the yes of a sentence that also asks for another flow, and then the request, as if it was said next.
+func (t *turn) yesAnd(r reading, values []slotValue) error {
+	answer := r
+	answer.Values = nil
+	request := spec.Reading{Intents: []spec.IntentReading{{ID: r.flow, Confidence: 1}}, Complete: true}
+	for _, v := range r.Values {
+		if t.canUse(r.flow, v) {
+			request.Values = append(request.Values, v)
+		} else {
+			answer.Values = append(answer.Values, v)
+		}
+	}
+	own := t.fit(answer)
+	switch {
+	case t.accepts(r, values):
+		t.accept(nil)
+	case slices.ContainsFunc(own, t.isNew):
+		// "Yes, but make it eleven" is a change, as in row 5.
+	case t.isLookup(r.flow):
+		return t.enter(r) // and the question comes back after it
+	default:
+		// "Yes, and cancel the visit of Bob Lee" can mean this task or the other, and starting that one would lose this one.
+		t.backToQuestion()
+		return nil
+	}
+	if err := t.take(answer, own, nil); err != nil {
+		return err
+	}
+	if t.state.Pending != nil {
+		t.state.Kept = append(t.state.Kept, spec.Heard{Reading: request})
+		return nil
+	}
+	next := t.read(request)
+	if next.flow == "" {
+		return nil // the yes already led there
+	}
+	return t.enter(next)
+}
+
+// canUse says that a flow collects a slot a value can go to.
+func (t *turn) canUse(flow string, v spec.ValueReading) bool {
+	return slices.ContainsFunc(t.graph.Flows[flow].Steps, func(s spec.Step) bool {
+		return s.Collect != "" && t.graph.Slots[s.Collect].Entity == v.Entity && (v.Slot == nil || *v.Slot == s.Collect)
+	})
 }
 
 // take keeps the values of a sentence and goes on, or asks about one that is invalid or partial. Changed has the slots
@@ -222,18 +269,24 @@ func (t *turn) askAboutProblem(r reading, values []slotValue) bool {
 // goOn continues the flow after some of its values changed. An offer stays open until something answers it.
 func (t *turn) goOn(changed map[string]bool) error {
 	waiting := t.state.Task.Waiting
+	if waiting.For == spec.WaitingChange {
+		return t.walkAgain(changed)
+	}
 	if waiting.For != spec.WaitingOffer {
 		return t.walk()
 	}
 	call, answered := t.step(waiting.Step), false
 	for slot := range changed {
 		if takes(call, slot) {
+			if t.wasRefused(call, waiting.Offer) {
+				t.confirmAgain(call) // the yes before it was for a write that is spent
+			}
 			return t.walk() // which runs the call again
 		}
 		_, offered := waiting.Offer[slot]
 		answered = answered || offered
 	}
-	if !answered {
+	if !answered || t.wasRefused(call, waiting.Offer) {
 		t.backToQuestion()
 		return nil
 	}
