@@ -28,7 +28,9 @@
       { "text": "quiero una limpieza", "value": null, "expected": true },
       { "text": "para una persona", "value": null, "expected": true },
       { "text": "una hora y media", "value": null, "expected": true },
-      { "text": "quiero una cita a las tres", "value": "15:00" }
+      { "text": "quiero una cita a las tres", "value": "15:00" },
+      { "text": "una de la tarde", "value": "13:00", "expected": true },
+      { "text": "una en punto", "value": "13:00", "expected": true }
     ]
   }
 }

@@ -14,7 +14,8 @@
       { "text": "a checkup, not a teeth cleaning", "value": "checkup" },
       { "text": "not a teeth cleaning", "value": null },
       { "text": "I don't need a cleaning", "value": null },
-      { "text": "not a cleaning or a checkup", "value": null }
+      { "text": "not a cleaning or a checkup", "value": null },
+      { "text": "just a cleaning, no whitening", "value": "cleaning" }
     ],
     "es": [
       { "text": "una limpieza, no, una revisión", "value": "checkup" },
@@ -24,7 +25,9 @@
       { "text": "no una limpieza sino una revisión", "value": "checkup" },
       { "text": "no una limpieza sino otra cosa", "value": null },
       { "text": "no quiero una limpieza dental", "value": null },
-      { "text": "no, una limpieza", "value": "cleaning" }
+      { "text": "no, una limpieza", "value": "cleaning" },
+      { "text": "solo una limpieza, no blanqueamiento", "value": "cleaning" },
+      { "text": "una limpieza, sin blanqueamiento", "value": "cleaning" }
     ]
   }
 }

@@ -38,6 +38,7 @@ type Mention struct {
 	From, To int
 
 	Weekday int  // of a Day: an index of Weekdays, or NoWeekday
+	Habit   bool // a Day of every week, such as "Fridays": the visit is on one only when the clause wants it
 	Date    bool // a Day said as a day of the month
 
 	Hour, Minute int // of a Time, as said: "two thirty" is 2 and 30
@@ -76,6 +77,14 @@ func newCalendar(date string) Calendar {
 // In is the weekday some days from now. False when the date of the call isn't known.
 func (c Calendar) In(days int) (weekday int, ok bool) {
 	return index(c.today.AddDate(0, 0, days)), c.known
+}
+
+// NextWeek is a weekday of the week that starts next Monday. It is NoWeekday when that is more than seven days away.
+func (c Calendar) NextWeek(weekday int) int {
+	if c.known && 7-index(c.today)+weekday > 7 {
+		return NoWeekday
+	}
+	return weekday
 }
 
 // NextMonth is the month after the one of the call: "the 1st of next month".

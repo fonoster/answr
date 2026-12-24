@@ -26,7 +26,8 @@
       { "text": "tomorrow afternoon at 2", "value": "14:00" },
       { "text": "2 on Friday afternoon", "value": "14:00" },
       { "text": "at 9 at night", "problem": "invalid" },
-      { "text": "in the afternoon at 9", "problem": "invalid" }
+      { "text": "in the afternoon at 9", "problem": "invalid" },
+      { "text": "around tenish", "value": "10:00" }
     ],
     "es": [
       { "text": "el viernes a las 9", "value": "09:00" },
@@ -47,7 +48,8 @@
       { "text": "mañana por la tarde a las 2", "value": "14:00" },
       { "text": "a las 2 del viernes por la tarde", "value": "14:00" },
       { "text": "a las 9 de la noche", "problem": "invalid" },
-      { "text": "a las 10 de mañana", "value": "10:00" }
+      { "text": "a las 10 de mañana", "value": "10:00" },
+      { "text": "sale, a las tres", "value": "15:00" }
     ]
   }
 }

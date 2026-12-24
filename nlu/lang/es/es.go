@@ -26,31 +26,30 @@ var (
 	// Words between a refusal and its value: "en vez del lunes", "en lugar de a las nueve".
 	articles = []string{"el", "la", "las", "los", "a", "al", "de", "del", "un", "una", "para", "mi", "en", "por", "este", "proximo", "dia"}
 	// Words between a visit and its value: "mi cita es el jueves".
-	links = []string{"el", "la", "las", "a", "al", "de", "del", "para", "es", "en", "este", "proximo", "dia"}
+	links = []string{"el", "la", "las", "a", "al", "de", "del", "para", "es", "era", "fue", "en", "este", "proximo", "dia"}
 )
 
 var (
-	refusedBefore = lang.NewPhrases("en vez", "en lugar", "excepto", "salvo", "ni", "menos", "que no sea", "no puedo|podemos ir|venir|asistir|hacerlo?",
-		"no quiero|queremos|necesito", "no me sirve|va|viene|conviene|queda bien?")
-	about        = lang.NewPhrases("mas o menos")
-	than         = lang.NewPhrases("que") // "mejor el martes que el lunes"
-	no           = lang.NewPhrases("no")
-	refusedAfter = lang.NewPhrases("tampoco", "ya no", "me? es|resulta? imposible")
-	noProblem    = lang.NewPhrases("no hay|tengo ningun? problema|inconveniente", "no esta|estaria mal", "no me? importa|molesta")
+	refusedBefore = lang.NewPhrases("en vez", "en lugar", "excepto", "salvo", "ni", "menos", "sin", "que no sea")
+	unwanted      = lang.NewPhrases("no quiero|queremos|necesito|necesitamos") // a service has no clause to say it
+	about         = lang.NewPhrases("mas o menos")
+	than          = lang.NewPhrases("que") // "mejor el martes que el lunes"
+	no            = lang.NewPhrases("no")
+	refusedAfter  = lang.NewPhrases("tampoco", "ya no", "me? es|resulta? imposible")
+	noProblem     = lang.NewPhrases("no hay|tengo ningun? problema|inconveniente", "no esta|estaria mal", "no me? importa|molesta")
 
-	liked   = lang.NewPhrases("me|nos va|van|viene|vienen|queda|quedan bien|perfecto", "esta|estan|estaria bien|perfecto", "me|nos sirve|sirven", "puedo|podemos", "bien|perfecto")
-	outside = lang.NewPhrases("hasta", "antes") // before a day or a time
+	outside = lang.NewPhrases("hasta", "antes", "desde", "despues") // before a day or a time
 	// Their week and their day, before the value and after it.
 	dayOut = lang.NewPhrases("nos vemos", "trabajo|trabajamos", "estoy|esta ocupado|ocupada|trabajando", "tengo clase|clases|trabajo|escuela|colegio",
 		"tengo a los|mis ninos|hijos")
 	busy = lang.NewPhrases("trabajo|trabajamos", "estoy|estamos ocupado|ocupada|ocupados|ocupadas|trabajando", "tengo que|clase|clases|trabajo|escuela|colegio|reunion",
 		"tengo una|otra reunion|clase|cita", "tengo otro compromiso", "tengo a|con los|las|mi|mis ninos|ninas|hijos|hijas|hijo|hija|nietos")
 	hourOut = lang.NewPhrases("clase|clases|escuela|colegio|reunion|junta es|empieza|empiezan|termina|terminan? a|como|sobre",
-		"tengo|mi|al|entro|del trabajo es|empieza|termina? a|como|sobre", "salgo|salimos|sale|entro|entra|termino del|de|a? la|el? _? a|como|sobre")
+		"tengo|mi|al|entro|del trabajo es|empieza|termina? a|como|sobre", "salgo|salimos|entro|entra|termino del|de|a? la|el? _? a|como|sobre")
 	todayOut = lang.NewPhrases("por", "todo|mas para?", "como esta|estas|estan|va|le?")
 
 	wanting = lang.NewPhrases("agendar|agenda|agende|agendo|agendarme|reservar|reserva|reserve|reservo|programar|programa|programe|hacer|hacerme|sacar|pedir|apartar|poner",
-		"quiero|quisiera|necesito|queria|prefiero")
+		"quiero|quisiera|necesito|queria|prefiero|gustaria|encantaria|busco")
 	taking = lang.NewPhrases("quiero|quisiera|tomo|prefiero|queria|agendo|reservo|agendar|reservar|tomar|necesito")
 	theirs = lang.NewPhrases("tengo|tenemos|tenia ya? una|un|mi|la?")
 
@@ -59,7 +58,7 @@ var (
 		"mes", "meses", "ano", "anos", "persona", "personas", "nino", "ninos", "nina", "ninas", "hijo", "hijos", "hija", "hijas", "adultos", "cita", "citas",
 		"visitas", "veces", "vez", "dientes", "muelas"}
 	notCounted = []string{"gracias", "es", "nos", "pues", "entonces", "lunes", "martes", "miercoles", "jueves", "viernes"}
-	labels     = []string{"el", "del", "al", "dia", "numero", "opcion", "$", "€"}
+	labels     = []string{"el", "del", "al", "dia", "numero", "opcion", "calle", "avenida", "carrera", "apartamento", "piso", "casa", "$", "€"}
 	filler     = []string{"a", "ver", "eh", "este", "pues", "si", "ok", "okay", "bueno", "bien", "claro", "mejor", "tal", "vez", "quizas", "por", "favor",
 		"seria", "entonces", "esta", "perfecto", "gracias", "digamos", "como"}
 )
@@ -68,13 +67,19 @@ var (
 func (spanish) Days(s lang.Sentence, c lang.Calendar) []lang.Mention {
 	var out []lang.Mention
 	add := func(from, to, weekday int, date bool) {
+		if end := s.Forth(to, "de", "la", "proxima", "que", "viene", "semana"); s.After(to, nextWeek) {
+			weekday, to = c.NextWeek(weekday), end
+		} else if s.Before(from, nextWeekOn) {
+			weekday = c.NextWeek(weekday)
+		}
 		if s.After(to, dayPart) {
 			to += 3
 		}
 		if s.After(to, coming) {
 			to += 2
 		}
-		out = append(out, lang.Mention{Kind: lang.Day, From: from, To: to, Weekday: weekday, Date: date})
+		habit := s.Is(from-1, "los") || s.Is(from, "sabados", "domingos")
+		out = append(out, lang.Mention{Kind: lang.Day, From: from, To: to, Weekday: weekday, Date: date, Habit: habit})
 	}
 	relative := func(from, to, days int) {
 		if weekday, ok := c.In(days); ok {
@@ -111,6 +116,9 @@ func (spanish) Days(s lang.Sentence, c lang.Calendar) []lang.Mention {
 var (
 	dayPart = lang.NewPhrases("por|en|a|de la manana|tarde|noche")
 	coming  = lang.NewPhrases("que viene")
+
+	nextWeek   = lang.NewPhrases("de la proxima semana", "de la semana que viene|entra", "de la semana proxima", "la proxima semana")
+	nextWeekOn = lang.NewPhrases("la proxima semana el?", "la semana que viene el?")
 )
 
 func weekday(s lang.Sentence, i int) int {
@@ -207,8 +215,11 @@ var percent = lang.NewPhrases("por ciento")
 
 // Times have a marker, or are a bare number.
 func (spanish) Times(s lang.Sentence, days []lang.Mention) []lang.Mention {
-	return lang.ScanTimes(s, days, timeAt)
+	return s.Corrected(lang.ScanTimes(s, days, timeAt), corrections...)
 }
+
+// Words that change a time for another: "a las nueve, perdón, diez".
+var corrections = []string{"perdon", "perdona", "perdone", "no", "espera", "espere", "digo", "mejor", "quiero", "decir", "disculpa", "disculpe", "bueno", "eh", "ay", "o"}
 
 // timeAt reads the time at i. A To beyond i without a time says how much isn't one.
 func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
@@ -265,11 +276,13 @@ func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 	m.Weak = !marked && !said && m.Half == lang.NoHalf
 	switch {
 	// Three more numbers around it make it a piece of something longer, such as a phone number.
+	case m.Weak && (s.Is(i-1, counters...) || s.Before(m.From, ofThem) || article && hour <= 4 && s.After(m.To, plural)):
+		return m, false // "cualquiera de los dos", "las dos me sirven"
 	case hour < 1 || hour > 23, s.Stop(i) == 0 && s.Is(i-1, labels...), countedAt(s, m.To), s.Extra(i, m.To, isNumber) >= 3:
 		return m, false
 	case s.Is(i, "una") && !article && !minutes: // "una limpieza"
-		m.Weak = true
-		return m, m.To == i+1 && s.Alone(i, m.To, filler...)
+		m.Weak = m.Weak || m.To == i+1
+		return m, s.Alone(i, m.To, filler...)
 	case s.Is(i, "una") && article:
 		m.Weak = false
 	case m.Weak && s.Stop(m.To) == 0 && strings.HasSuffix(s.Text(m.To), "s") && !s.Is(m.To, notCounted...):
@@ -279,10 +292,13 @@ func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 }
 
 var (
-	between = lang.NewPhrases("entre") // "entre las 9 y 11" is not 9:11
-	sharp   = lang.NewPhrases("en punto")
-	inHours = lang.NewPhrases("horas|h|hs|hrs")
-	toHour  = lang.NewPhrases("para la|las")
+	counters = []string{"los", "esos", "estos", "esas", "estas", "ambos", "ambas", "somos", "son", "otros", "otras", "vamos"}
+	ofThem   = lang.NewPhrases("cualquiera|ninguna|una|alguna|ambas|primera|segunda|ultima|otra de")
+	plural   = lang.NewPhrases("me|nos|te|le? quedan|sirven|van|vienen|estan|son|funcionan|gustan|convienen")
+	between  = lang.NewPhrases("entre") // "entre las 9 y 11" is not 9:11
+	sharp    = lang.NewPhrases("en punto")
+	inHours  = lang.NewPhrases("horas|h|hs|hrs")
+	toHour   = lang.NewPhrases("para la|las")
 )
 
 // hourAt reads an hour in words or digits at i. When there is none, to is 0.
@@ -430,7 +446,9 @@ func shifts(w lang.Word) bool {
 func (spanish) Refused(s lang.Sentence, m lang.Mention) (before, after bool) {
 	start := s.Back(m.From, articles...)
 	before = s.Before(start, refusedBefore) && !s.Before(start, about) ||
+		m.Kind == lang.Choice && (s.Before(start, unwanted) || s.Is(m.From-1, "no") && s.Stop(m.From) == 0 && start > 1) ||
 		s.Before(start, than) && slices.ContainsFunc(s[:start], prefers) ||
+		s.Before(start, no) && (s.Stop(start-1) != 0 && start > 1 || said(s, start-1)) ||
 		s.Before(start, no) && slices.ContainsFunc(s[m.To:], func(w lang.Word) bool { return w.Text == "sino" })
 	if s.After(m.To, refusedAfter) {
 		return before, true
@@ -445,20 +463,56 @@ func (spanish) Refused(s lang.Sentence, m lang.Mention) (before, after bool) {
 	return before, s.Stop(m.To+1) != 0 && s[m.To].Stop != '?'
 }
 
+// said says that a value came before a "no" that isn't about it: "el martes pero no el lunes". In "el lunes no el martes",
+// the "no" is about Monday.
+func said(s lang.Sentence, no int) bool {
+	return s.Is(no-1, "pero", "y", "si", "bien", "perfecto", "solo")
+}
+
+// outranked is a value that another one leaves without a say: the end of a range ("de lunes a viernes"), or what is less liked
+// ("prefiero el lunes al viernes"). "Del lunes al martes" moves a visit, unless it says when they are free.
+func outranked(s lang.Sentence, m lang.Mention, all []lang.Mention) bool {
+	for _, o := range all {
+		a, b := o, m
+		if m.From < o.From {
+			a, b = m, o
+		}
+		if o == m || o.Kind != m.Kind || a.To >= b.From && !(m.Kind == lang.Time && a.To == b.From-1) {
+			continue
+		}
+		start := s.Back(a.From, "el", "la", "las", "a", "de", "del")
+		if s.Is(a.To, "y") && s.Only(a.To, b.From, "y", "el", "las", "la") && s.Before(start, between) {
+			return true
+		}
+		if !s.Is(a.To, "a", "al") || !s.Only(a.To, b.From, "a", "al", "el", "las", "la") {
+			continue
+		}
+		if slices.ContainsFunc(s[:a.From], prefers) {
+			return b == m
+		}
+		moved := slices.ContainsFunc(s[:a.From], moves) || slices.ContainsFunc(s[:a.From], func(w lang.Word) bool { return w.Text == "mi" })
+		if moved || m.Kind == lang.Day && s.Is(a.From-1, "del") && s.Find(0, a.From, ranges) < 0 {
+			continue
+		}
+		return s.Is(a.From-1, "de", "del") || m.Kind == lang.Day
+	}
+	return false
+}
+
+var ranges = lang.NewPhrases("cualquier*", "libre|libres", "disponible|disponibles", "disponibilidad", "todos|todas|todo", "abren|atienden|abierto", "algo")
+
 func prefers(w lang.Word) bool {
-	return slices.Contains([]string{"mejor", "prefiero", "preferiria", "antes"}, w.Text)
+	return slices.Contains([]string{"mejor", "prefiero", "preferiria", "preferimos", "antes", "mas"}, w.Text)
 }
 
 // Elsewhere is a visit they have, or their own life.
 func (e spanish) Elsewhere(s lang.Sentence, m lang.Mention, all []lang.Mention, things []lang.Sentence) bool {
 	start := s.Back(m.From, "el", "la", "las", "a", "al", "de", "del")
-	if s.Before(start, outside) || s.After(m.To, busy) {
+	if s.Before(start, outside) && !(m.Kind == lang.Time && s.Before(start, later)) || s.After(m.To, busy) {
 		return true
 	}
 	if m.Kind == lang.Day {
-		plural := s.Is(m.From-1, "los") || s.Is(m.From, "sabados", "domingos")
-		if plural && !s.After(m.To, liked) || s.Before(s.Back(m.From, "el", "los"), dayOut) || s.Is(m.From, "hoy") && s.Before(m.From, todayOut) ||
-			s.Before(start, since) {
+		if s.Before(s.Back(m.From, "el", "los"), dayOut) || s.Is(m.From, "hoy") && s.Before(m.From, todayOut) {
 			return true
 		}
 	} else {
@@ -471,11 +525,11 @@ func (e spanish) Elsewhere(s lang.Sentence, m lang.Mention, all []lang.Mention, 
 			}
 		}
 	}
-	return e.visit(s, m, things)
+	return outranked(s, m, all) || e.visit(s, m, things)
 }
 
 var (
-	since = lang.NewPhrases("desde")
+	later = lang.NewPhrases("despues") // "después de las tres" can be three
 	mine  = lang.NewPhrases("mi")
 )
 
@@ -503,6 +557,9 @@ func (spanish) visit(s lang.Sentence, m lang.Mention, things []lang.Sentence) bo
 		end--
 	}
 	for _, to := range []int{start, end} {
+		if s.Stop(start) != 0 {
+			break // "Tengo turno. El miércoles."
+		}
 		for from := to - 1; from >= 0 && from >= to-6; from-- {
 			if !(s.Is(from, visits...) && to == from+1 || s.Named(from, to, things)) {
 				continue

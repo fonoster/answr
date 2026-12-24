@@ -17,7 +17,9 @@
       { "text": "change my appointment to 11", "value": "11:00" },
       { "text": "cancel the 10 o'clock appointment", "value": null },
       { "text": "I'll take the 10 o'clock appointment", "value": "10:00" },
-      { "text": "move it from 10 to 11", "value": "11:00" }
+      { "text": "move it from 10 to 11", "value": "11:00" },
+      { "text": "I'm scheduled for Friday at ten.", "value": null },
+      { "text": "I made an appointment for Wednesday at ten, can we make it eleven", "value": "11:00" }
     ],
     "es": [
       { "text": "cambiar mi cita de las 10 al viernes a las 11", "value": "11:00" },
@@ -31,7 +33,9 @@
       { "text": "cambiar la de las 10 a las 11", "value": "11:00" },
       { "text": "pasar mi cita del jueves a las 11", "value": "11:00" },
       { "text": "cambiar mi cita del jueves a las 11", "value": null },
-      { "text": "quiero la cita de las 10", "value": "10:00", "expected": true }
+      { "text": "quiero la cita de las 10", "value": "10:00", "expected": true },
+      { "text": "Estoy agendada para el viernes a las diez.", "value": null },
+      { "text": "hice una cita para el miércoles a las diez, ¿puede ser a las once?", "value": "11:00" }
     ]
   }
 }
