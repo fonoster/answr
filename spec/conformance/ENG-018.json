@@ -1,0 +1,18 @@
+{
+  "id": "ENG-018",
+  "title": "A timeout is an error",
+  "format": "tool_http",
+  "tool": {
+    "description": "Check a time.",
+    "effect": "read",
+    "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
+    "outcomes": {
+      "open": {}
+    },
+    "http": { "method": "POST", "url": "/tools/check", "timeoutMs": 300 }
+  },
+  "session": "s1",
+  "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
+  "answer": "timeout",
+  "result": { "call": "c1", "outcome": "error" }
+}

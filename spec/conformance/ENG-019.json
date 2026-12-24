@@ -1,0 +1,18 @@
+{
+  "id": "ENG-019",
+  "title": "A redirect is an error and isn't followed, though a when lists its status",
+  "format": "tool_http",
+  "tool": {
+    "description": "Check a time.",
+    "effect": "read",
+    "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
+    "outcomes": {
+      "open": { "when": { "status": [302] } }
+    },
+    "http": { "method": "POST", "url": "/tools/check" }
+  },
+  "session": "s1",
+  "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
+  "answer": { "status": 302, "text": "", "headers": { "Location": "/tools/check" } },
+  "result": { "call": "c1", "outcome": "error" }
+}

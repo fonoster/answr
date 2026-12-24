@@ -1,0 +1,19 @@
+{
+  "id": "ENG-001",
+  "title": "An answer that names its outcome needs no when",
+  "format": "tool_http",
+  "tool": {
+    "description": "Check a time.",
+    "effect": "read",
+    "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
+    "outcomes": {
+      "open": {},
+      "taken": { "fields": { "offer_time": "offer_time" } }
+    },
+    "http": { "method": "POST", "url": "/tools/check" }
+  },
+  "session": "s1",
+  "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
+  "answer": { "status": 200, "body": { "outcome": "taken", "fields": { "offer_time": "10:30" } } },
+  "result": { "call": "c1", "outcome": "taken", "fields": { "offer_time": "10:30" } }
+}

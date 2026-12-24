@@ -1,0 +1,19 @@
+{
+  "id": "ENG-017",
+  "title": "POST sends the arguments as JSON, with the key",
+  "format": "tool_http",
+  "tool": {
+    "description": "Check a time.",
+    "effect": "write",
+    "parameters": { "type": "object", "properties": { "day": { "type": "string" }, "seats": { "type": "integer" } } },
+    "outcomes": {
+      "booked": { "when": { "status": [201] } }
+    },
+    "http": { "method": "POST", "url": "/tools/check?room=2" }
+  },
+  "session": "s-81f3",
+  "call": { "call": "c7", "tool": "check", "arguments": { "day": "friday", "seats": 3 } },
+  "answer": { "status": 201, "text": "" },
+  "request": { "method": "POST", "path": "/tools/check?room=2", "headers": { "Content-Type": "application/json", "Idempotency-Key": "\"s-81f3/c7\"" }, "body": { "day": "friday", "seats": 3 } },
+  "result": { "call": "c7", "outcome": "booked" }
+}

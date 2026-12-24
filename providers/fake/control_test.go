@@ -48,6 +48,7 @@ func TestControl(t *testing.T) {
 		{"llm", `{"script": [{"content": "x", "stop": "soon"}]}`, `script entry 1: stop can't be "soon"`},
 		{"tools", `{"script": [{"tool": "a", "outcome": "x", "status": 200}]}`, `script entry 1: a rule has either outcome or status`},
 		{"tools", `{"failNext": "auth"}`, `failNext can't be "auth"`},
+		{"tools", `{"delayMs": -1}`, `delayMs can't be -1`},
 	} {
 		a := put(c.name, c.body)
 		wantStatus(t, a, http.StatusBadRequest)
@@ -67,7 +68,7 @@ func TestControl(t *testing.T) {
 
 	p.Tools.reset()
 	do(t, http.MethodPost, p.Tools.URL()+"/tools/book_visit", `{"day": "friday"}`,
-		"Idempotency-Key", `"s1/c1"`, "Authorization", "Bearer "+fakeKey, "X-Api-Key", fakeKey)
+		"Idempotency-Key", `"s1/c1"`, "Authorization", "Bearer "+fakeKey, "X-Api-Key", fakeKey, "X-Clinic-Token", fakeKey)
 	do(t, http.MethodGet, p.Tools.URL()+"/tools/find?day=friday", "")
 	body := requests("tools")
 	if strings.Contains(body, fakeKey) {
@@ -79,8 +80,13 @@ func TestControl(t *testing.T) {
 	}
 	first, second := list[0].(object), list[1].(object)
 	headers := first["headers"].(object)
-	if headers["Idempotency-Key"] != `"s1/c1"` || headers["Authorization"] != "[redacted]" || headers["X-Api-Key"] != "[redacted]" {
-		t.Errorf("got headers %v", headers)
+	delete(headers, "Accept-Encoding") // from Go's client, as is the next one
+	delete(headers, "User-Agent")
+	if want := (object{
+		"Idempotency-Key": `"s1/c1"`, "Content-Length": "17",
+		"Authorization": "[redacted]", "X-Api-Key": "[redacted]", "X-Clinic-Token": "[redacted]",
+	}); !reflect.DeepEqual(headers, want) {
+		t.Errorf("got headers %v, want %v", headers, want)
 	}
 	if at, _ := first["at"].(float64); at < 1.7e12 {
 		t.Errorf("at is %v, not unix ms", first["at"])
@@ -104,9 +110,36 @@ func TestControl(t *testing.T) {
 		t.Errorf("got %v, want %v", spoken, want)
 	}
 
+	ask := func() string {
+		t.Helper()
+		a := do(t, http.MethodPost, p.LLM.URL()+"/v1/chat/completions", `{"model": "m", "messages": [{"role": "user", "content": "Hi"}]}`)
+		wantStatus(t, a, http.StatusOK)
+		return a.body
+	}
+	if got := ask(); !strings.Contains(got, "scripted") {
+		t.Errorf("the LLM says %s", got)
+	}
+	stream, err := p.STT.Listen(t.Context(), providers.Listen{Rate: 8000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream.Close()
+	wantStatus(t, put("tools", `{"script": [{"tool": "a", "outcome": "scripted"}]}`), http.StatusNoContent)
+	names := []string{"llm", "tools", "tts", "stt"}
+	for _, name := range names {
+		if len(parsed(t, requests(name)).(object)["requests"].([]any)) == 0 {
+			t.Errorf("%s was not asked before the reset", name)
+		}
+	}
 	wantStatus(t, do(t, http.MethodPost, control.URL+"/reset", ""), http.StatusNoContent)
-	for _, name := range []string{"llm", "tools", "tts", "stt"} {
+	for _, name := range names {
 		wantJSON(t, requests(name), `{"requests": []}`)
+	}
+	if got := ask(); !strings.Contains(got, "Echo: Hi") {
+		t.Errorf("after the reset, the LLM says %s", got)
+	}
+	if p.TTS.behavior.DelayMs != 0 || p.STT.behavior.Script != nil {
+		t.Error("the voice or the recognizer kept its behavior")
 	}
 	wantStatus(t, do(t, http.MethodPost, p.Tools.URL()+"/tools/a", `{"day": "friday"}`), http.StatusNotFound)
 

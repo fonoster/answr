@@ -91,7 +91,7 @@ The same four keys for each fake, in Go and in the control API. Every one is opt
 
 | Key | Meaning |
 | :--- | :--- |
-| `delayMs` | Wait before each answer. Default 0. For the recognizer, before each transcript |
+| `delayMs` | Wait before each answer, 0 or more. Default 0. For the recognizer, before each transcript |
 | `failNext` | How the next request fails, and only that one: `provider_unavailable`, `provider_timeout` or `bad_request` |
 | `rejectKey` | `true`: every request fails as with a wrong key, until turned off. It wins over `failNext` and doesn't use it up |
 | `script` | What to answer. The voice has none |
@@ -135,7 +135,9 @@ curl "$CONTROL/providers/tools/requests"
 ```
 
 - `at` is unix ms, and `path` has the query. A body that isn't JSON is shown as a string.
-- `Authorization` and `X-Api-Key` read `[redacted]` here. `Requests()` in Go keeps them.
+- Every header is listed by name, but only `Accept`, `Accept-Encoding`, `Anthropic-Version`, `Content-Length`,
+  `Content-Type`, `Idempotency-Key` and `User-Agent` show their value. Any other may hold a key, so it reads `[redacted]`.
+  `Requests()` in Go has every value.
 - The voice and the recognizer have only `at` and `body`: `text`, `voice`, `language` and `rate`, or `model`, `language` and
   `rate`.
 - A mistake is 400 `{"error": {"code": "bad_request", "message": "unknown key \"dealyMs\""}}` and changes nothing. An unknown
