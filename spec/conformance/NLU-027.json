@@ -1,0 +1,24 @@
+{
+  "id": "NLU-027",
+  "title": "Particles and two surnames in Spanish",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "name",
+  "date": "2026-12-23",
+  "sentences": {
+    "es": [
+      { "text": "Me llamo María del Carmen López", "value": "María del Carmen López" },
+      { "text": "María José Fernández de la Vega", "expected": true, "value": "María José Fernández de la Vega" },
+      { "text": "maría josé fernández de la vega", "expected": true, "value": "María José Fernández de la Vega" },
+      { "text": "Soy Juan de la Cruz", "value": "Juan de la Cruz" },
+      { "text": "me llamo juan de los santos", "value": "Juan de los Santos" },
+      { "text": "Ana García García", "expected": true, "value": "Ana García García" },
+      { "text": "María del Carmen Fernández de la Vega", "expected": true, "value": "María del Carmen Fernández de la Vega" },
+      { "text": "Ana Pérez de la clínica", "expected": true, "value": "Ana Pérez" },
+      { "text": "Mi nombre es Ana Pérez Ruiz", "value": "Ana Pérez Ruiz" },
+      { "text": "Me llamo Ana Domingo", "value": "Ana Domingo" },
+      { "text": "juan carlos de la o", "expected": true, "value": "Juan Carlos de la O" },
+      { "text": "elena tello de la casa azul", "expected": true, "value": "Elena Tello", "problem": "partial" }
+    ]
+  }
+}
