@@ -25,8 +25,14 @@ type result struct {
 
 func run(t *testing.T, open func() (model, error), args ...string) result {
 	t.Helper()
+	return runTyping(t, "", open, args...)
+}
+
+// runTyping is run with something on stdin.
+func runTyping(t *testing.T, typed string, open func() (model, error), args ...string) result {
+	t.Helper()
 	var out, errOut bytes.Buffer
-	code := command{in: strings.NewReader(""), out: &out, err: &errOut, open: open}.run(t.Context(), args)
+	code := command{in: strings.NewReader(typed), out: &out, err: &errOut, open: open}.run(t.Context(), args)
 	return result{code, out.String(), errOut.String()}
 }
 

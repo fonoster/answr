@@ -121,9 +121,10 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | |
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
+| `session` | One call: gives the events to `core` in order, and runs the tools. The loop that every host shares | spec, core, nlu, providers/tools |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
-| `evals` | Scenarios, simulated callers, judge | spec, core, nlu, providers |
-| `engine` | The server | spec, core, nlu, providers |
+| `evals` | Scenarios, simulated callers, judge | spec, core, nlu, providers, session |
+| `engine` | The server | spec, core, nlu, providers, session |
 | `cmd/answr`, `cmd/answr-fake` | The commands | all |
 
 The rule that matters: **`core` and `spec` never import a provider, a model or a network**.

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	_ "time/tzdata" // a machine may have no time zones
 
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/nlu/onnx"
@@ -16,6 +17,7 @@ import (
 const usage = `Usage: answr <command>
 
 Commands:
+  run       Talk to an agent in the terminal
   retrain   Train the matcher of an agent from its phrasings, and write a bundle
 
 Run "answr <command> -h" for the flags of one.
@@ -76,6 +78,8 @@ func (c command) dispatch(ctx context.Context, args []string) error {
 		return misuse{errors.New("a command is needed"), usage}
 	}
 	switch args[0] {
+	case "run":
+		return c.talk(ctx, args[1:])
 	case "retrain":
 		return c.retrain(ctx, args[1:])
 	case "-h", "-help", "--help":
