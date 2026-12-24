@@ -1,0 +1,221 @@
+package core
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/fonoster/answr/internal/jsonpatch"
+	"github.com/fonoster/answr/spec"
+)
+
+// TestTurns has turns the numbered cases don't show. Each one wants the lines and tools of its last event.
+func TestTurns(t *testing.T) {
+	day := func(v string) spec.ValueReading { return spec.ValueReading{Entity: "weekday", Value: v} }
+	at := func(v string) spec.ValueReading { return spec.ValueReading{Entity: "time", Value: v} }
+	result := func(call, outcome string, fields map[string]any) spec.ToolResult {
+		return spec.ToolResult{Call: call, Outcome: outcome, Fields: fields}
+	}
+	start := spec.Start{Date: "2026-12-21"}
+	bookFriday := sentence([]string{"book"}, day("friday"), at("09:00"))
+	offerMonday := result("c1", "taken", map[string]any{"day": "monday", "time": "10:30"})
+
+	// The write of book can be refused, and nothing confirms it.
+	refusable := []jsonpatch.Patch{
+		{Op: "remove", Path: "/flows/book/steps/4"},
+		{Op: "add", Path: "/tools/book/outcomes/taken", Value: map[string]any{"fields": map[string]any{"time": "offer_time", "day": "offer_day"}}},
+		{Op: "add", Path: "/flows/book/steps/4/on/taken", Value: map[string]any{"then": "offer", "say": "book.taken", "set": map[string]any{"time": "offer_time"}}},
+	}
+	invalid := spec.ProblemInvalid
+	noDay := spec.ValueReading{Entity: "weekday", Problem: &invalid}
+	name := sentence([]string{"inform"}, spec.ValueReading{Entity: "person_name", Value: "Ana Diaz"})
+	refused := []spec.Event{start, bookFriday, result("c1", "open", nil), name,
+		result("c2", "taken", map[string]any{"day": "friday", "time": "10:30"}), sentence([]string{"deny"})}
+	confirmed := []spec.Event{start, bookFriday, result("c1", "open", nil), name, sentence([]string{"affirm"})}
+	// Nobody asks for a name, so only the caller's own words can give one.
+	confirmAfterCheck := []jsonpatch.Patch{
+		{Op: "remove", Path: "/flows/book/steps/3"},
+		{Op: "remove", Path: "/flows/book/steps/4/with/name"},
+		{Op: "remove", Path: "/tools/book/parameters/properties/name"},
+		{Op: "replace", Path: "/tools/book/parameters/required", Value: []any{"day", "time"}},
+		{Op: "replace", Path: "/lines/book.confirm/text", Value: "Shall I book it?"},
+	}
+	waited := []spec.Event{start, sentence([]string{"book"}, day("friday"), at("09:00"), name.Reading.Values[0]),
+		sentence([]string{"cancel"}), result("c1", "open", nil)}
+
+	for _, c := range []struct {
+		title  string
+		change []jsonpatch.Patch
+		events []spec.Event
+		want   []string
+	}{
+		{"naming what was offered accepts the whole offer", nil,
+			[]spec.Event{start, bookFriday, offerMonday, sentence([]string{"inform"}, at("10:30"))},
+			[]string{"book.name"}},
+		{"a yes with the refused time isn't a yes", nil,
+			[]spec.Event{start, bookFriday, offerMonday, sentence([]string{"affirm"}, at("09:00"))},
+			[]string{"book.taken.again"}},
+		{"the time we already had answers an offer that would replace it",
+			[]jsonpatch.Patch{{Op: "add", Path: "/flows/opening/steps/0", Value: map[string]any{"id": "time", "collect": "time", "ask": "book.time", "invalid": "book.time.invalid"}}},
+			[]spec.Event{start, sentence([]string{"opening"}, day("friday"), at("11:00")),
+				result("c1", "last_one", map[string]any{"time": "09:00"}), sentence([]string{"inform"}, at("11:00"))},
+			[]string{"common.anything_else"}},
+		{"after a lookup, a question of a branch comes back in its own words", nil,
+			[]spec.Event{start, bookFriday, result("c1", "full", nil), sentence([]string{"opening"}),
+				sentence([]string{"book"})},
+			[]string{"book.full"}},
+		{"after a lookup, an open offer is asked again without a new call", nil,
+			[]spec.Event{start, bookFriday, offerMonday, sentence([]string{"opening"}, day("tuesday")),
+				result("c2", "found", map[string]any{"time": "09:00"})},
+			[]string{"opening.found", "book.taken.again"}},
+		{"a lookup asked for while stopping a task doesn't come back to it", nil,
+			[]spec.Event{start, bookFriday, sentence([]string{"stop_task", "opening"}, day("friday")),
+				result("c2", "found", map[string]any{"time": "09:00"})},
+			[]string{"opening.found", "common.anything_else"}},
+		{"a repeat with nothing to repeat asks the open question",
+			[]jsonpatch.Patch{{Op: "remove", Path: "/completed/on/affirm/say"}},
+			[]spec.Event{start, sentence([]string{"hours"}), sentence([]string{"affirm"}), sentence([]string{"repeat"})},
+			[]string{"common.anything_else"}},
+		{"a yes after refusing a write, without a confirm to ask again, asks the open question", refusable,
+			append(refused, sentence([]string{"affirm"})), []string{"common.what_change"}},
+		{"and so does a lookup that changed nothing", refusable,
+			append(refused, sentence([]string{"opening"}, day("friday")), result("c3", "found", map[string]any{"time": "09:00"})),
+			[]string{"opening.found", "common.what_change"}},
+		{"after refusing a write, another time sends it", refusable,
+			append(refused, sentence([]string{"inform"}, at("11:00")), result("c3", "open", nil)), []string{"book"}},
+		{"a time said during a write doesn't accept the offer of that time", refusable,
+			append(refused[:len(refused)-2:len(refused)-2], sentence([]string{"inform"}, at("10:30")), refused[len(refused)-2]),
+			[]string{"book.taken", "check"}},
+		{"a stop during a write that is refused drops the task", refusable,
+			append(refused[:len(refused)-2:len(refused)-2], sentence([]string{"stop_task"}), refused[len(refused)-2]),
+			[]string{"book.taken", "common.stopped", "common.anything_else"}},
+		{"a stop during a write that goes on sends no other call",
+			append(refusable, jsonpatch.Patch{Op: "add", Path: "/flows/book/steps/-", Value: map[string]any{"id": "more", "call": "cancel", "with": map[string]any{"name": "name"}, "on": map[string]any{"canceled": map[string]any{"then": "finish"}}}},
+				jsonpatch.Patch{Op: "replace", Path: "/flows/book/steps/4/on/booked/then", Value: "next"}),
+			append(refused[:len(refused)-2:len(refused)-2], sentence([]string{"stop_task"}), result("c2", "booked", nil)),
+			[]string{"book.booked", "common.stopped", "common.anything_else"}},
+		{"another request with a stop during a write starts after its result", nil,
+			append(confirmed, sentence([]string{"stop_task", "cancel"}), result("c2", "booked", nil)),
+			[]string{"book.booked", "common.anything_else", "cancel.confirm"}},
+		{"a question next to a repeated request is still answered", nil,
+			append(confirmed, sentence([]string{"book", "hours"}, day("friday")), result("c2", "booked", nil)),
+			[]string{"book.booked", "common.anything_else", "answer.hours", "common.anything_else"}},
+		{"a yes with another time and another request takes the time first", nil,
+			append(confirmed[:len(confirmed)-1:len(confirmed)-1], sentence([]string{"affirm", "cancel"}, at("11:00"))),
+			[]string{"check"}},
+		{"a yes with a lookup of another day sends no write, and the confirm comes back", nil,
+			append(confirmed[:len(confirmed)-1:len(confirmed)-1], sentence([]string{"affirm", "opening"}, day("monday")), result("c2", "found", map[string]any{"time": "09:00"})),
+			[]string{"opening.found", "book.confirm.again"}},
+		{"a yes with a request for another name asks the confirm again", nil,
+			append(confirmed[:len(confirmed)-1:len(confirmed)-1], sentence([]string{"affirm", "cancel"}, spec.ValueReading{Entity: "person_name", Value: "Leo Marsh"})),
+			[]string{"book.confirm.again"}},
+		{"a refused write offered again after an invalid day needs a new confirm",
+			[]jsonpatch.Patch{refusable[1], {Op: "add", Path: "/flows/book/steps/5/on/taken", Value: refusable[2].Value}},
+			append(confirmed, refused[len(refused)-2], sentence([]string{"inform"}, noDay), sentence([]string{"inform"}, day("friday"))),
+			[]string{"book.confirm"}},
+		{"after a refused write, going back to its values needs a new confirm",
+			[]jsonpatch.Patch{refusable[1], {Op: "add", Path: "/flows/book/steps/5/on/taken", Value: refusable[2].Value}},
+			append(confirmed, refused[len(refused)-2], sentence([]string{"inform"}, at("11:00")), result("c3", "full", nil),
+				sentence([]string{"inform"}, day("friday"), at("09:00")), result("c4", "open", nil)),
+			[]string{"book.confirm"}},
+		{"so does a write that asks for a value and gets the same one",
+			[]jsonpatch.Patch{{Op: "add", Path: "/tools/book/outcomes/full", Value: map[string]any{}},
+				{Op: "add", Path: "/flows/book/steps/5/on/full", Value: map[string]any{"then": "ask", "say": "book.full", "clear": []any{"day"}}}},
+			append(confirmed, result("c2", "full", nil), sentence([]string{"inform"}, day("friday"))),
+			[]string{"book.confirm"}},
+		{"another value for a slot a refused write doesn't take leaves its offer open",
+			append(refusable[:2:2],
+				jsonpatch.Patch{Op: "replace", Path: "/tools/book/parameters/required", Value: []any{"time", "name"}},
+				jsonpatch.Patch{Op: "remove", Path: "/flows/book/steps/4/with/day"},
+				jsonpatch.Patch{Op: "add", Path: "/flows/book/steps/4/on/taken", Value: map[string]any{"then": "offer", "say": "book.taken", "set": map[string]any{"day": "offer_day", "time": "offer_time"}}}),
+			append(refused[:len(refused)-1:len(refused)-1], sentence([]string{"inform"}, day("monday"))),
+			[]string{"book.taken"}},
+		{"a correction during a call reaches the write after it, past a confirm that doesn't read the value out",
+			[]jsonpatch.Patch{{Op: "replace", Path: "/lines/book.confirm/text", Value: "Shall I book it?"}},
+			append(confirmed[:len(confirmed)-1:len(confirmed)-1], sentence([]string{"affirm"}, at("11:00")),
+				sentence([]string{"deny", "hours"}, day("monday")), result("c2", "open", nil)),
+			[]string{"answer.hours", "check"}},
+		{"a request that waited runs when the flow is stopped", nil,
+			append(waited[:len(waited):len(waited)], sentence([]string{"stop_task"})),
+			[]string{"common.stopped", "common.anything_else", "cancel.confirm"}},
+		{"a request that waited runs after the flow that took over", nil,
+			append(waited[:len(waited):len(waited)], sentence([]string{"opening"}, day("friday")), result("c2", "found", map[string]any{"time": "09:00"}),
+				sentence([]string{"stop_task"})),
+			[]string{"common.stopped", "common.anything_else", "cancel.confirm"}},
+		{"values that a waiting request doesn't collect are for the booking", nil,
+			append(waited[:len(waited)-1:len(waited)-1], sentence([]string{"inform"}, day("monday"), name.Reading.Values[0]), result("c1", "open", nil)),
+			[]string{"book.confirm", "check"}},
+		{"a request made in a lookup that interrupted a booking waits for the booking", nil,
+			[]spec.Event{start, sentence([]string{"book"}, day("friday"), name.Reading.Values[0]), sentence([]string{"opening"}, day("monday")),
+				sentence([]string{"cancel"}), result("c1", "last_one", map[string]any{"time": "10:30"})},
+			[]string{"opening.last_one"}},
+		{"a request for the booking that a lookup interrupted doesn't wait", nil,
+			[]spec.Event{start, sentence([]string{"book"}, day("friday"), name.Reading.Values[0]), sentence([]string{"opening"}, day("monday")),
+				sentence([]string{"book"}, at("11:00")), result("c1", "last_one", map[string]any{"time": "10:30"})},
+			[]string{"opening.last_one", "check"}},
+		{"a request that waited and is made again runs once", nil,
+			append(waited[:len(waited):len(waited)], sentence([]string{"cancel"})),
+			[]string{"cancel.confirm"}},
+		{"a request made again keeps the name it was given while it waited", nil,
+			[]spec.Event{start, bookFriday, sentence([]string{"cancel"}, name.Reading.Values[0]), result("c1", "open", nil), sentence([]string{"cancel"})},
+			[]string{"cancel.confirm"}},
+		{"a yes with a request made again keeps the name it was given while it waited", confirmAfterCheck,
+			[]spec.Event{start, bookFriday, sentence([]string{"cancel"}, name.Reading.Values[0]), result("c1", "open", nil),
+				sentence([]string{"affirm", "cancel"}), result("c2", "booked", nil)},
+			[]string{"book.booked", "common.anything_else", "cancel.confirm"}},
+		{"a no with another request goes before the write", refusable[:1],
+			append(waited[:len(waited)-2:len(waited)-2], sentence([]string{"deny", "cancel"}), result("c1", "open", nil)),
+			[]string{"cancel.confirm"}},
+		{"a repeat during a call is followed by the write", refusable[:1],
+			append(refused[:2:2], name, sentence([]string{"repeat"}), result("c1", "open", nil)),
+			[]string{"book.name", "book"}},
+	} {
+		t.Run(c.title, func(t *testing.T) {
+			g := loadGraph(t, cases+"/graphs/visits.json", c.change...)
+			var s spec.State
+			var last []spec.Effect
+			for i, e := range c.events {
+				next, effects, err := pureStep(t, g, s, e)
+				if err != nil {
+					t.Fatalf("event %d: %v", i, err)
+				}
+				s, last = saveAndLoad(t, next), effects
+			}
+			if got := names(last); !slices.Equal(got, c.want) {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// TestStepsRunAgain goes from nine to eleven and back. A step that ran again since has to run once more.
+func TestStepsRunAgain(t *testing.T) {
+	g := loadGraph(t, cases+"/graphs/trips.json")
+	from, to := "from", "to"
+	at := func(v string) spec.ValueReading { return spec.ValueReading{Entity: "time", Value: v} }
+	runs := func(call string) spec.ToolResult { return spec.ToolResult{Call: call, Outcome: "runs"} }
+	var s spec.State
+	for _, turn := range []struct {
+		event spec.Event
+		want  string
+	}{
+		{spec.Start{Date: "2026-12-21", Context: spec.Values{"account": "4417"}}, "greeting"},
+		{sentence([]string{"trip"}, spec.ValueReading{Entity: "city", Slot: &from, Value: "boston"},
+			spec.ValueReading{Entity: "city", Slot: &to, Value: "austin"}, at("09:00")), "check_route"},
+		{runs("c1"), "trip.confirm"},
+		{sentence([]string{"affirm"}), "reserve"},
+		{spec.ToolResult{Call: "c2", Outcome: "sold_out", Fields: map[string]any{"next": "10:30"}}, "trip.sold_out"},
+		{sentence([]string{"inform"}, at("11:00")), "check_route"},
+		{runs("c3"), "trip.confirm"},
+		{sentence([]string{"deny"}, at("09:00")), "check_route"},
+		{runs("c4"), "trip.confirm"},
+	} {
+		next, effects, err := pureStep(t, g, s, turn.event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := names(effects); !slices.Equal(got, []string{turn.want}) {
+			t.Fatalf("got %v, want %s", got, turn.want)
+		}
+		s = saveAndLoad(t, next)
+	}
+}

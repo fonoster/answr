@@ -1,0 +1,46 @@
+{
+  "id": "NLU-024",
+  "title": "A name inside a longer sentence",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "name",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "John Carter, dear, same as it's always been", "expected": true, "value": "John Carter" },
+      { "text": "uh put it under jake it's jake miller", "expected": true, "value": "Jake Miller" },
+      { "text": "it's kevin brooks um is there parking", "expected": true, "value": "Kevin Brooks" },
+      { "text": "rachel kim should i come in early", "expected": true, "value": "Rachel Kim" },
+      { "text": "Leo Ramirez — L-E-O — sorry, one sec", "expected": true, "value": "Leo Ramirez" },
+      { "text": "Hi, it's Priya Shah, I'd like a cleaning", "value": "Priya Shah" },
+      { "text": "this is Bob and I want a cleaning", "value": "Bob", "problem": "partial" },
+      { "text": "hi my name is priya shah and i'd like a cleaning", "value": "Priya Shah" },
+      { "text": "My name is John Carter regarding a bill", "value": "John Carter" },
+      { "text": "My name is, um, Priya Shah", "value": "Priya Shah" },
+      { "text": "It's Tejas Kulkarni, sorry, Tejal.", "value": "Tejal Kulkarni" },
+      { "text": "My name is Ana Diaz, I mean Dias.", "value": "Ana Dias" },
+      { "text": "tejas kulkarni no tejal kulkarni", "expected": true, "value": "Tejal Kulkarni" },
+      { "text": "Ana Perez, no, Lopez", "expected": true, "value": "Ana Lopez" },
+      { "text": "Ana Perez, no, Kim", "expected": true, "value": null },
+      { "text": "This is Lisa Moon, no hurry", "value": "Lisa Moon" },
+      { "text": "helen park should i come early", "expected": true, "value": "Helen Park" },
+      { "text": "mary beth price list please", "expected": true, "value": "Mary Beth", "problem": "partial" }
+    ],
+    "es": [
+      { "text": "uy, póngala a nombre de jaime, es jaime molina", "expected": true, "value": "Jaime Molina" },
+      { "text": "es kevin bravo, eh, ¿hay estacionamiento?", "expected": true, "value": "Kevin Bravo" },
+      { "text": "raquel quintana, ¿llego temprano?", "expected": true, "value": "Raquel Quintana" },
+      { "text": "Hola, soy Priscila Soto, quiero una limpieza", "value": "Priscila Soto" },
+      { "text": "hola, me llamo priscila soto y quiero una limpieza", "value": "Priscila Soto" },
+      { "text": "Me llamo Bob y quiero una limpieza", "value": "Bob", "problem": "partial" },
+      { "text": "Mi nombre es, eh, Priscila Soto", "value": "Priscila Soto" },
+      { "text": "la cita está a nombre de ana pérez, por favor", "value": "Ana Pérez" },
+      { "text": "Nuria Campos, perdón, Ocampo", "expected": true, "value": "Nuria Ocampo" },
+      { "text": "Me llamo Mario Solís, perdón, María", "value": "María Solís" },
+      { "text": "me llamo brenda mena quiero decir mina", "value": "Brenda Mina" },
+      { "text": "Ana Pérez, no, Gómez", "expected": true, "value": null },
+      { "text": "brenda mina no brenda mena", "expected": true, "value": "Brenda Mina", "problem": "partial" },
+      { "text": "elena nieto cuenta nueva", "expected": true, "value": null }
+    ]
+  }
+}

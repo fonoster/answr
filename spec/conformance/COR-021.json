@@ -1,0 +1,17 @@
+{
+  "id": "COR-021",
+  "title": "An answer comes before the request of the same sentence",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open, what does it cost, and can I book Friday?", "reading": {"intents": [{"id": "hours", "confidence": 1}, {"id": "book", "confidence": 1}, {"id": "price", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "NLU-004",
+  "title": "A day that isn't offered is invalid",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "Saturday", "problem": "invalid" },
+      { "text": "can I come in on Sunday", "problem": "invalid" },
+      { "text": "Friday or Saturday", "problem": "invalid" }
+    ],
+    "es": [
+      { "text": "el sábado", "problem": "invalid" },
+      { "text": "sabado", "problem": "invalid" },
+      { "text": "¿puede ser el domingo?", "problem": "invalid" },
+      { "text": "el viernes o el sábado", "problem": "invalid" }
+    ]
+  }
+}

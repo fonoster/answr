@@ -1,0 +1,24 @@
+{
+  "id": "NLU-018",
+  "title": "«Mañana» is tomorrow, and «la mañana» is the morning",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "es": [
+      { "text": "mañana", "value": "thursday" },
+      { "text": "mañana por la mañana", "value": "thursday" },
+      { "text": "manana por la manana", "value": "thursday" },
+      { "text": "mañana en la mañana", "value": "thursday" },
+      { "text": "por la mañana", "value": null },
+      { "text": "en la mañana, por favor", "value": null },
+      { "text": "a las nueve de la mañana", "value": null },
+      { "text": "el viernes por la mañana", "value": "friday" },
+      { "text": "el viernes a las nueve de la mañana", "value": "friday" },
+      { "text": "pasado mañana por la mañana", "value": "friday" },
+      { "text": "esta mañana me dolía", "value": null },
+      { "text": "mañana no, el viernes", "value": "friday" }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "id": "COR-057",
+  "title": "A yes after refusing the offer of a write asks the confirm again",
+  "graph": "graphs/trips.json",
+  "steps": [
+    { "event": {"type": "start", "context": {"account": "4417"}, "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "values": {"account": "4417"}, "text": "Hello, account 4417."}
+      ] },
+    { "event": {"type": "heard", "text": "a trip from Boston to Austin at nine", "reading": {"intents": [{"id": "trip", "confidence": 1}], "values": [{"entity": "city", "slot": "from", "value": "boston"}, {"entity": "city", "slot": "to", "value": "austin"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check_route", "arguments": {"from": "boston", "to": "austin", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "runs"},
+      "effects": [
+        {"type": "say", "line": "trip.confirm", "values": {"from": "boston", "to": "austin", "time": "09:00"}, "text": "Boston to Austin at nine, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "reserve", "arguments": {"account": "4417", "from": "boston", "to": "austin", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "sold_out", "fields": {"next": "11:00"}},
+      "effects": [
+        {"type": "say", "line": "trip.sold_out", "values": {"next_time": "11:00"}, "text": "That one is sold out. How about eleven?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.what_change", "text": "What would you like to change?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "trip.confirm", "values": {"from": "boston", "to": "austin", "time": "09:00"}, "text": "Boston to Austin at nine, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c3", "tool": "reserve", "arguments": {"account": "4417", "from": "boston", "to": "austin", "time": "09:00"}}
+      ] }
+  ]
+}
