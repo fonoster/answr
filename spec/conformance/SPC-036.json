@@ -1,0 +1,14 @@
+{
+  "id": "SPC-036",
+  "title": "A later call can use the value a choose sets",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/tools/first_opening/outcomes/found/fields", "value": {"openings": {"each": {"time": "offer_time"}}}},
+    {"op": "add", "path": "/lines/openings.intro", "value": {"text": "I have a few openings."}},
+    {"op": "add", "path": "/lines/openings.option", "value": {"text": "{day} at {offer_time}."}},
+    {"op": "replace", "path": "/flows/find_opening/steps/1/on/found", "value": {"then": "choose", "from": "openings", "say": "openings.intro", "option": "openings.option", "set": {"time": "offer_time"}}},
+    {"op": "add", "path": "/flows/find_opening/steps/-", "value": {"id": "check_availability", "call": "check_availability", "with": {"day": "day", "time": "time"}, "on": {"open": {"then": "finish"}, "taken": {"then": "ask", "clear": ["day"]}, "full": {"then": "ask", "clear": ["day"]}}}}
+  ],
+  "problems": []
+}

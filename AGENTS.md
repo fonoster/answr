@@ -61,6 +61,7 @@ control API of `answr-fake`.
 - 2026-12-24: Development speech is local: Whisper and Kokoro.
 - 2026-12-24: Work that costs money comes last, and each paid run needs the maintainer's approval.
 - 2026-12-24: Errors, a no, silence and turns off the map are `handlers` in the graph. The compiler fills in a standard set.
+- 2026-12-24: What happens when a task is over is `completed`, in the graph. The runtime only ends a call by itself on a goodbye.
 - 2026-12-24: Options from a tool are read as one whole recorded sentence each.
 - 2026-12-24: Call records are complete vCons, on the draft Fonoster pins. Answr never redacts.
 - 2026-12-24: Telephony stays out of the agent file. Roomr is the media edge.

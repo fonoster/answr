@@ -43,6 +43,7 @@ The codes, and the place each one points to:
 | `value_not_known` | A line, a `with` or a `set` uses a value that isn't known at that point | The place that names the line, the parameter in `with`, or the slot in `set` |
 | `duplicate_id` | Two steps of one flow share an `id` | The second step's `id` |
 | `missing_intent` | A flow has no `flow` intent with its id, so nothing can start it | The flow |
+| `not_collected` | A `clear` names a slot that no `collect` of its flow fills, so nothing would fill it again. In the agent's `handlers` and in `completed`, one flow that collects it is enough | The entry in `clear` |
 
 `syntax` is checked first, then `schema`, then the rest together, sorted by path, code and missing name. Two missing things are two
 problems.
