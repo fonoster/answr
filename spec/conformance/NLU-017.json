@@ -30,6 +30,7 @@
       { "text": "cancelar mi cita de las 10", "value": null },
       { "text": "cambiar la de las 10 a las 11", "value": "11:00" },
       { "text": "pasar mi cita del jueves a las 11", "value": "11:00" },
+      { "text": "cambiar mi cita del jueves a las 11", "value": null },
       { "text": "quiero la cita de las 10", "value": "10:00", "expected": true }
     ]
   }

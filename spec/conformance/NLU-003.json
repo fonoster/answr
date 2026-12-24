@@ -28,6 +28,7 @@
       { "text": "Friday the 1st of January", "problem": "invalid" },
       { "text": "the first one", "value": null },
       { "text": "the first", "value": null },
+      { "text": "the first of January", "value": null },
       { "text": "the second", "value": null },
       { "text": "the third one", "value": null },
       { "text": "the 24th one", "value": null }

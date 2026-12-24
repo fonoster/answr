@@ -119,11 +119,7 @@ about something that only one language has holds only that one. Two formats cove
 - What a visit can be for tells "my cleaning on Thursday", a visit the caller has, from a day they want. The runner takes
   these words (`Things`) from every `choice` in that language's entity file: the keys, each `say` and the synonyms.
 - A key that the format doesn't list fails.
-
-```bash
-go test -run TestConformance ./nlu/lang/...
-go test -run TestConformance/NLU-006/es ./nlu/lang/...
-```
+- `TestConformance/NLU-006/es` runs one language of one case.
 
 ### Families
 
@@ -135,11 +131,12 @@ go test -run TestConformance/NLU-006/es ./nlu/lang/...
 | `CMP` | Compiler stages, with recorded LLM answers |
 | `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP |
 
-`SPC` and `ENG` have cases so far. Run them all, one family, or one case:
+`SPC`, `NLU` and `ENG` have cases so far. Run them all, one family, or one case:
 
 ```bash
 go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
+go test -run TestConformance ./nlu/lang            # NLU, hear and say
 go test -run TestConformance ./providers/tools     # ENG
 go test -run TestConformance/SPC-011 ./spec/...
 ```

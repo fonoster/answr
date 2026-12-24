@@ -14,6 +14,8 @@
       { "text": "una y media", "value": "13:30" },
       { "text": "a la una y media", "value": "13:30" },
       { "text": "una y cuarto", "problem": "invalid" },
+      { "text": "una treinta", "value": null },
+      { "text": "la una treinta", "value": "13:30" },
       { "text": "una", "value": "13:00", "expected": true },
       { "text": "una, por favor", "value": "13:00", "expected": true },
       { "text": "una", "value": null },
