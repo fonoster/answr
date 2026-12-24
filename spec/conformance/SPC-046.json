@@ -1,0 +1,13 @@
+{
+  "id": "SPC-046",
+  "title": "An offer that changes a value of its own read call is done after a yes, so later steps can use what it gives",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/tools/book_visit/effect", "value": "read"},
+    {"op": "add", "path": "/tools/book_visit/outcomes/taken", "value": {"fields": {"next_day": "offer_day", "next_time": "offer_time"}}},
+    {"op": "add", "path": "/flows/book_visit/steps/6/on/taken", "value": {"then": "offer", "say": "book_visit.check_availability.taken", "set": {"day": "offer_day", "time": "offer_time"}}},
+    {"op": "add", "path": "/flows/book_visit/steps/-", "value": {"id": "check_again", "call": "check_availability", "with": {"day": "day", "time": "offer_time"}, "on": {"open": {"then": "finish"}, "taken": {"then": "finish"}, "full": {"then": "finish"}}}}
+  ],
+  "problems": []
+}
