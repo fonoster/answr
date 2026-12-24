@@ -65,6 +65,9 @@ func (s *scripted[E]) put(data []byte) error {
 	if err := decode(data, &b); err != nil {
 		return err
 	}
+	if b.DelayMs < 0 {
+		return fmt.Errorf("delayMs can't be %d", b.DelayMs)
+	}
 	switch b.FailNext {
 	case "", providers.KindUnavailable, providers.KindTimeout, providers.KindBadRequest:
 	default:
