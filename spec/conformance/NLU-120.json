@@ -1,0 +1,48 @@
+{
+  "id": "NLU-120",
+  "title": "A value next to a reason, a refusal or another person's plans",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "entity": "time", "text": "The first one's fine", "value": null, "expected": true },
+      { "entity": "time", "text": "that one's perfect", "value": null, "expected": true },
+      { "entity": "time", "text": "either one's fine", "value": null, "expected": true },
+      { "entity": "time", "text": "this one's better", "value": null, "expected": true },
+      { "entity": "time", "text": "one's fine", "value": "13:00", "expected": true },
+      { "text": "It doesn't suit me on Monday", "value": null },
+      { "entity": "time", "text": "At ten, my daughter gets out at eleven", "value": "10:00", "expected": true },
+      { "text": "It must be Thursday because I'm leaving on Friday", "value": "thursday" },
+      { "text": "Friday's fine, Monday's a holiday", "value": "friday" },
+      { "text": "Friday is great, Monday is my day off", "value": "friday" },
+      { "text": "Friday is no good, Monday is my day off", "value": "monday" },
+      { "text": "Thursday because my mom is coming Friday", "value": "thursday" },
+      { "text": "Thursday. Fridays are for my kids.", "value": "thursday" },
+      { "entity": "time", "text": "I can't do Friday at nine", "value": null },
+      { "text": "I can't do Friday at nine, is Monday open?", "value": "monday" },
+      { "text": "Friday would be good but I have work", "value": null }
+    ],
+    "es": [
+      { "entity": "time", "text": "La primera está bien", "value": null, "expected": true },
+      { "text": "No me queda bien el lunes", "value": null },
+      { "text": "no me queda el viernes", "value": null },
+      { "text": "no le queda bien el martes a mi esposo", "value": null },
+      { "text": "¿no les queda algo el lunes?", "value": "monday" },
+      { "entity": "time", "text": "A las diez, mi hija sale a las once", "value": "10:00", "expected": true },
+      { "text": "Tiene que ser el jueves porque me voy el viernes", "value": "thursday" },
+      { "text": "debe ser el jueves porque nos vamos el viernes", "value": "thursday" },
+      { "text": "me voy con el viernes", "value": "friday" },
+      { "text": "El viernes está bien, el lunes es feriado", "value": "friday" },
+      { "text": "el viernes está bien, el lunes es mi día libre", "value": "friday" },
+      { "text": "el viernes no puedo, el lunes es mi día libre", "value": "monday" },
+      { "text": "El jueves porque el viernes viene mi mamá", "value": "thursday" },
+      { "text": "el viernes viene bien", "value": "friday" },
+      { "text": "El jueves. Los viernes son para mis hijos.", "value": "thursday" },
+      { "entity": "time", "text": "no puedo el viernes a las nueve", "value": null },
+      { "text": "no puedo el viernes a las nueve, ¿tienen algo el lunes?", "value": "monday" },
+      { "text": "El viernes me gustaría, pero trabajo", "value": null }
+    ]
+  }
+}

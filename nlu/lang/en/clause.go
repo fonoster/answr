@@ -37,7 +37,8 @@ var (
 		"a stretch")
 	denies = lang.NewPhrases("no", "not") // at the end: "Monday no"
 	// A negative that asks, or that turns down something else.
-	allowed = lang.NewPhrases("cant|couldnt|wont|dont|didnt|wouldnt|isnt|arent|doesnt|havent you|they|there|we|it|that",
+	allowed = lang.NewPhrases("you wouldnt have",
+		"cant|couldnt|wont|dont|didnt|wouldnt|isnt|arent|doesnt|havent you|they|there|we|it|that",
 		"why dont|not",
 		"cant wait", "dont|doesnt|wouldnt mind|care|matter|know|worry", "im|is|its|it not urgent|picky|sure if|fussy",
 		"isnt urgent|bad|a problem",
@@ -49,7 +50,7 @@ var (
 		"im|were|is|shes|hes|am|are|be|been working|busy|away|gone|traveling|travelling|flying|leaving|moving|visiting|staying|seeing",
 		"travel*|flight|vacation|holiday|trip|wedding|funeral|birthday|party|meeting|conference|recital|surgery",
 		"out of town|state|office|country|school|work", "off work", "get|getting|having my|the _ out|off|removed|done",
-		"have|has|had|gotta to|a|an|the|my|our|another|work|school|class|kids|plans|something|ballet",
+		"have|has|had|gotta to|a|an|the|my|our|another|work|school|class|kids|plans|something",
 		"ive|weve got|been", "supposed to", "on for", "show|shows|showing me", "got a|an|the|to",
 		"im|were|is|are|am|me|us|been *ed in|for|down",
 		"theres|there is|was? a|an|my|another appointment|visit|booking|cleaning|checkup",
@@ -74,8 +75,10 @@ var (
 		"choose|pick|go with|for", "need|needs", "get me|in|a|an|my|something|seen|scheduled",
 		"have you|have any|friday", "do you have", "im|were|am|is|are|be|day|days off", "nothing", "be there",
 		"pencil|mark", "switch|switching|change|changing|move|moving|bring|push|swap|shift|put|give|slip",
-		"how|what about", "only", "have|has|gotta to? be")
-	mustBe   = lang.NewPhrases("have|has|gotta to? be")               // "it has to be Friday"
+		"how|what about", "only", "have|has|gotta|must to? be",
+		"to _ for? a|an|another appointment|visit|slot|spot|time")
+	mustBe   = lang.NewPhrases("have|has|gotta|must to? be")          // "it has to be Friday"
+	dayOff   = lang.NewPhrases("is? my|our day off")                  // an offer, unless another day is wanted
 	isA      = lang.NewPhrases("is|was a|an|my|our|his|her|the|when") // "Friday is my son's birthday"
 	conflict = lang.NewPhrases("but i|im|we|were have|work|working|busy|away|already|got")
 	// "But it'll do" takes a refusal back.
@@ -171,6 +174,8 @@ func (english) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 		switch {
 		case refuses(s, i, i+1) == i || i == last && c.To == i+1 && s.Find(i, c.To, denies) == i:
 			return lang.Turned, i
+		case i == last && s.Stop(i) == 0 && s.Find(i, c.To, dayOff) == i:
+			return lang.Supposed, i
 		case s.Find(i, c.To, reasons) == i && !spares(s, i, c),
 			i == last && s.Stop(i) == 0 && s.Find(i, c.To, isA) == i && s.Find(i, c.To, wishes) < 0 && refuses(s, i, c.To) < 0:
 			return lang.Because, i
@@ -195,6 +200,13 @@ func (english) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 		wish = -1
 	}
 	switch {
+	case asksYou(s, c) && s.Find(c.From+2, first, wishes) < 0:
+		if i := subject(s, c.From+2, first, things); i >= 0 { // "do you remember I called on Monday"
+			return lang.Because, i
+		}
+		return lang.Wanted, c.From
+	case s.Is(c.From, "because", "cause", "since") && s.Is(c.From+1, "my", "our", "he", "she", "they"):
+		return lang.Because, c.From // "because my mom is coming Friday"
 	case wish >= 0:
 		return lang.Wanted, wish
 	case s.Whole(lang.Clause{From: c.From, To: s.Back(first, "on", "at", "the", "for", "around", "about", "this", "next")}, itIs):
@@ -254,9 +266,15 @@ func refuses(s lang.Sentence, from, to int) int {
 	return -1
 }
 
+// asksYou says that a clause asks what the office does: "are you open", "you wouldn't have ten".
+func asksYou(s lang.Sentence, c lang.Clause) bool {
+	return s.Is(c.From, "are", "do", "will") && s.Is(c.From+1, "you") ||
+		s.Is(c.From, "you") && s.Is(c.From+1, "wouldnt") && s.Is(c.From+2, "have")
+}
+
 // spares says that a "have" or a "get off" is about free time, or asks for something.
 func spares(s lang.Sentence, i int, c lang.Clause) bool {
-	if s.Is(i, "got") && s.Is(i-1, "you", "youve") {
+	if s.Is(i, "got") && s.Is(i-1, "you", "youve") || i == c.From+1 && s.Is(i+1, "work") && asksYou(s, c) {
 		return true
 	}
 	if s.Is(i+1, "interested") || s.Is(i+2, "said", "says", "told") && s.Find(i+3, i+5, told) >= 0 { // "the dentist said to come in on Monday"

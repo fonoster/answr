@@ -95,9 +95,10 @@ func (english) Days(s lang.Sentence, c lang.Calendar) []lang.Mention {
 				out[n-1].Weekday = lang.NoWeekday
 			}
 			i += 2
-		case s.Is(i, "today"):
+		case s.Is(i, "todays", "tomorrows") && s.Is(i+1, visits...): // "tomorrow's appointment" is one they have
+		case s.Is(i, "today", "todays"):
 			relative(i, i+1, 0)
-		case s.Is(i, "tomorrow") && !s.Is(i-1, "after"):
+		case s.Is(i, "tomorrow", "tomorrows") && !s.Is(i-1, "after"):
 			relative(i, i+1, 1)
 		case s.Is(i, "day") && s.Is(i+1, "after") && s.Is(i+2, "tomorrow"):
 			relative(i, i+3, 2)
@@ -280,6 +281,8 @@ func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 		return m, false // "either of the two", "at 12 Main Street"
 	case hour < 1 || hour > 23, s.Is(i-1, labels...), s.Stop(m.To) == 0 && s.Is(m.To, counted...), s.Extra(i, m.To, isNumber) >= 3:
 		return m, false
+	case s.Is(i, "ones") && !s.Is(i-1, "at") && s.Stop(s.Back(i, filler...)) == 0:
+		return m, false // "the first one's fine"
 	case m.Weak && s.Is(i, "one"):
 		return m, (s.Before(i, goFor) || s.Stop(s.Back(i, filler...)) != 0) && s.Stop(s.Forth(m.To, filler...)) != 0 // not "the first one"
 	case m.Weak && s.Stop(m.To) == 0 && strings.HasSuffix(s.Text(m.To), "s") && !s.Is(m.To, notCounted...):
