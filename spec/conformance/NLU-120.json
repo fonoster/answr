@@ -22,7 +22,22 @@
       { "text": "Thursday. Fridays are for my kids.", "value": "thursday" },
       { "entity": "time", "text": "I can't do Friday at nine", "value": null },
       { "text": "I can't do Friday at nine, is Monday open?", "value": "monday" },
-      { "text": "Friday would be good but I have work", "value": null }
+      { "text": "Friday would be good but I have work", "value": null },
+      { "text": "Thursday, my mom is coming on Friday.", "value": "thursday" },
+      { "text": "Thursday works, my kids come home on Friday.", "value": "thursday" },
+      { "text": "Thursday, my parents arrive Friday", "value": "thursday" },
+      { "entity": "time", "text": "Ten, my mom's coming at eleven", "value": "10:00", "expected": true },
+      { "text": "Tuesday, the plumber is coming Monday", "value": "tuesday" },
+      { "text": "she's coming on Friday", "value": null },
+      { "text": "Tuesday, we're going away on Thursday", "value": "tuesday" },
+      { "text": "my mom wants to come on Friday", "value": "friday" },
+      { "text": "can my wife come Thursday?", "value": "thursday" },
+      { "text": "my son is free on Monday", "value": "monday" },
+      { "text": "Friday is my anniversary", "value": null },
+      { "text": "the kids go back to school on Monday", "value": null },
+      { "text": "is today's schedule full", "value": null },
+      { "text": "Monday is a mess, Tuesday is fine", "value": "tuesday" },
+      { "text": "Monday is a mess", "value": null }
     ],
     "es": [
       { "entity": "time", "text": "La primera está bien", "value": null, "expected": true },
@@ -42,7 +57,20 @@
       { "text": "El jueves. Los viernes son para mis hijos.", "value": "thursday" },
       { "entity": "time", "text": "no puedo el viernes a las nueve", "value": null },
       { "text": "no puedo el viernes a las nueve, ¿tienen algo el lunes?", "value": "monday" },
-      { "text": "El viernes me gustaría, pero trabajo", "value": null }
+      { "text": "El viernes me gustaría, pero trabajo", "value": null },
+      { "text": "El jueves porque mi mamá viene el viernes", "value": "thursday" },
+      { "text": "El jueves, mis papás vienen el viernes", "value": "thursday" },
+      { "entity": "time", "text": "A las diez, mi mamá viene a las once", "value": "10:00", "expected": true },
+      { "text": "El martes, el plomero viene el lunes", "value": "tuesday" },
+      { "text": "Nos vamos de viaje el viernes", "value": null },
+      { "text": "mi mamá quiere ir el viernes", "value": "friday" },
+      { "text": "¿puede ir mi esposa el jueves?", "value": "thursday" },
+      { "text": "a mi mamá le viene bien el lunes", "value": "monday" },
+      { "text": "el lunes es feriado", "value": null },
+      { "text": "el lunes es mi cumpleaños", "value": null },
+      { "entity": "time", "text": "a las nueve, el avión de mi hija llega a las once", "value": "09:00", "expected": true },
+      { "text": "vienen el lunes a arreglar el techo", "value": null },
+      { "text": "el lunes es un caos", "value": null }
     ]
   }
 }

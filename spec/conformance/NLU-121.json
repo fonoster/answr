@@ -16,7 +16,11 @@
       { "text": "tomorrow's perfect", "value": "thursday" },
       { "text": "when is tomorrow's appointment", "value": null },
       { "entity": "time", "text": "You wouldn't have two o'clock instead?", "value": "14:00" },
-      { "text": "do you remember I called on Monday?", "value": null }
+      { "text": "do you remember I called on Monday?", "value": null },
+      { "text": "Monday is a brilliant idea", "value": "monday" },
+      { "text": "Monday is awesome", "value": "monday" },
+      { "text": "are you open friday", "value": "friday" },
+      { "text": "they call on Monday to confirm", "value": null }
     ],
     "es": [
       { "text": "¿Me da una cita para el lunes?", "value": "monday" },
@@ -32,7 +36,21 @@
       { "entity": "time", "text": "¿no tendría a las tres?", "value": "15:00" },
       { "entity": "time", "text": "¿no habría a las diez y media?", "value": "10:30" },
       { "text": "habría querido el lunes", "value": null },
-      { "text": "no tendría tiempo el lunes", "value": null }
+      { "text": "no tendría tiempo el lunes", "value": null },
+      { "text": "El lunes es buenísimo", "value": "monday" },
+      { "text": "el lunes es fantástico", "value": "monday" },
+      { "text": "el lunes es buena opción", "value": "monday" },
+      { "text": "el lunes es buena idea", "value": "monday" },
+      { "text": "el lunes es cómodo para mí", "value": "monday" },
+      { "text": "abren el viernes", "value": "friday" },
+      { "text": "atienden los lunes", "value": "monday" },
+      { "text": "¿tienen el viernes?", "value": "friday" },
+      { "text": "¿el lunes abren?", "value": "monday" },
+      { "text": "¿está abierto el jueves?", "value": "thursday" },
+      { "text": "¿ustedes atienden el viernes?", "value": "friday" },
+      { "text": "llaman el lunes para confirmar", "value": null },
+      { "text": "¿llaman el lunes para confirmar?", "value": null },
+      { "text": "¿la doctora viene el lunes?", "value": "monday" }
     ]
   }
 }

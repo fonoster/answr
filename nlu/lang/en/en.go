@@ -95,7 +95,7 @@ func (english) Days(s lang.Sentence, c lang.Calendar) []lang.Mention {
 				out[n-1].Weekday = lang.NoWeekday
 			}
 			i += 2
-		case s.Is(i, "todays", "tomorrows") && s.Is(i+1, visits...): // "tomorrow's appointment" is one they have
+		case s.Is(i, "todays", "tomorrows") && (s.Is(i+1, visits...) || s.Is(i-1, "is")): // "is today's schedule full"
 		case s.Is(i, "today", "todays"):
 			relative(i, i+1, 0)
 		case s.Is(i, "tomorrow", "tomorrows") && !s.Is(i-1, "after"):

@@ -33,7 +33,8 @@ var (
 		"not really|so|possible|good|great|ideal|today|much", "out of the question",
 		"trouble|hard|tough|tricky|difficult|complicated|impossible|unavailable",
 		"too|bit|little|way|pretty|very|really|kinda early|late|soon|far|long|close|much", "wouldve been", "would have been",
-		"is|are|be|looks|sounds bad|out|terrible|awful", "pushing it", "packed|slammed|hectic|swamped|tight|full",
+		"is|are|be|looks|sounds bad|out|terrible|awful|horrible|crazy|rough|taken",
+		"a no|mess|nightmare", "pushing it", "packed|slammed|hectic|swamped|tight|full",
 		"a stretch")
 	denies = lang.NewPhrases("no", "not") // at the end: "Monday no"
 	// A negative that asks, or that turns down something else.
@@ -65,21 +66,26 @@ var (
 	spare = lang.NewPhrases("free", "off", "open", "available", "availability", "time", "nothing", "an opening",
 		"a slot", "a preference")
 
-	wishes = lang.NewPhrases("want*|like|love|prefer*|take|taking|book|schedule|reschedule|come|coming|make|works|work|suit*|see|fit*|squeeze|swing|manage|do|does|try|trying",
-		"be|being seen", "interested",
+	// What anybody can want, or find good. "My son would like Friday" is a wish.
+	wants = lang.NewPhrases("want*|like|love|prefer*|works|work|suit*|fit*", "said|says|told|asked me? to", "interested",
 		"keep", "*ier|safer|better|clear|doable|wide",
 		"easy|simple|simpler|calmer|quieter|smart|smarter|convenient|nice|nicer|lovely|wonderful|excellent|grateful|appreciate",
 		"fine|great|ok|okay|perfect|best|better|ideal|open|available|free|flexible|possible|opening*|slot*|anything|something|option|preference",
-		"good", "can|could|may|might|would|should|will|ill|id|lets|please|maybe|rather|instead", "i|just|already said",
+		"good", "can|could|may|might|would|should|id|lets|please|maybe|rather|instead", "i|just|already said",
 		"say|mean|meant|guess|think*|thought|suppose|mind|care|matter|hoping|hope|hoped|wondering|looking",
 		"choose|pick|go with|for", "need|needs", "get me|in|a|an|my|something|seen|scheduled",
-		"have you|have any|friday", "do you have", "im|were|am|is|are|be|day|days off", "nothing", "be there",
-		"pencil|mark", "switch|switching|change|changing|move|moving|bring|push|swap|shift|put|give|slip",
+		"have you|have any|friday", "do you have", "nothing",
 		"how|what about", "only", "have|has|gotta|must to? be",
 		"to _ for? a|an|another appointment|visit|slot|spot|time")
-	mustBe   = lang.NewPhrases("have|has|gotta|must to? be")          // "it has to be Friday"
-	dayOff   = lang.NewPhrases("is? my|our day off")                  // an offer, unless another day is wanted
-	isA      = lang.NewPhrases("is|was a|an|my|our|his|her|the|when") // "Friday is my son's birthday"
+	// What the caller does about a visit. Done by somebody else, it is their plan: "my mom is coming on Friday".
+	acts = lang.NewPhrases("take|taking|book|schedule|reschedule|come|coming|make|see|squeeze|swing|manage|do|does|try|trying|will|ill",
+		"im|were|am|is|are|be|day|days off", "be|being seen", "be there", "pencil|mark",
+		"switch|switching|change|changing|move|moving|bring|push|swap|shift|put|give|slip")
+	wishes   = slices.Concat(wants, acts)
+	mustBe   = lang.NewPhrases("have|has|gotta|must to? be")     // "it has to be Friday"
+	dayOff   = lang.NewPhrases("is? my|our day off")             // an offer, unless another day is wanted
+	isA      = lang.NewPhrases("is|was my|our|his|her|the|when") // "Friday is my son's birthday"
+	aThing   = lang.NewPhrases("is? a|an")                       // "Friday is a brilliant idea"
 	conflict = lang.NewPhrases("but i|im|we|were have|work|working|busy|away|already|got")
 	// "But it'll do" takes a refusal back.
 	accepted = lang.NewPhrases("but|though it|that|thats|its|ill|i|itll|thatll _? _? do|works|work|fine|ok|okay|manage",
@@ -165,6 +171,9 @@ func (english) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 		return lang.Supposed, c.From
 	}
 	if unknown(s, last, c.To) {
+		if described(s, last, c.To) {
+			return lang.Supposed, last
+		}
 		return lang.Because, last
 	}
 	for i := in[0].To; i < c.To; i++ {
@@ -179,6 +188,9 @@ func (english) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 		case s.Find(i, c.To, reasons) == i && !spares(s, i, c),
 			i == last && s.Stop(i) == 0 && s.Find(i, c.To, isA) == i && s.Find(i, c.To, wishes) < 0 && refuses(s, i, c.To) < 0:
 			return lang.Because, i
+		case i == last && s.Stop(i) == 0 && s.Find(i, c.To, aThing) == i && s.Find(i, c.To, reasons) < 0 &&
+			s.Find(i, c.To, wishes) < 0 && refuses(s, i, c.To) < 0:
+			return lang.Supposed, i
 		case s.Find(i, c.To, wishes) == i, i == last && s.Is(i, "off"):
 			// "Ten would be too early": the word that decides comes after the auxiliary.
 			if at := refuses(s, i+1, c.To); at >= 0 && s.Is(i, "can", "could", "may", "might", "would", "should", "will", "do", "does") {
@@ -205,8 +217,8 @@ func (english) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 			return lang.Because, i
 		}
 		return lang.Wanted, c.From
-	case s.Is(c.From, "because", "cause", "since") && s.Is(c.From+1, "my", "our", "he", "she", "they"):
-		return lang.Because, c.From // "because my mom is coming Friday"
+	case other(s, c.From, first, things) >= 0 && s.Find(c.From, first, wants) < 0 && !s.Is(c.From, "is", "are", "do", "does", "will"):
+		return lang.Because, c.From
 	case wish >= 0:
 		return lang.Wanted, wish
 	case s.Whole(lang.Clause{From: c.From, To: s.Back(first, "on", "at", "the", "for", "around", "about", "this", "next")}, itIs):
@@ -233,6 +245,16 @@ func unknown(s lang.Sentence, i, to int) bool {
 		return s.Find(i, to, wishes) < 0 && !s.Is(i+1, "have", "need", "got") && !s.Is(i, "ive", "id")
 	}
 	return s.Find(i, to, wishes) != i && !s.Is(i, fillers...) && !s.Is(i, notCounted...) && (i > start || inflected(s.Text(i)))
+}
+
+// described says that a value is something, in a word this package doesn't know: "Friday is awesome". It can be praise.
+func described(s lang.Sentence, i, to int) bool {
+	is := s.Is(i, "is", "are", "looks", "sounds", "seems")
+	for i < to && s.Find(i, to, auxiliary) == i {
+		i++
+	}
+	return is && !s.Is(i, subjects...) && !s.Is(i, "my", "our", "his", "her", "the", "when") &&
+		!slices.ContainsFunc(s[i:to], func(w lang.Word) bool { return strings.HasSuffix(w.Text, "ing") || strings.HasSuffix(w.Text, "ed") })
 }
 
 // inflected says that a word can be a verb about someone: "clashes", "offered".
@@ -292,18 +314,33 @@ func spares(s lang.Sentence, i int, c lang.Clause) bool {
 	return s.Is(i, "have", "get") && s.Before(i, asked) && !s.Is(i+1, "to", "me", "off", "out") || !s.Is(i, "get") && s.Find(i, c.To, spare) >= 0
 }
 
-// subject finds someone or something that does what the clause says: "she", or "my crown fell".
+// subject finds someone or something that does what the clause says: "I", "we're", or somebody else.
 func subject(s lang.Sentence, from, to int, things []lang.Sentence) int {
 	for i := from; i < to; i++ {
-		if s.Is(i, subjects...) {
+		if s.Is(i, subjects...) || s.Is(i, "were") && !s.Is(i+1, "you", "they", "there", "it") {
 			return i
 		}
-		if s.Is(i, "my", "our", "your", "the", "his", "her") && (i == from || i == from+1) {
-			for j := i + 1; j < to; j++ {
-				if s.Is(j, "is", "was", "has", "had", "got", "gets", "says", "began", "left", "gave", "came", "comes", "went", "goes", "fell", "broke", "hurts", "needs") ||
-					j > i+1 && inflected(s.Text(j)) && !s.Is(j, visits...) && !named(s, j, things) {
-					return i
-				}
+	}
+	return other(s, from, to, things)
+}
+
+// other finds somebody else who does what the clause says: "she", or "my parents" in "my parents arrive".
+func other(s lang.Sentence, from, to int, things []lang.Sentence) int {
+	end := s.Back(to, "on", "at", "in", "by", "for", "around", "about", "this", "next", "the")
+	for i := from; i < end; i++ {
+		if s.Is(i, "he", "hes", "she", "shes", "they", "theyre", "somebody", "someone", "nobody", "everyone", "everybody") {
+			return i
+		}
+		if !s.Is(i, "my", "our", "your", "the", "his", "her") || i > from+1 || s.Is(i-1, "for", "with", "about", "of") {
+			continue
+		}
+		visit := false
+		for j := i + 1; j < end; j++ {
+			visit = visit || s.Is(j, visits...) || named(s, j, things)
+			// After "my parents" or "the kids" any word is what they do. "The first available" has no verb.
+			if j > i+1 && !visit && (s.Is(i, "my", "our", "his", "her") || strings.HasSuffix(s.Text(i+1), "s") || inflected(s.Text(j))) ||
+				s.Is(j, "is", "was", "has", "had", "got", "gets", "says", "began", "left", "gave", "came", "comes", "went", "goes", "fell", "broke", "hurts", "needs") {
+				return i
 			}
 		}
 	}
