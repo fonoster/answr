@@ -86,25 +86,6 @@ A case with the format `tool_http` is one call of a tool: the answer of its serv
 
 In every case the service must get exactly one request.
 
-### Families
-
-| Family | Covers |
-| :--- | :--- |
-| `SPC` | Formats and validation |
-| `COR` | State machine: events in, effects out |
-| `NLU` | Values and matching, per language |
-| `CMP` | Compiler stages, with recorded LLM answers |
-| `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP |
-
-`SPC` and `ENG` have cases so far. Run them all, one family, or one case:
-
-```bash
-go test -run TestConformance ./...
-go test -run TestConformance ./spec/...            # SPC
-go test -run TestConformance ./providers/tools     # ENG
-go test -run TestConformance/SPC-011 ./spec/...
-```
-
 ### Hearing and saying values
 
 `NLU` cases hold sentences by language, and one case is one ability. The values are the same in every language, and a case
@@ -144,7 +125,24 @@ go test -run TestConformance ./nlu/lang/...
 go test -run TestConformance/NLU-006/es ./nlu/lang/...
 ```
 
-### Numbers
+### Families
+
+| Family | Covers |
+| :--- | :--- |
+| `SPC` | Formats and validation |
+| `COR` | State machine: events in, effects out |
+| `NLU` | Values and matching, per language |
+| `CMP` | Compiler stages, with recorded LLM answers |
+| `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP |
+
+`SPC` and `ENG` have cases so far. Run them all, one family, or one case:
+
+```bash
+go test -run TestConformance ./...
+go test -run TestConformance ./spec/...            # SPC
+go test -run TestConformance ./providers/tools     # ENG
+go test -run TestConformance/SPC-011 ./spec/...
+```
 
 A new case takes the next free number. **A number is never reused**, even when its case is removed.
 
