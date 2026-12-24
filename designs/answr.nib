@@ -8724,7 +8724,7 @@
      "name": "Copy",
      "width": 560,
      "layout": "vertical",
-     "gap": 40,
+     "gap": 28,
      "children": [
       {
        "type": "frame",
@@ -8782,7 +8782,7 @@
          "fill": "$text-primary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "The compiler for\nvoice agents.",
+         "content": "Ahead-of-Time\ncompiler and runtime\nfor Voice AI agents.",
          "lineHeight": 1.08,
          "fontFamily": "$font-sans",
          "fontSize": 52,
@@ -18183,10 +18183,10 @@
          "fill": "$text-primary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "The compiler for\nvoice agents.",
+         "content": "Ahead-of-Time\ncompiler and runtime\nfor Voice AI agents.",
          "lineHeight": 1.08,
          "fontFamily": "$font-sans",
-         "fontSize": 50,
+         "fontSize": 48,
          "fontWeight": "600",
          "letterSpacing": -1.5
         },
@@ -18929,10 +18929,10 @@
          "fill": "$text-primary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "The compiler for\nvoice agents.",
+         "content": "Ahead-of-Time\ncompiler and runtime\nfor Voice AI agents.",
          "lineHeight": 1.08,
          "fontFamily": "$font-sans",
-         "fontSize": 52,
+         "fontSize": 50,
          "fontWeight": "600",
          "letterSpacing": -1.5
         },
@@ -19589,7 +19589,7 @@
          "fill": "$text-primary",
          "fontWeight": "600",
          "fontFamily": "$font-sans",
-         "letterSpacing": -1.0,
+         "letterSpacing": -1,
          "id": "aw2381"
         },
         {
@@ -19627,7 +19627,7 @@
          "fill": "$text-primary",
          "fontWeight": "600",
          "fontFamily": "$font-sans",
-         "letterSpacing": -1.0,
+         "letterSpacing": -1,
          "id": "aw2385"
         },
         {
@@ -19923,7 +19923,7 @@
      "children": [
       {
        "type": "text",
-       "content": "The compiler for\nvoice agents.",
+       "content": "Ahead-of-Time\ncompiler and runtime\nfor Voice AI agents.",
        "fontSize": 40,
        "fill": "$text-primary",
        "fontWeight": "600",
