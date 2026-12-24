@@ -30,6 +30,9 @@
       { "text": "tobias lang l a n g", "expected": true, "value": "Tobias Lang" },
       { "text": "grant long please", "expected": true, "value": "Grant Long" },
       { "text": "ed eduardo quiroga", "expected": true, "value": "Eduardo Quiroga" },
+      { "text": "Jo Jones", "expected": true, "value": "Jo Jones" },
+      { "text": "al alvarez", "expected": true, "value": "Al Alvarez" },
+      { "text": "My name is Jo Jones", "value": "Jo Jones" },
       { "text": "theo um lundgren", "expected": true, "value": "Theo Lundgren" }
     ],
     "es": [
@@ -50,6 +53,9 @@
       { "text": "víctor manuel nieto", "expected": true, "value": "Víctor Manuel Nieto" },
       { "text": "marta calle por favor", "expected": true, "value": "Marta Calle" },
       { "text": "ro roberto lira", "expected": true, "value": "Roberto Lira" },
+      { "text": "Mar Martínez", "expected": true, "value": "Mar Martínez" },
+      { "text": "mar martínez", "expected": true, "value": "Mar Martínez" },
+      { "text": "Me llamo Mar Martínez", "value": "Mar Martínez" },
       { "text": "elena eh tello", "expected": true, "value": "Elena Tello" }
     ]
   }

@@ -506,11 +506,13 @@ func (n namer) skipHesitation(w Written, i int) int {
 	return i
 }
 
-// tidy drops what a caller says twice, and false starts: "Leo Leo Ramirez", "ed eduardo quiroga". "García García" stays.
+// tidy drops what a caller says twice, and false starts: "Leo Leo Ramirez", "ed eduardo quiroga". "García García" stays, and
+// so does "Jo Jones", which would be left with one word.
 func tidy(name []piece) []piece {
 	for i := 0; i+1 < len(name); {
 		word, next := plain(name[i].String()), plain(name[i+1].String())
-		if !name[i].initial && strings.HasPrefix(next, word) && (word != next || i == 0) {
+		twice, start := word == next && i == 0, word != next && strings.HasPrefix(next, word) && full(name) > 2
+		if !name[i].initial && (twice || start) {
 			name = slices.Delete(name, i, i+1)
 			continue
 		}
