@@ -1,0 +1,27 @@
+{
+  "id": "COR-010",
+  "title": "Another value for an offer runs the call again",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "taken", "fields": {"day": "friday", "time": "10:30"}},
+      "effects": [
+        {"type": "say", "line": "book.taken", "values": {"offer_day": "friday", "offer_time": "10:30"}, "text": "That's taken. Friday at ten thirty?"}
+      ] },
+    { "event": {"type": "heard", "text": "at eleven?", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "time", "value": "11:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "check", "arguments": {"day": "friday", "time": "11:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.name", "text": "What's your full name?"}
+      ] }
+  ]
+}

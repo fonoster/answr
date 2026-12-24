@@ -1,0 +1,16 @@
+{
+  "id": "COR-035",
+  "title": "\"Hi\" with a question answers it",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "hi, when do you open?", "reading": {"intents": [{"id": "greet", "confidence": 1}, {"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

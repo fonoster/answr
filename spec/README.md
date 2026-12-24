@@ -48,9 +48,41 @@ The codes, and the place each one points to:
 `syntax` is checked first, then `schema`, then the rest together, sorted by path, code and missing name. Two missing things are two
 problems.
 
+### State machine cases
+
+A `COR` case is a graph, the events that go in and the effects that must come out:
+
+```json
+{
+  "id": "COR-001",
+  "title": "A flow asks for the first slot it lacks",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": { "type": "start", "date": "2026-12-21", "seed": 1 },
+      "effects": [{ "type": "say", "line": "greeting", "text": "Hello." }] },
+    { "event": { "type": "heard", "text": "book Friday", "reading": { "intents": [{ "id": "book", "confidence": 1 }], "values": [{ "entity": "weekday", "value": "friday" }], "complete": true, "aside": false } },
+      "effects": [{ "type": "say", "line": "book.time", "text": "What time?" }] }
+  ]
+}
+```
+
+| Key | What |
+| :--- | :--- |
+| `graph` | The graph to run, relative to the case file. It is valid |
+| `change` | JSON Patch operations on it, as above |
+| `steps` | The events of one session, in order. The first one meets a session that hasn't started |
+| `effects` | What the event must give, exactly and in order |
+| `error` | `true` instead of `effects`, when the event can't happen then. The state stays as it was. Messages are not compared |
+| `turn` | What a matcher may know after the event: `date`, `flow`, `waiting`, `slot`, `slots`, `partial`, `asked`, `rejected` and `answered`. A key left out is empty |
+
+A runner saves and loads the state between every two steps and runs each step twice. A case fails if the state loses
+something or the two runs differ. The keys of the state are private to each runtime.
+
+### Families
+
 | Family | Covers |
 | :--- | :--- |
-| `SPC` | Formats and validation. The only family with cases so far |
+| `SPC` | Formats and validation |
 | `COR` | State machine: events in, effects out |
 | `NLU` | Values and matching, per language |
 | `CMP` | Compiler stages, with recorded LLM answers |
@@ -59,8 +91,9 @@ problems.
 Run them all, or one:
 
 ```bash
-go test -run TestConformance ./spec/...
+go test -run TestConformance ./spec/... ./core/...
 go test -run TestConformance/SPC-011 ./spec/...
+go test -run TestConformance/COR-011 ./core/...
 ```
 
 A new case takes the next free number. **A number is never reused**, even when its case is removed.

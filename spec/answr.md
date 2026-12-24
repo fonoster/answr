@@ -58,8 +58,9 @@ not expressions, so the compiler can prove that each one has a reply; and correc
 - Values are canonical: `09:30`, `2026-12-24`, `+15551234567`.
 - An entity with `values` is **closed**, so every sentence that uses it can be recorded. Any other is **open**, and the
   sentence that contains it is spoken live.
-- When a flow has two slots of one entity, a value goes to the slot that was just asked. Otherwise to the slot whose
-  `cues` are next to it ("**from** Boston"). Otherwise the runtime asks.
+- When a flow has two slots of one entity, a value goes to the slot whose `cues` are next to it ("**from** Boston"). Without
+  a cue, it goes to the slot that was just asked, then to the first empty one. Otherwise it is ignored. Of two values for one
+  slot, the last wins.
 
 ### Handlers
 
@@ -171,11 +172,64 @@ of [`wire.go`](wire.go).
    when one is no longer the same**, whoever changed it. So a correction at any point needs no extra steps. What the call's
    own outcome and accepted offer set doesn't count as a change: after a yes to an `offer` or a `choose`, the `call` is done
    with the values after its `set`. **The exception is a `write` call, when that `set` names a slot in the call's `with`**:
-   it was refused, so after the yes it goes out again with the new values, as a new call with a new id.
+   it was refused, so after the yes it goes out again with the new values, as a new call with a new id. An accepted offer
+   repeats no earlier step either: each `confirm` and `call` before it that was done stays done, with the values after `set`.
 4. An `answer` can interrupt a flow. So can another flow whose tools, if it has any, are all `read`, and that has no
    `confirm`. Afterwards the interrupted flow repeats its question (`again`).
 5. While a call is pending, new sentences wait. Only `stop_task` and `goodbye` are taken at once, and neither cancels a
    `write` that was already sent.
+
+### The order of one turn
+
+One sentence can carry a request, a value and a yes or no. A `heard` event takes the **first** row that applies:
+
+| # | When | Then |
+| :--- | :--- | :--- |
+| 1 | `aside`, or `complete` is false | Nothing. The host decides how long to wait |
+| 2 | The reading has `off_map`, or no intent and no value | The `off_map` handler. A flow or value heard in the same sentence is kept |
+| 3 | A `flow` intent that isn't the active flow | Start it, or go back to it if it was set aside. Take the values as in row 5. Walk |
+| 4 | `stop_task`, with a flow active | Drop the flow, and one set aside: `common.stopped`, then `completed.say` |
+| 5 | A value the active flow can use, and it is new, invalid or partial | Keep the good ones and walk. If one is invalid or partial, say its line and wait for that slot instead |
+| 6 | `affirm`, waiting on a `confirm` or `offer` | The confirm is done, or the offer's `set` is applied. Walk |
+| 7 | `deny`, waiting on a `confirm`, an `offer` or a change | The `no` handler |
+| 8 | `goodbye` | `goodbye`, then `end` |
+| 9 | `deny`, `thanks` or `affirm`, waiting on `completed`, with no `answer` intent | The branch in `completed.on` |
+| 10 | An `answer` intent | Back to the open question |
+| 11 | `repeat` | The last reply again, word for word |
+| 12 | `thanks` | `common.welcome`, then back to the open question |
+| 13 | `greet` or `affirm` | With a flow, back to the open question; after "what would you like to change?", walk, so the confirm is asked again. With no flow, `common.how_help` |
+| 14 | The active flow's own intent, or only values we already have | Back to the open question |
+| 15 | Anything else | The `off_map` handler |
+
+- **Answers come first.** In rows 3 to 10, the lines of `answer` intents are said before anything else, in the order of the
+  reading.
+- The active flow's own intent is ignored when the reading has anything else: "yes, book it" at the confirm is a yes.
+- With an answer and no other flow named, only the value of the slot being asked for is taken: "how long is a whitening?"
+  doesn't choose whitening. At a `confirm` or an `offer` no slot is being asked for, so an answer there takes no values.
+- **A yes with values.** At an `offer`, `affirm` accepts it unless the sentence has a different value for a slot in the
+  offer's `set` or the call's `with`. At a `confirm`, unless it has a different value for a slot the line uses. Then row 5
+  applies. Any other value is kept, after the yes: "yes, it's for Ana Diaz" accepts and gives the name. Naming what was
+  offered, as in "ten thirty", is a yes too.
+- **A no with values.** With `deny`, values that only repeat the offer are ignored: "no, not ten thirty" is a no.
+- **Back to the open question** says the `again` line of what we wait for (the branch's own, if a branch asked), or its first
+  line when it has no `again`. With no flow active it is `completed.say`, or `common.how_help` when nothing has been answered
+  or done yet, this turn included.
+- **The last reply** is everything said since the last sentence we heard.
+
+### Leaving a flow
+
+- A flow whose tools, if it has any, are all `read`, and that has no `confirm`, is a **lookup**. A lookup started during
+  another flow sets it aside. When the lookup finishes, its values go to the interrupted flow where that flow collects the
+  same slots, and it walks on.
+- If the caller accepted an offer in the lookup, its values replace what the flow had: that is the time they chose. If not,
+  they only fill slots that are empty, so asking about Monday doesn't move a visit on Friday. When the flow stops at the
+  same question as before, it says `again`.
+- With no flow to return to, the values of a lookup are kept for the next flow. A lookup started during a lookup replaces it,
+  and the flow set aside stays aside.
+- Any other flow replaces the active one and drops one set aside. So does any flow named together with `stop_task`, unless it
+  is the one set aside.
+- A new flow keeps the values of slots with an **open** entity, such as a name, and from a lookup it was given values by.
+  Other slots start empty. Dropping or finishing a flow also keeps the open ones. `context` slots are always kept.
 
 ### What the runtime guarantees
 
@@ -225,7 +279,7 @@ format for conversations. Answr pins the draft that Fonoster uses, today core dr
 
 ## Conformance
 
-[`spec/conformance/`](README.md#conformance-cases) has the cases as JSON: a document and the problems it must give, and later a
+[`spec/conformance/`](README.md#conformance-cases) has the cases as JSON: a document and the problems it must give, or a
 graph, a list of events and the effects they must give. Cases need no model, network or audio. A runtime in any language
 is an Answr runtime when it passes them.
 
