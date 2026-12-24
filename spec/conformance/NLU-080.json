@@ -1,0 +1,10 @@
+{
+  "id": "NLU-080",
+  "title": "A no and a new day, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Díaz"}},
+  "matches": {"no mejor el jueves": {"intent": "off_map", "confidence": 0.4}},
+  "text": "No, mejor el jueves",
+  "reading": {"intents": [{"id": "deny", "confidence": 1}], "values": [{"entity": "weekday", "value": "thursday"}], "complete": true, "aside": false}
+}

@@ -1,0 +1,11 @@
+{
+  "id": "NLU-056",
+  "title": "A yes before a goodbye counts when it answers something",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Diaz"}}, "matches": {"yes bye": {"intent": "goodbye", "confidence": 0.91}}, "text": "Yes. Bye.", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "goodbye", "confidence": 0.91}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Diaz"}}, "matches": {"no bye": {"intent": "goodbye", "confidence": 0.95}}, "text": "No, bye.", "reading": {"intents": [{"id": "goodbye", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"yes bye": {"intent": "goodbye", "confidence": 0.93}}, "text": "Yes, bye.", "reading": {"intents": [{"id": "goodbye", "confidence": 0.93}], "complete": true, "aside": false}}
+  ]
+}

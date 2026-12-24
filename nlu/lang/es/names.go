@@ -41,7 +41,7 @@ var names = lang.Names{
 		diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte treinta cuarenta cincuenta sesenta
 		setenta ochenta noventa cien ciento mil media cuarto cuartos punto primero primera primer segunda tercero tercera ultimo
 		ultima proximo proxima siguiente gracias favor perdon perdone disculpe disculpa disculpen hola adios chao bye alo mande
-		adelante vale okay ok eh em este ay ah oh uy ups mm aja pues oiga senorita joven amiga cosa cosas problema problemas duda
+		adelante vale dale okay ok eh em este ay ah oh uy ups mm aja pues oiga senorita joven amiga cosa cosas problema problemas duda
 		dudas pregunta preguntas respuesta razon motivo caso idea manera forma parte tipo numero numeros opcion opciones cita citas
 		visita visitas turno turnos consulta consultas horario horarios paciente pacientes seguros dental dentales dentista dentistas
 		doctor doctora doctores clinica consultorio oficina recepcion asistente limpieza limpiezas revision chequeo examen

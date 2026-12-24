@@ -13,7 +13,7 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// Language hears and says values. Every method is pure and safe for concurrent use.
+// Language hears and says values, and answers questions about a sentence. Every method is pure and safe for concurrent use.
 type Language interface {
 	// Hear finds the value of an entity in a sentence. False: the sentence has none.
 	Hear(text string, e spec.Entity, h Hint) (Value, bool)
@@ -21,6 +21,19 @@ type Language interface {
 	Say(e spec.Entity, value any) string
 	// Correct gives a person_name after a correction or a spelling. False: the sentence is not about the name.
 	Correct(text string, c Correction) (Value, bool)
+
+	// Answer is "yes" or "no" when a sentence opens with one: "no, make it Thursday". Else it is "".
+	Answer(text string) string
+	// Unfinished says that a sentence stops in the middle ("I'd like to"), or thinks aloud ("let me see").
+	Unfinished(text string) bool
+	// Unsure says that a sentence has no answer, and that no more is coming: "I don't know".
+	Unsure(text string) bool
+	// Aside says that a sentence may be for someone else: "hang on".
+	Aside(text string) bool
+	// Spelling says that a sentence has a word in letters: a run of 3 or more, as in Correct.
+	Spelling(text string) bool
+	// FirstNameOnly says that the caller gives only a first name: "First name, Marco."
+	FirstNameOnly(text string) bool
 }
 
 // Correction is what is known when a caller may correct their name.
@@ -78,6 +91,8 @@ type Grammar interface {
 	SayTime(hour, minute int) string
 	// Names is what the language says around a name. It isn't changed.
 	Names() *Names
+	// Talk is what the language says to answer, to think aloud or to talk to someone else. It isn't changed.
+	Talk() *Talk
 	// Letter reads a letter that the caller spells at i: "s", "f as in Frank" or "double t". When there is none, to is 0.
 	// A word that only joins letters gives none of them, with its to.
 	Letter(w Written, i int) (letters string, to int)

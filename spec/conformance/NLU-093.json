@@ -1,0 +1,11 @@
+{
+  "id": "NLU-093",
+  "title": "A name heard only because it was asked",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name"}, "matches": {"sam lee": {"intent": "off_map", "confidence": 0.3684}}, "text": "Sam Lee", "reading": {"intents": [], "values": [{"entity": "person_name", "value": "Sam Lee"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name"}, "matches": {"makes sense": {"intent": "affirm", "confidence": 0.81}}, "text": "makes sense", "reading": {"intents": [{"id": "affirm", "confidence": 0.81}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name"}, "matches": {"my name is sam lee": {"intent": "affirm", "confidence": 0.81}}, "text": "my name is Sam Lee", "reading": {"intents": [{"id": "affirm", "confidence": 0.81}], "values": [{"entity": "person_name", "value": "Sam Lee"}], "complete": true, "aside": false}}
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "answr": "0.1",
+  "agent": { "name": "Clínica Pequeña", "language": "es-MX" },
+  "entities": {
+    "weekday": { "type": "weekday", "values": { "monday": { "say": "el lunes" }, "tuesday": { "say": "el martes" }, "thursday": { "say": "el jueves" }, "friday": { "say": "el viernes" } } },
+    "time": { "type": "time", "values": { "09:00": { "say": "las nueve" }, "10:30": { "say": "las diez y media" }, "13:00": { "say": "la una" } } },
+    "service": { "type": "choice", "values": { "cleaning": { "say": "limpieza" }, "checkup": { "say": "revisión", "synonyms": ["chequeo"] } } },
+    "person_name": { "type": "person_name", "minWords": 2 }
+  },
+  "slots": {
+    "service": { "entity": "service" },
+    "day": { "entity": "weekday" },
+    "time": { "entity": "time" },
+    "name": { "entity": "person_name" },
+    "offer_time": { "entity": "time", "filledBy": "tool" }
+  },
+  "tools": {
+    "check": {
+      "description": "See if a time is open.",
+      "effect": "read",
+      "parameters": { "type": "object", "properties": { "day": { "type": "string" }, "time": { "type": "string" } }, "required": ["day", "time"] },
+      "outcomes": { "open": {}, "taken": { "fields": { "time": "offer_time" } } }
+    },
+    "book": {
+      "description": "Book a visit.",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": { "service": { "type": "string" }, "day": { "type": "string" }, "time": { "type": "string" }, "name": { "type": "string" } },
+        "required": ["service", "day", "time", "name"]
+      },
+      "outcomes": { "booked": {} }
+    }
+  },
+  "intents": {
+    "book": { "kind": "flow", "description": "Reservar una cita." },
+    "hours": { "kind": "answer", "description": "Cuándo abrimos.", "line": "answer.hours" },
+    "affirm": { "kind": "control", "description": "Dice que sí.", "confidence": 0.8 },
+    "deny": { "kind": "control", "description": "Dice que no.", "confidence": 0.8 }
+  },
+  "flows": {
+    "book": {
+      "steps": [
+        { "id": "service", "collect": "service", "ask": "book.service", "invalid": "book.service.invalid" },
+        { "id": "day", "collect": "day", "ask": "book.day", "invalid": "book.day.invalid" },
+        { "id": "time", "collect": "time", "ask": "book.time", "invalid": "book.time.invalid" },
+        {
+          "id": "check",
+          "call": "check",
+          "with": { "day": "day", "time": "time" },
+          "on": { "open": { "then": "next" }, "taken": { "then": "offer", "say": "book.taken", "set": { "time": "offer_time" } } }
+        },
+        { "id": "name", "collect": "name", "ask": "book.name", "invalid": "book.name.invalid", "partial": "book.name.partial" },
+        { "id": "confirm", "confirm": "book.confirm" },
+        {
+          "id": "book",
+          "call": "book",
+          "with": { "service": "service", "day": "day", "time": "time", "name": "name" },
+          "on": { "booked": { "then": "finish", "say": "book.booked" } }
+        }
+      ]
+    }
+  },
+  "handlers": {
+    "tool_error": [{ "then": "finish", "say": "common.tool_error" }],
+    "no": [{ "then": "ask", "say": "common.what_change" }],
+    "off_map": [{ "then": "live", "say": "common.not_understood" }],
+    "silence": [{ "then": "stay", "say": "common.still_there" }]
+  },
+  "completed": {
+    "say": "common.anything_else",
+    "on": {
+      "deny": { "then": "end", "say": "goodbye" },
+      "thanks": { "then": "end", "say": "goodbye" },
+      "affirm": { "then": "stay", "say": "common.how_help" }
+    }
+  },
+  "lines": {
+    "greeting": { "text": "Hola." },
+    "goodbye": { "text": "Adiós." },
+    "common.how_help": { "text": "¿En qué le ayudo?" },
+    "common.stopped": { "text": "Listo, lo dejamos." },
+    "common.welcome": { "text": "De nada." },
+    "common.anything_else": { "text": "¿Algo más?" },
+    "common.what_change": { "text": "¿Qué quiere cambiar?" },
+    "common.tool_error": { "text": "No puedo ver la agenda." },
+    "common.not_understood": { "text": "Perdón, no le entendí." },
+    "common.still_there": { "text": "¿Sigue ahí?" },
+    "answer.hours": { "text": "Abrimos a las nueve." },
+    "book.service": { "text": "¿Qué necesita?" },
+    "book.service.invalid": { "text": "Eso no lo hacemos. ¿Qué necesita?" },
+    "book.day": { "text": "¿Qué día?" },
+    "book.day.invalid": { "text": "Ese día no abrimos. ¿Qué día?" },
+    "book.time": { "text": "¿A qué hora?" },
+    "book.time.invalid": { "text": "A esa hora no. ¿A qué hora?" },
+    "book.taken": { "text": "Está ocupado. ¿A {offer_time}?" },
+    "book.name": { "text": "¿Su nombre completo?" },
+    "book.name.invalid": { "text": "¿Cómo se llama?" },
+    "book.name.partial": { "text": "¿Y su apellido?" },
+    "book.confirm": { "text": "{service}, {day} a {time}, a nombre de {name}. ¿Está bien?" },
+    "book.booked": { "text": "Listo." }
+  },
+  "policy": { "variety": 0 }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "NLU-088",
+  "title": "A complaint is neither a yes nor a no",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Diaz"}}, "matches": {"that's a terrible answer": {"intent": "deny", "confidence": 0.7585}}, "text": "That's a terrible answer", "reading": {"intents": [{"id": "off_map", "confidence": 0.7585}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"that's a terrible answer": {"intent": "deny", "confidence": 0.7585}}, "text": "That's a terrible answer", "reading": {"intents": [{"id": "off_map", "confidence": 0.7585}], "complete": false, "aside": false}}
+  ]
+}

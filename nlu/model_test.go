@@ -3,13 +3,17 @@ package nlu
 import (
 	"bytes"
 	"cmp"
+	"encoding/json/v2"
 	"math"
+	"os"
 	"slices"
 	"sync"
 	"testing"
 
 	"github.com/fonoster/answr/nlu/internal/modeltest"
+	"github.com/fonoster/answr/nlu/lang"
 	"github.com/fonoster/answr/nlu/onnx"
+	"github.com/fonoster/answr/spec"
 )
 
 // These tests run the real model, only with ANSWR_MODEL_TESTS=1.
@@ -152,4 +156,82 @@ func TestModelConcurrent(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+func TestModelDental(t *testing.T) { checkDental(t, dentalMatcher(t)) }
+
+// A name that is heard only because it was asked for needs the matcher. This measures how many names that loses, and how
+// many other replies still pass for names.
+func TestModelNames(t *testing.T) {
+	const maxLost = 5 // of 100 names. With more, callers would be asked again and again
+	data, err := os.ReadFile("testdata/names.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Names   []string `json:"names"`
+		Replies []string `json:"replies"`
+	}
+	if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true)); err != nil {
+		t.Fatal(err)
+	}
+	phrasings := map[string]bool{}
+	for _, p := range dentalExamples(t) {
+		for _, text := range slices.Concat(p.Train, p.Check) {
+			phrasings[Clean(text)] = true
+		}
+	}
+	g, err := readGraph(dentalGraph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := dentalMatcher(t)
+	r, err := NewReader(g, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := spec.Turn{Date: "2026-12-21", Flow: "book_visit", Waiting: spec.WaitingSlot, Slot: "name"}
+	// heard counts the texts where Hear finds a name, and lists those whose name counts and those whose name doesn't.
+	heard := func(texts []string) (found int, counts, dropped []string) {
+		for _, text := range texts {
+			if phrasings[Clean(text)] {
+				t.Errorf("%q is a phrasing", text)
+			}
+			if _, ok := r.lang.Hear(text, g.Entities["person_name"], lang.Hint{Expected: true, Things: r.things}); !ok {
+				continue
+			}
+			found++
+			got, err := r.Read(t.Context(), Heard{Text: text, Final: true}, turn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if slices.ContainsFunc(got.Values, func(v spec.ValueReading) bool { return v.Entity == "person_name" }) {
+				counts = append(counts, text)
+			} else {
+				dropped = append(dropped, text)
+			}
+		}
+		return found, counts, dropped
+	}
+	found, _, lost := heard(file.Names)
+	t.Logf("%d names, Hear finds %d, and the matcher loses %d: %q", len(file.Names), found, len(lost), lost)
+	if len(lost)*100 > maxLost*found {
+		t.Errorf("more than %d in 100 names are lost", maxLost)
+	}
+	found, taken, _ := heard(file.Replies)
+	t.Logf("%d other replies, Hear finds a name in %d, and %d still count: %q", len(file.Replies), found, len(taken), taken)
+}
+
+func dentalMatcher(t *testing.T) *Matcher {
+	t.Helper()
+	e := openModel(t)
+	h, err := Train(t.Context(), e, dentalExamples(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := NewMatcher(h, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }

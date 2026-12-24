@@ -114,6 +114,9 @@ Unchanged sentences keep their clip between compiles.
 Rasa's CALM flows are the closest relative, and `collect` is theirs. The differences: branches are tool outcomes and
 not expressions, so the compiler can prove that each one has a reply; and corrections are part of the semantics below.
 
+**An intent's `confidence` is applied by whoever reads the sentence**, before the state machine: an intent the matcher is
+less sure of becomes `off_map`. The state machine never looks at how sure a reading is.
+
 ### Entities
 
 `choice`, `boolean`, `integer`, `number`, `digits`, `date`, `weekday`, `time`, `phone`, `email`, `person_name`, `text`.
@@ -125,9 +128,10 @@ not expressions, so the compiler can prove that each one has a reply; and correc
 - A `person_name` is as it is written, each word with a capital except particles: "María del Carmen López".
 - An entity with `values` is **closed**, so every sentence that uses it can be recorded. Any other is **open**, and the
   sentence that contains it is spoken live.
-- When a flow has two slots of one entity, a value goes to the slot whose `cues` are next to it ("**from** Boston"). Without
-  a cue, it goes to the slot that was just asked, then to the first empty one. Otherwise it is ignored. Of two values for one
-  slot, the last wins.
+- When a flow has two slots of one entity, a value goes to the slot whose `cues` are next to it ("**from** Boston"). Whoever
+  reads the sentence applies the cues: a cue names the slot, in the reading, of what is heard between it and the next cue.
+  Without a cue, the value goes to the slot that was just asked, then to the first empty one. Otherwise it is ignored. Of
+  two values for one slot, the last wins.
 
 ### Handlers
 

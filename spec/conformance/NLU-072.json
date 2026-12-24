@@ -1,0 +1,10 @@
+{
+  "id": "NLU-072",
+  "title": "The same first name again is still a part",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "partial": {"name": "Marco"}}, "matches": {"marco": {"intent": "inform", "confidence": 0.7326}}, "text": "Marco", "reading": {"intents": [{"id": "inform", "confidence": 0.7326}], "values": [{"entity": "person_name", "value": "Marco", "problem": "partial"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "partial": {"name": "Jose"}}, "matches": {"josé": {"intent": "inform", "confidence": 0.8}}, "text": "José", "reading": {"intents": [{"id": "inform", "confidence": 0.8}], "values": [{"entity": "person_name", "value": "José", "problem": "partial"}], "complete": true, "aside": false}}
+  ]
+}

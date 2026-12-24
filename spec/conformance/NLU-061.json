@@ -1,0 +1,10 @@
+{
+  "id": "NLU-061",
+  "title": "Values that two flows can use start none",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21"},
+  "matches": {"tuesday at ten": {"intent": "inform", "confidence": 0.8395}},
+  "text": "Tuesday at ten",
+  "reading": {"intents": [{"id": "inform", "confidence": 0.8395}], "values": [{"entity": "time", "value": "10:00"}, {"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}
+}

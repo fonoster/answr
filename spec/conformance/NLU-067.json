@@ -1,0 +1,9 @@
+{
+  "id": "NLU-067",
+  "title": "A name the caller says is wrong",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"name": "Safia Bennett"}},
+  "text": "No, that's not my name.",
+  "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "problem": "invalid"}], "complete": true, "aside": false}
+}

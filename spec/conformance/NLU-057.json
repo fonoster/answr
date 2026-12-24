@@ -1,0 +1,10 @@
+{
+  "id": "NLU-057",
+  "title": "An intent below its confidence in the graph is off the map",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"i think that's everything for today": {"intent": "goodbye", "confidence": 0.7252}}, "text": "I think that's everything for today.", "reading": {"intents": [{"id": "off_map", "confidence": 0.7252}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"i think that's everything for today": {"intent": "goodbye", "confidence": 0.8}}, "text": "I think that's everything for today.", "reading": {"intents": [{"id": "goodbye", "confidence": 0.8}], "complete": true, "aside": false}}
+  ]
+}

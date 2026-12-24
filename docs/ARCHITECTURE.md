@@ -132,13 +132,21 @@ The rule that matters: **`core` and `spec` never import a provider, a model or a
 
 ```go
 type Understander interface {
-	Read(ctx context.Context, heard Heard, turn spec.Turn) (Reading, error) // intents, values, complete, aside
+	Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, error) // intents, values, complete, aside
+}
+
+type Heard struct {
+	Text  string
+	Final bool
 }
 ```
 
 - The default is the prototype's: a multilingual MiniLM embedding, a linear classifier, and rules for values.
-- `Heard` carries text, audio or both. The prototype's `listener` finds intents straight from audio, and can plug in here
-  later without changing the core.
+- A host passes what the caller said with `state.Turn()`, and puts the reading in a `heard` event.
+- **`Final` says that the caller is done**: the text was typed, or the host's own timer ran out. The reading is then always
+  complete. Without it, `complete` says whether to wait for more, and `Final` never changes the intents or the values.
+- `Heard` has only text for now. The prototype's `listener` finds intents straight from audio, and can plug in here later
+  without changing the core.
 - The classifier only fits the model it was trained on. `answr retrain --embedder <id>` trains it again from the
   phrasings in the bundle, in seconds and without an LLM.
 - Rules for hearing and saying values depend on the language. English and Spanish are separate packages that pass the same

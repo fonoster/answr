@@ -1,0 +1,10 @@
+{
+  "id": "NLU-086",
+  "title": "A yes to an offer, with the name",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "offer", "slots": {"day": "friday", "time": "09:00"}},
+  "matches": {"yes it's for ana diaz": {"intent": "off_map", "confidence": 0.419}},
+  "text": "yes, it's for Ana Diaz",
+  "reading": {"intents": [{"id": "affirm", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}
+}

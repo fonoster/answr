@@ -33,7 +33,7 @@ var names = lang.Names{
 		pardon excuse hi hello hey bye goodbye well so oh ah um uh er hmm huh wow dear honey buddy guys sir maam madam more less most
 		much many few some any all both each every none nothing nobody anything anyone anybody something someone somebody everything
 		everyone everybody whatever whenever whichever lots bit kind sort thing things stuff way part whole rest numbers mind problem
-		problems issue issues question questions answer trouble emergency reason matter chance favor visit visits appointment
+		problems worries issue issues question questions answer trouble emergency reason matter chance favor visit visits appointment
 		appointments reservation opening openings slot slots option options patient patients insurance dental dentist dentists doctor
 		doctors clinic office hygienist assistant receptionist staff cleaning cleanings checkup exam whitening fillings braces tooth
 		teeth toothache gums pain ache pains infection medication medicine surgery canal xray xrays treatment allergic allergy

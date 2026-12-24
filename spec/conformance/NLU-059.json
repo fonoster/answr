@@ -1,0 +1,10 @@
+{
+  "id": "NLU-059",
+  "title": "A value with no flow leaves the sentence off the map",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21"},
+  "matches": {"ok tuesday then": {"intent": "off_map", "confidence": 0.3561}},
+  "text": "ok Tuesday then",
+  "reading": {"intents": [{"id": "off_map", "confidence": 0.3561}], "values": [{"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}
+}
