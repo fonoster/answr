@@ -3,7 +3,7 @@
 | File | What it is | Written by |
 | :--- | :--- | :--- |
 | [`agent.md`](agent.md), [`agent.schema.json`](agent.schema.json) | The source: a prompt, tools and evals in YAML or JSON | A person |
-| [`answr.md`](answr.md), [`answr.schema.json`](answr.schema.json) | The `.answr` bundle: the state machine and everything needed to run it | The compiler |
+| [`answr.md`](answr.md), [`answr.schema.json`](answr.schema.json), [`manifest.schema.json`](manifest.schema.json) | The `.answr` bundle: the state machine and everything needed to run it | The compiler |
 
 [`examples/dental`](../examples/dental) holds one agent in both forms. It was converted from the AoTVoiceAI prototype.
 
@@ -24,7 +24,7 @@
 
 | Key | What |
 | :--- | :--- |
-| `format` | `agent` or `graph` |
+| `format` | `agent`, `graph` or `manifest` |
 | `base` | The document to start from, relative to the case file |
 | `change` | JSON Patch operations on it. Only `add`, `remove` and `replace` |
 | `text` | Instead of `base` and `change`, when the case is about raw text, such as a repeated YAML key |
@@ -44,9 +44,10 @@ The codes, and the place each one points to:
 | `duplicate_id` | Two steps of one flow share an `id` | The second step's `id` |
 | `missing_intent` | A flow has no `flow` intent with its id, so nothing can start it | The flow |
 | `not_collected` | A `clear` names a slot that no `collect` of its flow fills, so nothing would fill it again. In the agent's `handlers` and in `completed`, one flow that collects it is enough | The entry in `clear` |
+| `newer_format` | The bundle needs a newer runtime. Only in a manifest | `/answr` |
 
 `syntax` is checked first, then `schema`, then the rest together, sorted by path, code and missing name. Two missing things are two
-problems.
+problems. In a manifest, `newer_format` is checked right after `syntax`, and then it is the only problem.
 
 ### Tools over HTTP
 
