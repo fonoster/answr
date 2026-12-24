@@ -24,6 +24,9 @@
       { "text": "c o r i n n e", "before": "Karen Doyle", "expected": true, "value": "Corinne" },
       { "text": "c o r i n n e", "before": "Karen Doyle", "value": null },
       { "text": "l e", "before": "Owen Lee", "expected": true, "value": "Owen Le" },
+      { "text": "e r i k, o l s e n", "before": "Eric Olson", "value": "Erik Olsen" },
+      { "text": "e r i k, o l s e n", "before": "Eric Olson", "expected": true, "value": "Erik Olsen" },
+      { "text": "b e n, n e t t", "before": "Safia Benet", "value": "Safia Bennett" },
       { "text": "b o", "expected": true, "value": "Bo" },
       { "text": "double e", "before": "Owen Lee", "expected": true, "value": null },
       { "text": "n g u y e n not win", "before": "Owen Win", "value": "Owen Nguyen" },
@@ -44,6 +47,8 @@
       { "text": "y e s e n i a", "before": "Jesenia Mota", "value": "Yesenia Mota" },
       { "text": "y o l a n d a", "before": "Yolanda Cruz", "value": "Yolanda Cruz" },
       { "text": "l i", "expected": true, "value": "Li" },
+      { "text": "e r i k a, v a r g a s", "before": "Erica Bargas", "value": "Erika Vargas" },
+      { "text": "c a s, t i l l o", "before": "Ana Castiyo", "value": "Ana Castillo" },
       { "text": "s o f i a espacio k i m", "expected": true, "value": "Sofia Kim" }
     ]
   }

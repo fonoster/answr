@@ -391,16 +391,36 @@ func spellInto(name []piece, r *run) ([]piece, float64) {
 	}
 	apart, worst := name, 1.0
 	for _, group := range r.groups {
-		if len([]rune(plain(group))) < 3 {
+		size := len([]rune(plain(group)))
+		if size < 2 {
 			return out, like
 		}
-		next, fit := spellWord(apart, strings.Trim(group, "'-"), false, false)
+		next, fit := spellWord(apart, strings.Trim(group, "'-"), false, size == 2)
 		apart, worst = next, min(worst, fit)
 	}
-	if worst > like {
+	// The pause decides when each group is a word of its own: "e r i k, o l s e n". In "c a s, t i l l o" it is one word.
+	if worst >= alike && each(apart, r.groups) {
 		return apart, worst
 	}
 	return out, like
+}
+
+// each says that every group is in a word of its own.
+func each(name []piece, groups []string) bool {
+	used := make([]bool, len(name))
+	for _, group := range groups {
+		found := false
+		for i, p := range name {
+			if !used[i] && strings.HasPrefix(plain(p.word), plain(group)) {
+				used[i], found = true, true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
 }
 
 func spellWord(name []piece, word string, named, short bool) ([]piece, float64) {

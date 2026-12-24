@@ -24,7 +24,7 @@ type Names struct {
 	Apart                Words   // are another word without their accent, so they keep it: "llamó"
 	Articles             Words   // can go before a title: "la señora"
 	Own                  string  // the end of a possessive, or ""
-	Kin                  Words   // are somebody else after a possessive: "Ingrid\'s mother". After an article, the name is theirs: "my son Leo"
+	Kin                  Words   // are somebody else after a possessive: "Ingrid's mother". After an article, the name is theirs: "my son Leo"
 	Firms                Words   // after a name, make it a business: "Coastal Pharmacy"
 
 	Filler    Words   // around a name: "yes", "um", "please"
