@@ -67,7 +67,7 @@ var (
 		"a slot", "a preference")
 
 	// What anybody can want, or find good. "My son would like Friday" is a wish.
-	wants = lang.NewPhrases("want*|like|love|prefer*|works|work|suit*|fit*", "said|says|told|asked me? to", "interested",
+	wants = lang.NewPhrases("want*|like|love|prefer*|works|work|suit*|fit*", "said|says|told|asked me? to come|be", "interested",
 		"keep", "*ier|safer|better|clear|doable|wide",
 		"easy|simple|simpler|calmer|quieter|smart|smarter|convenient|nice|nicer|lovely|wonderful|excellent|grateful|appreciate",
 		"fine|great|ok|okay|perfect|best|better|ideal|open|available|free|flexible|possible|opening*|slot*|anything|something|option|preference",
@@ -217,7 +217,7 @@ func (english) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 			return lang.Because, i
 		}
 		return lang.Wanted, c.From
-	case other(s, c.From, first, things) >= 0 && s.Find(c.From, first, wants) < 0 && !s.Is(c.From, "is", "are", "do", "does", "will"):
+	case other(s, c.From, first, things) >= 0 && s.Find(c.From, first, wants) < 0 && !s.Is(first-1, "take") && !s.Is(c.From, "is", "are", "do", "does", "will"):
 		return lang.Because, c.From
 	case wish >= 0:
 		return lang.Wanted, wish
@@ -331,7 +331,7 @@ func other(s lang.Sentence, from, to int, things []lang.Sentence) int {
 		if s.Is(i, "he", "hes", "she", "shes", "they", "theyre", "somebody", "someone", "nobody", "everyone", "everybody") {
 			return i
 		}
-		if !s.Is(i, "my", "our", "your", "the", "his", "her") || i > from+1 || s.Is(i-1, "for", "with", "about", "of") {
+		if !s.Is(i, "my", "our", "your", "the", "his", "her") || i > from+1 || s.Is(i-1, "for", "with", "about", "of", "put", "book", "schedule", "squeeze") {
 			continue
 		}
 		visit := false

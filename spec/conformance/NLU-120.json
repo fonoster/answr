@@ -37,7 +37,12 @@
       { "text": "the kids go back to school on Monday", "value": null },
       { "text": "is today's schedule full", "value": null },
       { "text": "Monday is a mess, Tuesday is fine", "value": "tuesday" },
-      { "text": "Monday is a mess", "value": null }
+      { "text": "Monday is a mess", "value": null },
+      { "text": "They told me to call back today", "value": null },
+      { "text": "she said to call back on Monday", "value": null },
+      { "text": "The dentist said to come back on Monday", "value": "monday" },
+      { "text": "Put my son down for Monday", "value": "monday" },
+      { "text": "My wife will take Monday", "value": "monday" }
     ],
     "es": [
       { "entity": "time", "text": "La primera está bien", "value": null, "expected": true },
@@ -70,7 +75,10 @@
       { "text": "el lunes es mi cumpleaños", "value": null },
       { "entity": "time", "text": "a las nueve, el avión de mi hija llega a las once", "value": "09:00", "expected": true },
       { "text": "vienen el lunes a arreglar el techo", "value": null },
-      { "text": "el lunes es un caos", "value": null }
+      { "text": "el lunes es un caos", "value": null },
+      { "text": "me dijeron que llamara el lunes", "value": null },
+      { "text": "me dijeron que llamara hoy", "value": null },
+      { "text": "me dijeron que volviera el lunes", "value": "monday" }
     ]
   }
 }

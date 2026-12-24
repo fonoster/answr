@@ -68,7 +68,7 @@ var (
 		"ser|seria|sea|fuera|digamos|digo|dije|decia|creo|supongo|pienso",
 		"que tal", "esperaba|pensaba|buscaba|busco", "tomo|quedo|elijo|escojo", "apunt*",
 		"si|claro|dale|vale|ok|okay|bueno",
-		"me|nos dijo|dijeron que *iera|*uera|*ara", "gusta|gustan|molesta|importa", "quise|quiero decir",
+		"me|nos dijo|dijeron que viniera|volviera|fuera", "gusta|gustan|molesta|importa", "quise|quiero decir",
 		"por favor", "solo|solamente|unicamente", "siempre",
 		"tengo nada|tiempo|chance|espacio", "parece", "ahi estare|estaremos", "estare|estaremos ahi",
 		"algo|alguna|algun|cualquier")
