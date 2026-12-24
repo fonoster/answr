@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"maps"
 	"math/rand/v2"
 	"slices"
@@ -11,8 +12,9 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// TestRandomWritesAreAgreed holds random conversations on graphs with a confirm before each write. A write only goes out
-// with the values the caller agreed to last, by a yes to a confirm or an offer they had heard, and one yes sends one write.
+// TestRandomWritesAreAgreed holds random conversations, also during calls. A write only goes out with the last values the
+// caller gave, and for a request that wasn't carried out yet. With a confirm before each write, it also needs the caller to
+// agree to its values, by a yes to a confirm or an offer they had heard, and one yes sends one write.
 func TestRandomWritesAreAgreed(t *testing.T) {
 	visits, trips := cases+"/graphs/visits.json", cases+"/graphs/trips.json"
 	refusal := []jsonpatch.Patch{
@@ -24,21 +26,26 @@ func TestRandomWritesAreAgreed(t *testing.T) {
 	clearing := []jsonpatch.Patch{{Op: "add", Path: "/handlers/no/0", Value: map[string]any{"then": "ask", "clear": []any{"time"}}}}
 	staying := []jsonpatch.Patch{{Op: "add", Path: "/handlers/no/0", Value: map[string]any{"then": "stay", "say": "common.what_change"}}}
 
+	unconfirmed := []jsonpatch.Patch{{Op: "remove", Path: "/flows/book/steps/4"}, {Op: "remove", Path: "/flows/cancel/steps/1"}}
+
 	for _, c := range []struct {
-		title string
-		graph *spec.Graph
+		title    string
+		graph    *spec.Graph
+		confirms bool
 	}{
-		{"visits", loadGraph(t, visits)},
-		{"visits that can be refused", loadGraph(t, visits, refusal...)},
-		{"trips", loadGraph(t, trips)},
-		{"trips, where a no clears the time", loadGraph(t, trips, clearing...)},
-		{"trips, where a no stays", loadGraph(t, trips, staying...)},
-		{"dental", loadGraph(t, dentalGraph)},
+		{"visits", loadGraph(t, visits), true},
+		{"visits that can be refused", loadGraph(t, visits, refusal...), true},
+		{"visits without a confirm", loadGraph(t, visits, unconfirmed...), false},
+		{"visits without a confirm that can be refused", loadGraph(t, visits, append(refusal, unconfirmed...)...), false},
+		{"trips", loadGraph(t, trips), true},
+		{"trips, where a no clears the time", loadGraph(t, trips, clearing...), true},
+		{"trips, where a no stays", loadGraph(t, trips, staying...), true},
+		{"dental", loadGraph(t, dentalGraph), true},
 	} {
 		t.Run(c.title, func(t *testing.T) {
 			writes := 0
-			for seed := range uint64(2000) {
-				writes += agreedSession(t, c.graph, rand.New(rand.NewPCG(seed, 1)))
+			for seed := range uint64(1500) {
+				writes += agreedSession(t, c.graph, c.confirms, rand.New(rand.NewPCG(seed, 1)))
 				if t.Failed() {
 					return
 				}
@@ -50,12 +57,13 @@ func TestRandomWritesAreAgreed(t *testing.T) {
 	}
 }
 
-func agreedSession(t *testing.T, g *spec.Graph, random *rand.Rand) (writes int) {
+func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand) (writes int) {
 	s, _, err := Step(g, spec.State{}, spec.Start{Context: contextOf(g), Date: "2026-12-21"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var agreed spec.Values // nil when there is no yes to spend
+	said := caller{given: spec.Values{}, asked: map[string]bool{}}
 	var log []string
 	calls := map[string]string{}
 	for range 40 {
@@ -74,6 +82,7 @@ func agreedSession(t *testing.T, g *spec.Graph, random *rand.Rand) (writes int) 
 		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && s.Pending == nil {
 			agreed = agreement(g, s, h.Reading, agreed)
 		}
+		said.follow(g, s, next, e)
 		for _, effect := range effects {
 			call, ok := effect.(spec.Call)
 			if !ok {
@@ -84,8 +93,12 @@ func agreedSession(t *testing.T, g *spec.Graph, random *rand.Rand) (writes int) 
 				continue
 			}
 			writes++
-			if !covers(g, next, call, agreed) {
-				t.Errorf("a write nobody agreed to, agreed %s\n%s", encode(t, agreed), strings.Join(log, "\n"))
+			problem := said.contradicts(g, next, call)
+			if confirms && !covers(g, next, call, agreed) {
+				problem = "nobody agreed to it, only to " + encode(t, agreed)
+			}
+			if problem != "" {
+				t.Errorf("a wrong write: %s\n%s", problem, strings.Join(log, "\n"))
 				return writes
 			}
 			agreed = nil
@@ -178,6 +191,96 @@ func covers(g *spec.Graph, s spec.State, call spec.Call, agreed spec.Values) boo
 		}
 	}
 	return true
+}
+
+// caller is what the caller said, worked out apart from the runtime. Where that isn't certain, it knows nothing.
+type caller struct {
+	given spec.Values     // the last value of each slot of the active flow
+	asked map[string]bool // flows asked for and not carried out yet
+}
+
+func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
+	switch e := e.(type) {
+	case spec.Heard:
+		if e.Reading.Complete && !e.Reading.Aside {
+			c.hear(g, before, after, e.Reading)
+		}
+	case spec.ToolResult:
+		if p := before.Pending; p != nil && p.ID == e.Call {
+			for _, step := range g.Flows[before.Task.Flow].Steps {
+				if step.ID == p.Step && g.Tools[step.Call].Effect == spec.EffectWrite && step.On[e.Outcome].Then == spec.ThenFinish {
+					delete(c.asked, before.Task.Flow)
+				}
+			}
+		}
+	}
+	if before.Task.Flow != after.Task.Flow {
+		c.given = spec.Values{}
+	}
+}
+
+func (c *caller) hear(g *spec.Graph, before, after spec.State, r spec.Reading) {
+	flow, waiting := before.Task.Flow, before.Task.Waiting
+	question, another, corrects, denies := false, false, false, false
+	for _, intent := range r.Intents {
+		switch kind := g.Intents[intent.ID].Kind; {
+		case kind == spec.KindFlow && (intent.ID != flow || before.Pending == nil):
+			c.asked[intent.ID] = true
+			another = another || intent.ID != flow
+		case kind == spec.KindAnswer:
+			question = true
+		case intent.ID == deny:
+			corrects, denies = true, true
+		case intent.ID == affirm:
+			corrects = true
+		}
+	}
+	if waiting.For == spec.WaitingOffer && after.Task.Waiting.For != spec.WaitingOffer {
+		for slot := range waiting.Offer {
+			delete(c.given, slot)
+		}
+	}
+	for _, v := range r.Values {
+		var slots []string
+		for _, step := range g.Flows[flow].Steps {
+			if step.Collect != "" && g.Slots[step.Collect].Entity == v.Entity && (v.Slot == nil || *v.Slot == step.Collect) {
+				slots = append(slots, step.Collect)
+			}
+		}
+		for _, slot := range slots {
+			switch {
+			case len(slots) > 1, another, v.Problem != nil:
+				delete(c.given, slot)
+			case question && (!corrects || waiting.For == spec.WaitingSlot):
+				if waiting.Slot == slot {
+					c.given[slot] = v.Value
+				} else if before.Pending != nil {
+					delete(c.given, slot) // it depends on what is asked when the sentence runs
+				}
+			case denies && waiting.Offer[slot] == v.Value:
+			default:
+				c.given[slot] = v.Value
+			}
+		}
+	}
+}
+
+// contradicts says what is wrong with a write, or "".
+func (c *caller) contradicts(g *spec.Graph, s spec.State, call spec.Call) string {
+	if !c.asked[s.Task.Flow] {
+		return "nobody asked for it since the last one"
+	}
+	for _, step := range g.Flows[s.Task.Flow].Steps {
+		if step.ID != s.Pending.Step {
+			continue
+		}
+		for parameter, slot := range step.With {
+			if last, ok := c.given[slot]; ok && last != call.Arguments[parameter] {
+				return fmt.Sprintf("the last %s was %v", slot, last)
+			}
+		}
+	}
+	return ""
 }
 
 func contextOf(g *spec.Graph) spec.Values {

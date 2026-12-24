@@ -119,6 +119,14 @@ func TestTurns(t *testing.T) {
 				jsonpatch.Patch{Op: "add", Path: "/flows/book/steps/4/on/taken", Value: map[string]any{"then": "offer", "say": "book.taken", "set": map[string]any{"day": "offer_day", "time": "offer_time"}}}),
 			append(refused[:len(refused)-1:len(refused)-1], sentence([]string{"inform"}, day("monday"))),
 			[]string{"book.taken"}},
+		{"a correction during a call reaches the write after it, past a confirm that doesn't read the value out",
+			[]jsonpatch.Patch{{Op: "replace", Path: "/lines/book.confirm/text", Value: "Shall I book it?"}},
+			append(confirmed[:len(confirmed)-1:len(confirmed)-1], sentence([]string{"affirm"}, at("11:00")),
+				sentence([]string{"deny", "hours"}, day("monday")), result("c2", "open", nil)),
+			[]string{"answer.hours", "check"}},
+		{"a repeat during a call is followed by the write", refusable[:1],
+			append(refused[:2:2], name, sentence([]string{"repeat"}), result("c1", "open", nil)),
+			[]string{"book.name", "book"}},
 	} {
 		t.Run(c.title, func(t *testing.T) {
 			g := loadGraph(t, cases+"/graphs/visits.json", c.change...)

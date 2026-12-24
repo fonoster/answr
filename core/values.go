@@ -24,7 +24,7 @@ func (t *turn) fit(r reading) []slotValue {
 			continue
 		}
 		// "How long is a whitening?" doesn't choose whitening. "Yes, but make it eleven. How long is it?" does choose eleven.
-		corrects := waiting.For != spec.WaitingSlot && (r.has(affirm) || r.has(deny))
+		corrects := r.corrects || waiting.For != spec.WaitingSlot && (r.has(affirm) || r.has(deny))
 		if len(r.answers) > 0 && r.flow == "" && slot != waiting.Slot && !corrects {
 			continue
 		}

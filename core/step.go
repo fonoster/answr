@@ -85,16 +85,7 @@ func (t *turn) result(e spec.ToolResult) error {
 	if err := t.branch(step.On[e.Outcome], step); err != nil {
 		return err
 	}
-	for len(t.state.Kept) > 0 && t.state.Pending == nil {
-		reading := t.state.Kept[0].Reading
-		t.state.Kept = t.state.Kept[1:]
-		r := t.read(reading)
-		r.kept = true
-		if err := t.reply(r); err != nil {
-			return err
-		}
-	}
-	return nil
+	return t.runKept()
 }
 
 // fillFields puts the fields of an answer in their slots. A field the tool left out empties its slot, so a line never

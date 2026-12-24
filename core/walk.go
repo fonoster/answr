@@ -16,6 +16,9 @@ func (t *turn) walk() error {
 	case step.Collect != "":
 		t.ask(t.slotQuestion(step), step.Ask)
 		return nil
+	case t.isWrite(step) && len(t.state.Kept) > 0:
+		t.hold()
+		return nil
 	}
 	delete(t.state.Task.Done, step.ID)
 	if step.Confirm != "" {

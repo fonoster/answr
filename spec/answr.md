@@ -247,6 +247,9 @@ of [`wire.go`](wire.go).
      is the answer and the stop is dropped. If not, the flow is dropped before another call goes out.
    - `affirm`, `deny` and `thanks` are taken out of a sentence that waits: they can't be a reply to a question the caller
      hasn't heard. Nor can a value in it accept an offer. If nothing else is left, the sentence isn't kept.
+   - **No `write` goes out while a sentence is waiting.** When the walk reaches one, the sentences that wait run first, and
+     then it walks again: "no, make it Monday", said while Friday is being checked, never books Friday. No question is open
+     at that moment, so an answer or a `repeat` is followed by the walk.
    - Asking again for a flow that has finished by then is dropped, with its values: it was about what was just done.
 
 ### The order of one turn

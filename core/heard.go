@@ -24,7 +24,9 @@ type reading struct {
 	spec.Reading
 	flow    string   // the flow it asks for, when that isn't the active one
 	answers []string // in the order of the reading
-	kept    bool     // said during a call, so before the open question was asked
+
+	kept     bool // said during a call, so before the open question was asked
+	corrects bool // kept, and it had a yes or a no
 }
 
 func (t *turn) read(r spec.Reading) reading {
@@ -183,6 +185,8 @@ func (t *turn) repeat(last []spec.Say, answered []string) {
 
 func (t *turn) backToQuestion() {
 	switch {
+	case t.isHeld():
+		// The walk goes on after this sentence.
 	case t.state.Task.Flow != "":
 		t.state.Task.Before = nil
 		t.speak(t.state.Task.Waiting.Again)

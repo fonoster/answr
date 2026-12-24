@@ -37,12 +37,37 @@ func (t *turn) writePending() bool { return t.isWrite(t.step(t.state.Pending.Ste
 // keepForLater keeps what a sentence has besides a yes, a no or a thank-you. Those can't be a reply to a question the
 // caller hasn't heard, and "yes, book it" has nothing else.
 func (t *turn) keepForLater(r reading) {
-	left := r.Reading
-	left.Intents = without(r.Intents, affirm, deny, thanks)
-	if len(left.Intents) < len(r.Intents) && saysNothing(left, t.state.Task.Flow) {
+	left := without(r.Intents, affirm, deny, thanks)
+	if len(left) < len(r.Intents) && saysNothing(spec.Reading{Intents: left, Values: r.Values}, t.state.Task.Flow) {
 		return
 	}
-	t.state.Kept = append(t.state.Kept, spec.Heard{Reading: left})
+	t.state.Kept = append(t.state.Kept, spec.Heard{Reading: r.Reading})
+}
+
+// runKept takes the sentences that waited, until one of them starts another call.
+func (t *turn) runKept() error {
+	for len(t.state.Kept) > 0 && t.state.Pending == nil {
+		r := t.read(t.state.Kept[0].Reading)
+		t.state.Kept = t.state.Kept[1:]
+		r.kept, r.corrects = true, r.has(affirm) || r.has(deny)
+		r.Intents = without(r.Intents, affirm, deny, thanks)
+		if err := t.reply(r); err != nil {
+			return err
+		}
+		if t.isHeld() {
+			if err := t.walk(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// hold stops the walk before a write, so that what the caller said meanwhile runs first. No question is open then.
+func (t *turn) hold() { t.wait(spec.Waiting{}) }
+
+func (t *turn) isHeld() bool {
+	return t.state.Task.Flow != "" && t.state.Task.Waiting.For == "" && t.state.Pending == nil && !t.state.Ended
 }
 
 // forgetRequests takes a finished flow out of the sentences that still wait: asking for it again, or to stop it, was about
@@ -55,7 +80,7 @@ func (t *turn) forgetRequests(flow string) {
 		if len(h.Reading.Intents) < len(before) && t.read(h.Reading).flow == "" {
 			h.Reading.Values = nil
 		}
-		if !saysNothing(h.Reading) {
+		if !saysNothing(h.Reading, affirm, deny, thanks) {
 			kept = append(kept, h)
 		}
 	}
