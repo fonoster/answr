@@ -17,7 +17,15 @@
       { "text": "quarter past two", "problem": "invalid" },
       { "text": "a quarter after ten", "problem": "invalid" },
       { "text": "two fifteen", "problem": "invalid" },
-      { "text": "nine forty-five", "problem": "invalid" }
+      { "text": "nine forty-five", "problem": "invalid" },
+      { "text": "half ten", "value": "10:30" },
+      { "text": "the ten thirty one", "value": "10:30" },
+      { "text": "I'll take the two thirty one", "value": "14:30" },
+      { "text": "the 2:30 one", "value": "14:30" },
+      { "text": "nine fifty two", "problem": "invalid" },
+      { "text": "quarter of three", "problem": "invalid" },
+      { "text": "ten til three", "problem": "invalid" },
+      { "text": "five to ten", "problem": "invalid" }
     ],
     "es": [
       { "text": "las diez y media", "value": "10:30" },
@@ -33,7 +41,9 @@
       { "text": "las tres menos cuarto", "problem": "invalid" },
       { "text": "a las dos y cuarto", "problem": "invalid" },
       { "text": "dos quince", "problem": "invalid" },
-      { "text": "nueve cuarenta y cinco", "problem": "invalid" }
+      { "text": "nueve cuarenta y cinco", "problem": "invalid" },
+      { "text": "la de las diez y media", "value": "10:30" },
+      { "text": "cinco para las diez", "problem": "invalid" }
     ]
   }
 }

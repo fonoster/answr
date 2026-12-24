@@ -38,7 +38,8 @@
       { "text": "December twenty-five", "value": "friday" },
       { "text": "the second", "value": null },
       { "text": "the third one", "value": null },
-      { "text": "the 24th one", "value": null }
+      { "text": "the 24th one", "value": null },
+      { "text": "twenty eighth works", "value": "monday" }
     ],
     "es": [
       { "text": "el 25", "value": "friday" },

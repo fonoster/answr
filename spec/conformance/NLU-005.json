@@ -10,13 +10,20 @@
       { "text": "Thursday, no, Friday", "value": "friday" },
       { "text": "from monday to tuesday", "value": "tuesday" },
       { "text": "Saturday, sorry, Friday", "value": "friday" },
-      { "text": "Friday, I mean Monday", "value": "monday" }
+      { "text": "Friday, I mean Monday", "value": "monday" },
+      { "text": "Monday to Friday", "value": null },
+      { "text": "I'm free Monday through Thursday", "value": null },
+      { "text": "any day from Monday to Thursday", "value": null },
+      { "text": "switch me from Monday to Thursday", "value": "thursday" }
     ],
     "es": [
       { "text": "el jueves, no, el viernes", "value": "friday" },
       { "text": "del lunes al martes", "value": "tuesday" },
       { "text": "el sábado, perdón, el viernes", "value": "friday" },
-      { "text": "el viernes, digo, el lunes", "value": "monday" }
+      { "text": "el viernes, digo, el lunes", "value": "monday" },
+      { "text": "de lunes a viernes", "value": null },
+      { "text": "estoy libre de lunes a jueves", "value": null },
+      { "text": "cambiar mi cita del lunes al martes", "value": "tuesday" }
     ]
   }
 }

@@ -16,7 +16,18 @@
       { "text": "I think that's everything for today", "value": null },
       { "text": "that's it for today, thanks", "value": null },
       { "text": "how are you today", "value": null },
-      { "text": "see you tomorrow", "value": null }
+      { "text": "see you tomorrow", "value": null },
+      { "text": "Can I come in on Thursday? My tooth has been hurting since Monday.", "value": "thursday" },
+      { "text": "Friday, I have a meeting on Monday.", "value": "friday" },
+      { "text": "Tuesday. I'm out of town on Thursday.", "value": "tuesday" },
+      { "text": "Monday at ten please, my crown fell off on Thursday", "value": "monday" },
+      { "text": "I called on Monday.", "value": null },
+      { "text": "it broke on Monday", "value": null },
+      { "text": "We could do Thursday. Friday is my son's birthday.", "value": "thursday" },
+      { "text": "my daughter has ballet on Thursday, could we do Friday", "value": "friday" },
+      { "text": "I have Tuesday off", "value": "tuesday" },
+      { "text": "I work nights so Tuesday at ten is good", "value": "tuesday" },
+      { "text": "It has to be Friday", "value": "friday" }
     ],
     "es": [
       { "text": "el jueves, porque los miércoles tengo a los niños", "value": "thursday" },
@@ -27,7 +38,18 @@
       { "text": "es todo por hoy", "value": null },
       { "text": "nada más por hoy, gracias", "value": null },
       { "text": "¿cómo está hoy?", "value": null },
-      { "text": "hasta mañana", "value": null }
+      { "text": "hasta mañana", "value": null },
+      { "text": "¿Puedo ir el viernes? Me duele desde el martes.", "value": "friday" },
+      { "text": "El viernes, porque tengo una reunión el lunes.", "value": "friday" },
+      { "text": "El martes, el jueves estoy de viaje.", "value": "tuesday" },
+      { "text": "el martes el jueves estoy de viaje", "value": "tuesday" },
+      { "text": "El lunes a las diez por favor, se me cayó una corona el jueves", "value": "monday" },
+      { "text": "Llamé el lunes.", "value": null },
+      { "text": "se me rompió el lunes", "value": null },
+      { "text": "Podemos el jueves. El viernes es el cumpleaños de mi hijo.", "value": "thursday" },
+      { "text": "mi hija tiene ballet el jueves, ¿puede ser el viernes?", "value": "friday" },
+      { "text": "El martes tengo libre", "value": "tuesday" },
+      { "text": "trabajo de noche, así que el martes está bien", "value": "tuesday" }
     ]
   }
 }

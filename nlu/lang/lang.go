@@ -50,6 +50,14 @@ type Grammar interface {
 	Refused(s Sentence, m Mention) (before, after bool)
 	// Elsewhere says that a day or time is not about the visit they want: it belongs to one they have, or to their own life.
 	Elsewhere(s Sentence, m Mention, all []Mention, things []Sentence) bool
+	// Opens says that a clause starts at the word i, although no punctuation comes before it: "but", "can I".
+	Opens(s Sentence, i int, all []Mention) bool
+	// Splits says where the clause of b starts, when a and b are of one kind and each has its own: "Friday works Monday
+	// doesn't". It is 0 when they share one, such as a list.
+	Splits(s Sentence, a, b Mention) int
+	// Stance says what a clause does with its values, and the word that decides it. A clause without values is Turned when
+	// it turns down what came before: "but I can't".
+	Stance(s Sentence, c Clause, in []Mention, things []Sentence) (stance Stance, at int)
 	// Joined says that b shares the fate of a, another value of its kind: "not Monday or Tuesday".
 	Joined(s Sentence, a, b Mention) bool
 	// Linked says that a day and a time are one moment: "my 10 o'clock on Thursday". Last is true when nothing follows b.
@@ -162,6 +170,9 @@ func (l language) keep(s Sentence, all []Mention, things []Sentence) []Mention {
 				linked[i] = fates[j] != kept
 			}
 		}
+	}
+	if len(all) > 0 && all[0].Kind != Choice {
+		l.weigh(s, all, fates, things)
 	}
 	var out []Mention
 	for i, m := range all {

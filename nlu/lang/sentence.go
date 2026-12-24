@@ -199,7 +199,8 @@ func (s Sentence) Clock(i int) (hour, minute int, ok bool) {
 	return hour, minute, errHour == nil && errMinute == nil && minute < 60
 }
 
-// Phrases are patterns of words. In a pattern, "a|b" is either word, "a|b?" may be missing, and "_" is any word.
+// Phrases are patterns of words. In a pattern, "a|b" is either word, "a|b?" may be missing, "travel*" is any word that starts
+// so, and "_" is any word.
 type Phrases [][]slot
 
 type slot struct {
@@ -223,6 +224,42 @@ func NewPhrases(patterns ...string) Phrases {
 	return ps
 }
 
+func (sl slot) fits(s Sentence, i int) bool {
+	if sl.words == nil {
+		return i >= 0 && i < len(s)
+	}
+	return slices.ContainsFunc(sl.words, func(word string) bool {
+		if stem, ok := strings.CutSuffix(word, "*"); ok {
+			return strings.HasPrefix(s.Text(i), stem)
+		}
+		return s.Is(i, word)
+	})
+}
+
+// Find is the first word of a clause where one of the phrases starts, or -1.
+func (s Sentence) Find(from, to int, ps Phrases) int {
+	for i := max(from, 0); i < to; i++ {
+		for _, p := range ps {
+			if s.match(i, to, p, false) {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// Whole says that a clause is one of the phrases and nothing else.
+func (s Sentence) Whole(c Clause, ps Phrases) bool {
+	return slices.ContainsFunc(ps, func(p []slot) bool { return s.match(c.From, c.To, p, true) })
+}
+
+func (s Sentence) match(i, to int, p []slot, whole bool) bool {
+	if len(p) == 0 {
+		return !whole || i == to
+	}
+	return i < to && p[0].fits(s, i) && s.match(i+1, to, p[1:], whole) || p[0].optional && s.match(i, to, p[1:], whole)
+}
+
 // Before says that one of the phrases ends right before i, with no punctuation in between.
 func (s Sentence) Before(i int, ps Phrases) bool {
 	return slices.ContainsFunc(ps, func(p []slot) bool { return s.before(i, p) })
@@ -233,7 +270,7 @@ func (s Sentence) before(i int, p []slot) bool {
 		return true
 	}
 	sl, rest := p[len(p)-1], p[:len(p)-1]
-	if s.Stop(i) == 0 && (sl.words == nil || s.Is(i-1, sl.words...)) && s.before(i-1, rest) {
+	if s.Stop(i) == 0 && sl.fits(s, i-1) && s.before(i-1, rest) {
 		return true
 	}
 	return sl.optional && s.before(i, rest)
@@ -248,16 +285,33 @@ func (s Sentence) after(i int, p []slot) bool {
 	if len(p) == 0 {
 		return true
 	}
-	if s.Stop(i) == 0 && (p[0].words == nil || s.Is(i, p[0].words...)) && s.after(i+1, p[1:]) {
+	if s.Stop(i) == 0 && p[0].fits(s, i) && s.after(i+1, p[1:]) {
 		return true
 	}
 	return p[0].optional && s.after(i, p[1:])
 }
 
-// Alone says that the words from i up to to are a whole phrase, with nothing around them but the filler.
-func (s Sentence) Alone(from, to int, filler ...string) bool {
-	for s.Stop(to) == 0 && s.Is(to, filler...) {
-		to++
+// Forth goes from i over the words that follow, in the same phrase, and returns where they end.
+func (s Sentence) Forth(i int, words ...string) int {
+	for s.Stop(i) == 0 && s.Is(i, words...) {
+		i++
 	}
-	return s.Stop(s.Back(from, filler...)) != 0 && s.Stop(to) != 0
+	return i
+}
+
+// Alone says that the words from from up to to are a whole phrase, with nothing around them but the filler.
+func (s Sentence) Alone(from, to int, filler ...string) bool {
+	return s.Stop(s.Back(from, filler...)) != 0 && s.Stop(s.Forth(to, filler...)) != 0
+}
+
+// Corrected makes times of the bare numbers that correct a time: "nine, sorry, ten". Only the words can be in between.
+func (s Sentence) Corrected(times []Mention, words ...string) []Mention {
+	for i := 1; i < len(times); i++ {
+		from, to := times[i-1].To, times[i].From
+		if times[i].Weak && !times[i-1].Weak && from < to && !s.Is(to-1, "or", "o") &&
+			!slices.ContainsFunc(s[from:to], func(w Word) bool { return !slices.Contains(words, w.Text) }) {
+			times[i].Weak = false
+		}
+	}
+	return times
 }
