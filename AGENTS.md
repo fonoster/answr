@@ -38,13 +38,16 @@ go test -race -run 'TestConformance/SPC-011' ./spec/...   # one case
 
 # The tests of the real matching model. The first line downloads 252 MB, once, to ~/.cache/answr or to $ANSWR_CACHE.
 .scripts/fetch-model.sh
-ANSWR_MODEL_TESTS=1 go test -v -run TestModel ./nlu/...
+ANSWR_MODEL_TESTS=1 go test -v -run TestModel ./nlu/... ./cmd/answr
 ANSWR_MODEL_TESTS=1 go test -race -v -run TestModelConcurrent ./nlu/
+
+# The bundle of the dental agent, with the same model. No LLM and no network.
+go run ./cmd/answr retrain examples/dental -o dental.answr
 ```
 Building needs cgo and a C compiler, because of `nlu/onnx`.
 
 ## Compatibility
-Nothing is released, so formats may still break, with the maintainer's word. What will count: both schemas in `spec/`, the
+Nothing is released, so formats may still break, with the maintainer's word. What will count: the schemas in `spec/`, the
 meaning of events and effects, CLI commands and flags, `answr.yaml` keys, the engine's HTTP and WebSocket events, and the
 control API of `answr-fake`.
 
