@@ -1,0 +1,26 @@
+{
+  "id": "COR-033",
+  "title": "Speech during a call waits for its result",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "heard", "text": "for Ana Diaz", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "heard", "text": "what does it cost?", "reading": {"intents": [{"id": "price", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.name", "text": "What's your full name?"},
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}, "text": "Friday at nine for Ana Diaz, right?"},
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
+        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
+      ] }
+  ]
+}

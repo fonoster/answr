@@ -1,0 +1,204 @@
+{
+  "answr": "0.1",
+  "agent": { "name": "Small Clinic", "language": "en-US" },
+  "entities": {
+    "weekday": {
+      "type": "weekday",
+      "values": {
+        "monday": { "say": "Monday" },
+        "tuesday": { "say": "Tuesday" },
+        "friday": { "say": "Friday" }
+      }
+    },
+    "time": {
+      "type": "time",
+      "values": {
+        "09:00": { "say": "nine" },
+        "10:30": { "say": "ten thirty" },
+        "11:00": { "say": "eleven" }
+      }
+    },
+    "person_name": { "type": "person_name", "minWords": 2 }
+  },
+  "slots": {
+    "day": { "entity": "weekday" },
+    "time": { "entity": "time" },
+    "name": { "entity": "person_name" },
+    "offer_day": { "entity": "weekday", "filledBy": "tool" },
+    "offer_time": { "entity": "time", "filledBy": "tool" }
+  },
+  "tools": {
+    "check": {
+      "description": "See if a time is open.",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": { "day": { "type": "string" }, "time": { "type": "string" } },
+        "required": ["day", "time"]
+      },
+      "outcomes": {
+        "open": {},
+        "taken": { "fields": { "day": "offer_day", "time": "offer_time" } },
+        "full": {}
+      }
+    },
+    "first_opening": {
+      "description": "Find the first open time on a day.",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": { "day": { "type": "string" } },
+        "required": ["day"]
+      },
+      "outcomes": {
+        "found": { "fields": { "time": "offer_time" } },
+        "last_one": { "fields": { "time": "offer_time" } }
+      }
+    },
+    "book": {
+      "description": "Book a visit.",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": { "day": { "type": "string" }, "time": { "type": "string" }, "name": { "type": "string" } },
+        "required": ["day", "time", "name"]
+      },
+      "outcomes": { "booked": {} }
+    },
+    "cancel": {
+      "description": "Cancel a visit.",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": { "name": { "type": "string" } },
+        "required": ["name"]
+      },
+      "outcomes": { "canceled": {} }
+    }
+  },
+  "intents": {
+    "book": { "kind": "flow", "description": "Book a visit." },
+    "cancel": { "kind": "flow", "description": "Cancel a visit." },
+    "opening": { "kind": "flow", "description": "Ask for the first open time." },
+    "hours": { "kind": "answer", "description": "When we are open.", "line": "answer.hours" },
+    "price": { "kind": "answer", "description": "What a visit costs.", "line": "answer.price" }
+  },
+  "flows": {
+    "book": {
+      "steps": [
+        { "id": "day", "collect": "day", "ask": "book.day", "invalid": "book.day.invalid", "again": "book.day.again" },
+        { "id": "time", "collect": "time", "ask": "book.time", "invalid": "book.time.invalid", "again": "book.time.again" },
+        {
+          "id": "check",
+          "call": "check",
+          "with": { "day": "day", "time": "time" },
+          "on": {
+            "open": { "then": "next" },
+            "taken": {
+              "then": "offer",
+              "say": "book.taken",
+              "again": "book.taken.again",
+              "set": { "day": "offer_day", "time": "offer_time" }
+            },
+            "full": { "then": "ask", "say": "book.full", "clear": ["day"] }
+          },
+          "handlers": { "no": [{ "then": "ask", "clear": ["day", "time"] }] }
+        },
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "book.name",
+          "invalid": "book.name.invalid",
+          "partial": "book.name.partial",
+          "again": "book.name.again"
+        },
+        { "id": "confirm", "confirm": "book.confirm", "again": "book.confirm.again" },
+        {
+          "id": "book",
+          "call": "book",
+          "with": { "day": "day", "time": "time", "name": "name" },
+          "on": { "booked": { "then": "finish", "say": "book.booked" } }
+        }
+      ]
+    },
+    "cancel": {
+      "steps": [
+        { "id": "name", "collect": "name", "ask": "cancel.name", "invalid": "cancel.name.invalid" },
+        { "id": "confirm", "confirm": "cancel.confirm" },
+        {
+          "id": "cancel",
+          "call": "cancel",
+          "with": { "name": "name" },
+          "on": { "canceled": { "then": "finish", "say": "cancel.canceled" } }
+        }
+      ]
+    },
+    "opening": {
+      "steps": [
+        { "id": "day", "collect": "day", "ask": "opening.day", "invalid": "opening.day.invalid" },
+        {
+          "id": "first_opening",
+          "call": "first_opening",
+          "with": { "day": "day" },
+          "on": {
+            "found": { "then": "finish", "say": "opening.found" },
+            "last_one": { "then": "offer", "say": "opening.last_one", "set": { "time": "offer_time" } }
+          }
+        }
+      ]
+    }
+  },
+  "handlers": {
+    "tool_error": [{ "then": "finish", "say": "common.tool_error" }],
+    "no": [{ "then": "ask", "say": "common.what_change" }],
+    "off_map": [{ "then": "live", "say": "common.not_understood" }],
+    "silence": [{ "then": "stay", "say": "common.still_there" }]
+  },
+  "completed": {
+    "say": "common.anything_else",
+    "on": {
+      "deny": { "then": "end", "say": "goodbye" },
+      "thanks": { "then": "end", "say": "goodbye" },
+      "affirm": { "then": "stay", "say": "common.how_help" }
+    }
+  },
+  "lines": {
+    "greeting": { "text": "Hello." },
+    "goodbye": { "text": "Goodbye." },
+    "common.how_help": { "text": "How can I help?" },
+    "common.stopped": { "text": "Okay, I dropped it." },
+    "common.welcome": { "text": "You're welcome." },
+    "common.anything_else": { "text": "Anything else?" },
+    "common.what_change": { "text": "What would you like to change?" },
+    "common.tool_error": { "text": "I can't reach our system." },
+    "common.not_understood": { "text": "Sorry, I didn't catch that." },
+    "common.still_there": { "text": "Are you still there?" },
+    "answer.hours": { "text": "We open at nine." },
+    "answer.price": { "text": "A visit is forty dollars." },
+    "book.day": { "text": "What day?" },
+    "book.day.invalid": { "text": "We're closed then. What other day?" },
+    "book.day.again": { "text": "So, what day?" },
+    "book.time": { "text": "What time?" },
+    "book.time.invalid": { "text": "We don't start then. What other time?" },
+    "book.time.again": { "text": "So, what time?" },
+    "book.taken": { "text": "That's taken. {offer_day} at {offer_time}?" },
+    "book.taken.again": { "text": "{offer_day} at {offer_time}, would that work?" },
+    "book.full": { "text": "{day} is full. What other day?" },
+    "book.name": { "text": "What's your full name?" },
+    "book.name.invalid": { "text": "Could you spell your name?" },
+    "book.name.partial": { "text": "And your last name?" },
+    "book.name.again": { "text": "So, what's your full name?" },
+    "book.confirm": { "text": "{day} at {time} for {name}, right?" },
+    "book.confirm.again": { "text": "So, {day} at {time}?" },
+    "book.booked": { "text": "You're booked for {day}." },
+    "cancel.name": { "text": "What name is it under?" },
+    "cancel.name.invalid": { "text": "Could you spell that name?" },
+    "cancel.confirm": { "text": "Cancel the visit of {name}?" },
+    "cancel.canceled": { "text": "It's canceled." },
+    "opening.day": { "text": "Which day should I check?" },
+    "opening.day.invalid": { "text": "We're closed then. Which other day?" },
+    "opening.found": { "text": "The first one on {day} is {offer_time}." },
+    "opening.last_one": { "text": "The last one on {day} is {offer_time}. Do you want it?" }
+  },
+  "policy": { "variety": 0 }
+}

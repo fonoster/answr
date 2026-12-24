@@ -1,0 +1,26 @@
+{
+  "id": "COR-034",
+  "title": "A stop during a read call drops the flow, and the late result is ignored",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "heard", "text": "stop", "reading": {"intents": [{"id": "stop_task", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.stopped", "text": "Okay, I dropped it."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "error": true }
+  ]
+}

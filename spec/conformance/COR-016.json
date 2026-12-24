@@ -1,0 +1,28 @@
+{
+  "id": "COR-016",
+  "title": "An invalid value is asked for again",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book it", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.day", "text": "What day?"}
+      ] },
+    { "event": {"type": "heard", "text": "on Sunday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "weekday", "problem": "invalid"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.day.invalid", "text": "We're closed then. What other day?"}
+      ] },
+    { "event": {"type": "heard", "text": "what does it cost?", "reading": {"intents": [{"id": "price", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
+        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
+      ] },
+    { "event": {"type": "heard", "text": "Friday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] }
+  ]
+}

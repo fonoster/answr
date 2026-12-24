@@ -1,0 +1,207 @@
+package core
+
+import (
+	"slices"
+
+	"github.com/fonoster/answr/spec"
+)
+
+// The intents with a meaning of their own.
+const (
+	offMap   = "off_map"
+	affirm   = "affirm"
+	deny     = "deny"
+	stopTask = "stop_task"
+	goodbye  = "goodbye"
+	repeat   = "repeat"
+	thanks   = "thanks"
+	greet    = "greet"
+	inform   = "inform" // the sentence only gives values
+)
+
+// reading is a sentence with what it asks for picked out.
+type reading struct {
+	spec.Reading
+	flow    string   // the flow it asks for, when that isn't the active one
+	answers []string // in the order of the reading
+
+	kept     bool // said during a call, so before the open question was asked
+	corrects bool // kept, and it had a no
+}
+
+func (t *turn) read(r spec.Reading) reading {
+	out := reading{Reading: r}
+	for _, intent := range r.Intents {
+		switch t.graph.Intents[intent.ID].Kind {
+		case spec.KindFlow:
+			if out.flow == "" && intent.ID != t.state.Task.Flow {
+				out.flow = intent.ID
+			}
+		case spec.KindAnswer:
+			out.answers = append(out.answers, intent.ID)
+		}
+	}
+	return out
+}
+
+func (r reading) has(id string) bool {
+	return slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == id })
+}
+
+// only says that the reading has no intent besides these.
+func (r reading) only(ids ...string) bool {
+	return !slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return !slices.Contains(ids, i.ID) })
+}
+
+func (t *turn) heard(h spec.Heard) error {
+	r := t.read(h.Reading)
+	if r.Aside || !r.Complete { // row 1
+		return nil
+	}
+	if t.state.Pending != nil {
+		return t.heardDuringCall(r)
+	}
+	if err := t.reply(r); err != nil {
+		return err
+	}
+	return t.runKept() // the flow a request waited for may be over
+}
+
+// reply takes a sentence in the order of one turn, from row 2 of the table in spec/answr.md. The first row that applies
+// wins.
+func (t *turn) reply(r reading) error {
+	if r.has(offMap) || len(r.Intents) == 0 && len(r.Values) == 0 { // row 2
+		return t.offMap()
+	}
+	last, lastAnswered := t.state.Reply, t.state.Answered
+	t.beginReply(r)
+
+	inFlow, waiting := t.state.Task.Flow != "", t.state.Task.Waiting.For
+	values := t.fit(r)
+	accepted := t.accepts(r, values)
+
+	switch {
+	case r.flow != "" && r.has(affirm) && !r.has(stopTask) && (waiting == spec.WaitingConfirm || waiting == spec.WaitingOffer):
+		return t.yesAnd(r, values) // row 6, and then row 3
+	case r.flow != "": // row 3
+		return t.enter(r)
+	case r.has(stopTask) && inFlow: // row 4
+		t.stop()
+	case slices.ContainsFunc(values, t.isNew) && !accepted: // row 5
+		return t.take(r, values, nil)
+	case accepted: // row 6
+		t.accept(nil)
+		return t.take(r, values, nil)
+	case r.has(deny) && slices.Contains([]string{spec.WaitingConfirm, spec.WaitingOffer, spec.WaitingChange}, waiting): // row 7
+		return t.no()
+	case r.has(goodbye): // row 8
+		t.goodbye()
+	case waiting == spec.WaitingCompleted && len(r.answers) == 0 && (r.has(deny) || r.has(thanks) || r.has(affirm)): // row 9
+		return t.afterCompleted(r)
+	case len(r.answers) > 0: // row 10
+		t.backToQuestion()
+	case r.has(repeat): // row 11
+		t.repeat(last, lastAnswered)
+	case r.has(thanks): // row 12
+		t.say(spec.LineWelcome)
+		t.backToQuestion()
+	case r.has(greet) || r.has(affirm): // row 13
+		switch {
+		case !inFlow:
+			t.say(spec.LineHowHelp)
+		case waiting == spec.WaitingChange:
+			return t.walkAgain(nil)
+		default:
+			t.backToQuestion()
+		}
+	case inFlow && r.has(t.state.Task.Flow), len(values) > 0 && r.only(inform): // row 14
+		t.backToQuestion()
+	default: // row 15
+		return t.offMap()
+	}
+	return nil
+}
+
+// beginReply starts a new reply with the answers of the sentence, which come before anything else.
+func (t *turn) beginReply(r reading) {
+	t.state.Reply, t.state.Answered = nil, nil
+	for _, id := range r.answers {
+		t.say(t.graph.Intents[id].Line)
+		t.state.Answered = append(t.state.Answered, id)
+		t.state.Helped = true
+	}
+}
+
+func (t *turn) goodbye() {
+	t.say(spec.LineGoodbye)
+	t.endSession(spec.End{})
+}
+
+// stop drops the task, and one set aside.
+func (t *turn) stop() {
+	t.drop()
+	t.say(spec.LineStopped)
+	t.completed()
+}
+
+// no runs the first entry of the closest `no` handler.
+func (t *turn) no() error {
+	step := t.step(t.state.Task.Waiting.Step)
+	branches := step.Handlers.No
+	if len(branches) == 0 {
+		branches = t.graph.Handlers.No
+	}
+	return t.stayOrBranch(branches[0], step)
+}
+
+// afterCompleted runs the branch for a reply to "anything else?". "No, thanks" is a no.
+func (t *turn) afterCompleted(r reading) error {
+	id := affirm
+	switch {
+	case r.has(deny):
+		id = deny
+	case r.has(thanks):
+		id = thanks
+	}
+	return t.stayOrBranch(t.graph.Completed.On[id], spec.Step{})
+}
+
+func (t *turn) stayOrBranch(b spec.Branch, step spec.Step) error {
+	if b.Then == spec.ThenStay {
+		t.sayIfAny(b.Say)
+		return nil
+	}
+	return t.branch(b, step)
+}
+
+// repeat says the last reply word for word. When that said nothing, the caller gets the open question.
+func (t *turn) repeat(last []spec.Say, answered []string) {
+	if len(last) == 0 {
+		t.backToQuestion()
+		return
+	}
+	for _, line := range last {
+		t.speak(line)
+	}
+	t.state.Answered = answered
+}
+
+func (t *turn) backToQuestion() {
+	switch {
+	case t.isHeld():
+		// The walk goes on after this sentence.
+	case t.state.Task.Flow != "":
+		t.state.Task.Before = nil
+		t.speak(t.state.Task.Waiting.Again)
+	case t.state.Helped:
+		t.completed()
+	default:
+		t.say(spec.LineHowHelp)
+	}
+}
+
+// completed asks for anything else, once no task is open.
+func (t *turn) completed() {
+	t.state.Task.Waiting = spec.Waiting{For: spec.WaitingCompleted}
+	t.say(t.graph.Completed.Say)
+}

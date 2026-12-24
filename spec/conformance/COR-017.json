@@ -1,0 +1,29 @@
+{
+  "id": "COR-017",
+  "title": "A part of a value is remembered while its rest is asked for",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.name", "text": "What's your full name?"}
+      ] },
+    { "event": {"type": "heard", "text": "Ana", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana", "problem": "partial"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.name.partial", "text": "And your last name?"}
+      ],
+      "turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "name", "slots": {"day": "friday", "time": "09:00"}, "partial": {"name": "Ana"}, "asked": true} },
+    { "event": {"type": "heard", "text": "Diaz", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}, "text": "Friday at nine for Ana Diaz, right?"}
+      ],
+      "turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}} }
+  ]
+}
