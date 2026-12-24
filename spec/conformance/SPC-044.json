@@ -1,0 +1,10 @@
+{
+  "id": "SPC-044",
+  "title": "The say of a branch can use a slot the branch clears",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/lines/find_opening.first_opening.full/text", "value": "Nothing is open on {day}. What other day should I check?"}
+  ],
+  "problems": []
+}

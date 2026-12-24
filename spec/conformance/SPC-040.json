@@ -1,0 +1,11 @@
+{
+  "id": "SPC-040",
+  "title": "A later call can use what an accepted offer sets, even when it also sets a value of its own call",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/flows/find_opening/steps/1/on/found", "value": {"then": "offer", "say": "find_opening.first_opening.found", "set": {"day": "day", "time": "first_time"}}},
+    {"op": "add", "path": "/flows/find_opening/steps/-", "value": {"id": "check_availability", "call": "check_availability", "with": {"day": "day", "time": "time"}, "on": {"open": {"then": "finish"}, "taken": {"then": "ask", "clear": ["day"]}, "full": {"then": "ask", "clear": ["day"]}}}}
+  ],
+  "problems": []
+}

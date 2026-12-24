@@ -65,4 +65,6 @@ control API of `answr-fake`.
 - 2026-12-24: Options from a tool are read as one whole recorded sentence each.
 - 2026-12-24: Call records are complete vCons, on the draft Fonoster pins. Answr never redacts.
 - 2026-12-24: Telephony stays out of the agent file. Roomr is the media edge.
+- 2026-12-24: Where a runtime rule could go either way, do what a typical LLM agent would do. An accepted offer is trusted,
+  not checked again.
 - 2026-12-24: Libraries that may ship: santhosh-tekuri/jsonschema, go.yaml.in/yaml/v3, yalue/onnxruntime_go with ONNX Runtime, and sugarme/tokenizer behind our own interface. The matching model is downloaded, never in the repo.

@@ -100,12 +100,13 @@ func TestCheck(t *testing.T) {
 			"value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say",
 			"value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say",
 		}},
-		{"a call with no next branch makes nothing known", []patch{set(check+"/on/open/then", "finish"), line("book_visit.name", "{offer_day}")},
+		{"a call with no branch that goes on makes nothing known", []patch{set(check+"/on/open/then", "finish"), set(check+"/on/taken/then", "finish"), line("book_visit.name", "{offer_day}")},
 			[]string{"value_not_known /flows/book_visit/steps/4/ask"}},
 		{"no line for anything else, when nothing names it", []patch{
 			{"remove", "/lines/common.anything_else", nil},
 			{"replace", "/completed/say", "common.how_help"},
 		}, nil},
+		{"completed can't say a line that doesn't exist", []patch{set("/completed/say", "nope")}, []string{"unknown_ref /completed/say"}},
 		{"completed uses only context", []patch{set("/completed/on/thanks/say", "find_opening.first_opening.full")},
 			[]string{"value_not_known /completed/on/thanks/say"}},
 		{"the agent's handlers can clear what any flow collects, a step only what its own does", []patch{

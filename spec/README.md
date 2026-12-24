@@ -64,3 +64,5 @@ go test -run TestConformance/SPC-011 ./spec/...
 ```
 
 A new case takes the next free number. **A number is never reused**, even when its case is removed.
+
+Retired: `SPC-038`, which said that an accepted offer could run its call again.
