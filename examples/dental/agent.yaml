@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../spec/agent.schema.json
 # The dental clinic from AoTVoiceAI. No tool has `http`, so the client runs them.
 answr: '0.1'
-&id001 name: Bright Smile Dental
+name: Bright Smile Dental
 language: en-US
 timezone: America/New_York
 firstMessage: Thanks for calling Bright Smile Dental. How can I help you?
@@ -31,14 +31,14 @@ systemPrompt: |
     nearest emergency room.
 
   Never give medical advice and never make up facts.
-&id020 tools:
-- *id001: check_availability
-  &id004 description: Check whether a day and time are open.
-  &id005 effect: &id006 read
-  &id007 parameters:
+tools:
+- name: check_availability
+  description: Check whether a day and time are open.
+  effect: read
+  parameters:
     type: object
     properties:
-      day: &id002
+      day:
         type: string
         enum:
         - monday
@@ -46,7 +46,7 @@ systemPrompt: |
         - wednesday
         - thursday
         - friday
-      time: &id003
+      time:
         type: string
         enum:
         - 09:00
@@ -68,47 +68,122 @@ systemPrompt: |
     required:
     - day
     - time
-  &id008 outcomes:
+  outcomes:
     open:
       description: The time is open.
     taken:
       description: The time is taken. This is the closest open time.
       fields:
-        offer_day: *id002
-        offer_time: *id003
+        offer_day:
+          type: string
+          enum:
+          - monday
+          - tuesday
+          - wednesday
+          - thursday
+          - friday
+        offer_time:
+          type: string
+          enum:
+          - 09:00
+          - 09:30
+          - '10:00'
+          - '10:30'
+          - '11:00'
+          - '11:30'
+          - '12:00'
+          - '12:30'
+          - '13:00'
+          - '13:30'
+          - '14:00'
+          - '14:30'
+          - '15:00'
+          - '15:30'
+          - '16:00'
+          - '16:30'
     full:
       description: Nothing is open that day.
-- *id001: first_opening
-  *id004: Find the first open time on a day.
-  *id005: *id006
-  *id007:
+- name: first_opening
+  description: Find the first open time on a day.
+  effect: read
+  parameters:
     type: object
     properties:
-      day: *id002
+      day:
+        type: string
+        enum:
+        - monday
+        - tuesday
+        - wednesday
+        - thursday
+        - friday
     required:
     - day
-  *id008:
+  outcomes:
     found:
       description: The first open time that day.
       fields:
-        first_time: *id003
+        first_time:
+          type: string
+          enum:
+          - 09:00
+          - 09:30
+          - '10:00'
+          - '10:30'
+          - '11:00'
+          - '11:30'
+          - '12:00'
+          - '12:30'
+          - '13:00'
+          - '13:30'
+          - '14:00'
+          - '14:30'
+          - '15:00'
+          - '15:30'
+          - '16:00'
+          - '16:30'
     full:
       description: Nothing is open that day.
-- *id001: book_visit
-  *id004: Book a visit.
-  *id005: &id011 write
-  *id007:
+- name: book_visit
+  description: Book a visit.
+  effect: write
+  parameters:
     type: object
     properties:
-      service: &id010
+      service:
         type: string
         enum:
         - cleaning
         - checkup
         - whitening
-      day: *id002
-      time: *id003
-      name: &id009
+      day:
+        type: string
+        enum:
+        - monday
+        - tuesday
+        - wednesday
+        - thursday
+        - friday
+      time:
+        type: string
+        enum:
+        - 09:00
+        - 09:30
+        - '10:00'
+        - '10:30'
+        - '11:00'
+        - '11:30'
+        - '12:00'
+        - '12:30'
+        - '13:00'
+        - '13:30'
+        - '14:00'
+        - '14:30'
+        - '15:00'
+        - '15:30'
+        - '16:00'
+        - '16:30'
+      name:
         type: string
         description: The caller's name.
     required:
@@ -116,445 +191,505 @@ systemPrompt: |
     - day
     - time
     - name
-  *id008:
+  outcomes:
     booked:
       description: The visit is booked.
-- *id001: find_visit
-  *id004: Find the caller's visit by name.
-  *id005: *id006
-  *id007:
+- name: find_visit
+  description: Find the caller's visit by name.
+  effect: read
+  parameters:
     type: object
     properties:
-      name: *id009
+      name:
+        type: string
+        description: The caller's name.
     required:
     - name
-  *id008:
+  outcomes:
     found:
       description: The visit that is booked now.
       fields:
-        current_service: *id010
-        current_day: *id002
-        current_time: *id003
+        current_service:
+          type: string
+          enum:
+          - cleaning
+          - checkup
+          - whitening
+        current_day:
+          type: string
+          enum:
+          - monday
+          - tuesday
+          - wednesday
+          - thursday
+          - friday
+        current_time:
+          type: string
+          enum:
+          - 09:00
+          - 09:30
+          - '10:00'
+          - '10:30'
+          - '11:00'
+          - '11:30'
+          - '12:00'
+          - '12:30'
+          - '13:00'
+          - '13:30'
+          - '14:00'
+          - '14:30'
+          - '15:00'
+          - '15:30'
+          - '16:00'
+          - '16:30'
     not_found:
       description: There is no visit under that name.
-- *id001: move_visit
-  *id004: Move the caller's visit to a new day and time.
-  *id005: *id011
-  *id007:
+- name: move_visit
+  description: Move the caller's visit to a new day and time.
+  effect: write
+  parameters:
     type: object
     properties:
-      name: *id009
-      day: *id002
-      time: *id003
+      name:
+        type: string
+        description: The caller's name.
+      day:
+        type: string
+        enum:
+        - monday
+        - tuesday
+        - wednesday
+        - thursday
+        - friday
+      time:
+        type: string
+        enum:
+        - 09:00
+        - 09:30
+        - '10:00'
+        - '10:30'
+        - '11:00'
+        - '11:30'
+        - '12:00'
+        - '12:30'
+        - '13:00'
+        - '13:30'
+        - '14:00'
+        - '14:30'
+        - '15:00'
+        - '15:30'
+        - '16:00'
+        - '16:30'
     required:
     - name
     - day
     - time
-  *id008:
+  outcomes:
     moved:
       description: The visit was moved.
-- *id001: cancel_visit
-  *id004: Cancel the caller's visit.
-  *id005: *id011
-  *id007:
+- name: cancel_visit
+  description: Cancel the caller's visit.
+  effect: write
+  parameters:
     type: object
     properties:
-      name: *id009
+      name:
+        type: string
+        description: The caller's name.
     required:
     - name
-  *id008:
+  outcomes:
     canceled:
       description: The visit was canceled.
 models:
-  compile: &id012 anthropic/claude-opus-5-6
-  judge: *id012
-  &id013 live: anthropic/claude-haiku-5-5
+  compile: anthropic/claude-opus-5-6
+  judge: anthropic/claude-opus-5-6
+  live: anthropic/claude-haiku-5-5
 speech:
   voice: deepgram/aura-2-thalia-en
   stt: deepgram/flux-general-en-v1.5
 policy:
-  &id024 offMap: *id013
   variety: 0.7
 evals:
   scenarios:
-  - &id021 ref: book
-    &id022 conversation:
-    - &id014 userInput: Hi, I'd like to book a cleaning
-      &id015 expected:
-        &id016 text:
-          &id017 type: &id018 CONTAINS
-          &id019 response: What day
-    - *id014: Tuesday at ten
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: name
-    - *id014: Ana Perez
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Tuesday at ten
-    - *id014: yes please
-      *id015:
-        *id020:
-        - &id023 tool: book_visit
-          *id007:
+  - ref: book
+    conversation:
+    - userInput: Hi, I'd like to book a cleaning
+      expected:
+        text:
+          type: CONTAINS
+          response: What day
+    - userInput: Tuesday at ten
+      expected:
+        text:
+          type: CONTAINS
+          response: name
+    - userInput: Ana Perez
+      expected:
+        text:
+          type: CONTAINS
+          response: Tuesday at ten
+    - userInput: yes please
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
             service: cleaning
             day: tuesday
             time: '10:00'
             name: Ana Perez
-    - *id014: no that's all, thanks
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Have a great day
-  - *id021: book-taken-offer-accepted
-    *id022:
-    - *id014: I want a checkup on Friday at nine
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: ten thirty
-    - *id014: yeah that works
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: name
-    - *id014: My name is Bob Smith
-      *id015: {}
-    - *id014: yep
-      *id015:
-        *id020:
-        - *id023: book_visit
-          *id007:
+    - userInput: no that's all, thanks
+      expected:
+        text:
+          type: CONTAINS
+          response: Have a great day
+  - ref: book-taken-offer-accepted
+    conversation:
+    - userInput: I want a checkup on Friday at nine
+      expected:
+        text:
+          type: CONTAINS
+          response: ten thirty
+    - userInput: yeah that works
+      expected:
+        text:
+          type: CONTAINS
+          response: name
+    - userInput: My name is Bob Smith
+      expected: {}
+    - userInput: yep
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
             service: checkup
             day: friday
             time: '10:30'
             name: Bob Smith
-  - *id021: correct-at-confirm
-    *id022:
-    - *id014: I'd like to schedule a teeth whitening for Monday at 2 pm
-      *id015: {}
-    - *id014: Sam Lee
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Monday at two
-    - *id014: no, make it Thursday
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Thursday at two
-    - *id014: Actually three o'clock is better
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Thursday at three
-    - *id014: 'yes'
-      *id015:
-        *id020:
-        - *id023: book_visit
-          *id007:
+  - ref: correct-at-confirm
+    conversation:
+    - userInput: I'd like to schedule a teeth whitening for Monday at 2 pm
+      expected: {}
+    - userInput: Sam Lee
+      expected:
+        text:
+          type: CONTAINS
+          response: Monday at two
+    - userInput: no, make it Thursday
+      expected:
+        text:
+          type: CONTAINS
+          response: Thursday at two
+    - userInput: Actually three o'clock is better
+      expected:
+        text:
+          type: CONTAINS
+          response: Thursday at three
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
             service: whitening
             day: thursday
             time: '15:00'
             name: Sam Lee
-  - *id021: fix-the-name
-    *id022:
-    - *id014: I'd like to book a cleaning on Tuesday at ten
-      *id015: {}
-    - *id014: Safia Bennett.
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: The name is Safia Bennett.
-    - *id014: No, that's not my name.
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: spell
-    - *id014: s o f i a
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: The name is Sofia Bennett.
-    - *id014: Yes.
-      *id015:
-        *id020:
-        - *id023: book_visit
-          *id007:
+  - ref: fix-the-name
+    conversation:
+    - userInput: I'd like to book a cleaning on Tuesday at ten
+      expected: {}
+    - userInput: Safia Bennett.
+      expected:
+        text:
+          type: CONTAINS
+          response: The name is Safia Bennett.
+    - userInput: No, that's not my name.
+      expected:
+        text:
+          type: CONTAINS
+          response: spell
+    - userInput: s o f i a
+      expected:
+        text:
+          type: CONTAINS
+          response: The name is Sofia Bennett.
+    - userInput: Yes.
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
             service: cleaning
             day: tuesday
             time: '10:00'
             name: Sofia Bennett
-  - *id021: move
-    *id022:
-    - *id014: I need to move my Thursday cleaning to Friday
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: name
-    - *id014: Maria Lopez
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Thursday at ten
-    - *id014: two thirty
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Friday at two thirty
-    - *id014: yep
-      *id015:
-        *id020:
-        - *id023: move_visit
-          *id007:
+  - ref: move
+    conversation:
+    - userInput: I need to move my Thursday cleaning to Friday
+      expected:
+        text:
+          type: CONTAINS
+          response: name
+    - userInput: Maria Lopez
+      expected:
+        text:
+          type: CONTAINS
+          response: Thursday at ten
+    - userInput: two thirty
+      expected:
+        text:
+          type: CONTAINS
+          response: Friday at two thirty
+    - userInput: yep
+      expected:
+        tools:
+        - tool: move_visit
+          parameters:
             name: Maria Lopez
             day: friday
             time: '14:30'
-  - *id021: cancel-name-first
-    *id022:
-    - *id014: Can I cancel my appointment? It's under John Carter
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Shall I cancel
-    - *id014: yes please
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: canceled
-        *id020:
-        - *id023: cancel_visit
-          *id007:
+  - ref: cancel-name-first
+    conversation:
+    - userInput: Can I cancel my appointment? It's under John Carter
+      expected:
+        text:
+          type: CONTAINS
+          response: Shall I cancel
+    - userInput: yes please
+      expected:
+        text:
+          type: CONTAINS
+          response: canceled
+        tools:
+        - tool: cancel_visit
+          parameters:
             name: John Carter
-    - *id014: bye
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Have a great day
-  - *id021: question-in-the-middle
-    *id022:
-    - *id014: I'd like to book a cleaning
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: What day
-    - *id014: how much is it?
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: What day
-    - *id014: Monday
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: time
-    - *id014: do you take insurance?
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: insurance plans
-    - *id014: '9:30'
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: name
-  - *id021: change-of-mind
-    *id022:
-    - *id014: I want a whitening tomorrow at 4
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: name
-    - *id014: never mind, forget it
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: anything else
-    - *id014: bye
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Have a great day
-  - *id021: closed-day
-    *id022:
-    - *id014: book a checkup
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: What day
-    - *id014: Saturday
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Monday to Friday
-    - *id014: ok Tuesday then
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: time
-    - *id014: at seven
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: nine to four thirty
-  - *id021: openings
-    *id022:
-    - *id014: What times do you have on Wednesday?
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: fully booked
-    - *id014: ok what about Tuesday
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Tuesday is nine
-  - *id021: off-map
-    *id022:
-    - *id014: can I bring my parrot?
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: didn't catch
-        *id024: &id025 true
-    - *id014: I'd like to book a cleaning
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: What day
-  - *id021: decline-the-offer
-    *id022:
-    - *id014: book a cleaning Friday at nine
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: ten thirty
-    - *id014: 'no'
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: What day
-  - *id021: switch-at-confirm
-    *id022:
-    - *id014: I'd like to book a checkup on Monday at nine
-      *id015: {}
-    - *id014: Marco Santos
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: checkup on Monday at nine
-    - *id014: No. Actually, let's just switch it to a cleaning.
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: cleaning on Monday at nine
-    - *id014: Yeah, let's do it.
-      *id015:
-        *id020:
-        - *id023: book_visit
-          *id007:
+    - userInput: bye
+      expected:
+        text:
+          type: CONTAINS
+          response: Have a great day
+  - ref: question-in-the-middle
+    conversation:
+    - userInput: I'd like to book a cleaning
+      expected:
+        text:
+          type: CONTAINS
+          response: What day
+    - userInput: how much is it?
+      expected:
+        text:
+          type: CONTAINS
+          response: What day
+    - userInput: Monday
+      expected:
+        text:
+          type: CONTAINS
+          response: time
+    - userInput: do you take insurance?
+      expected:
+        text:
+          type: CONTAINS
+          response: insurance plans
+    - userInput: '9:30'
+      expected:
+        text:
+          type: CONTAINS
+          response: name
+  - ref: change-of-mind
+    conversation:
+    - userInput: I want a whitening tomorrow at 4
+      expected:
+        text:
+          type: CONTAINS
+          response: name
+    - userInput: never mind, forget it
+      expected:
+        text:
+          type: CONTAINS
+          response: anything else
+    - userInput: bye
+      expected:
+        text:
+          type: CONTAINS
+          response: Have a great day
+  - ref: closed-day
+    conversation:
+    - userInput: book a checkup
+      expected:
+        text:
+          type: CONTAINS
+          response: What day
+    - userInput: Saturday
+      expected:
+        text:
+          type: CONTAINS
+          response: Monday to Friday
+    - userInput: ok Tuesday then
+      expected:
+        text:
+          type: CONTAINS
+          response: time
+    - userInput: at seven
+      expected:
+        text:
+          type: CONTAINS
+          response: nine to four thirty
+  - ref: openings
+    conversation:
+    - userInput: What times do you have on Wednesday?
+      expected:
+        text:
+          type: CONTAINS
+          response: fully booked
+    - userInput: ok what about Tuesday
+      expected:
+        text:
+          type: CONTAINS
+          response: Tuesday is nine
+  - ref: off-map
+    conversation:
+    - userInput: can I bring my parrot?
+      expected:
+        text:
+          type: CONTAINS
+          response: didn't catch
+        offMap: true
+    - userInput: I'd like to book a cleaning
+      expected:
+        text:
+          type: CONTAINS
+          response: What day
+  - ref: decline-the-offer
+    conversation:
+    - userInput: book a cleaning Friday at nine
+      expected:
+        text:
+          type: CONTAINS
+          response: ten thirty
+    - userInput: 'no'
+      expected:
+        text:
+          type: CONTAINS
+          response: What day
+  - ref: switch-at-confirm
+    conversation:
+    - userInput: I'd like to book a checkup on Monday at nine
+      expected: {}
+    - userInput: Marco Santos
+      expected:
+        text:
+          type: CONTAINS
+          response: checkup on Monday at nine
+    - userInput: No. Actually, let's just switch it to a cleaning.
+      expected:
+        text:
+          type: CONTAINS
+          response: cleaning on Monday at nine
+    - userInput: Yeah, let's do it.
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
             service: cleaning
             day: monday
             time: 09:00
             name: Marco Santos
-  - *id021: only-a-first-name
-    *id022:
-    - *id014: Hi. My name is Marco, and I wanna book a cleaning on Monday at nine
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: first and last name
-    - *id014: Santos
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: The name is Marco Santos.
-    - *id014: 'yes'
-      *id015:
-        *id020:
-        - *id023: book_visit
-          *id007:
+  - ref: only-a-first-name
+    conversation:
+    - userInput: Hi. My name is Marco, and I wanna book a cleaning on Monday at nine
+      expected:
+        text:
+          type: CONTAINS
+          response: first and last name
+    - userInput: Santos
+      expected:
+        text:
+          type: CONTAINS
+          response: The name is Marco Santos.
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
             service: cleaning
             day: monday
             time: 09:00
             name: Marco Santos
-  - *id021: last-name-asked
-    *id022:
-    - *id014: book a cleaning on Monday at nine
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: first and last name
-    - *id014: Marco
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: last name
-    - *id014: It's Santos
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: The name is Marco Santos.
-  - *id021: only-the-question-after-a-detour
-    *id022:
-    - *id014: book a cleaning on Monday at nine
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: Good news, nine is open
-    - *id014: thanks
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: You're welcome! What's your first and last name?
-  - *id021: the-same-first-name-twice
-    *id022:
-    - *id014: Oh, hey. My name is Marco, and I'm looking into booking an appointment.
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: cleaning, a checkup, or whitening
-    - *id014: a checkup on Monday at nine
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: first and last name
-    - *id014: First name, Marco.
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: And your last name?
-    - *id014: Santos.
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: The name is Marco Santos.
-  - *id021: only-one-name
-    *id022:
-    - *id014: book a checkup on Monday at nine
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: first and last name
-    - *id014: Marco
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: And your last name?
-    - *id014: Marco.
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: The name is Marco.
-  - *id021: a-complaint-is-not-goodbye
-    *id022:
-    - *id014: How much is a checkup?
-      *id015:
-        *id016:
-          *id017: *id018
-          *id019: sixty
-    - *id014: Wow. That's a terrible answer.
-      *id015:
-        *id024: *id025
+  - ref: last-name-asked
+    conversation:
+    - userInput: book a cleaning on Monday at nine
+      expected:
+        text:
+          type: CONTAINS
+          response: first and last name
+    - userInput: Marco
+      expected:
+        text:
+          type: CONTAINS
+          response: last name
+    - userInput: It's Santos
+      expected:
+        text:
+          type: CONTAINS
+          response: The name is Marco Santos.
+  - ref: only-the-question-after-a-detour
+    conversation:
+    - userInput: book a cleaning on Monday at nine
+      expected:
+        text:
+          type: CONTAINS
+          response: Good news, nine is open
+    - userInput: thanks
+      expected:
+        text:
+          type: CONTAINS
+          response: You're welcome! What's your first and last name?
+  - ref: the-same-first-name-twice
+    conversation:
+    - userInput: Oh, hey. My name is Marco, and I'm looking into booking an appointment.
+      expected:
+        text:
+          type: CONTAINS
+          response: cleaning, a checkup, or whitening
+    - userInput: a checkup on Monday at nine
+      expected:
+        text:
+          type: CONTAINS
+          response: first and last name
+    - userInput: First name, Marco.
+      expected:
+        text:
+          type: CONTAINS
+          response: And your last name?
+    - userInput: Santos.
+      expected:
+        text:
+          type: CONTAINS
+          response: The name is Marco Santos.
+  - ref: only-one-name
+    conversation:
+    - userInput: book a checkup on Monday at nine
+      expected:
+        text:
+          type: CONTAINS
+          response: first and last name
+    - userInput: Marco
+      expected:
+        text:
+          type: CONTAINS
+          response: And your last name?
+    - userInput: Marco.
+      expected:
+        text:
+          type: CONTAINS
+          response: The name is Marco.
+  - ref: a-complaint-is-not-goodbye
+    conversation:
+    - userInput: How much is a checkup?
+      expected:
+        text:
+          type: CONTAINS
+          response: sixty
+    - userInput: Wow. That's a terrible answer.
+      expected:
+        offMap: true

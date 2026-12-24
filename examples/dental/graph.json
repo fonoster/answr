@@ -635,6 +635,17 @@
                 "day"
               ]
             }
+          },
+          "handlers": {
+            "no": [
+              {
+                "then": "ask",
+                "clear": [
+                  "day",
+                  "time"
+                ]
+              }
+            ]
           }
         },
         {
@@ -741,6 +752,17 @@
                 "day"
               ]
             }
+          },
+          "handlers": {
+            "no": [
+              {
+                "then": "ask",
+                "clear": [
+                  "day",
+                  "time"
+                ]
+              }
+            ]
           }
         },
         {
@@ -848,6 +870,46 @@
         }
       ]
     }
+  },
+  "handlers": {
+    "tool_error": [
+      {
+        "then": "retry",
+        "say": "common.one_moment"
+      },
+      {
+        "then": "finish",
+        "say": "common.tool_error"
+      }
+    ],
+    "no": [
+      {
+        "then": "ask",
+        "say": "common.what_change"
+      }
+    ],
+    "off_map": [
+      {
+        "then": "live"
+      },
+      {
+        "then": "live"
+      },
+      {
+        "then": "end",
+        "say": "common.give_up"
+      }
+    ],
+    "silence": [
+      {
+        "then": "stay",
+        "say": "common.still_there"
+      },
+      {
+        "then": "end",
+        "say": "goodbye"
+      }
+    ]
   },
   "lines": {
     "greeting": {
@@ -3168,12 +3230,17 @@
         }
       ]
     },
+    "common.one_moment": {
+      "text": "One moment, please."
+    },
+    "common.still_there": {
+      "text": "Are you still there?"
+    },
     "common.tool_error": {
       "text": "Sorry, I can't reach our system right now."
     }
   },
   "policy": {
-    "offMap": "live",
     "variety": 0.7
   }
 }

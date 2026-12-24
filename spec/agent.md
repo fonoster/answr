@@ -59,6 +59,9 @@ evals:
 - **`when`**: how an HTTP answer becomes an outcome, by status or by exact values. There is no expression language. A
   service that needs more returns `{"outcome": "taken", "fields": {...}}` itself, which needs no `when`.
 - **No `http`**: the engine hands the call to the connected client, as an OpenAI function call.
+- **Errors, a no, silence and turns off the map** have standard behavior. To change it, say so in the prompt: "if the
+  calendar is down, offer to call back". Without `models.live`, turns off the map get a recorded reply.
+- **A list of options** is an outcome field of type `array` whose items are objects, such as the open times of a day.
 - **`evals.simulations`**: a model plays the caller. Scenarios catch regressions; simulations find new failures.
 
 ## What it leaves out

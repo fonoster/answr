@@ -4,62 +4,199 @@
   "title": "Answr graph (graph.json in a .answr bundle)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["answr", "agent", "entities", "slots", "tools", "intents", "flows", "lines", "policy"],
+  "required": [
+    "answr",
+    "agent",
+    "entities",
+    "slots",
+    "tools",
+    "intents",
+    "flows",
+    "handlers",
+    "lines",
+    "policy"
+  ],
   "properties": {
-    "answr": { "const": "0.1" },
+    "answr": {
+      "const": "0.1"
+    },
     "agent": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "language"],
+      "required": [
+        "name",
+        "language"
+      ],
       "properties": {
-        "name": { "type": "string" },
-        "language": { "type": "string" },
-        "timezone": { "type": "string" }
+        "name": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        }
       }
     },
-    "entities": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/entity" } },
-    "slots": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/slot" } },
-    "tools": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/tool" } },
-    "intents": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/intent" } },
-    "flows": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/flow" } },
-    "lines": { "type": "object", "additionalProperties": { "$ref": "#/$defs/line" } },
-    "policy": { "$ref": "#/$defs/policy" }
+    "entities": {
+      "$ref": "#/$defs/named",
+      "additionalProperties": {
+        "$ref": "#/$defs/entity"
+      }
+    },
+    "slots": {
+      "$ref": "#/$defs/named",
+      "additionalProperties": {
+        "$ref": "#/$defs/slot"
+      }
+    },
+    "tools": {
+      "$ref": "#/$defs/named",
+      "additionalProperties": {
+        "$ref": "#/$defs/tool"
+      }
+    },
+    "intents": {
+      "$ref": "#/$defs/named",
+      "additionalProperties": {
+        "$ref": "#/$defs/intent"
+      }
+    },
+    "flows": {
+      "$ref": "#/$defs/named",
+      "additionalProperties": {
+        "$ref": "#/$defs/flow"
+      }
+    },
+    "handlers": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/handlers"
+        }
+      ],
+      "required": [
+        "tool_error",
+        "no",
+        "off_map",
+        "silence"
+      ]
+    },
+    "lines": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/line"
+      }
+    },
+    "policy": {
+      "$ref": "#/$defs/policy"
+    }
   },
   "$defs": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
-    "lineId": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$" },
-    "named": { "type": "object", "propertyNames": { "$ref": "#/$defs/id" } },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "lineId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+    },
+    "named": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      }
+    },
     "entity": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "properties": {
-        "type": { "enum": ["choice", "boolean", "integer", "number", "digits", "date", "weekday", "time", "phone", "email", "person_name", "text"] },
+        "type": {
+          "enum": [
+            "choice",
+            "boolean",
+            "integer",
+            "number",
+            "digits",
+            "date",
+            "weekday",
+            "time",
+            "phone",
+            "email",
+            "person_name",
+            "text"
+          ]
+        },
         "values": {
           "description": "The closed set, when there is one. Only closed values can be recorded ahead of time",
           "type": "object",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
-            "properties": { "say": { "type": "string" }, "synonyms": { "type": "array", "items": { "type": "string" } } }
+            "properties": {
+              "say": {
+                "type": "string"
+              },
+              "synonyms": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
-        "minWords": { "type": "integer", "minimum": 1 },
-        "pattern": { "type": "string" },
-        "minimum": { "type": "number" },
-        "maximum": { "type": "number" }
+        "minWords": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        }
       }
     },
     "slot": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["entity"],
+      "required": [
+        "entity"
+      ],
       "properties": {
-        "entity": { "$ref": "#/$defs/id" },
-        "description": { "type": "string" },
-        "cues": { "description": "Words that point to this slot when a flow has two of the same entity: from, to", "type": "array", "items": { "type": "string" } },
-        "filledBy": { "enum": ["caller", "tool", "context"], "default": "caller" },
-        "sensitive": { "description": "Never written to logs or traces", "type": "boolean", "default": false }
+        "entity": {
+          "$ref": "#/$defs/id"
+        },
+        "description": {
+          "type": "string"
+        },
+        "cues": {
+          "description": "Words that point to this slot when a flow has two of the same entity: from, to",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "filledBy": {
+          "enum": [
+            "caller",
+            "tool",
+            "context"
+          ],
+          "default": "caller"
+        },
+        "sensitive": {
+          "description": "Named in call records, so a redactor knows what to hide. Answr hides nothing itself",
+          "type": "boolean",
+          "default": false
+        }
       }
     },
     "when": {
@@ -67,96 +204,270 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "status": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 } },
-        "match": { "description": "JSON Pointer to the exact value it must have", "type": "object", "propertyNames": { "pattern": "^/" } }
+        "status": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599
+          }
+        },
+        "match": {
+          "description": "JSON Pointer to the exact value it must have",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^/"
+          }
+        }
       }
     },
     "http": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["method", "url"],
+      "required": [
+        "method",
+        "url"
+      ],
       "properties": {
-        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-        "url": { "type": "string" },
-        "headers": { "description": "Secrets are references, secret://name, never values", "type": "object", "additionalProperties": { "type": "string" } },
-        "timeoutMs": { "type": "integer", "minimum": 1, "default": 5000 }
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "headers": {
+          "description": "Secrets are references, secret://name, never values",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5000
+        }
       }
     },
     "tool": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["description", "effect", "parameters", "outcomes"],
+      "required": [
+        "description",
+        "effect",
+        "parameters",
+        "outcomes"
+      ],
       "properties": {
-        "description": { "type": "string" },
-        "effect": { "enum": ["read", "write"] },
-        "parameters": { "type": "object" },
+        "description": {
+          "type": "string"
+        },
+        "effect": {
+          "enum": [
+            "read",
+            "write"
+          ]
+        },
+        "parameters": {
+          "type": "object"
+        },
         "outcomes": {
           "$ref": "#/$defs/named",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "description": { "type": "string" },
-              "fields": { "description": "Field name in the answer to the slot it fills", "type": "object", "additionalProperties": { "$ref": "#/$defs/id" } },
-              "when": { "$ref": "#/$defs/when" }
+              "description": {
+                "type": "string"
+              },
+              "fields": {
+                "description": "Field in the answer to the slot it fills. A list maps the fields of each item",
+                "type": "object",
+                "additionalProperties": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/id"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "each"
+                      ],
+                      "properties": {
+                        "each": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "$ref": "#/$defs/id"
+                          },
+                          "minProperties": 1
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "when": {
+                "$ref": "#/$defs/when"
+              }
             }
           }
         },
-        "http": { "$ref": "#/$defs/http" }
+        "http": {
+          "$ref": "#/$defs/http"
+        }
       }
     },
     "intent": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "description"],
+      "required": [
+        "kind",
+        "description"
+      ],
       "properties": {
-        "kind": { "enum": ["flow", "answer", "control"] },
-        "description": { "type": "string" },
-        "line": { "$ref": "#/$defs/lineId" },
-        "confidence": { "description": "Below this the turn is off the map. Set when the matcher is trained, tuned with evals", "type": "number", "minimum": 0, "maximum": 1 }
+        "kind": {
+          "enum": [
+            "flow",
+            "answer",
+            "control"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "line": {
+          "$ref": "#/$defs/lineId"
+        },
+        "confidence": {
+          "description": "Below this the turn is off the map. Set when the matcher is trained, tuned with evals",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       },
-      "if": { "properties": { "kind": { "const": "answer" } } },
-      "then": { "required": ["line"] }
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "answer"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "line"
+        ]
+      }
     },
     "flow": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["steps"],
-      "properties": { "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } } }
+      "required": [
+        "steps"
+      ],
+      "properties": {
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
     },
     "step": {
       "type": "object",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "oneOf": [
         {
           "additionalProperties": false,
-          "required": ["collect", "ask", "invalid"],
+          "required": [
+            "collect",
+            "ask",
+            "invalid"
+          ],
           "properties": {
-            "id": { "$ref": "#/$defs/id" },
-            "collect": { "$ref": "#/$defs/id" },
-            "ask": { "$ref": "#/$defs/lineId" },
-            "invalid": { "$ref": "#/$defs/lineId" },
-            "partial": { "$ref": "#/$defs/lineId" },
-            "again": { "$ref": "#/$defs/lineId" }
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "collect": {
+              "$ref": "#/$defs/id"
+            },
+            "ask": {
+              "$ref": "#/$defs/lineId"
+            },
+            "invalid": {
+              "$ref": "#/$defs/lineId"
+            },
+            "partial": {
+              "$ref": "#/$defs/lineId"
+            },
+            "again": {
+              "$ref": "#/$defs/lineId"
+            },
+            "handlers": {
+              "$ref": "#/$defs/handlers"
+            }
           }
         },
         {
           "additionalProperties": false,
-          "required": ["confirm"],
+          "required": [
+            "confirm"
+          ],
           "properties": {
-            "id": { "$ref": "#/$defs/id" },
-            "confirm": { "$ref": "#/$defs/lineId" },
-            "again": { "$ref": "#/$defs/lineId" }
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "confirm": {
+              "$ref": "#/$defs/lineId"
+            },
+            "again": {
+              "$ref": "#/$defs/lineId"
+            },
+            "handlers": {
+              "$ref": "#/$defs/handlers"
+            }
           }
         },
         {
           "additionalProperties": false,
-          "required": ["call", "with", "on"],
+          "required": [
+            "call",
+            "with",
+            "on"
+          ],
           "properties": {
-            "id": { "$ref": "#/$defs/id" },
-            "call": { "$ref": "#/$defs/id" },
-            "with": { "description": "Parameter to slot", "type": "object", "additionalProperties": { "$ref": "#/$defs/id" } },
-            "on": { "type": "object", "additionalProperties": { "$ref": "#/$defs/branch" } }
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "call": {
+              "$ref": "#/$defs/id"
+            },
+            "with": {
+              "description": "Parameter to slot",
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "on": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/branch"
+              }
+            },
+            "handlers": {
+              "$ref": "#/$defs/handlers"
+            }
           }
         }
       ]
@@ -164,45 +475,282 @@
     "branch": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["then"],
+      "required": [
+        "then"
+      ],
       "properties": {
-        "then": { "enum": ["next", "finish", "ask", "offer", "handoff", "end"] },
-        "say": { "$ref": "#/$defs/lineId" },
-        "again": { "$ref": "#/$defs/lineId" },
-        "clear": { "description": "ask: slots to forget. The first is the one the caller answers", "type": "array", "items": { "$ref": "#/$defs/id" }, "minItems": 1 },
-        "set": { "description": "offer: slot to the slot whose value it takes on a yes", "type": "object", "additionalProperties": { "$ref": "#/$defs/id" }, "minProperties": 1 }
+        "then": {
+          "enum": [
+            "next",
+            "finish",
+            "ask",
+            "offer",
+            "choose",
+            "stay",
+            "retry",
+            "live",
+            "handoff",
+            "end"
+          ]
+        },
+        "say": {
+          "$ref": "#/$defs/lineId"
+        },
+        "again": {
+          "$ref": "#/$defs/lineId"
+        },
+        "clear": {
+          "description": "ask: slots to forget. The first is the one the caller answers. Without `say`, its question is asked again",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        },
+        "set": {
+          "description": "offer, choose: slot to the slot whose value it takes when the caller accepts",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/id"
+          },
+          "minProperties": 1
+        },
+        "from": {
+          "description": "choose: the list field that holds the options",
+          "type": "string"
+        },
+        "option": {
+          "description": "choose: the line for one option, a whole sentence",
+          "$ref": "#/$defs/lineId"
+        },
+        "more": {
+          "description": "choose: said when there are more options than were read",
+          "$ref": "#/$defs/lineId"
+        },
+        "max": {
+          "description": "choose: how many options are read at a time",
+          "type": "integer",
+          "minimum": 1,
+          "default": 3
+        }
       },
       "allOf": [
-        { "if": { "properties": { "then": { "const": "ask" } } }, "then": { "required": ["say", "clear"] } },
-        { "if": { "properties": { "then": { "const": "offer" } } }, "then": { "required": ["say", "set"] } }
+        {
+          "if": {
+            "properties": {
+              "then": {
+                "const": "ask"
+              }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": [
+                  "say"
+                ]
+              },
+              {
+                "required": [
+                  "clear"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "then": {
+                "const": "offer"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "say",
+              "set"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "then": {
+                "const": "choose"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "from",
+              "say",
+              "option",
+              "set"
+            ]
+          }
+        }
       ]
     },
     "line": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["text"],
+      "required": [
+        "text"
+      ],
       "properties": {
-        "text": { "description": "The reference wording. {slot} inserts a value", "type": "string", "minLength": 1 },
+        "text": {
+          "description": "The reference wording. {slot} inserts a value",
+          "type": "string",
+          "minLength": 1
+        },
         "ways": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["text", "weight"],
-            "properties": { "text": { "type": "string" }, "weight": { "type": "integer", "minimum": 1 } }
+            "required": [
+              "text",
+              "weight"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           }
         },
-        "closing": { "description": "Ways that also offer more help, for when nothing else is pending", "$ref": "#/$defs/line/properties/ways" }
+        "closing": {
+          "description": "Ways that also offer more help, for when nothing else is pending",
+          "$ref": "#/$defs/line/properties/ways"
+        }
       }
     },
     "policy": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "offMap": { "enum": ["live", "sorry", "handoff"], "default": "live" },
-        "variety": { "description": "0: always the most usual wording", "type": "number", "minimum": 0, "maximum": 1, "default": 0.7 },
-        "maxMisses": { "type": "integer", "minimum": 1, "default": 3 },
-        "afterMisses": { "enum": ["handoff", "end"], "default": "end" }
+        "variety": {
+          "description": "0: always the most usual wording",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.7
+        }
+      }
+    },
+    "handlers": {
+      "description": "What to do when a turn leaves the plan. A step overrides the agent's, one event at a time",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tool_error": {
+          "description": "The first time, the second time, and so on. The last one repeats",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/branch"
+              },
+              {
+                "properties": {
+                  "then": {
+                    "enum": [
+                      "retry",
+                      "ask",
+                      "stay",
+                      "finish",
+                      "handoff",
+                      "end",
+                      "live"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "no": {
+          "description": "The first time, the second time, and so on. The last one repeats",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/branch"
+              },
+              {
+                "properties": {
+                  "then": {
+                    "enum": [
+                      "ask",
+                      "stay",
+                      "finish",
+                      "handoff",
+                      "end"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "off_map": {
+          "description": "The first time, the second time, and so on. The last one repeats",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/branch"
+              },
+              {
+                "properties": {
+                  "then": {
+                    "enum": [
+                      "live",
+                      "ask",
+                      "stay",
+                      "finish",
+                      "handoff",
+                      "end"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "silence": {
+          "description": "The first time, the second time, and so on. The last one repeats",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/branch"
+              },
+              {
+                "properties": {
+                  "then": {
+                    "enum": [
+                      "ask",
+                      "stay",
+                      "finish",
+                      "handoff",
+                      "end"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     }
   }

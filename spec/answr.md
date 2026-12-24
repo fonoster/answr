@@ -42,9 +42,10 @@ Unchanged sentences keep their clip between compiles.
 | **Slot** | A named place for a value. Two slots can share an entity: `from` and `to` | slot |
 | **Tool** | Something outside, with parameters, an effect and a closed list of outcomes | custom action |
 | **Flow** | The ordered steps of a task: `collect`, `confirm`, `call` | flow |
-| **Branch** | What happens on each outcome: `next`, `finish`, `ask`, `offer`, `handoff`, `end` | `next` with `if` |
+| **Branch** | What happens on each outcome: `next`, `finish`, `ask`, `offer`, `choose`, `handoff`, `end` | `next` with `if` |
+| **Handler** | What happens when a turn leaves the plan: `tool_error`, `no`, `off_map`, `silence` | conversation repair pattern |
 | **Line** | Something the agent says, with several wordings and how usual each one is | response |
-| **Policy** | What the author chose for turns off the map and repeated misses | `config.yml` |
+| **Policy** | How much the wording varies | |
 
 Rasa's CALM flows are the closest relative, and `collect` is theirs. The differences: branches are tool outcomes and
 not expressions, so the compiler can prove that each one has a reply; and corrections are part of the semantics below.
@@ -58,6 +59,54 @@ not expressions, so the compiler can prove that each one has a reply; and correc
   sentence that contains it is spoken live.
 - When a flow has two slots of one entity, a value goes to the slot that was just asked. Otherwise to the slot whose
   `cues` are next to it ("**from** Boston"). Otherwise the runtime asks.
+
+### Handlers
+
+A conversation stays smooth when it recovers well. Every graph has one table of handlers for the whole agent, and a step
+overrides an entry only when it needs something else. The closest one wins.
+
+```json
+"handlers": {
+  "tool_error": [{ "then": "retry", "say": "common.one_moment" }, { "then": "finish", "say": "common.tool_error" }],
+  "no":         [{ "then": "ask", "say": "common.what_change" }],
+  "off_map":    [{ "then": "live" }, { "then": "live" }, { "then": "end", "say": "common.give_up" }],
+  "silence":    [{ "then": "stay", "say": "common.still_there" }, { "then": "end", "say": "goodbye" }]
+}
+```
+
+- Each entry is a list: the first time, the second time, and so on. The last one repeats. The count starts over when the
+  conversation moves forward.
+- Handlers use the same branches as outcomes, plus `retry` (the same call, with the same id), `stay` (say something and keep
+  waiting) and `live` (the live model takes the turn).
+- **A handler never loses the task.** Slots stay filled, and the flow goes on from where it was, unless the branch clears a
+  slot, finishes or ends.
+- `tool_error` covers a timeout, a failed request, and an answer that matches no outcome. `no` is a no to a `confirm`, an
+  `offer` or a `choose`.
+- The four entries are required, so nothing is left for a runtime to invent. The compiler takes them from the prompt, and
+  from a standard set where the prompt says nothing.
+
+This is how Dialogflow CX event handlers and Rasa's conversation repair work, reduced to one table.
+
+### Offering choices
+
+When a tool returns a list, `choose` reads the options out:
+
+```json
+"fields": { "openings": { "each": { "day": "offer_day", "time": "offer_time" } } }
+```
+
+```json
+{ "then": "choose", "from": "openings", "say": "openings.intro", "option": "openings.option", "more": "openings.more",
+  "set": { "day": "offer_day", "time": "offer_time" } }
+```
+
+"I have a few openings. Tuesday at ten. Friday at two. Would you like to hear more?" Each option is a **whole sentence**, so
+it can be recorded: joined whole sentences sound natural, and joins inside a sentence mostly don't. The caller can answer with a
+position ("the first one") or with any value that fits a single option ("Friday"). A no goes to the `no` handler.
+
+### Lines the runtime uses by name
+
+`greeting`, `goodbye`, `common.anything_else`, `common.how_help`, `common.stopped` and `common.welcome`. Every graph has them.
 
 ## How it runs
 
@@ -111,12 +160,30 @@ the agent's author didn't ask for:
 
 | Behavior | Comes from | Checked by |
 | :--- | :--- | :--- |
+| What to do on an error, a no, silence or a turn off the map | `handlers`, in the bundle | Evals |
 | Whether to confirm before booking, and what to read back | The prompt, which becomes a `confirm` step and its line | Evals |
 | Asking for a full name, or for its spelling | The prompt | Evals |
 | How sure to be before hanging up | `confidence` on that intent, in the bundle | Evals |
 | Reading a sentence right | The matcher and its phrasings | Evals |
 
 When an agent books the wrong name, the fix is a better prompt and an eval that catches it. It is not a rule here.
+
+## Call records
+
+A runtime gives the full record of a call as a [vCon](https://datatracker.ietf.org/doc/draft-ietf-vcon-vcon-core/), the IETF's
+format for conversations. Answr pins the draft that Fonoster uses, today core draft 04 (`"vcon": "0.4.0"`).
+
+| In the vCon | From Answr |
+| :--- | :--- |
+| `parties` | The caller and the agent, with the bundle's digest |
+| `dialog` | What each one said. For an interrupted reply, what was really heard |
+| `analysis`, type `answr_trace` | Per turn: the reading with its confidence, the steps walked, skipped and run again and why, handlers used, tool calls with their outcome, and what was recorded or live |
+
+- **Nothing is left out or hidden.** Redaction belongs to another component, and vCon has its own way to link a redacted
+  copy to the original. Slots marked `sensitive` are named in the trace, to help it.
+- The engine doesn't store records. It hands them to the destination in its configuration.
+- An implementation that doesn't know `answr_trace` can ignore it, so the vCon stays valid everywhere.
+- The vCon drafts for agent sessions and tool calls are weeks old. We follow them, and move to them once they settle.
 
 ## Conformance
 
@@ -125,4 +192,4 @@ or audio. A runtime in any language is an Answr runtime when it passes them.
 
 ## Not in 0.1
 
-Conditions on values, flows that call flows, lists as slot values, knowledge bases, more than one language per bundle.
+Conditions on values, flows that call flows, lists as slot values such as a food order, knowledge bases, more than one language per bundle.

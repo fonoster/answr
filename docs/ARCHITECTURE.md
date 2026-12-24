@@ -29,7 +29,7 @@ Each cause of a failed call has an owner, and it is rarely the engine:
 | "Friday instead?" was read without the call around it | The matcher, which receives the state (see [Understanding](#understanding)) |
 | A correction was taken as a name | The matcher, measured by evals |
 | Misheard names were never read back | The prompt, with an eval for misheard names |
-| Only the first open time could be offered | The tool, which has to return more. 0.1 has no lists |
+| Only the first open time could be offered | The tool, which can now return a list to `choose` from |
 
 **The engine and the libraries hold mechanics, not manners.** They never add a confirmation, a read-back or a question. How
 a conversation should go is written in the prompt and proven by evals. See
@@ -52,6 +52,9 @@ a conversation should go is written in the prompt and proven by evals. See
 | 11 | Tests | Fakes and numbered cases from milestone 1 |
 | 12 | Speech in development | Whisper and Kokoro, running locally |
 | 13 | Paid API calls | At the very end, and each run needs approval |
+| 14 | Errors, no, silence, off the map | One table of handlers in the graph, with standard defaults, as in Dialogflow CX and Rasa |
+| 15 | Options from a tool | One recorded sentence per option |
+| 16 | Call records | Complete vCons. Redaction belongs to another component |
 
 ### Is there a standard to adopt?
 
@@ -258,9 +261,7 @@ The risk we accept: a problem that only real conversation shows is found late, a
 
 ## Open
 
-1. **Choosing from a tool's results** ("Tuesday at ten or Friday at two?"). Several benchmark agents need it and format 0.1
-   can't do it. It has to be designed before 0.1 is final.
-2. **Lists of items**, for food orders. Not in 0.1.
-3. **End of turn.** Whisper doesn't detect it. Development uses a silence timer, and the wait times of milestone 6 need a
+1. **Lists of items**, for food orders. Not in 0.1.
+2. **End of turn.** Whisper doesn't detect it. Development uses a silence timer, and the wait times of milestone 6 need a
    streaming recognizer.
-4. **Kokoro's Spanish** has few voices, and nobody here has listened to them for this yet.
+3. **Kokoro's Spanish** has few voices, and nobody here has listened to them for this yet.
