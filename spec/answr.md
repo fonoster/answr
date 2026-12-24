@@ -11,8 +11,8 @@ A ZIP file. The same files in a plain directory are also valid, for development.
 | :--- | :--- | :--- |
 | `manifest.json` | yes | Format version, agent, digest of every file, matching model, voice, what the runtime must support |
 | `graph.json` | yes | The state machine. [Schema](answr.schema.json) |
-| `nlu/head.safetensors` | yes | The trained intent classifier: weights, example vectors, thresholds |
-| `nlu/examples.json` | yes | The phrasings it was trained on, so another model can be trained without an LLM |
+| `nlu/head.safetensors` | yes | The trained intent classifier: weights, example vectors, thresholds. [Format](#the-classifier) |
+| `nlu/examples.json` | yes | The phrasings it was trained on, so another model can be trained without an LLM. [Format](#the-phrasings) |
 | `live.json` | no | The system prompt, for turns the graph can't answer |
 | `speech/index.json`, `speech/clips/` | no | The recordings, one set per voice |
 | `report.json` | no | What was compiled, what stays live, what it cost |
@@ -22,10 +22,71 @@ A bundle without `speech/` is a **text** bundle. A runtime says which it support
 ### Rules for the manifest
 
 - A runtime refuses a bundle with a newer minor version while the format is 0.x.
-- `nlu.model` has an id, a digest, the vector size, the pooling and the text cleaning rules. **A runtime refuses to run
-  the classifier on any other model**, because its weights only mean something for that one.
+- `nlu.model` names the matching model and how sentences are prepared for it. **A runtime refuses to run the classifier on
+  any other model**, because its weights only mean something for that one. All seven keys must be equal:
+
+  ```json
+  {
+    "id": "Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q@faf4aa4225822f3bc6376869cb1164e8e3feedd0",
+    "digest": "sha256:634d0f66c29dc934c8fa72b8a4fe91dd4d420a22f1d82a241058d4316e659a99",
+    "tokenizer": "sha256:fa685fc160bbdbab64058d4fc91b60e62d207e8dc60b9af5c002c5ab946ded00",
+    "dimensions": 384,
+    "maxTokens": 128,
+    "pooling": "mean",
+    "cleaning": "words-1"
+  }
+  ```
+
+  `id` has the exact revision, `digest` is of the ONNX file, and `tokenizer` is the digest of its tokenizer. The cleaning
+  `words-1` turns `’` into `'` and capitals into lower case. Every character that is not a Unicode letter, mark or number,
+  `_`, `'` or `:` becomes a space, and runs of spaces become one.
 - No secrets. HTTP headers hold `secret://name` references, and the engine resolves them. A header is one whole secret or
   has none.
+
+### The classifier
+
+`nlu/head.safetensors` is a [safetensors](https://github.com/huggingface/safetensors) file: 8 bytes with the length of the
+header (little-endian), a JSON header, then the data. With L intents, D dimensions and N training phrasings:
+
+| Tensor | Type and shape | What |
+| :--- | :--- | :--- |
+| `coef` | F32 [L, D] | Weights |
+| `bias` | F32 [L] | |
+| `vectors` | F32 [N, D] | The training phrasings |
+| `owner` | I32 [N] | The intent of each vector, by position in `intents` |
+
+The tensors come in this order with no gaps, and the header is padded with spaces to a multiple of 8, so the same classifier
+always has the same bytes. A header over 1 MB is refused.
+
+In `__metadata__` safetensors allows only strings. All five keys are required:
+
+| Key | Value |
+| :--- | :--- |
+| `format` | `answr-head-1` |
+| `intents` | A JSON list, sorted |
+| `model` | The same object as `nlu.model`, as JSON |
+| `minConfidence` | The lowest probability that counts, such as `0.45` |
+| `minSimilarity` | The lowest similarity that counts, such as `0.55` |
+
+The best intent has the highest probability in the softmax of `coef·v + bias`, where `v` is the vector of the sentence. It
+counts when that probability is at least `minConfidence`, and the closest training phrasing **of that intent** has a dot
+product with `v` of at least `minSimilarity`. Otherwise the sentence is `off_map`.
+
+### The phrasings
+
+`nlu/examples.json` has how callers say each intent. `check` are the phrasings kept out of training, to set the two
+thresholds:
+
+```json
+{ "book_visit": { "train": ["book me a cleaning"], "check": ["i need a dentist appointment"] },
+  "off_map":    { "train": ["can i talk to a real person please"], "check": ["do you guys do braces"] } }
+```
+
+- Both keys are required. `check` may be an empty list, and `train` may not.
+- `off_map` is required.
+- No two phrasings in the file are the same after cleaning.
+- The file says which phrasings are for `check`, so training again gives the same classifier in any language, with no shared
+  random numbers.
 
 ### Speech index
 

@@ -1,0 +1,242 @@
+package nlu
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/fonoster/answr/spec"
+)
+
+const (
+	headFormat    = "answr-head-1"
+	maxHeaderSize = 1 << 20
+)
+
+// Head is nlu/head.safetensors: a trained classifier, with its thresholds and the vectors it was trained on.
+type Head struct {
+	model         spec.MatchModel
+	intents       []string  // sorted
+	coef          []float32 // a row of model.Dimensions for each intent
+	bias          []float32
+	vectors       []float32 // a row of model.Dimensions for each training phrasing
+	owner         []int32   // the intent of each vector, by position
+	minConfidence float64
+	minSimilarity float64
+}
+
+type header struct {
+	Metadata metadata `json:"__metadata__"`
+	Coef     tensor   `json:"coef"`
+	Bias     tensor   `json:"bias"`
+	Vectors  tensor   `json:"vectors"`
+	Owner    tensor   `json:"owner"`
+}
+
+// metadata has only strings, because safetensors allows nothing else.
+type metadata struct {
+	Format        string `json:"format"`
+	Intents       string `json:"intents"`
+	Model         string `json:"model"`
+	MinConfidence string `json:"minConfidence"`
+	MinSimilarity string `json:"minSimilarity"`
+}
+
+type tensor struct {
+	Type    string `json:"dtype"`
+	Shape   []int  `json:"shape"`
+	Offsets [2]int `json:"data_offsets"`
+}
+
+// layout is the only one a head can have: these types and shapes, in this order, with no gaps.
+func layout(intents, dimensions, vectors int) (coef, bias, vecs, owner tensor) {
+	end := 0
+	next := func(dtype string, shape ...int) tensor {
+		size := 4
+		for _, n := range shape {
+			size *= n
+		}
+		t := tensor{dtype, shape, [2]int{end, end + size}}
+		end += size
+		return t
+	}
+	coef = next("F32", intents, dimensions)
+	bias = next("F32", intents)
+	vecs = next("F32", vectors, dimensions)
+	owner = next("I32", vectors)
+	return coef, bias, vecs, owner
+}
+
+// Bytes writes the head. The same head always has the same bytes.
+func (h *Head) Bytes() ([]byte, error) {
+	intents, err := json.Marshal(h.intents)
+	if err != nil {
+		return nil, fmt.Errorf("writing the intents: %w", err)
+	}
+	model, err := json.Marshal(h.model)
+	if err != nil {
+		return nil, fmt.Errorf("writing the model: %w", err)
+	}
+	head := header{Metadata: metadata{
+		Format:        headFormat,
+		Intents:       string(intents),
+		Model:         string(model),
+		MinConfidence: formatThreshold(h.minConfidence),
+		MinSimilarity: formatThreshold(h.minSimilarity),
+	}}
+	head.Coef, head.Bias, head.Vectors, head.Owner = layout(len(h.intents), h.model.Dimensions, len(h.owner))
+	text, err := json.Marshal(head)
+	if err != nil {
+		return nil, fmt.Errorf("writing the header: %w", err)
+	}
+	text = append(text, bytes.Repeat([]byte(" "), -len(text)&7)...)
+	if len(text) > maxHeaderSize {
+		return nil, fmt.Errorf("the header has %d bytes, and the limit is %d", len(text), maxHeaderSize)
+	}
+	out := binary.LittleEndian.AppendUint64(nil, uint64(len(text)))
+	out = append(out, text...)
+	for _, values := range [][]float32{h.coef, h.bias, h.vectors} {
+		for _, v := range values {
+			out = binary.LittleEndian.AppendUint32(out, math.Float32bits(v))
+		}
+	}
+	for _, v := range h.owner {
+		out = binary.LittleEndian.AppendUint32(out, uint32(v))
+	}
+	return out, nil
+}
+
+// formatThreshold writes two decimals, or more when the number has more.
+func formatThreshold(v float64) string {
+	short := strconv.FormatFloat(v, 'f', -1, 64)
+	if two := strconv.FormatFloat(v, 'f', 2, 64); len(two) > len(short) {
+		return two
+	}
+	return short
+}
+
+// ReadHead reads and checks a head.
+func ReadHead(data []byte) (*Head, error) {
+	h, err := readHead(data)
+	if err != nil {
+		return nil, fmt.Errorf("reading the classifier: %w", err)
+	}
+	return h, nil
+}
+
+func readHead(data []byte) (*Head, error) {
+	if len(data) < 8 {
+		return nil, errors.New("the file is too short")
+	}
+	size, data := binary.LittleEndian.Uint64(data), data[8:]
+	if size > maxHeaderSize {
+		return nil, fmt.Errorf("the header has %d bytes, and the limit is %d", size, maxHeaderSize)
+	}
+	if size > uint64(len(data)) {
+		return nil, errors.New("the file ends inside the header")
+	}
+	var head header
+	if err := json.Unmarshal(data[:size], &head, json.RejectUnknownMembers(true)); err != nil {
+		return nil, fmt.Errorf("the header: %w", err)
+	}
+	data = data[size:]
+
+	h, err := head.Metadata.read()
+	if err != nil {
+		return nil, err
+	}
+	if err := head.checkTensors(len(h.intents), h.model.Dimensions, len(data)); err != nil {
+		return nil, err
+	}
+	for _, t := range []struct {
+		name string
+		at   tensor
+		to   *[]float32
+	}{{"coef", head.Coef, &h.coef}, {"bias", head.Bias, &h.bias}, {"vectors", head.Vectors, &h.vectors}} {
+		for b := range slices.Chunk(data[t.at.Offsets[0]:t.at.Offsets[1]], 4) {
+			v := math.Float32frombits(binary.LittleEndian.Uint32(b))
+			if f := float64(v); math.IsNaN(f) || math.IsInf(f, 0) {
+				return nil, fmt.Errorf("%s has a number that isn't finite", t.name)
+			}
+			*t.to = append(*t.to, v)
+		}
+	}
+	for b := range slices.Chunk(data[head.Owner.Offsets[0]:head.Owner.Offsets[1]], 4) {
+		v := int32(binary.LittleEndian.Uint32(b))
+		if v < 0 || int(v) >= len(h.intents) {
+			return nil, fmt.Errorf("owner %d is not one of the %d intents", v, len(h.intents))
+		}
+		h.owner = append(h.owner, v)
+	}
+	return h, nil
+}
+
+func (m metadata) read() (*Head, error) {
+	for _, field := range []struct{ name, value string }{
+		{"format", m.Format}, {"intents", m.Intents}, {"model", m.Model},
+		{"minConfidence", m.MinConfidence}, {"minSimilarity", m.MinSimilarity},
+	} {
+		if field.value == "" {
+			return nil, fmt.Errorf("__metadata__ has no %s", field.name)
+		}
+	}
+	if m.Format != headFormat {
+		return nil, fmt.Errorf("unknown format %q", m.Format)
+	}
+	h := new(Head)
+	if err := json.Unmarshal([]byte(m.Intents), &h.intents); err != nil {
+		return nil, fmt.Errorf("intents: %w", err)
+	}
+	if len(h.intents) == 0 {
+		return nil, errors.New("there are no intents")
+	}
+	for i, intent := range h.intents[1:] {
+		if before := h.intents[i]; strings.Compare(before, intent) >= 0 {
+			return nil, fmt.Errorf("intents are not sorted, or repeated: %q comes after %q", intent, before)
+		}
+	}
+	if err := json.Unmarshal([]byte(m.Model), &h.model, json.RejectUnknownMembers(true)); err != nil {
+		return nil, fmt.Errorf("model: %w", err)
+	}
+	for _, field := range []struct {
+		name, value string
+		to          *float64
+	}{{"minConfidence", m.MinConfidence, &h.minConfidence}, {"minSimilarity", m.MinSimilarity, &h.minSimilarity}} {
+		// JSON has no NaN, infinity or hexadecimal numbers, which strconv would take.
+		if err := json.Unmarshal([]byte(field.value), field.to); err != nil || field.value == "null" ||
+			*field.to < 0 || *field.to > 1 {
+			return nil, fmt.Errorf("%s is %q, not a number from 0 to 1", field.name, field.value)
+		}
+	}
+	return h, nil
+}
+
+func (head header) checkTensors(intents, dimensions, size int) error {
+	vectors := 0
+	if len(head.Vectors.Shape) > 0 {
+		vectors = head.Vectors.Shape[0]
+	}
+	// Each one takes at least 4 bytes. Checked first, so that the sizes can't overflow.
+	if dimensions < 1 || dimensions > size/4 || vectors < 1 || vectors > size/4 {
+		return fmt.Errorf("%d vectors of %d dimensions don't fit in %d bytes", vectors, dimensions, size)
+	}
+	coef, bias, vecs, owner := layout(intents, dimensions, vectors)
+	for _, t := range []struct {
+		name      string
+		got, want tensor
+	}{{"coef", head.Coef, coef}, {"bias", head.Bias, bias}, {"vectors", head.Vectors, vecs}, {"owner", head.Owner, owner}} {
+		if t.got.Type != t.want.Type || !slices.Equal(t.got.Shape, t.want.Shape) || t.got.Offsets != t.want.Offsets {
+			return fmt.Errorf("tensor %s is %v, not %v", t.name, t.got, t.want)
+		}
+	}
+	if end := owner.Offsets[1]; end != size {
+		return fmt.Errorf("the tensors take %d bytes, and the file has %d", end, size)
+	}
+	return nil
+}

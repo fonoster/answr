@@ -1,0 +1,11 @@
+{
+  "id": "NLU-041",
+  "title": "Clean text in English",
+  "format": "clean",
+  "rows": [
+    { "text": "Yes! It's 9:30, right?", "clean": "yes it's 9:30 right" },
+    { "text": "I’m NOT sure…  maybe\tTuesday", "clean": "i'm not sure maybe tuesday" },
+    { "text": " check-up (for 2) at user_name ", "clean": "check up for 2 at user_name" },
+    { "text": "?!", "clean": "" }
+  ]
+}
