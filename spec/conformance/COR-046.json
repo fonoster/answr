@@ -1,0 +1,23 @@
+{
+  "id": "COR-046",
+  "title": "A clear of the agent's handlers skips a slot this flow doesn't collect",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "add", "path": "/handlers/no/0/clear", "value": ["day"]}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "cancel the visit of Ana Diaz", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "cancel.confirm", "values": {"name": "Ana Diaz"}, "text": "Cancel the visit of Ana Diaz?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.what_change", "text": "What would you like to change?"}
+      ],
+      "turn": {"date": "2026-12-21", "flow": "cancel", "waiting": "change", "slots": {"name": "Ana Diaz"}} }
+  ]
+}

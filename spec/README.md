@@ -48,6 +48,36 @@ The codes, and the place each one points to:
 `syntax` is checked first, then `schema`, then the rest together, sorted by path, code and missing name. Two missing things are two
 problems.
 
+### State machine cases
+
+A `COR` case is a graph, the events that go in and the effects that must come out:
+
+```json
+{
+  "id": "COR-001",
+  "title": "A flow asks for the first slot it lacks",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": { "type": "start", "date": "2026-12-21", "seed": 1 },
+      "effects": [{ "type": "say", "line": "greeting", "text": "Hello." }] },
+    { "event": { "type": "heard", "text": "book Friday", "reading": { "intents": [{ "id": "book", "confidence": 1 }], "values": [{ "entity": "weekday", "value": "friday" }], "complete": true, "aside": false } },
+      "effects": [{ "type": "say", "line": "book.time", "text": "What time?" }] }
+  ]
+}
+```
+
+| Key | What |
+| :--- | :--- |
+| `graph` | The graph to run, relative to the case file. It is valid |
+| `change` | JSON Patch operations on it, as above |
+| `steps` | The events of one session, in order. The first one meets a session that hasn't started |
+| `effects` | What the event must give, exactly and in order |
+| `error` | `true` instead of `effects`, when the event can't happen then. The state stays as it was. Messages are not compared |
+| `turn` | What a matcher may know after the event: `date`, `flow`, `waiting`, `slot`, `slots`, `partial`, `asked`, `rejected` and `answered`. A key left out is empty |
+
+A runner saves and loads the state between every two steps and runs each step twice. A case fails if the state loses
+something or the two runs differ. The keys of the state are private to each runtime.
+
 ### Tools over HTTP
 
 A case with the format `tool_http` is one call of a tool: the answer of its service, and the result it must give.
@@ -182,11 +212,12 @@ then the lowest `minSimilarity`.
 | `CMP` | Compiler stages, with recorded LLM answers |
 | `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP |
 
-`SPC`, `NLU` and `ENG` have cases so far. Run them all, one family, or one case:
+`SPC`, `COR`, `NLU` and `ENG` have cases so far. Run them all, one family, or one case:
 
 ```bash
 go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
+go test -run TestConformance ./core/...            # COR
 go test -run TestConformance ./providers/tools     # ENG
 go test -run TestConformance ./nlu/                # NLU, matching
 go test -run TestConformance ./nlu/lang/           # NLU, hear and say

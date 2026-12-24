@@ -1,0 +1,28 @@
+{
+  "id": "COR-042",
+  "title": "A cue wins over the slot just asked",
+  "graph": "graphs/trips.json",
+  "steps": [
+    { "event": {"type": "start", "context": {"account": "4417"}, "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "values": {"account": "4417"}, "text": "Hello, account 4417."}
+      ] },
+    { "event": {"type": "heard", "text": "a trip", "reading": {"intents": [{"id": "trip", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "trip.from", "text": "Where from?"}
+      ] },
+    { "event": {"type": "heard", "text": "Boston", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "city", "value": "boston"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "trip.to", "text": "Where to?"}
+      ] },
+    { "event": {"type": "heard", "text": "from Austin, I mean", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "city", "slot": "from", "value": "austin"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "trip.to", "text": "Where to?"}
+      ],
+      "turn": {"date": "2026-12-21", "flow": "trip", "waiting": "slot", "slot": "to", "slots": {"account": "4417", "from": "austin"}} },
+    { "event": {"type": "heard", "text": "Chicago", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "city", "value": "chicago"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "trip.time", "text": "What time?"}
+      ] }
+  ]
+}

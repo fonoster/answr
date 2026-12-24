@@ -1,0 +1,25 @@
+{
+  "id": "COR-020",
+  "title": "An answer doesn't take values nobody asked for",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] },
+    { "event": {"type": "heard", "text": "what does a Monday cost?", "reading": {"intents": [{"id": "price", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"}
+      ] },
+    { "event": {"type": "heard", "text": "and at nine?", "reading": {"intents": [{"id": "price", "confidence": 1}], "values": [{"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] }
+  ]
+}
