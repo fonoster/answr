@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/fonoster/answr/nlu/internal/modeltest"
 )
 
@@ -50,25 +52,54 @@ func TestModelTokenIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range reference.Rows {
-		got, err := tokens.encode(row.Clean)
+	check := func(text string, want []int64) {
+		t.Helper()
+		got, err := tokens.encode(text)
 		if err != nil {
-			t.Errorf("%q: %v", row.Clean, err)
-		} else if !slices.Equal(got, row.IDs) {
-			t.Errorf("%q\n got %v\nwant %v", row.Clean, got, row.IDs)
+			t.Errorf("%+q: %v", text, err)
+		} else if !slices.Equal(got, want) {
+			t.Errorf("%+q\n got %v\nwant %v", text, got, want)
 		}
+	}
+	decomposed := 0
+	for _, row := range reference.Rows {
+		check(row.Clean, row.IDs)
+		// The same sentence, with each accent as a character of its own.
+		if text := norm.NFD.String(row.Clean); text != norm.NFC.String(row.Clean) {
+			check(text, row.IDs)
+			decomposed++
+		}
+	}
+	if decomposed != 45 {
+		t.Errorf("%d sentences have an accent, not 45", decomposed)
 	}
 }
 
-func TestModelTokenizerNeverPanics(t *testing.T) {
+func TestModelTokenizerPanicIsAnError(t *testing.T) {
 	tokens, err := loadTokenizer(config(t).Tokenizer, model.MaxTokens)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The library panics on an "ñ" made of two characters. An error is fine, and so are the right ids.
-	ids, err := tokens.encode("man\u0303ana")
-	if want := []int64{0, 55371, 2}; err == nil && !slices.Equal(ids, want) {
-		t.Errorf("got %v, want %v", ids, want)
+	// No single character has this Greek letter with this mark, and the library panics on the pair.
+	_, err = tokens.encode("\u03d1\u0339")
+	wantError(t, err, "panicked")
+}
+
+func TestModelTokenizerReplacesInvalidUTF8(t *testing.T) {
+	tokens, err := loadTokenizer(config(t).Tokenizer, model.MaxTokens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := tokens.encode("book \uFFFD a cleaning")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := tokens.encode("book \xff\xcc a cleaning")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 

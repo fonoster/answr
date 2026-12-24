@@ -1,0 +1,51 @@
+{
+  "id": "NLU-014",
+  "title": "A number of something else is not a time",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "is it 90 dollars", "value": null, "expected": true },
+      { "text": "is it $10", "value": null, "expected": true },
+      { "text": "for 2 people", "value": null, "expected": true },
+      { "text": "the first one", "value": null, "expected": true },
+      { "text": "that one", "value": null, "expected": true },
+      { "text": "two cleanings", "value": null, "expected": true },
+      { "text": "about 2 hours", "value": null },
+      { "text": "in two weeks", "value": null, "expected": true },
+      { "text": "my number is five five five one two three four", "value": null, "expected": true },
+      { "text": "option two", "value": null, "expected": true },
+      { "text": "12/25", "value": null, "expected": true },
+      { "text": "Either of the two", "value": null, "expected": true },
+      { "text": "Those two both work", "value": null, "expected": true },
+      { "text": "all three are fine", "value": null, "expected": true },
+      { "text": "there are four of us", "value": null, "expected": true },
+      { "text": "I live at 12 Main Street", "value": null, "expected": true },
+      { "text": "apartment 9", "value": null, "expected": true },
+      { "text": "two would be great", "value": "14:00", "expected": true }
+    ],
+    "es": [
+      { "text": "¿son 90 dólares?", "value": null, "expected": true },
+      { "text": "¿cuesta $10?", "value": null, "expected": true },
+      { "text": "para 2 personas", "value": null, "expected": true },
+      { "text": "para dos personas", "value": null, "expected": true },
+      { "text": "la primera", "value": null, "expected": true },
+      { "text": "dos limpiezas", "value": null, "expected": true },
+      { "text": "dos horas", "value": null, "expected": true },
+      { "text": "en dos semanas", "value": null, "expected": true },
+      { "text": "mi número es cinco cinco cinco uno dos tres cuatro", "value": null, "expected": true },
+      { "text": "la opción dos", "value": null, "expected": true },
+      { "text": "el 10 por ciento", "value": null, "expected": true },
+      { "text": "entre las 9 y 11", "value": null },
+      { "text": "Cualquiera de los dos", "value": null, "expected": true },
+      { "text": "Cualquiera de las dos me queda bien", "value": null, "expected": true },
+      { "text": "las dos me quedan bien", "value": null, "expected": true },
+      { "text": "somos cuatro", "value": null, "expected": true },
+      { "text": "vivo en la calle 10", "value": null, "expected": true },
+      { "text": "las dos está bien", "value": "14:00", "expected": true },
+      { "text": "la segunda de las dos", "value": null, "expected": true }
+    ]
+  }
+}

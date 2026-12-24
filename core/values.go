@@ -1,0 +1,314 @@
+package core
+
+import (
+	"slices"
+
+	"github.com/fonoster/answr/spec"
+)
+
+// slotValue is a value of a sentence and the slot of the active flow it is for.
+type slotValue struct {
+	slot    string
+	value   any
+	problem string // "", invalid or partial
+}
+
+// fit gives the values of a sentence their slots. A value the active flow can't use is left out, and the last of two for
+// one slot wins.
+func (t *turn) fit(r reading) []slotValue {
+	waiting := t.state.Task.Waiting
+	var fitted []slotValue
+	for _, v := range r.Values {
+		slot := t.slotFor(v, fitted)
+		if slot == "" {
+			continue
+		}
+		// "How long is a whitening?" doesn't choose whitening. "Yes, but make it eleven. How long is it?" does choose eleven.
+		corrects := r.corrects || waiting.For != spec.WaitingSlot && (r.has(affirm) || r.has(deny))
+		if len(r.answers) > 0 && r.flow == "" && slot != waiting.Slot && !corrects {
+			continue
+		}
+		value := slotValue{slot: slot, value: v.Value}
+		if v.Problem != nil {
+			value.problem = *v.Problem
+		}
+		// "No, not ten thirty" is only a no.
+		if offered, ok := waiting.Offer[slot]; ok && r.has(deny) && value.problem == "" && value.value == offered {
+			continue
+		}
+		fitted = slices.DeleteFunc(fitted, func(earlier slotValue) bool { return earlier.slot == slot })
+		fitted = append(fitted, value)
+	}
+	return fitted
+}
+
+// slotFor is the slot a value goes to: the one with a cue, the one just asked, or the first empty one. "" is none.
+func (t *turn) slotFor(v spec.ValueReading, fitted []slotValue) string {
+	var slots []string
+	for _, step := range t.steps() {
+		if step.Collect != "" && t.graph.Slots[step.Collect].Entity == v.Entity && !slices.Contains(slots, step.Collect) {
+			slots = append(slots, step.Collect)
+		}
+	}
+	asked := t.state.Task.Waiting.Slot
+	switch {
+	case v.Slot != nil:
+		if slices.Contains(slots, *v.Slot) {
+			return *v.Slot
+		}
+		return ""
+	case len(slots) == 1:
+		return slots[0]
+	case slices.Contains(slots, asked):
+		return asked
+	}
+	for _, slot := range slots {
+		_, filled := t.state.Task.Slots[slot]
+		if !filled && !slices.ContainsFunc(fitted, func(v slotValue) bool { return v.slot == slot }) {
+			return slot
+		}
+	}
+	return ""
+}
+
+// isNew says that a value isn't just what we already have.
+func (t *turn) isNew(v slotValue) bool {
+	kept, ok := t.state.Task.Slots[v.slot]
+	return v.problem != "" || !ok || v.value != kept || t.answersOffer(v)
+}
+
+// answersOffer says that the caller chose something else than the offer, for a slot its call doesn't take. That is an
+// answer even when it is the value we had before the offer.
+func (t *turn) answersOffer(v slotValue) bool {
+	waiting := t.state.Task.Waiting
+	offered, ok := waiting.Offer[v.slot]
+	return ok && v.value != offered && !takes(t.step(waiting.Step), v.slot)
+}
+
+// accepts says that a sentence agrees to the open confirm or offer. It does with a yes, or by naming what was offered,
+// unless it has a different value for something the question was about.
+func (t *turn) accepts(r reading, values []slotValue) bool {
+	waiting := t.state.Task.Waiting
+	if r.kept || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
+		return false
+	}
+	about := t.valuesOf(t.step(waiting.Step))
+	for slot, offered := range waiting.Offer {
+		about[slot] = offered
+	}
+	named := false
+	for _, v := range values {
+		value, ok := about[v.slot]
+		if !ok {
+			continue
+		}
+		if v.problem != "" || v.value != value {
+			return false
+		}
+		named = named || t.isNew(v)
+	}
+	return named || r.has(affirm)
+}
+
+// accept carries out a yes to the open question. An offer leaves alone the slots the caller chose for themselves.
+func (t *turn) accept(chosen map[string]bool) {
+	waiting := t.state.Task.Waiting
+	step := t.step(waiting.Step)
+	t.state.Task.Waiting = spec.Waiting{}
+	if waiting.For == spec.WaitingConfirm {
+		t.remember(step)
+		return
+	}
+	earlier := t.doneBefore(step)
+	t.state.Task.Accepted = true
+	for slot, value := range waiting.Offer {
+		if !chosen[slot] {
+			t.fill(slot, value)
+		}
+	}
+	// The caller just agreed to these values, so no step repeats because of them.
+	for _, done := range earlier {
+		t.remember(done)
+	}
+	if !t.wasRefused(step, waiting.Offer) {
+		t.remember(step)
+	}
+}
+
+// wasRefused says that a write offered other values for itself. Nothing was booked, so after a yes it goes out again.
+func (t *turn) wasRefused(step spec.Step, offer spec.Values) bool {
+	if !t.isWrite(step) {
+		return false
+	}
+	for slot := range offer {
+		if takes(step, slot) {
+			return true
+		}
+	}
+	return false
+}
+
+// takes says that a call has the slot among its arguments.
+func takes(call spec.Step, slot string) bool {
+	for _, from := range call.With {
+		if from == slot {
+			return true
+		}
+	}
+	return false
+}
+
+// yesAnd takes the yes of a sentence that also asks for another flow, and then the request, as if it was said next.
+func (t *turn) yesAnd(r reading, values []slotValue) error {
+	answer := r
+	answer.Values = nil
+	request := spec.Reading{Intents: []spec.IntentReading{{ID: r.flow, Confidence: 1}}, Complete: true}
+	for _, v := range r.Values {
+		if t.canUse(r.flow, v) {
+			request.Values = append(request.Values, v)
+		} else {
+			answer.Values = append(answer.Values, v)
+		}
+	}
+	own := t.fit(answer)
+	switch {
+	case t.accepts(r, values):
+		t.accept(nil)
+	case slices.ContainsFunc(own, t.isNew):
+		// "Yes, but make it eleven" is a change, as in row 5.
+	case t.isLookup(r.flow):
+		return t.enter(r) // and the question comes back after it
+	default:
+		// "Yes, and cancel the visit of Bob Lee" can mean this task or the other, and starting that one would lose this one.
+		t.backToQuestion()
+		return nil
+	}
+	if err := t.take(answer, own, nil); err != nil {
+		return err
+	}
+	if t.state.Pending != nil {
+		request.Values = slices.Concat(t.takeRequest(r.flow), request.Values)
+		t.state.Kept = append(t.state.Kept, spec.Heard{Reading: request})
+		return nil
+	}
+	next := t.read(request)
+	if next.flow == "" {
+		return nil // the yes already led there
+	}
+	return t.enter(next)
+}
+
+// canUse says that a flow collects a slot a value can go to.
+func (t *turn) canUse(flow string, v spec.ValueReading) bool {
+	return slices.ContainsFunc(t.graph.Flows[flow].Steps, func(s spec.Step) bool {
+		return s.Collect != "" && t.graph.Slots[s.Collect].Entity == v.Entity && (v.Slot == nil || *v.Slot == s.Collect)
+	})
+}
+
+// take keeps the values of a sentence and goes on, or asks about one that is invalid or partial. Changed has the slots
+// that already changed in this turn.
+func (t *turn) take(r reading, values []slotValue, changed map[string]bool) error {
+	if changed == nil {
+		changed = map[string]bool{}
+	}
+	for _, v := range values {
+		if t.isNew(v) {
+			changed[v.slot] = true
+			t.keep(v)
+		}
+	}
+	if t.askAboutProblem(r, values) {
+		return nil
+	}
+	return t.goOn(changed)
+}
+
+func (t *turn) keep(v slotValue) {
+	task := &t.state.Task
+	switch v.problem {
+	case "":
+		t.fill(v.slot, v.value)
+		return
+	case spec.ProblemInvalid:
+		if had, ok := task.Slots[v.slot]; ok {
+			put(&task.Rejected, v.slot, had)
+		}
+	case spec.ProblemPartial:
+		if v.value != nil {
+			put(&task.Partial, v.slot, v.value)
+		}
+	}
+	delete(task.Slots, v.slot)
+}
+
+// askAboutProblem says at most one `invalid` or `partial` line, for the first step in the flow's order that needs it.
+func (t *turn) askAboutProblem(r reading, values []slotValue) bool {
+	nothingElse := len(values) == 1 && r.only(inform)
+	for _, step := range t.steps() {
+		i := slices.IndexFunc(values, func(v slotValue) bool { return v.slot == step.Collect })
+		if i < 0 {
+			continue
+		}
+		switch values[i].problem {
+		case spec.ProblemInvalid:
+			t.wait(t.slotQuestion(step))
+			t.say(step.Invalid)
+			return true
+		case spec.ProblemPartial:
+			if step.Partial == "" || !nothingElse && t.state.Task.Waiting.Slot != step.Collect {
+				continue
+			}
+			t.wait(t.slotQuestion(step))
+			t.state.Task.Asked = step.Collect
+			t.say(step.Partial)
+			return true
+		}
+	}
+	return false
+}
+
+// goOn continues the flow after some of its values changed. An offer stays open until something answers it.
+func (t *turn) goOn(changed map[string]bool) error {
+	waiting := t.state.Task.Waiting
+	if waiting.For == spec.WaitingChange {
+		return t.walkAgain(changed)
+	}
+	if waiting.For != spec.WaitingOffer {
+		return t.walk()
+	}
+	call, answered := t.step(waiting.Step), false
+	for slot := range changed {
+		if takes(call, slot) {
+			if t.wasRefused(call, waiting.Offer) {
+				t.confirmAgain(call) // the yes before it was for a write that is spent
+			}
+			return t.walk() // which runs the call again
+		}
+		_, offered := waiting.Offer[slot]
+		answered = answered || offered
+	}
+	if !answered || t.wasRefused(call, waiting.Offer) {
+		t.backToQuestion()
+		return nil
+	}
+	t.accept(changed)
+	return t.walk()
+}
+
+// fill gives a slot its value, which settles what was wrong with it.
+func (t *turn) fill(slot string, value any) {
+	task := &t.state.Task
+	put(&task.Slots, slot, value)
+	delete(task.Partial, slot)
+	delete(task.Rejected, slot)
+	if task.Asked == slot {
+		task.Asked = ""
+	}
+}
+
+func put(values *spec.Values, slot string, value any) {
+	if *values == nil {
+		*values = spec.Values{}
+	}
+	(*values)[slot] = value
+}

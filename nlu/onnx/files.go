@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	hf "github.com/sugarme/tokenizer"
 	"github.com/sugarme/tokenizer/pretrained"
+	"golang.org/x/text/unicode/norm"
 )
 
 func checkDigest(what, path, want string) error {
@@ -45,12 +47,14 @@ func loadTokenizer(path string, maxTokens int) (tokenizer, error) {
 }
 
 func (s sugarme) encode(text string) (ids []int64, err error) {
-	// The library panics when a letter and its accent are two characters, which would end every call of the process.
+	// A panic of the library would end every call of the process.
 	defer func() {
 		if r := recover(); r != nil {
 			ids, err = nil, fmt.Errorf("the tokenizer panicked: %v", r)
 		}
 	}()
+	// The library can't read an accent that is a character of its own, as in an "n" and a tilde.
+	text = norm.NFC.String(strings.ToValidUTF8(text, "\uFFFD"))
 	encoding, err := s.EncodeSingle(text, true)
 	if err != nil {
 		return nil, err

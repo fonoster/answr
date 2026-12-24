@@ -1,0 +1,37 @@
+{
+  "id": "NLU-020",
+  "title": "A choice is heard by its key, its say or a synonym",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "service",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "a cleaning please", "value": "cleaning" },
+      { "text": "CHECKUP", "value": "checkup" },
+      { "text": "a dental checkup", "value": "checkup" },
+      { "text": "two cleanings", "value": "cleaning" },
+      { "text": "teeth cleanings", "value": "cleaning" },
+      { "text": "check ups", "value": "checkup" },
+      { "text": "I need an exam", "value": "checkup" },
+      { "text": "bleaching", "value": "whitening" },
+      { "text": "cancel my cleaning", "value": "cleaning" },
+      { "text": "a haircut", "value": null },
+      { "text": "hello", "value": null }
+    ],
+    "es": [
+      { "text": "una limpieza, por favor", "value": "cleaning" },
+      { "text": "limpiezas dentales", "value": "cleaning" },
+      { "text": "una limpieza de dientes", "value": "cleaning" },
+      { "text": "una revisión", "value": "checkup" },
+      { "text": "revision", "value": "checkup" },
+      { "text": "revisiones", "value": "checkup" },
+      { "text": "un chequeo", "value": "checkup" },
+      { "text": "cleaning", "value": "cleaning" },
+      { "text": "un blanqueamiento", "value": "whitening" },
+      { "text": "cancelar mi limpieza", "value": "cleaning" },
+      { "text": "un corte de pelo", "value": null },
+      { "text": "hola", "value": null }
+    ]
+  }
+}

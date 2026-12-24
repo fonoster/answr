@@ -1,0 +1,18 @@
+{
+  "id": "COR-037",
+  "title": "An invalid day while an earlier slot is empty asks only for the day",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "add", "path": "/flows/book/steps/0", "value": {"id": "name_first", "collect": "name", "ask": "book.name", "invalid": "book.name.invalid"}}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Sunday", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "problem": "invalid"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.day.invalid", "text": "We're closed then. What other day?"}
+      ] }
+  ]
+}

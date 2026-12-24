@@ -1,0 +1,31 @@
+{
+  "id": "NLU-033",
+  "title": "Letters written as words in Spanish",
+  "format": "correct",
+  "sentences": {
+    "es": [
+      { "text": "ese o efe i a", "before": "Safía Pérez", "value": "Sofia Pérez" },
+      { "text": "ese, o, efe, i, a", "before": "Safía Pérez", "value": "Sofia Pérez" },
+      { "text": "ese, o, efe de Francisco, i, a", "before": "Safía Pérez", "value": "Sofia Pérez" },
+      { "text": "s o f de Francisco i a", "before": "Safía Pérez", "value": "Sofia Pérez" },
+      { "text": "efe de Francisco, e, ele, i, equis", "expected": true, "value": "Felix" },
+      { "text": "be grande e te o", "expected": true, "value": "Beto" },
+      { "text": "ve chica e ere a", "expected": true, "value": "Vera" },
+      { "text": "uve e ere a", "expected": true, "value": "Vera" },
+      { "text": "be de burro, e, te, o", "expected": true, "value": "Beto" },
+      { "text": "eme a i griega a", "expected": true, "value": "Maya" },
+      { "text": "ye o ele a ene de a", "expected": true, "value": "Yolanda" },
+      { "text": "a ene de e ese", "expected": true, "value": "Andes" },
+      { "text": "ce a ese te i doble ele o", "before": "Ana Castiyo", "value": "Ana Castillo" },
+      { "text": "ce a ese te i elle o", "before": "Ana Castiyo", "value": "Ana Castillo" },
+      { "text": "hache u ge o", "before": "Ugo Pérez", "value": "Hugo Pérez" },
+      { "text": "ene u eñe e zeta", "before": "Ana Nunez", "value": "Ana Nuñez" },
+      { "text": "ene u ene e zeta", "before": "Ana Núñez", "value": "Ana Núñez" },
+      { "text": "ese o efe i con acento a", "before": "Safía Pérez", "value": "Sofía Pérez" },
+      { "text": "ese o efe i, y a", "before": "Safía Pérez", "value": "Sofia Pérez" },
+      { "text": "mi apellido es ka i eme", "before": "Safía Pérez", "value": "Safía Kim" },
+      { "text": "con be grande", "before": "Safía Pérez", "value": null },
+      { "text": "con doble ele", "before": "Ana Castiyo", "value": null }
+    ]
+  }
+}

@@ -77,4 +77,4 @@ control API of `answr-fake`.
 - 2026-12-24: Telephony stays out of the agent file. Roomr is the media edge.
 - 2026-12-24: Where a runtime rule could go either way, do what a typical LLM agent would do. An accepted offer is trusted,
   not checked again. Only a write call that was refused is sent again.
-- 2026-12-24: Libraries that may ship: santhosh-tekuri/jsonschema, go.yaml.in/yaml/v3, yalue/onnxruntime_go with ONNX Runtime, and sugarme/tokenizer behind our own interface. The matching model is downloaded, never in the repo.
+- 2026-12-24: Libraries that may ship: santhosh-tekuri/jsonschema, go.yaml.in/yaml/v3, golang.org/x/text, yalue/onnxruntime_go with ONNX Runtime, and sugarme/tokenizer behind our own interface. The matching model is downloaded, never in the repo.
