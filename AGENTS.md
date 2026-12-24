@@ -27,6 +27,15 @@ Overrides:
 - Comments keep to the non-obvious why. Commits and PR titles are conventional commits.
 Examples: none yet. Add 2 or 3 files when milestone 1 lands.
 
+## Commands
+```bash
+go build ./...
+gofmt -l .            # must print nothing
+go vet ./...
+go test -race ./...
+go test -race -run 'TestConformance/SPC-011' ./spec/...   # one case
+```
+
 ## Compatibility
 Nothing is released, so formats may still break, with the maintainer's word. What will count: both schemas in `spec/`, the
 meaning of events and effects, CLI commands and flags, `answr.yaml` keys, the engine's HTTP and WebSocket events, and the

@@ -1,0 +1,8 @@
+{
+  "id": "SPC-002",
+  "title": "The dental graph is valid",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [],
+  "problems": []
+}

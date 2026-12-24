@@ -1,0 +1,12 @@
+{
+  "id": "SPC-006",
+  "title": "A no can't retry a call",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/handlers/no/0/then", "value": "retry"}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/handlers/no/0/then"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "SPC-004",
+  "title": "An unknown key in a step fails",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "add", "path": "/flows/book_visit/steps/0/prompt", "value": "Ask for the service"}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/flows/book_visit/steps/0"}
+  ]
+}

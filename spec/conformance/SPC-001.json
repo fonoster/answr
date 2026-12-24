@@ -1,0 +1,8 @@
+{
+  "id": "SPC-001",
+  "title": "The dental agent is valid",
+  "format": "agent",
+  "base": "../../examples/dental/agent.yaml",
+  "change": [],
+  "problems": []
+}

@@ -1,0 +1,12 @@
+{
+  "id": "SPC-013",
+  "title": "The lines the runtime uses by name are required",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "remove", "path": "/lines/common.stopped"}
+  ],
+  "problems": [
+    {"code": "missing_line", "path": "/lines"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "SPC-011",
+  "title": "Every outcome of a called tool needs a branch",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "remove", "path": "/flows/book_visit/steps/3/on/full"}
+  ],
+  "problems": [
+    {"code": "missing_branch", "path": "/flows/book_visit/steps/3/on"}
+  ]
+}

@@ -112,7 +112,7 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 
 | Package | Does | May import |
 | :--- | :--- | :--- |
-| `spec` | Types for both formats, validation, reading and writing bundles | |
+| `spec` | Types for both formats and for events, effects and state, validation, reading and writing bundles | |
 | `core` | The state machine. No I/O, no goroutines, no clock | spec |
 | `nlu` | Sentence and state in, reading out. Trains the classifier. One package per language for values | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | |
@@ -127,7 +127,7 @@ The rule that matters: **`core` and `spec` never import a provider, a model or a
 
 ```go
 type Understander interface {
-	Read(ctx context.Context, heard Heard, state core.State) (Reading, error) // intents, values, complete, aside
+	Read(ctx context.Context, heard Heard, state spec.State) (Reading, error) // intents, values, complete, aside
 }
 ```
 

@@ -1,0 +1,12 @@
+{
+  "id": "SPC-007",
+  "title": "A choose needs the line for one option",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/flows/book_visit/steps/3/on/full", "value": {"then": "choose", "from": "openings", "say": "openings.intro", "more": "openings.more", "set": {"day": "offer_day", "time": "offer_time"}}}
+  ],
+  "problems": [
+    {"code": "schema", "path": "/flows/book_visit/steps/3/on/full"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "SPC-009",
+  "title": "A branch can't name a line that doesn't exist",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "change": [
+    {"op": "replace", "path": "/flows/book_visit/steps/3/on/taken/say", "value": "book_visit.missing"}
+  ],
+  "problems": [
+    {"code": "unknown_ref", "path": "/flows/book_visit/steps/3/on/taken/say"}
+  ]
+}
