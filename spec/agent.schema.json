@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fonoster/answr/spec/0.1/agent.schema.json",
+  "title": "Answr agent file (source)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answr", "name", "language", "systemPrompt", "firstMessage", "goodbyeMessage"],
+  "properties": {
+    "answr": { "const": "0.1" },
+    "name": { "type": "string", "minLength": 1 },
+    "language": { "type": "string", "description": "BCP 47, such as en-US" },
+    "timezone": { "type": "string", "description": "IANA name. Needed when the agent hears dates" },
+    "systemPrompt": { "type": "string", "minLength": 1 },
+    "firstMessage": { "type": "string", "minLength": 1 },
+    "goodbyeMessage": { "type": "string", "minLength": 1 },
+    "context": {
+      "description": "Values the host may give when a session starts, such as the caller's name",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/value" }
+    },
+    "tools": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/tool" } },
+    "models": {
+      "description": "Catalog ids, provider/model. Never credentials. The CLI can override each one",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "compile": { "$ref": "#/$defs/catalogId" },
+        "judge": { "$ref": "#/$defs/catalogId" },
+        "caller": { "$ref": "#/$defs/catalogId" },
+        "live": { "$ref": "#/$defs/catalogId" }
+      }
+    },
+    "speech": {
+      "description": "Leave out for a text-only bundle",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["voice"],
+      "properties": {
+        "voice": { "$ref": "#/$defs/catalogId" },
+        "stt": { "$ref": "#/$defs/catalogId" }
+      }
+    },
+    "policy": { "$ref": "answr.schema.json#/$defs/policy" },
+    "evals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "toolResults": {
+          "description": "What each tool answers in evals, unless a step says otherwise. Evals never call real tools",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/toolResult" }
+        },
+        "scenarios": { "type": "array", "items": { "$ref": "#/$defs/scenario" } },
+        "simulations": { "type": "array", "items": { "$ref": "#/$defs/simulation" } }
+      }
+    }
+  },
+  "$defs": {
+    "catalogId": { "type": "string", "pattern": "^[a-z0-9-]+/.+$" },
+    "value": { "type": "object", "description": "A JSON Schema for one value", "required": ["type"] },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "effect", "parameters", "outcomes"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "description": { "type": "string" },
+        "effect": { "enum": ["read", "write"], "description": "A fact about the tool. It adds no confirmation: the prompt decides that" },
+        "parameters": {
+          "type": "object",
+          "required": ["type", "properties"],
+          "properties": {
+            "type": { "const": "object" },
+            "properties": { "type": "object", "additionalProperties": { "$ref": "#/$defs/value" } },
+            "required": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "outcomes": {
+          "description": "Everything the tool can answer. `error` is implied and can't be declared",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$", "not": { "const": "error" } },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "description": { "type": "string" },
+              "fields": { "type": "object", "additionalProperties": { "$ref": "#/$defs/value" } },
+              "when": { "$ref": "answr.schema.json#/$defs/when" }
+            }
+          }
+        },
+        "http": { "$ref": "answr.schema.json#/$defs/http" }
+      }
+    },
+    "toolResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome"],
+      "properties": { "outcome": { "type": "string" }, "fields": { "type": "object" } }
+    },
+    "expectedTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool"],
+      "properties": {
+        "tool": { "type": "string" },
+        "parameters": { "type": "object" },
+        "result": { "$ref": "#/$defs/toolResult" }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "conversation"],
+      "properties": {
+        "ref": { "type": "string" },
+        "description": { "type": "string" },
+        "context": { "type": "object" },
+        "conversation": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["userInput", "expected"],
+            "properties": {
+              "userInput": { "type": "string" },
+              "expected": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type", "response"],
+                    "properties": {
+                      "type": { "enum": ["EXACT", "CONTAINS", "SIMILAR"], "description": "Only SIMILAR needs the judge" },
+                      "response": { "type": "string" }
+                    }
+                  },
+                  "tools": { "type": "array", "items": { "$ref": "#/$defs/expectedTool" } },
+                  "offMap": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "simulation": {
+      "description": "A model plays the caller, another one judges the call",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "caller", "goal"],
+      "properties": {
+        "ref": { "type": "string" },
+        "caller": { "type": "string" },
+        "goal": { "type": "string" },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "tools": { "type": "array", "items": { "$ref": "#/$defs/expectedTool" } } }
+        }
+      }
+    }
+  }
+}

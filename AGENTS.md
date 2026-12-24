@@ -1,0 +1,54 @@
+# AGENTS.md
+
+## Overview
+Answr compiles a voice agent's prompt into a `.answr` bundle, a state machine with recorded replies, and runs it with an LLM
+only as the fallback. It ships as a CLI, a server and a fake, for people who build voice agents with Fonoster, Pipecat or
+their own stack. Read `docs/ARCHITECTURE.md` and `spec/` before changing behavior.
+
+## Who decides
+- **The maintainer** decides contracts and long-term direction: `spec/`, the engine's API, CLI commands and flags,
+  configuration keys, new dependencies that ship, a change to `## Decisions`, every paid run, and every release.
+- **The coordinator agent** decides everything else. It applies `ready`, assigns work, and merges into `main` once CI and
+  `/ps:review` pass. It labels an issue `needs-human` only for something on the maintainer's list.
+- The agent that wrote a change never reviews or merges it.
+
+## Conventions
+Profile: repo-native
+Overrides:
+- Go: `gofmt`, `go vet`, errors wrapped with context, no global state.
+- `core` and `spec` have no I/O, goroutines, clock, randomness, provider or model.
+- A behavior change starts in `spec/`, with a numbered case. Code follows.
+- Tests carry their case id (`TestCOR012_...`). Case numbers are never reused.
+- Conversation quality is fixed in prompts and evals, never with a rule in the engine, the compiler or a library.
+- Unknown keys fail, in every file we read. Secrets are references, never values.
+- Tests never call a paid API. Paid commands need `--paid`, log their cost and stop at a limit.
+- Never read held-out eval cases while tuning.
+- Benchmark agents are fictional: no real business, person or phone number.
+- Comments keep to the non-obvious why. Commits and PR titles are conventional commits.
+Examples: none yet. Add 2 or 3 files when milestone 1 lands.
+
+## Compatibility
+Nothing is released, so formats may still break, with the maintainer's word. What will count: both schemas in `spec/`, the
+meaning of events and effects, CLI commands and flags, `answr.yaml` keys, the engine's HTTP and WebSocket events, and the
+control API of `answr-fake`.
+
+## Risk hotspots
+- `spec/`: every runtime and bundle depends on it.
+- Tool calls with `effect: write`: a retry must never book or cancel twice.
+
+## Expert notes
+### performance-engineer
+- The matcher in Go took about 6 ms per sentence on an M4 Pro, in a wait of 570 ms that is mostly speech recognition.
+### qa-engineer
+- The fake is the real engine with scripted edges, as in Roomr. One suite runs against both, so they can't drift.
+
+## Decisions
+- 2026-12-24: Go for everything. No second runtime; the conformance cases keep one possible.
+- 2026-12-24: Autopilot and others call the engine. Nobody embeds the core in another language.
+- 2026-12-24: Conversation behavior comes from the prompt and is proven by evals.
+- 2026-12-24: English and Spanish from the start.
+- 2026-12-24: Eight benchmark agents. Food ordering is a stretch and blocks nothing.
+- 2026-12-24: Fakes, numbered cases and a first `answr-fake` come in milestone 1.
+- 2026-12-24: Development speech is local: Whisper and Kokoro.
+- 2026-12-24: Work that costs money comes last, and each paid run needs the maintainer's approval.
+- 2026-12-24: Telephony stays out of the agent file. Roomr is the media edge.

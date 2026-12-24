@@ -1,0 +1,7 @@
+bin/
+build/
+runs/
+*.answr
+.env
+.DS_Store
+node_modules/

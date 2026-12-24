@@ -1,0 +1,3179 @@
+{
+  "answr": "0.1",
+  "agent": {
+    "name": "Bright Smile Dental",
+    "language": "en-US",
+    "timezone": "America/New_York"
+  },
+  "entities": {
+    "weekday": {
+      "type": "weekday",
+      "values": {
+        "monday": {
+          "say": "Monday"
+        },
+        "tuesday": {
+          "say": "Tuesday"
+        },
+        "wednesday": {
+          "say": "Wednesday"
+        },
+        "thursday": {
+          "say": "Thursday"
+        },
+        "friday": {
+          "say": "Friday"
+        }
+      }
+    },
+    "time": {
+      "type": "time",
+      "values": {
+        "09:00": {
+          "say": "nine"
+        },
+        "09:30": {
+          "say": "nine thirty"
+        },
+        "10:00": {
+          "say": "ten"
+        },
+        "10:30": {
+          "say": "ten thirty"
+        },
+        "11:00": {
+          "say": "eleven"
+        },
+        "11:30": {
+          "say": "eleven thirty"
+        },
+        "12:00": {
+          "say": "noon"
+        },
+        "12:30": {
+          "say": "twelve thirty"
+        },
+        "13:00": {
+          "say": "one"
+        },
+        "13:30": {
+          "say": "one thirty"
+        },
+        "14:00": {
+          "say": "two"
+        },
+        "14:30": {
+          "say": "two thirty"
+        },
+        "15:00": {
+          "say": "three"
+        },
+        "15:30": {
+          "say": "three thirty"
+        },
+        "16:00": {
+          "say": "four"
+        },
+        "16:30": {
+          "say": "four thirty"
+        }
+      }
+    },
+    "service": {
+      "type": "choice",
+      "values": {
+        "cleaning": {
+          "say": "cleaning",
+          "synonyms": [
+            "clean",
+            "teeth cleaning",
+            "dental cleaning",
+            "clean my teeth",
+            "get my teeth cleaned",
+            "cleanup",
+            "polish"
+          ]
+        },
+        "checkup": {
+          "say": "checkup",
+          "synonyms": [
+            "check up",
+            "exam",
+            "dental exam",
+            "examination",
+            "routine visit",
+            "have my teeth checked",
+            "look at my teeth"
+          ]
+        },
+        "whitening": {
+          "say": "whitening",
+          "synonyms": [
+            "whiten",
+            "teeth whitening",
+            "whiten my teeth",
+            "whiter teeth",
+            "bleaching",
+            "teeth bleaching",
+            "brightening"
+          ]
+        }
+      }
+    },
+    "person_name": {
+      "type": "person_name",
+      "minWords": 2
+    }
+  },
+  "slots": {
+    "offer_day": {
+      "entity": "weekday",
+      "filledBy": "tool"
+    },
+    "offer_time": {
+      "entity": "time",
+      "filledBy": "tool"
+    },
+    "first_time": {
+      "entity": "time",
+      "filledBy": "tool"
+    },
+    "current_service": {
+      "entity": "service",
+      "filledBy": "tool"
+    },
+    "current_day": {
+      "entity": "weekday",
+      "filledBy": "tool"
+    },
+    "current_time": {
+      "entity": "time",
+      "filledBy": "tool"
+    },
+    "service": {
+      "entity": "service"
+    },
+    "day": {
+      "entity": "weekday"
+    },
+    "time": {
+      "entity": "time"
+    },
+    "name": {
+      "entity": "person_name",
+      "sensitive": true
+    }
+  },
+  "tools": {
+    "check_availability": {
+      "description": "Check whether a day and time are open.",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday"
+            ]
+          },
+          "time": {
+            "type": "string",
+            "enum": [
+              "09:00",
+              "09:30",
+              "10:00",
+              "10:30",
+              "11:00",
+              "11:30",
+              "12:00",
+              "12:30",
+              "13:00",
+              "13:30",
+              "14:00",
+              "14:30",
+              "15:00",
+              "15:30",
+              "16:00",
+              "16:30"
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "time"
+        ]
+      },
+      "outcomes": {
+        "open": {
+          "description": "The time is open."
+        },
+        "taken": {
+          "description": "The time is taken. This is the closest open time.",
+          "fields": {
+            "offer_day": "offer_day",
+            "offer_time": "offer_time"
+          }
+        },
+        "full": {
+          "description": "Nothing is open that day."
+        }
+      }
+    },
+    "first_opening": {
+      "description": "Find the first open time on a day.",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday"
+            ]
+          }
+        },
+        "required": [
+          "day"
+        ]
+      },
+      "outcomes": {
+        "found": {
+          "description": "The first open time that day.",
+          "fields": {
+            "first_time": "first_time"
+          }
+        },
+        "full": {
+          "description": "Nothing is open that day."
+        }
+      }
+    },
+    "book_visit": {
+      "description": "Book a visit.",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "enum": [
+              "cleaning",
+              "checkup",
+              "whitening"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday"
+            ]
+          },
+          "time": {
+            "type": "string",
+            "enum": [
+              "09:00",
+              "09:30",
+              "10:00",
+              "10:30",
+              "11:00",
+              "11:30",
+              "12:00",
+              "12:30",
+              "13:00",
+              "13:30",
+              "14:00",
+              "14:30",
+              "15:00",
+              "15:30",
+              "16:00",
+              "16:30"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The caller's name."
+          }
+        },
+        "required": [
+          "service",
+          "day",
+          "time",
+          "name"
+        ]
+      },
+      "outcomes": {
+        "booked": {
+          "description": "The visit is booked."
+        }
+      }
+    },
+    "find_visit": {
+      "description": "Find the caller's visit by name.",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The caller's name."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "outcomes": {
+        "found": {
+          "description": "The visit that is booked now.",
+          "fields": {
+            "current_service": "current_service",
+            "current_day": "current_day",
+            "current_time": "current_time"
+          }
+        },
+        "not_found": {
+          "description": "There is no visit under that name."
+        }
+      }
+    },
+    "move_visit": {
+      "description": "Move the caller's visit to a new day and time.",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The caller's name."
+          },
+          "day": {
+            "type": "string",
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday"
+            ]
+          },
+          "time": {
+            "type": "string",
+            "enum": [
+              "09:00",
+              "09:30",
+              "10:00",
+              "10:30",
+              "11:00",
+              "11:30",
+              "12:00",
+              "12:30",
+              "13:00",
+              "13:30",
+              "14:00",
+              "14:30",
+              "15:00",
+              "15:30",
+              "16:00",
+              "16:30"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "day",
+          "time"
+        ]
+      },
+      "outcomes": {
+        "moved": {
+          "description": "The visit was moved."
+        }
+      }
+    },
+    "cancel_visit": {
+      "description": "Cancel the caller's visit.",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The caller's name."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "outcomes": {
+        "canceled": {
+          "description": "The visit was canceled."
+        }
+      }
+    }
+  },
+  "intents": {
+    "book_visit": {
+      "kind": "flow",
+      "description": "The caller wants to book a new visit, such as a cleaning, a checkup or whitening."
+    },
+    "move_visit": {
+      "kind": "flow",
+      "description": "The caller already has a visit and wants to move it to another day or time."
+    },
+    "cancel_visit": {
+      "kind": "flow",
+      "description": "The caller already has a visit and wants to cancel it."
+    },
+    "find_opening": {
+      "kind": "flow",
+      "description": "The caller asks which times are open on a day, or when the first open time is, without booking yet."
+    },
+    "hours": {
+      "kind": "answer",
+      "description": "What are your opening hours? When do you open or close?",
+      "line": "answer.hours"
+    },
+    "weekends": {
+      "kind": "answer",
+      "description": "Are you open on Saturday, Sunday or the weekend?",
+      "line": "answer.weekends"
+    },
+    "last_visit": {
+      "kind": "answer",
+      "description": "What is the latest visit I can get in a day?",
+      "line": "answer.last_visit"
+    },
+    "booking_window": {
+      "kind": "answer",
+      "description": "How far ahead can I book?",
+      "line": "answer.booking_window"
+    },
+    "services": {
+      "kind": "answer",
+      "description": "What services or treatments do you offer?",
+      "line": "answer.services"
+    },
+    "address": {
+      "kind": "answer",
+      "description": "Where are you? What is the address and how do I find you?",
+      "line": "answer.address"
+    },
+    "parking": {
+      "kind": "answer",
+      "description": "Is there parking? Where can I park and does it cost anything?",
+      "line": "answer.parking"
+    },
+    "prices": {
+      "kind": "answer",
+      "description": "What are your prices in general, with no service named?",
+      "line": "answer.prices"
+    },
+    "price_cleaning": {
+      "kind": "answer",
+      "description": "How much does a cleaning cost?",
+      "line": "answer.price_cleaning"
+    },
+    "price_checkup": {
+      "kind": "answer",
+      "description": "How much does a checkup cost?",
+      "line": "answer.price_checkup"
+    },
+    "price_whitening": {
+      "kind": "answer",
+      "description": "How much does whitening cost?",
+      "line": "answer.price_whitening"
+    },
+    "insurance": {
+      "kind": "answer",
+      "description": "Do you take insurance, or my insurance plan?",
+      "line": "answer.insurance"
+    },
+    "what_to_bring": {
+      "kind": "answer",
+      "description": "What should I bring to the visit?",
+      "line": "answer.what_to_bring"
+    },
+    "durations": {
+      "kind": "answer",
+      "description": "How long does a visit take in general, with no service named?",
+      "line": "answer.durations"
+    },
+    "duration_cleaning": {
+      "kind": "answer",
+      "description": "How long does a cleaning take?",
+      "line": "answer.duration_cleaning"
+    },
+    "duration_checkup": {
+      "kind": "answer",
+      "description": "How long does a checkup take?",
+      "line": "answer.duration_checkup"
+    },
+    "duration_whitening": {
+      "kind": "answer",
+      "description": "How long does whitening take?",
+      "line": "answer.duration_whitening"
+    },
+    "new_patients": {
+      "kind": "answer",
+      "description": "Do you accept new patients? Can I come if I have never been there?",
+      "line": "answer.new_patients"
+    },
+    "arrive_early": {
+      "kind": "answer",
+      "description": "How early should I arrive? Is there a form to fill in?",
+      "line": "answer.arrive_early"
+    },
+    "emergency": {
+      "kind": "answer",
+      "description": "The caller has a dental emergency, such as heavy bleeding or a swollen face, or asks what to do in one.",
+      "line": "answer.emergency"
+    },
+    "medical_advice": {
+      "kind": "answer",
+      "description": "The caller asks for medical advice, such as what to do about pain or which medicine to take.",
+      "line": "answer.medical_advice"
+    },
+    "affirm": {
+      "kind": "control",
+      "description": "the caller says yes or agrees with what was just asked"
+    },
+    "deny": {
+      "kind": "control",
+      "description": "the caller says no or disagrees with what was just asked"
+    },
+    "goodbye": {
+      "kind": "control",
+      "description": "the caller is finished and wants to end the call",
+      "confidence": 0.8
+    },
+    "thanks": {
+      "kind": "control",
+      "description": "the caller only says thank you"
+    },
+    "repeat": {
+      "kind": "control",
+      "description": "the caller did not hear and wants the last line again",
+      "confidence": 0.8
+    },
+    "stop_task": {
+      "kind": "control",
+      "description": "the caller changes their mind and wants to drop what they were doing",
+      "confidence": 0.8
+    },
+    "greet": {
+      "kind": "control",
+      "description": "the caller only says hello, with no request yet"
+    },
+    "inform": {
+      "kind": "control",
+      "description": "the caller only gives a detail that was asked for, such as a day, a time, a name or a choice"
+    }
+  },
+  "flows": {
+    "book_visit": {
+      "steps": [
+        {
+          "id": "service",
+          "collect": "service",
+          "ask": "book_visit.service",
+          "invalid": "book_visit.service.invalid",
+          "again": "book_visit.service.again"
+        },
+        {
+          "id": "day",
+          "collect": "day",
+          "ask": "book_visit.day",
+          "invalid": "book_visit.day.invalid",
+          "again": "book_visit.day.again"
+        },
+        {
+          "id": "time",
+          "collect": "time",
+          "ask": "book_visit.time",
+          "invalid": "book_visit.time.invalid",
+          "again": "book_visit.time.again"
+        },
+        {
+          "id": "check_availability",
+          "call": "check_availability",
+          "with": {
+            "day": "day",
+            "time": "time"
+          },
+          "on": {
+            "open": {
+              "then": "next"
+            },
+            "taken": {
+              "then": "offer",
+              "say": "book_visit.check_availability.taken",
+              "again": "book_visit.check_availability.taken.again",
+              "set": {
+                "day": "offer_day",
+                "time": "offer_time"
+              }
+            },
+            "full": {
+              "then": "ask",
+              "say": "book_visit.check_availability.full",
+              "again": "book_visit.check_availability.full.again",
+              "clear": [
+                "day"
+              ]
+            }
+          }
+        },
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "book_visit.name",
+          "invalid": "book_visit.name.invalid",
+          "partial": "book_visit.name.partial",
+          "again": "book_visit.name.again"
+        },
+        {
+          "id": "confirm",
+          "confirm": "book_visit.confirm",
+          "again": "book_visit.confirm.again"
+        },
+        {
+          "id": "do_book_visit",
+          "call": "book_visit",
+          "with": {
+            "service": "service",
+            "day": "day",
+            "time": "time",
+            "name": "name"
+          },
+          "on": {
+            "booked": {
+              "then": "finish",
+              "say": "book_visit.do_book_visit.booked"
+            }
+          }
+        }
+      ]
+    },
+    "move_visit": {
+      "steps": [
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "move_visit.name",
+          "invalid": "move_visit.name.invalid",
+          "partial": "move_visit.name.partial",
+          "again": "move_visit.name.again"
+        },
+        {
+          "id": "find_visit",
+          "call": "find_visit",
+          "with": {
+            "name": "name"
+          },
+          "on": {
+            "found": {
+              "then": "next",
+              "say": "move_visit.find_visit.found"
+            },
+            "not_found": {
+              "then": "ask",
+              "say": "move_visit.find_visit.not_found",
+              "again": "move_visit.find_visit.not_found.again",
+              "clear": [
+                "name"
+              ]
+            }
+          }
+        },
+        {
+          "id": "day",
+          "collect": "day",
+          "ask": "move_visit.day",
+          "invalid": "move_visit.day.invalid",
+          "again": "move_visit.day.again"
+        },
+        {
+          "id": "time",
+          "collect": "time",
+          "ask": "move_visit.time",
+          "invalid": "move_visit.time.invalid",
+          "again": "move_visit.time.again"
+        },
+        {
+          "id": "check_availability",
+          "call": "check_availability",
+          "with": {
+            "day": "day",
+            "time": "time"
+          },
+          "on": {
+            "open": {
+              "then": "next"
+            },
+            "taken": {
+              "then": "offer",
+              "say": "move_visit.check_availability.taken",
+              "again": "move_visit.check_availability.taken.again",
+              "set": {
+                "day": "offer_day",
+                "time": "offer_time"
+              }
+            },
+            "full": {
+              "then": "ask",
+              "say": "move_visit.check_availability.full",
+              "again": "move_visit.check_availability.full.again",
+              "clear": [
+                "day"
+              ]
+            }
+          }
+        },
+        {
+          "id": "confirm",
+          "confirm": "move_visit.confirm",
+          "again": "move_visit.confirm.again"
+        },
+        {
+          "id": "do_move_visit",
+          "call": "move_visit",
+          "with": {
+            "name": "name",
+            "day": "day",
+            "time": "time"
+          },
+          "on": {
+            "moved": {
+              "then": "finish",
+              "say": "move_visit.do_move_visit.moved"
+            }
+          }
+        }
+      ]
+    },
+    "cancel_visit": {
+      "steps": [
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "cancel_visit.name",
+          "invalid": "cancel_visit.name.invalid",
+          "partial": "cancel_visit.name.partial",
+          "again": "cancel_visit.name.again"
+        },
+        {
+          "id": "find_visit",
+          "call": "find_visit",
+          "with": {
+            "name": "name"
+          },
+          "on": {
+            "found": {
+              "then": "next",
+              "say": "cancel_visit.find_visit.found"
+            },
+            "not_found": {
+              "then": "ask",
+              "say": "cancel_visit.find_visit.not_found",
+              "again": "cancel_visit.find_visit.not_found.again",
+              "clear": [
+                "name"
+              ]
+            }
+          }
+        },
+        {
+          "id": "confirm",
+          "confirm": "cancel_visit.confirm",
+          "again": "cancel_visit.confirm.again"
+        },
+        {
+          "id": "do_cancel_visit",
+          "call": "cancel_visit",
+          "with": {
+            "name": "name"
+          },
+          "on": {
+            "canceled": {
+              "then": "finish",
+              "say": "cancel_visit.do_cancel_visit.canceled"
+            }
+          }
+        }
+      ]
+    },
+    "find_opening": {
+      "steps": [
+        {
+          "id": "day",
+          "collect": "day",
+          "ask": "find_opening.day",
+          "invalid": "find_opening.day.invalid",
+          "again": "find_opening.day.again"
+        },
+        {
+          "id": "first_opening",
+          "call": "first_opening",
+          "with": {
+            "day": "day"
+          },
+          "on": {
+            "found": {
+              "then": "finish",
+              "say": "find_opening.first_opening.found"
+            },
+            "full": {
+              "then": "ask",
+              "say": "find_opening.first_opening.full",
+              "again": "find_opening.first_opening.full.again",
+              "clear": [
+                "day"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "lines": {
+    "greeting": {
+      "text": "Thanks for calling Bright Smile Dental. How can I help you?"
+    },
+    "goodbye": {
+      "text": "Thanks for calling. Have a great day!"
+    },
+    "common.anything_else": {
+      "text": "Is there anything else I can help you with?",
+      "ways": [
+        {
+          "text": "Is there anything else I can help you with?",
+          "weight": 80
+        },
+        {
+          "text": "Anything else I can help you with today?",
+          "weight": 25
+        },
+        {
+          "text": "Can I help you with anything else?",
+          "weight": 20
+        }
+      ]
+    },
+    "common.not_understood": {
+      "text": "Sorry, I didn't catch that.",
+      "ways": [
+        {
+          "text": "Sorry, I didn't catch that.",
+          "weight": 80
+        },
+        {
+          "text": "Sorry, I didn't quite get that.",
+          "weight": 30
+        }
+      ]
+    },
+    "common.give_up": {
+      "text": "I'm sorry, I can't help with this on this call. Take care, and goodbye.",
+      "ways": [
+        {
+          "text": "I'm sorry, I can't help with this on this call. Take care, and goodbye.",
+          "weight": 65
+        },
+        {
+          "text": "I'm sorry, I can't help with that on this call. Take care, and goodbye.",
+          "weight": 45
+        },
+        {
+          "text": "I'm sorry, that's not something I can help with on this call. Take care, and goodbye.",
+          "weight": 22
+        },
+        {
+          "text": "I'm afraid I can't help with that on this call, sorry about that. Take care, and goodbye!",
+          "weight": 8
+        },
+        {
+          "text": "I'm so sorry, that's something I can't help with on this call. Take care, and goodbye.",
+          "weight": 8
+        },
+        {
+          "text": "Oh, I'm so sorry, that's not something I can help with on this call. Take care, and goodbye.",
+          "weight": 8
+        }
+      ]
+    },
+    "common.stopped": {
+      "text": "That's fine, I've dropped it.",
+      "closing": [
+        {
+          "text": "That's fine, I've dropped it.",
+          "weight": 55
+        },
+        {
+          "text": "That's fine, I've dropped it. Anything else I can do for you?",
+          "weight": 45
+        },
+        {
+          "text": "That's perfectly fine, I've dropped it. Anything else I can do for you?",
+          "weight": 20
+        }
+      ]
+    },
+    "common.what_change": {
+      "text": "No problem. What would you like to change?",
+      "ways": [
+        {
+          "text": "No problem. What would you like to change?",
+          "weight": 80
+        },
+        {
+          "text": "Okay, what would you like to change?",
+          "weight": 35
+        },
+        {
+          "text": "No problem. What should I change?",
+          "weight": 18
+        },
+        {
+          "text": "No problem. What should we change?",
+          "weight": 12
+        }
+      ]
+    },
+    "common.how_help": {
+      "text": "How can I help you?",
+      "ways": [
+        {
+          "text": "How can I help you?",
+          "weight": 50
+        },
+        {
+          "text": "What can I do for you?",
+          "weight": 35
+        },
+        {
+          "text": "What can I help you with?",
+          "weight": 35
+        },
+        {
+          "text": "Sure, what do you need?",
+          "weight": 20
+        },
+        {
+          "text": "Of course. What can I help with?",
+          "weight": 15
+        }
+      ]
+    },
+    "common.welcome": {
+      "text": "You're welcome!",
+      "ways": [
+        {
+          "text": "You're welcome!",
+          "weight": 80
+        },
+        {
+          "text": "You're very welcome!",
+          "weight": 45
+        },
+        {
+          "text": "Oh, you're welcome!",
+          "weight": 12
+        }
+      ],
+      "closing": [
+        {
+          "text": "You're welcome!",
+          "weight": 70
+        },
+        {
+          "text": "You're very welcome!",
+          "weight": 40
+        },
+        {
+          "text": "Aw, you're welcome!",
+          "weight": 15
+        },
+        {
+          "text": "Aw, you're very welcome!",
+          "weight": 12
+        },
+        {
+          "text": "Aw, my pleasure!",
+          "weight": 8
+        }
+      ]
+    },
+    "answer.hours": {
+      "text": "We're open Monday to Friday, nine to five.",
+      "ways": [
+        {
+          "text": "We're open Monday to Friday, nine to five.",
+          "weight": 80
+        },
+        {
+          "text": "We're open nine to five, Monday to Friday.",
+          "weight": 30
+        },
+        {
+          "text": "Our hours are nine to five, Monday to Friday.",
+          "weight": 25
+        },
+        {
+          "text": "We're here Monday to Friday, nine to five.",
+          "weight": 15
+        }
+      ],
+      "closing": [
+        {
+          "text": "We're open Monday to Friday, nine to five.",
+          "weight": 75
+        },
+        {
+          "text": "We're open nine to five, Monday to Friday.",
+          "weight": 30
+        },
+        {
+          "text": "Our hours are nine to five, Monday to Friday. Anything else I can help with?",
+          "weight": 30
+        },
+        {
+          "text": "Our hours are Monday to Friday, nine to five.",
+          "weight": 25
+        },
+        {
+          "text": "We open at nine, Monday to Friday, and we're here until five.",
+          "weight": 5
+        }
+      ]
+    },
+    "answer.weekends": {
+      "text": "We're closed on weekends, but we're open Monday to Friday, nine to five.",
+      "ways": [
+        {
+          "text": "We're closed on weekends, but we're open Monday to Friday, nine to five.",
+          "weight": 75
+        },
+        {
+          "text": "We're closed on weekends, but we're here Monday to Friday, nine to five.",
+          "weight": 25
+        },
+        {
+          "text": "We're closed on weekends, unfortunately, but we're here Monday to Friday, nine to five.",
+          "weight": 12
+        },
+        {
+          "text": "We're closed on weekends, I'm afraid. We're here Monday to Friday, nine to five.",
+          "weight": 12
+        },
+        {
+          "text": "Ah, we're closed on weekends. We're here Monday to Friday, nine to five.",
+          "weight": 4
+        }
+      ],
+      "closing": [
+        {
+          "text": "We're closed on weekends, but we're open Monday to Friday, nine to five.",
+          "weight": 70
+        },
+        {
+          "text": "We're closed on weekends, but we're here Monday to Friday, nine to five.",
+          "weight": 25
+        },
+        {
+          "text": "We're closed on weekends, I'm afraid, but we're open Monday to Friday, nine to five.",
+          "weight": 25
+        },
+        {
+          "text": "Sorry, we're closed on weekends. We're open Monday to Friday, nine to five. Can I help with anything else?",
+          "weight": 15
+        },
+        {
+          "text": "We're closed on weekends, I'm afraid, but we're here Monday to Friday, nine to five.",
+          "weight": 12
+        },
+        {
+          "text": "We're closed on weekends, but you can catch us Monday to Friday, nine to five.",
+          "weight": 5
+        }
+      ]
+    },
+    "answer.last_visit": {
+      "text": "The last visit of the day starts at four thirty.",
+      "ways": [
+        {
+          "text": "The last visit of the day starts at four thirty.",
+          "weight": 75
+        },
+        {
+          "text": "Our last visit of the day starts at four thirty.",
+          "weight": 45
+        },
+        {
+          "text": "Four thirty is the latest a visit can start.",
+          "weight": 6
+        }
+      ],
+      "closing": [
+        {
+          "text": "The last visit of the day starts at four thirty.",
+          "weight": 75
+        },
+        {
+          "text": "Our last visit of the day starts at four thirty.",
+          "weight": 45
+        },
+        {
+          "text": "Our last visit of the day starts at four thirty. Is there anything else you're wondering about?",
+          "weight": 10
+        }
+      ]
+    },
+    "answer.booking_window": {
+      "text": "We book up to one week ahead.",
+      "ways": [
+        {
+          "text": "We book up to one week ahead.",
+          "weight": 75
+        },
+        {
+          "text": "You can book up to one week ahead.",
+          "weight": 30
+        },
+        {
+          "text": "We only book up to one week ahead.",
+          "weight": 25
+        },
+        {
+          "text": "We only book up to one week ahead here.",
+          "weight": 4
+        }
+      ],
+      "closing": [
+        {
+          "text": "We book up to one week ahead.",
+          "weight": 70
+        },
+        {
+          "text": "You can book up to one week ahead.",
+          "weight": 30
+        },
+        {
+          "text": "We only book up to one week ahead.",
+          "weight": 20
+        },
+        {
+          "text": "We book up to one week ahead. Would you like help with anything else?",
+          "weight": 20
+        },
+        {
+          "text": "We only book up to one week ahead, I'm afraid.",
+          "weight": 15
+        }
+      ]
+    },
+    "answer.services": {
+      "text": "You can book a cleaning, a checkup, or whitening with us.",
+      "ways": [
+        {
+          "text": "You can book a cleaning, a checkup, or whitening with us.",
+          "weight": 70
+        },
+        {
+          "text": "We do cleanings, checkups and whitening, and you can book any of those with us.",
+          "weight": 20
+        },
+        {
+          "text": "We can book you for a cleaning, a checkup, or whitening.",
+          "weight": 15
+        },
+        {
+          "text": "You can come to us for a cleaning, a checkup, or whitening.",
+          "weight": 8
+        },
+        {
+          "text": "Of course. We offer cleanings, checkups, and whitening, and you can book any of those with us.",
+          "weight": 8
+        }
+      ],
+      "closing": [
+        {
+          "text": "You can book a cleaning, a checkup, or whitening with us.",
+          "weight": 60
+        },
+        {
+          "text": "We do cleanings, checkups, and whitening, and you can book any of those with us.",
+          "weight": 20
+        },
+        {
+          "text": "Sure! We do cleanings, checkups, and whitening, and you're welcome to book any of those.",
+          "weight": 12
+        },
+        {
+          "text": "You can come to us for a cleaning, a checkup, or whitening.",
+          "weight": 8
+        }
+      ]
+    },
+    "answer.address": {
+      "text": "We're at one twenty Main Street, on the second floor, next to the public library.",
+      "ways": [
+        {
+          "text": "We're at one twenty Main Street, on the second floor, right next to the public library.",
+          "weight": 55
+        },
+        {
+          "text": "It's one twenty Main Street, second floor, right next to the public library.",
+          "weight": 15
+        },
+        {
+          "text": "We're at one twenty Main Street, up on the second floor, right next to the public library.",
+          "weight": 12
+        },
+        {
+          "text": "Sure, it's one twenty Main Street. We're on the second floor, next to the public library.",
+          "weight": 8
+        },
+        {
+          "text": "It's one twenty Main Street, next to the public library. We're on the second floor.",
+          "weight": 8
+        }
+      ],
+      "closing": [
+        {
+          "text": "We're at one twenty Main Street, on the second floor, next to the public library.",
+          "weight": 75
+        },
+        {
+          "text": "We're at one twenty Main Street, on the second floor, right next to the public library.",
+          "weight": 45
+        },
+        {
+          "text": "We're at one twenty Main Street, up on the second floor, right next to the public library.",
+          "weight": 12
+        },
+        {
+          "text": "It's one twenty Main Street. We're on the second floor, next to the public library.",
+          "weight": 10
+        },
+        {
+          "text": "We're at one twenty Main Street, next to the public library. Come on up to the second floor.",
+          "weight": 6
+        },
+        {
+          "text": "We're at one twenty Main Street, up on the second floor. Look for the public library, we're right next to it.",
+          "weight": 5
+        }
+      ]
+    },
+    "answer.parking": {
+      "text": "Yes, there's free parking behind the building.",
+      "ways": [
+        {
+          "text": "There's free parking right behind the building.",
+          "weight": 45
+        }
+      ],
+      "closing": [
+        {
+          "text": "There's free parking right behind the building.",
+          "weight": 40
+        },
+        {
+          "text": "Yes, you can park for free right behind the building.",
+          "weight": 20
+        },
+        {
+          "text": "Yes, parking's free, and it's right behind the building.",
+          "weight": 15
+        },
+        {
+          "text": "You can park for free right behind the building.",
+          "weight": 15
+        },
+        {
+          "text": "Parking's free, and it's right behind the building.",
+          "weight": 12
+        },
+        {
+          "text": "Parking is free, and it's right behind the building.",
+          "weight": 12
+        }
+      ]
+    },
+    "answer.prices": {
+      "text": "Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty.",
+      "ways": [
+        {
+          "text": "Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty.",
+          "weight": 75
+        },
+        {
+          "text": "Sure. Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty.",
+          "weight": 25
+        },
+        {
+          "text": "Of course. Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty.",
+          "weight": 20
+        },
+        {
+          "text": "Without insurance, it's ninety dollars for a cleaning, sixty for a checkup, and two hundred fifty for whitening.",
+          "weight": 20
+        },
+        {
+          "text": "Of course. If you're paying without insurance, it's ninety dollars for a cleaning, sixty for a checkup, and two hundred fifty for whitening.",
+          "weight": 4
+        }
+      ],
+      "closing": [
+        {
+          "text": "Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty.",
+          "weight": 75
+        },
+        {
+          "text": "Sure. Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty.",
+          "weight": 30
+        },
+        {
+          "text": "Of course. Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty.",
+          "weight": 20
+        },
+        {
+          "text": "Without insurance, it's ninety dollars for a cleaning, sixty for a checkup, and two hundred fifty for whitening.",
+          "weight": 20
+        },
+        {
+          "text": "Sure. Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty. Anything else you'd like to know?",
+          "weight": 12
+        },
+        {
+          "text": "Certainly. Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty.",
+          "weight": 8
+        }
+      ]
+    },
+    "answer.price_cleaning": {
+      "text": "A cleaning is ninety dollars without insurance.",
+      "ways": [
+        {
+          "text": "A cleaning is ninety dollars without insurance.",
+          "weight": 75
+        },
+        {
+          "text": "It's ninety dollars for a cleaning without insurance.",
+          "weight": 15
+        },
+        {
+          "text": "Cleanings are ninety dollars if you don't have insurance.",
+          "weight": 10
+        },
+        {
+          "text": "That's ninety dollars without insurance for a cleaning.",
+          "weight": 5
+        },
+        {
+          "text": "That would be ninety dollars for a cleaning if you're not using insurance.",
+          "weight": 4
+        }
+      ],
+      "closing": [
+        {
+          "text": "A cleaning is ninety dollars without insurance.",
+          "weight": 75
+        },
+        {
+          "text": "Without insurance, a cleaning is ninety dollars.",
+          "weight": 35
+        },
+        {
+          "text": "A cleaning is ninety dollars without insurance. Anything else I can help with?",
+          "weight": 25
+        },
+        {
+          "text": "A cleaning is ninety dollars without insurance. Anything else you'd like to know?",
+          "weight": 15
+        },
+        {
+          "text": "A cleaning is ninety dollars without insurance. Is there anything else you'd like to know?",
+          "weight": 15
+        },
+        {
+          "text": "It's ninety dollars for a cleaning if you don't have insurance.",
+          "weight": 8
+        }
+      ]
+    },
+    "answer.price_checkup": {
+      "text": "A checkup is sixty dollars without insurance.",
+      "ways": [
+        {
+          "text": "A checkup is sixty dollars without insurance.",
+          "weight": 80
+        },
+        {
+          "text": "It's sixty dollars for a checkup without insurance.",
+          "weight": 15
+        },
+        {
+          "text": "Without insurance, a checkup comes to sixty dollars.",
+          "weight": 8
+        },
+        {
+          "text": "That's sixty dollars for a checkup, without insurance.",
+          "weight": 8
+        },
+        {
+          "text": "A checkup, sure. That's sixty dollars without insurance.",
+          "weight": 3
+        }
+      ],
+      "closing": [
+        {
+          "text": "A checkup is sixty dollars without insurance.",
+          "weight": 75
+        },
+        {
+          "text": "It's sixty dollars for a checkup if you're not using insurance.",
+          "weight": 6
+        },
+        {
+          "text": "A checkup runs sixty dollars if you don't have insurance. Anything else on your mind?",
+          "weight": 4
+        }
+      ]
+    },
+    "answer.price_whitening": {
+      "text": "Whitening is two hundred fifty dollars without insurance.",
+      "ways": [
+        {
+          "text": "Whitening is two hundred fifty dollars without insurance.",
+          "weight": 80
+        },
+        {
+          "text": "It's two hundred fifty dollars for whitening, without insurance.",
+          "weight": 15
+        },
+        {
+          "text": "Whitening here is two hundred fifty dollars without insurance.",
+          "weight": 12
+        }
+      ],
+      "closing": [
+        {
+          "text": "Whitening is two hundred fifty dollars without insurance.",
+          "weight": 55
+        },
+        {
+          "text": "Whitening is two hundred fifty dollars without insurance. Is there anything else you'd like to know?",
+          "weight": 22
+        },
+        {
+          "text": "Sure, whitening is two hundred fifty dollars without insurance. Anything else I can help with?",
+          "weight": 18
+        },
+        {
+          "text": "Whitening comes to two hundred fifty dollars without insurance. Can I help with anything else?",
+          "weight": 15
+        },
+        {
+          "text": "It's two hundred fifty dollars for whitening, without insurance.",
+          "weight": 12
+        },
+        {
+          "text": "Whitening is two hundred fifty dollars if you don't have insurance. Is there anything else I can answer for you?",
+          "weight": 8
+        }
+      ]
+    },
+    "answer.insurance": {
+      "text": "We take most major insurance plans. Just bring your card to the visit.",
+      "ways": [
+        {
+          "text": "We take most major insurance plans. Just bring your card to the visit.",
+          "weight": 75
+        },
+        {
+          "text": "We do take most major insurance plans. Just bring your card to the visit.",
+          "weight": 20
+        },
+        {
+          "text": "We take most major insurance plans. Just bring your card along to the visit.",
+          "weight": 15
+        },
+        {
+          "text": "We do take insurance, most major plans. Just bring your card to the visit.",
+          "weight": 7
+        }
+      ],
+      "closing": [
+        {
+          "text": "We take most major insurance plans. Just bring your card to the visit.",
+          "weight": 60
+        },
+        {
+          "text": "We take most major insurance plans, so just bring your card to the visit.",
+          "weight": 35
+        },
+        {
+          "text": "We take most major insurance plans. Just bring your card with you to the visit.",
+          "weight": 20
+        },
+        {
+          "text": "We take most major insurance plans. Just bring your card to the visit. Anything else you'd like to know?",
+          "weight": 18
+        },
+        {
+          "text": "We take most major insurance plans. Just bring your card along to the visit.",
+          "weight": 15
+        },
+        {
+          "text": "We take most major insurance plans. Just bring your card to the visit. What else can I help with?",
+          "weight": 15
+        }
+      ]
+    },
+    "answer.what_to_bring": {
+      "text": "If you have insurance, please bring your card to the visit.",
+      "ways": [
+        {
+          "text": "If you have insurance, please bring your card to the visit.",
+          "weight": 70
+        },
+        {
+          "text": "If you have insurance, just bring your card to the visit.",
+          "weight": 30
+        },
+        {
+          "text": "If you have insurance, please bring your card along.",
+          "weight": 22
+        },
+        {
+          "text": "Just your insurance card, if you have insurance.",
+          "weight": 14
+        }
+      ],
+      "closing": [
+        {
+          "text": "If you have insurance, please bring your card to the visit.",
+          "weight": 60
+        },
+        {
+          "text": "If you have insurance, please bring your card along to the visit.",
+          "weight": 22
+        },
+        {
+          "text": "If you have insurance, just bring your card along to the visit.",
+          "weight": 22
+        },
+        {
+          "text": "If you have insurance, please bring your card. Is there anything else you'd like to know?",
+          "weight": 15
+        },
+        {
+          "text": "If you have insurance, please bring your card to the visit. Is there anything else you'd like to ask?",
+          "weight": 15
+        },
+        {
+          "text": "Just your insurance card, if you have insurance.",
+          "weight": 14
+        }
+      ]
+    },
+    "answer.durations": {
+      "text": "A checkup takes about thirty minutes, a cleaning about forty five, and whitening about one hour.",
+      "ways": [
+        {
+          "text": "A checkup takes about thirty minutes, a cleaning about forty five, and whitening about one hour.",
+          "weight": 65
+        },
+        {
+          "text": "A checkup takes about thirty minutes, a cleaning about forty five, and whitening about an hour.",
+          "weight": 50
+        },
+        {
+          "text": "It depends on the visit. A checkup takes about thirty minutes, a cleaning about forty five, and whitening about an hour.",
+          "weight": 18
+        },
+        {
+          "text": "A checkup is about thirty minutes, a cleaning about forty five, and whitening around an hour.",
+          "weight": 15
+        },
+        {
+          "text": "A checkup is about thirty minutes, a cleaning about forty five, and whitening takes about an hour.",
+          "weight": 15
+        }
+      ],
+      "closing": [
+        {
+          "text": "It depends on the visit. A checkup takes about thirty minutes, a cleaning about forty five, and whitening about one hour.",
+          "weight": 20
+        },
+        {
+          "text": "It depends on the visit. A checkup takes about thirty minutes, a cleaning about forty five, and whitening about an hour.",
+          "weight": 20
+        }
+      ]
+    },
+    "answer.duration_cleaning": {
+      "text": "A cleaning takes about forty five minutes.",
+      "ways": [
+        {
+          "text": "A cleaning takes about forty five minutes.",
+          "weight": 80
+        },
+        {
+          "text": "A cleaning takes around forty five minutes.",
+          "weight": 20
+        },
+        {
+          "text": "About forty five minutes.",
+          "weight": 18
+        }
+      ],
+      "closing": [
+        {
+          "text": "A cleaning takes about forty five minutes.",
+          "weight": 65
+        },
+        {
+          "text": "A cleaning takes about forty five minutes. Anything else you'd like to know?",
+          "weight": 20
+        },
+        {
+          "text": "About forty five minutes for a cleaning.",
+          "weight": 18
+        },
+        {
+          "text": "About forty five minutes for a cleaning. Is there anything else you'd like to know?",
+          "weight": 10
+        },
+        {
+          "text": "Usually around forty five minutes for a cleaning.",
+          "weight": 8
+        }
+      ]
+    },
+    "answer.duration_checkup": {
+      "text": "A checkup takes about thirty minutes.",
+      "ways": [
+        {
+          "text": "About thirty minutes for a checkup.",
+          "weight": 20
+        },
+        {
+          "text": "A checkup only takes about thirty minutes.",
+          "weight": 12
+        },
+        {
+          "text": "A checkup is usually about thirty minutes.",
+          "weight": 12
+        },
+        {
+          "text": "Checkups are around thirty minutes.",
+          "weight": 8
+        }
+      ],
+      "closing": [
+        {
+          "text": "A checkup takes about thirty minutes.",
+          "weight": 65
+        },
+        {
+          "text": "About thirty minutes.",
+          "weight": 18
+        },
+        {
+          "text": "About thirty minutes for a checkup.",
+          "weight": 18
+        },
+        {
+          "text": "About thirty minutes for a checkup. Would you like help with anything else?",
+          "weight": 8
+        }
+      ]
+    },
+    "answer.duration_whitening": {
+      "text": "Whitening takes about one hour.",
+      "ways": [
+        {
+          "text": "Whitening takes about one hour.",
+          "weight": 70
+        },
+        {
+          "text": "Whitening takes about an hour.",
+          "weight": 50
+        },
+        {
+          "text": "It takes about one hour for whitening.",
+          "weight": 10
+        }
+      ],
+      "closing": [
+        {
+          "text": "Whitening takes about one hour.",
+          "weight": 60
+        },
+        {
+          "text": "Whitening takes about one hour. Is there anything else I can help with?",
+          "weight": 22
+        },
+        {
+          "text": "Whitening takes about one hour. Anything else I can help with?",
+          "weight": 20
+        },
+        {
+          "text": "It takes about one hour.",
+          "weight": 18
+        },
+        {
+          "text": "It takes about one hour for whitening.",
+          "weight": 10
+        },
+        {
+          "text": "From start to finish, whitening is about an hour.",
+          "weight": 4
+        }
+      ]
+    },
+    "answer.new_patients": {
+      "text": "Yes, new patients are welcome!",
+      "ways": [
+        {
+          "text": "Yes, new patients are welcome!",
+          "weight": 70
+        },
+        {
+          "text": "Yes, absolutely, new patients are welcome!",
+          "weight": 25
+        }
+      ],
+      "closing": [
+        {
+          "text": "Yes, new patients are welcome!",
+          "weight": 60
+        },
+        {
+          "text": "Yes, new patients are always welcome!",
+          "weight": 35
+        },
+        {
+          "text": "Yes, absolutely, new patients are welcome!",
+          "weight": 25
+        },
+        {
+          "text": "Of course, new patients are always welcome!",
+          "weight": 18
+        }
+      ]
+    },
+    "answer.arrive_early": {
+      "text": "If you're a new patient, please arrive ten minutes early to fill in a form.",
+      "ways": [
+        {
+          "text": "If you're a new patient, please come ten minutes early to fill in a form.",
+          "weight": 40
+        },
+        {
+          "text": "If you're a new patient, there's a form to fill in, so please arrive ten minutes early.",
+          "weight": 12
+        }
+      ],
+      "closing": [
+        {
+          "text": "If you're a new patient, please arrive ten minutes early to fill in a form.",
+          "weight": 60
+        },
+        {
+          "text": "If you're a new patient, please come ten minutes early to fill in a form.",
+          "weight": 30
+        },
+        {
+          "text": "If you're a new patient, please come ten minutes early so you can fill in a form.",
+          "weight": 20
+        },
+        {
+          "text": "If you're a new patient, please arrive ten minutes early to fill in a form. What else can I help you with?",
+          "weight": 12
+        },
+        {
+          "text": "If you're a new patient, please come ten minutes early so there's time to fill in a form.",
+          "weight": 8
+        },
+        {
+          "text": "If you're a new patient, please come ten minutes early, since there's a form to fill in.",
+          "weight": 6
+        }
+      ]
+    },
+    "answer.emergency": {
+      "text": "That sounds like an emergency. Please go to the nearest emergency room right away.",
+      "ways": [
+        {
+          "text": "That sounds like an emergency. Please go to the nearest emergency room right away.",
+          "weight": 65
+        },
+        {
+          "text": "Oh no, that sounds like an emergency. Please go to the nearest emergency room right away.",
+          "weight": 22
+        },
+        {
+          "text": "I'm sorry to hear that. It sounds like an emergency, so please go to the nearest emergency room right away.",
+          "weight": 18
+        },
+        {
+          "text": "That sounds like an emergency. Please go straight to the nearest emergency room, right away.",
+          "weight": 10
+        },
+        {
+          "text": "This sounds like an emergency, so please head to the nearest emergency room right now.",
+          "weight": 8
+        }
+      ],
+      "closing": [
+        {
+          "text": "That sounds like an emergency. Please go to the nearest emergency room right away.",
+          "weight": 60
+        },
+        {
+          "text": "Oh no, that sounds like an emergency. Please go to the nearest emergency room right away.",
+          "weight": 25
+        },
+        {
+          "text": "Oh no, I'm so sorry. That sounds like an emergency, so please go to the nearest emergency room right away.",
+          "weight": 18
+        },
+        {
+          "text": "Oh, that sounds like an emergency. Please go to the nearest emergency room right away.",
+          "weight": 18
+        },
+        {
+          "text": "Oh, I'm so sorry. That sounds like an emergency, so please go to the nearest emergency room right away.",
+          "weight": 18
+        }
+      ]
+    },
+    "answer.medical_advice": {
+      "text": "I'm sorry, I can't give medical advice, but I'm happy to book you a visit.",
+      "ways": [
+        {
+          "text": "I'm sorry, I can't give medical advice, but I'm happy to book you a visit.",
+          "weight": 75
+        },
+        {
+          "text": "I'm sorry, I can't give medical advice over the phone, but I'm happy to book you a visit.",
+          "weight": 35
+        },
+        {
+          "text": "Oh, I'm sorry. I can't give medical advice, but I'm happy to book you a visit.",
+          "weight": 15
+        }
+      ],
+      "closing": [
+        {
+          "text": "I'm sorry, I can't give medical advice, but I'm happy to book you a visit.",
+          "weight": 60
+        },
+        {
+          "text": "I'm sorry, I can't give medical advice, but I'd be happy to book you a visit.",
+          "weight": 45
+        },
+        {
+          "text": "I'm sorry, I can't give medical advice over the phone, but I'd be happy to book you a visit.",
+          "weight": 35
+        },
+        {
+          "text": "Oh, I'm sorry, I can't give medical advice over the phone. I'd be happy to book you a visit, though.",
+          "weight": 18
+        },
+        {
+          "text": "I'm sorry, that's not something I can say, since I can't give medical advice. I'm happy to book you a visit, though.",
+          "weight": 5
+        }
+      ]
+    },
+    "book_visit.service": {
+      "text": "Sure! Would you like a cleaning, a checkup, or whitening?",
+      "ways": [
+        {
+          "text": "Sure! Would you like a cleaning, a checkup, or whitening?",
+          "weight": 65
+        },
+        {
+          "text": "Sure! Is that for a cleaning, a checkup, or whitening?",
+          "weight": 30
+        },
+        {
+          "text": "Sure! Would that be a cleaning, a checkup, or whitening?",
+          "weight": 20
+        },
+        {
+          "text": "Sure, let's get you in! Would you like a cleaning, a checkup, or whitening?",
+          "weight": 20
+        },
+        {
+          "text": "Sure, let's get you booked! Would you like a cleaning, a checkup, or whitening?",
+          "weight": 20
+        },
+        {
+          "text": "Sure! Which would you like, a cleaning, a checkup, or whitening?",
+          "weight": 18
+        }
+      ]
+    },
+    "book_visit.service.invalid": {
+      "text": "We offer cleanings, checkups and whitening. Which one would you like?",
+      "ways": [
+        {
+          "text": "We offer cleanings, checkups and whitening. Which one would you like?",
+          "weight": 80
+        },
+        {
+          "text": "So we offer cleanings, checkups and whitening. Which one would you like?",
+          "weight": 15
+        },
+        {
+          "text": "So, we offer cleanings, checkups and whitening. Which one would you like?",
+          "weight": 15
+        },
+        {
+          "text": "We offer cleanings, checkups and whitening. Which one can I put you down for?",
+          "weight": 12
+        },
+        {
+          "text": "We do cleanings, checkups and whitening. Which one should I put you down for?",
+          "weight": 10
+        },
+        {
+          "text": "So we do cleanings, checkups and whitening. Which one would you like?",
+          "weight": 10
+        }
+      ]
+    },
+    "book_visit.service.again": {
+      "text": "Would you like a cleaning, a checkup, or whitening?",
+      "ways": [
+        {
+          "text": "So, which visit would you like, a cleaning, a checkup, or whitening?",
+          "weight": 42
+        },
+        {
+          "text": "So, which visit would you like: a cleaning, a checkup, or whitening?",
+          "weight": 40
+        },
+        {
+          "text": "And for the visit, would you like a cleaning, a checkup, or whitening?",
+          "weight": 28
+        },
+        {
+          "text": "So, which would you like to come in for, a cleaning, a checkup, or whitening?",
+          "weight": 25
+        },
+        {
+          "text": "So which would you like to come in for, a cleaning, a checkup, or whitening?",
+          "weight": 25
+        },
+        {
+          "text": "So what can I book for you: a cleaning, a checkup, or whitening?",
+          "weight": 22
+        }
+      ]
+    },
+    "book_visit.day": {
+      "text": "What day works for you?",
+      "ways": [
+        {
+          "text": "What day works for you?",
+          "weight": 65
+        },
+        {
+          "text": "Great, what day works for you?",
+          "weight": 45
+        },
+        {
+          "text": "And what day works for you?",
+          "weight": 35
+        },
+        {
+          "text": "Great, and what day works for you?",
+          "weight": 25
+        },
+        {
+          "text": "Okay, and what day works for you?",
+          "weight": 20
+        },
+        {
+          "text": "Great. What day is good for you?",
+          "weight": 12
+        }
+      ]
+    },
+    "book_visit.day.invalid": {
+      "text": "We're open Monday to Friday. Which of those days works for you?",
+      "ways": [
+        {
+          "text": "We're open Monday to Friday. Which of those days is best?",
+          "weight": 25
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those days would be best?",
+          "weight": 22
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those days would suit you?",
+          "weight": 18
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those would suit you best?",
+          "weight": 15
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those days would be good?",
+          "weight": 14
+        },
+        {
+          "text": "We're here Monday to Friday. Which of those days would suit you best?",
+          "weight": 9
+        }
+      ]
+    },
+    "book_visit.day.again": {
+      "text": "What day works for you?",
+      "ways": [
+        {
+          "text": "So, what day works for you?",
+          "weight": 60
+        },
+        {
+          "text": "What day works for you?",
+          "weight": 45
+        },
+        {
+          "text": "So what day works best for you?",
+          "weight": 45
+        },
+        {
+          "text": "So, which day would you like to come in?",
+          "weight": 42
+        },
+        {
+          "text": "So what day would you like to come in?",
+          "weight": 40
+        },
+        {
+          "text": "And what day works for you?",
+          "weight": 40
+        }
+      ]
+    },
+    "book_visit.time": {
+      "text": "And what time would you like?",
+      "ways": [
+        {
+          "text": "And what time would you like?",
+          "weight": 70
+        },
+        {
+          "text": "What time would you like?",
+          "weight": 55
+        },
+        {
+          "text": "What time would you like to come in?",
+          "weight": 30
+        },
+        {
+          "text": "And what time would you like to come in?",
+          "weight": 28
+        },
+        {
+          "text": "Okay, what time would you like?",
+          "weight": 25
+        },
+        {
+          "text": "And what time would suit you?",
+          "weight": 15
+        }
+      ]
+    },
+    "book_visit.time.invalid": {
+      "text": "Visits start on the hour or half hour, from nine to four thirty. What time would you like?",
+      "ways": [
+        {
+          "text": "Visits start on the hour or half hour, from nine to four thirty. What time suits you?",
+          "weight": 25
+        },
+        {
+          "text": "Our visits start on the hour or half hour, from nine to four thirty. Which time would suit you?",
+          "weight": 20
+        },
+        {
+          "text": "Visits start on the hour or half hour, from nine to four thirty. When would you like to come in?",
+          "weight": 18
+        },
+        {
+          "text": "We start visits on the hour or half hour, from nine to four thirty. Which time would you prefer?",
+          "weight": 14
+        },
+        {
+          "text": "Our visits start on the hour or half hour, from nine to four thirty. Which start time would suit you?",
+          "weight": 9
+        },
+        {
+          "text": "Visits begin on the hour or half hour, from nine to four thirty. When would you like to come in?",
+          "weight": 9
+        }
+      ]
+    },
+    "book_visit.time.again": {
+      "text": "And what time would you like?",
+      "ways": [
+        {
+          "text": "And what time would you like?",
+          "weight": 55
+        },
+        {
+          "text": "And what time would you like to come in?",
+          "weight": 45
+        },
+        {
+          "text": "So what time would you like to come in?",
+          "weight": 42
+        },
+        {
+          "text": "What time would you like?",
+          "weight": 40
+        },
+        {
+          "text": "And what time is good for you?",
+          "weight": 18
+        },
+        {
+          "text": "And what time were you hoping for?",
+          "weight": 15
+        }
+      ]
+    },
+    "book_visit.check_availability.taken": {
+      "text": "Sorry, that time is taken. The closest I have is {offer_day} at {offer_time}. Would that work?"
+    },
+    "book_visit.check_availability.taken.again": {
+      "text": "The closest I have is {offer_day} at {offer_time}. Would that work?"
+    },
+    "book_visit.check_availability.full": {
+      "text": "Sorry, we're fully booked on {day}. What other day works for you?",
+      "ways": [
+        {
+          "text": "Sorry, we're fully booked on {day}. Is there another day that could work?",
+          "weight": 35
+        },
+        {
+          "text": "Oh, I'm sorry, we're fully booked on {day}. Is there another day that would work?",
+          "weight": 28
+        },
+        {
+          "text": "Oh, I'm sorry, we're fully booked on {day}. Is there another day that could work?",
+          "weight": 25
+        },
+        {
+          "text": "Oh, sorry, we're fully booked on {day}. Is there another day that could work?",
+          "weight": 18
+        },
+        {
+          "text": "Sorry, we're fully booked on {day}. What other day could you come in?",
+          "weight": 18
+        },
+        {
+          "text": "Oh, I'm sorry, {day} is fully booked. Is there another day that suits you?",
+          "weight": 14
+        }
+      ]
+    },
+    "book_visit.check_availability.full.again": {
+      "text": "What other day works for you?",
+      "ways": [
+        {
+          "text": "So, what other day works for you?",
+          "weight": 60
+        },
+        {
+          "text": "Now, what other day works for you?",
+          "weight": 25
+        },
+        {
+          "text": "Now, is there a different day that works for you?",
+          "weight": 16
+        },
+        {
+          "text": "And what other day could you come in?",
+          "weight": 15
+        },
+        {
+          "text": "Which other day would suit you?",
+          "weight": 14
+        },
+        {
+          "text": "Is there a different day that would be good for you?",
+          "weight": 14
+        }
+      ]
+    },
+    "book_visit.name": {
+      "text": "Good news, {time} is open. What's your first and last name?",
+      "ways": [
+        {
+          "text": "Good news, {time} is open. What's your first and last name?",
+          "weight": 65
+        },
+        {
+          "text": "Good news, {time} is open! What's your first and last name?",
+          "weight": 50
+        },
+        {
+          "text": "Good news, {time} is open. Could I get your first and last name?",
+          "weight": 40
+        },
+        {
+          "text": "Good news, {time} is open. Can I get your first and last name?",
+          "weight": 38
+        },
+        {
+          "text": "Good news, {time} is open. What's your first and last name, please?",
+          "weight": 35
+        },
+        {
+          "text": "Good news, {time} is open. What's your name, first and last?",
+          "weight": 14
+        }
+      ]
+    },
+    "book_visit.name.invalid": {
+      "text": "Sorry about that. Could you spell the name for me?",
+      "ways": [
+        {
+          "text": "Sorry about that. Could you spell the name for me?",
+          "weight": 75
+        },
+        {
+          "text": "Sorry, I didn't quite get that. Could you spell the name for me?",
+          "weight": 30
+        },
+        {
+          "text": "Oh, sorry about that. Could you spell the name for me?",
+          "weight": 18
+        },
+        {
+          "text": "My apologies. Could you spell the name for me?",
+          "weight": 10
+        }
+      ]
+    },
+    "book_visit.name.partial": {
+      "text": "And your last name?",
+      "ways": [
+        {
+          "text": "And your last name?",
+          "weight": 45
+        },
+        {
+          "text": "Thank you. And your last name?",
+          "weight": 42
+        },
+        {
+          "text": "Thanks. And your last name?",
+          "weight": 42
+        },
+        {
+          "text": "Thank you. And what's your last name?",
+          "weight": 35
+        },
+        {
+          "text": "Thanks, and your last name?",
+          "weight": 35
+        },
+        {
+          "text": "And your last name, please?",
+          "weight": 30
+        }
+      ]
+    },
+    "book_visit.name.again": {
+      "text": "What's your first and last name?",
+      "ways": [
+        {
+          "text": "So, could I have your full name, first and last?",
+          "weight": 32
+        },
+        {
+          "text": "Now, could I have your full name, first and last?",
+          "weight": 25
+        },
+        {
+          "text": "Now, what's your full name, first and last?",
+          "weight": 22
+        },
+        {
+          "text": "And for this visit, can I have your full name, first and last?",
+          "weight": 14
+        },
+        {
+          "text": "Now, what's the full name for the visit, first and last?",
+          "weight": 12
+        },
+        {
+          "text": "Now, what first and last name should I put on the visit?",
+          "weight": 10
+        }
+      ]
+    },
+    "book_visit.confirm": {
+      "text": "So that's a {service} on {day} at {time}. The name is {name}. Shall I book it?"
+    },
+    "book_visit.confirm.again": {
+      "text": "Shall I book it?",
+      "ways": [
+        {
+          "text": "So, shall I go ahead and book it?",
+          "weight": 42
+        },
+        {
+          "text": "So, shall I go ahead and book that visit?",
+          "weight": 35
+        },
+        {
+          "text": "Shall I go ahead and book it?",
+          "weight": 35
+        },
+        {
+          "text": "So, would you like me to book that for you?",
+          "weight": 35
+        },
+        {
+          "text": "So, would you like me to book it?",
+          "weight": 30
+        },
+        {
+          "text": "So, shall I book that visit for you?",
+          "weight": 28
+        }
+      ]
+    },
+    "book_visit.do_book_visit.booked": {
+      "text": "You're all set for {day} at {time}. If you're new here, please come ten minutes early to fill in a form."
+    },
+    "move_visit.name": {
+      "text": "Happy to help you move it. What name is the visit under?",
+      "ways": [
+        {
+          "text": "Happy to help you move it. What name is the visit under?",
+          "weight": 60
+        },
+        {
+          "text": "Sure, happy to help you move it. What name is the visit under?",
+          "weight": 30
+        },
+        {
+          "text": "No problem, I can help you move it. What name is the visit under?",
+          "weight": 25
+        },
+        {
+          "text": "Sure, I can move that for you. What name is it under?",
+          "weight": 22
+        },
+        {
+          "text": "Of course, happy to help you move it. What name is the visit under?",
+          "weight": 22
+        },
+        {
+          "text": "Sure, let's get that moved for you. What name is the visit under?",
+          "weight": 18
+        }
+      ]
+    },
+    "move_visit.name.invalid": {
+      "text": "Sorry about that. Could you spell the name for me?",
+      "ways": [
+        {
+          "text": "Sorry about that. Could you spell the name for me?",
+          "weight": 60
+        },
+        {
+          "text": "Sorry, I didn't quite get that. Could you spell the name for me?",
+          "weight": 45
+        },
+        {
+          "text": "I'm sorry about that. Would you mind spelling the name for me?",
+          "weight": 20
+        },
+        {
+          "text": "Sorry, I missed that. Would you mind spelling the name for me?",
+          "weight": 20
+        }
+      ]
+    },
+    "move_visit.name.partial": {
+      "text": "And your last name?",
+      "ways": [
+        {
+          "text": "And what's your last name?",
+          "weight": 38
+        },
+        {
+          "text": "Thank you. What's your last name?",
+          "weight": 28
+        },
+        {
+          "text": "Okay, and your last name?",
+          "weight": 22
+        },
+        {
+          "text": "Great, and what's your last name?",
+          "weight": 20
+        },
+        {
+          "text": "Got it, and the last name?",
+          "weight": 18
+        },
+        {
+          "text": "Thanks. And what's the last name?",
+          "weight": 18
+        }
+      ]
+    },
+    "move_visit.name.again": {
+      "text": "What name is the visit under?",
+      "ways": [
+        {
+          "text": "Now, what name is the visit under?",
+          "weight": 32
+        },
+        {
+          "text": "Now, to find your visit, what name is it under?",
+          "weight": 25
+        },
+        {
+          "text": "And for the visit you're moving, what name is it under?",
+          "weight": 18
+        },
+        {
+          "text": "So I can find your visit, what's the full name on it?",
+          "weight": 18
+        },
+        {
+          "text": "Now, back to your visit. What name is it under?",
+          "weight": 18
+        },
+        {
+          "text": "So, what name did you book your visit under?",
+          "weight": 15
+        }
+      ]
+    },
+    "move_visit.find_visit.found": {
+      "text": "I found your visit on {current_day} at {current_time}."
+    },
+    "move_visit.find_visit.not_found": {
+      "text": "Sorry, I can't find a visit under that name. What other name could it be under?",
+      "ways": [
+        {
+          "text": "Sorry, I can't find a visit under that name. What other name could it be under?",
+          "weight": 60
+        },
+        {
+          "text": "Hmm, I'm sorry, I can't find a visit under that name. What other name could it be under?",
+          "weight": 30
+        },
+        {
+          "text": "Hmm, I can't find a visit under that name, sorry. What other name could it be under?",
+          "weight": 25
+        },
+        {
+          "text": "Hmm, sorry, I can't find a visit under that name. What other name could it be under?",
+          "weight": 25
+        },
+        {
+          "text": "Sorry, I can't find a visit under that name. What other name might it be under?",
+          "weight": 25
+        },
+        {
+          "text": "Hmm, I'm not finding a visit under that name, I'm sorry. What other name could it be under?",
+          "weight": 15
+        }
+      ]
+    },
+    "move_visit.find_visit.not_found.again": {
+      "text": "What other name could it be under?",
+      "ways": [
+        {
+          "text": "And is there another name the visit could be under?",
+          "weight": 28
+        },
+        {
+          "text": "Now, is there another name the visit could be under?",
+          "weight": 28
+        },
+        {
+          "text": "And is there another name your visit could be under?",
+          "weight": 26
+        },
+        {
+          "text": "And what other name might that visit be under?",
+          "weight": 14
+        },
+        {
+          "text": "Now, about finding your visit, what other name could I try?",
+          "weight": 10
+        },
+        {
+          "text": "And that visit, what other name could it be under?",
+          "weight": 5
+        }
+      ]
+    },
+    "move_visit.day": {
+      "text": "What day would you like to move it to?",
+      "ways": [
+        {
+          "text": "What day would you like to move it to?",
+          "weight": 65
+        },
+        {
+          "text": "Okay, what day would you like to move it to?",
+          "weight": 30
+        },
+        {
+          "text": "Which day would you like to move it to?",
+          "weight": 25
+        },
+        {
+          "text": "What day would you like instead?",
+          "weight": 15
+        },
+        {
+          "text": "So, what day would you like to move it to?",
+          "weight": 15
+        }
+      ]
+    },
+    "move_visit.day.invalid": {
+      "text": "We're open Monday to Friday. Which of those days would you like?",
+      "ways": [
+        {
+          "text": "We're open Monday to Friday. Which of those days would you like?",
+          "weight": 50
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those days is best for you?",
+          "weight": 30
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those is best for you?",
+          "weight": 25
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those days would suit you?",
+          "weight": 20
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those would you prefer?",
+          "weight": 20
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those days would be best?",
+          "weight": 20
+        }
+      ]
+    },
+    "move_visit.day.again": {
+      "text": "What day would you like to move it to?",
+      "ways": [
+        {
+          "text": "So, what day would you like to move your visit to?",
+          "weight": 48
+        },
+        {
+          "text": "So what day would you like to move your visit to?",
+          "weight": 42
+        },
+        {
+          "text": "So which day would you like to move your visit to?",
+          "weight": 35
+        },
+        {
+          "text": "So which day would you like to move it to?",
+          "weight": 32
+        },
+        {
+          "text": "So, which day should we move your visit to?",
+          "weight": 22
+        },
+        {
+          "text": "So, what day should we move your visit to?",
+          "weight": 22
+        }
+      ]
+    },
+    "move_visit.time": {
+      "text": "And what time would you like?",
+      "ways": [
+        {
+          "text": "And what time would you like?",
+          "weight": 60
+        },
+        {
+          "text": "Okay, and what time would you like?",
+          "weight": 35
+        },
+        {
+          "text": "And what time works best?",
+          "weight": 30
+        },
+        {
+          "text": "Got it. And what time would you like?",
+          "weight": 30
+        },
+        {
+          "text": "Okay, and what time works best?",
+          "weight": 25
+        },
+        {
+          "text": "All right, and what time would you like?",
+          "weight": 20
+        }
+      ]
+    },
+    "move_visit.time.invalid": {
+      "text": "Visits start on the hour or half hour, from nine to four thirty. What time would you like?",
+      "ways": [
+        {
+          "text": "Our visits start on the hour or half hour, from nine to four thirty. Which time would be best for you?",
+          "weight": 25
+        },
+        {
+          "text": "We start visits on the hour or half hour, from nine to four thirty. Which time would you like?",
+          "weight": 25
+        },
+        {
+          "text": "Visits start on the hour or half hour, from nine to four thirty. Which time would be best?",
+          "weight": 20
+        },
+        {
+          "text": "Our visits start on the hour or half hour, from nine to four thirty. Which time would be good?",
+          "weight": 12
+        },
+        {
+          "text": "Visits start on the hour or half hour, from nine to four thirty. Which time should I look at?",
+          "weight": 12
+        },
+        {
+          "text": "We start visits on the hour or half hour, anywhere from nine to four thirty. Which would you prefer?",
+          "weight": 12
+        }
+      ]
+    },
+    "move_visit.time.again": {
+      "text": "And what time would you like?",
+      "ways": [
+        {
+          "text": "So, what time would you like?",
+          "weight": 50
+        },
+        {
+          "text": "So what time would you like?",
+          "weight": 45
+        },
+        {
+          "text": "So, what time works best for you?",
+          "weight": 32
+        },
+        {
+          "text": "And what time would you like to come in?",
+          "weight": 32
+        },
+        {
+          "text": "What time would you like to come in?",
+          "weight": 28
+        },
+        {
+          "text": "And for your visit, what time would you like?",
+          "weight": 20
+        }
+      ]
+    },
+    "move_visit.check_availability.taken": {
+      "text": "Sorry, that time is taken. The closest I have is {offer_day} at {offer_time}. Would that work?"
+    },
+    "move_visit.check_availability.taken.again": {
+      "text": "The closest I have is {offer_day} at {offer_time}. Would that work?"
+    },
+    "move_visit.check_availability.full": {
+      "text": "Sorry, we're fully booked on {day}. What other day works for you?",
+      "ways": [
+        {
+          "text": "Sorry, we're fully booked on {day}. What other day works for you?",
+          "weight": 60
+        },
+        {
+          "text": "I'm sorry, we're fully booked on {day}. What other day works for you?",
+          "weight": 50
+        },
+        {
+          "text": "Ah, I'm sorry, we're fully booked on {day}. What other day works for you?",
+          "weight": 20
+        },
+        {
+          "text": "Ah, we're fully booked on {day}, I'm afraid. What other day works for you?",
+          "weight": 15
+        },
+        {
+          "text": "Sorry, we're all booked up on {day}. What other day could work for you?",
+          "weight": 15
+        }
+      ]
+    },
+    "move_visit.check_availability.full.again": {
+      "text": "What other day works for you?",
+      "ways": [
+        {
+          "text": "So, what other day would work for you?",
+          "weight": 42
+        },
+        {
+          "text": "What other day works for you?",
+          "weight": 38
+        },
+        {
+          "text": "So what other day could work for you?",
+          "weight": 25
+        },
+        {
+          "text": "Is there another day that would work for you?",
+          "weight": 25
+        },
+        {
+          "text": "So which other day would work for you?",
+          "weight": 25
+        },
+        {
+          "text": "Now, what other day could work for you?",
+          "weight": 16
+        }
+      ]
+    },
+    "move_visit.confirm": {
+      "text": "That time is open. Shall I move your visit to {day} at {time}?"
+    },
+    "move_visit.confirm.again": {
+      "text": "Shall I move your visit to {day} at {time}?"
+    },
+    "move_visit.do_move_visit.moved": {
+      "text": "Done! Your visit is now on {day} at {time}."
+    },
+    "cancel_visit.name": {
+      "text": "I can help with that. What name is the visit under?",
+      "ways": [
+        {
+          "text": "I can help with that. What name is the visit under?",
+          "weight": 60
+        },
+        {
+          "text": "Sure, I can help with that. What name is the visit under?",
+          "weight": 50
+        },
+        {
+          "text": "Sure, I can help with that. What's the name on the visit?",
+          "weight": 30
+        },
+        {
+          "text": "No problem, I can help with that. What name is the visit under?",
+          "weight": 30
+        },
+        {
+          "text": "Okay, I can help with that. What name is the visit under?",
+          "weight": 25
+        },
+        {
+          "text": "I can help with that. What's the name on the visit?",
+          "weight": 25
+        }
+      ]
+    },
+    "cancel_visit.name.invalid": {
+      "text": "Sorry about that. Could you spell the name for me?",
+      "ways": [
+        {
+          "text": "Sorry about that. Could you spell the name for me?",
+          "weight": 60
+        },
+        {
+          "text": "Sorry, I didn't quite get that. Could you spell the name for me?",
+          "weight": 40
+        },
+        {
+          "text": "Sorry, I didn't quite get the name. Could you spell it for me?",
+          "weight": 30
+        },
+        {
+          "text": "I'm sorry, I missed that. Could you spell the name for me?",
+          "weight": 25
+        }
+      ]
+    },
+    "cancel_visit.name.partial": {
+      "text": "And your last name?",
+      "ways": [
+        {
+          "text": "And what's your last name?",
+          "weight": 38
+        },
+        {
+          "text": "And your last name, please?",
+          "weight": 30
+        },
+        {
+          "text": "Got it, and your last name?",
+          "weight": 28
+        },
+        {
+          "text": "Thanks. And your last name, please?",
+          "weight": 28
+        },
+        {
+          "text": "Thank you. What's your last name?",
+          "weight": 28
+        },
+        {
+          "text": "Got it. And what's your last name?",
+          "weight": 26
+        }
+      ]
+    },
+    "cancel_visit.name.again": {
+      "text": "What name is the visit under?",
+      "ways": [
+        {
+          "text": "Now, what name is the visit under?",
+          "weight": 32
+        },
+        {
+          "text": "Now, to find your visit, what name is it under?",
+          "weight": 25
+        },
+        {
+          "text": "And what's the name on the visit?",
+          "weight": 18
+        },
+        {
+          "text": "And for your visit, what name is it under?",
+          "weight": 18
+        },
+        {
+          "text": "So, what's the first and last name on the visit?",
+          "weight": 16
+        },
+        {
+          "text": "And the visit you'd like to cancel, what name is that under?",
+          "weight": 15
+        }
+      ]
+    },
+    "cancel_visit.find_visit.found": {
+      "text": "I found your {current_service}.",
+      "ways": [
+        {
+          "text": "Okay, I found your {current_service}.",
+          "weight": 45
+        },
+        {
+          "text": "Thank you. I found your {current_service}.",
+          "weight": 30
+        },
+        {
+          "text": "All right, I found your {current_service}.",
+          "weight": 25
+        },
+        {
+          "text": "Thank you, I found your {current_service}.",
+          "weight": 25
+        },
+        {
+          "text": "Here we are, I found your {current_service}.",
+          "weight": 8
+        }
+      ]
+    },
+    "cancel_visit.find_visit.not_found": {
+      "text": "Sorry, I can't find a visit under that name. What other name could it be under?",
+      "ways": [
+        {
+          "text": "Sorry, I can't find a visit under that name. What other name could it be under?",
+          "weight": 60
+        },
+        {
+          "text": "I'm sorry, I can't find a visit under that name. What other name could it be under?",
+          "weight": 45
+        },
+        {
+          "text": "Hmm, I can't find a visit under that name, sorry. What other name could it be under?",
+          "weight": 25
+        },
+        {
+          "text": "Sorry, I'm not finding a visit under that name. What other name could it be under?",
+          "weight": 25
+        },
+        {
+          "text": "Hmm, I'm not finding a visit under that name, sorry. What other name could it be under?",
+          "weight": 15
+        }
+      ]
+    },
+    "cancel_visit.find_visit.not_found.again": {
+      "text": "What other name could it be under?",
+      "ways": [
+        {
+          "text": "So, is there another name your visit could be under?",
+          "weight": 35
+        },
+        {
+          "text": "And is there another name your visit might be under?",
+          "weight": 25
+        },
+        {
+          "text": "So, what other name might your visit be under?",
+          "weight": 20
+        },
+        {
+          "text": "Now, what other name might that visit be under?",
+          "weight": 14
+        },
+        {
+          "text": "Now, back to finding your visit. What other name could it be under?",
+          "weight": 14
+        },
+        {
+          "text": "Let's try to find that visit. Is there any other name it might be under?",
+          "weight": 12
+        }
+      ]
+    },
+    "cancel_visit.confirm": {
+      "text": "Your visit is on {current_day} at {current_time}. Shall I cancel it?"
+    },
+    "cancel_visit.confirm.again": {
+      "text": "Shall I cancel it?",
+      "ways": [
+        {
+          "text": "So, would you like me to cancel that visit?",
+          "weight": 38
+        },
+        {
+          "text": "So, would you like me to go ahead and cancel that visit?",
+          "weight": 35
+        },
+        {
+          "text": "So, shall I cancel that visit?",
+          "weight": 35
+        },
+        {
+          "text": "So, shall I go ahead and cancel your visit?",
+          "weight": 32
+        },
+        {
+          "text": "So, shall I cancel that visit for you?",
+          "weight": 28
+        },
+        {
+          "text": "Now, about your visit, would you like me to cancel it?",
+          "weight": 18
+        }
+      ]
+    },
+    "cancel_visit.do_cancel_visit.canceled": {
+      "text": "Okay, your visit is canceled.",
+      "ways": [
+        {
+          "text": "Okay, your visit is canceled.",
+          "weight": 60
+        },
+        {
+          "text": "All right, your visit is canceled.",
+          "weight": 35
+        },
+        {
+          "text": "Okay, that's done. Your visit is canceled.",
+          "weight": 20
+        },
+        {
+          "text": "That's done, your visit is canceled.",
+          "weight": 12
+        }
+      ]
+    },
+    "find_opening.day": {
+      "text": "Sure, which day should I check?",
+      "ways": [
+        {
+          "text": "Sure, which day should I check?",
+          "weight": 60
+        },
+        {
+          "text": "Happy to look. Which day should I check?",
+          "weight": 20
+        },
+        {
+          "text": "Happy to take a look. Which day should I check?",
+          "weight": 20
+        },
+        {
+          "text": "Sure, I can look that up. Which day should I check?",
+          "weight": 20
+        },
+        {
+          "text": "Sure, let me look. Which day should I check?",
+          "weight": 12
+        },
+        {
+          "text": "I can look at that for you. Which day should I check?",
+          "weight": 12
+        }
+      ]
+    },
+    "find_opening.day.invalid": {
+      "text": "We're open Monday to Friday. Which of those days should I check?",
+      "ways": [
+        {
+          "text": "We're open Monday to Friday. Which of those days would you like me to check?",
+          "weight": 50
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those would you like me to check?",
+          "weight": 30
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those days would you like?",
+          "weight": 25
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those days would you like me to look at?",
+          "weight": 20
+        },
+        {
+          "text": "We're open Monday to Friday. Which of those would you like me to look at?",
+          "weight": 15
+        },
+        {
+          "text": "We're open Monday to Friday, so which of those days would you like?",
+          "weight": 12
+        }
+      ]
+    },
+    "find_opening.day.again": {
+      "text": "Sure, which day should I check?",
+      "ways": [
+        {
+          "text": "Which day would you like me to check for you?",
+          "weight": 30
+        },
+        {
+          "text": "Now, what day would you like me to check?",
+          "weight": 28
+        },
+        {
+          "text": "Which day would you like me to check for openings?",
+          "weight": 28
+        },
+        {
+          "text": "Now, which day should I check for you?",
+          "weight": 28
+        },
+        {
+          "text": "And which day should I check for you?",
+          "weight": 25
+        },
+        {
+          "text": "So, what day would you like me to look at?",
+          "weight": 22
+        }
+      ]
+    },
+    "find_opening.first_opening.found": {
+      "text": "The first open time on {day} is {first_time}."
+    },
+    "find_opening.first_opening.full": {
+      "text": "Sorry, we're fully booked on {day}. What other day should I check?",
+      "ways": [
+        {
+          "text": "Sorry, we're fully booked on {day}. What other day should I try?",
+          "weight": 35
+        },
+        {
+          "text": "Sorry, {day} is fully booked. What other day should I try?",
+          "weight": 25
+        },
+        {
+          "text": "Sorry, we're fully booked on {day}. What other day can I look at for you?",
+          "weight": 18
+        },
+        {
+          "text": "Sorry, {day} is fully booked. What other day can I look at for you?",
+          "weight": 15
+        },
+        {
+          "text": "Sorry, {day} is fully booked. What other day can I try for you?",
+          "weight": 10
+        },
+        {
+          "text": "Sorry, we're fully booked on {day}. What other day could I try for you?",
+          "weight": 10
+        }
+      ]
+    },
+    "find_opening.first_opening.full.again": {
+      "text": "What other day should I check?",
+      "ways": [
+        {
+          "text": "So, what other day should I check for you?",
+          "weight": 40
+        },
+        {
+          "text": "So, what other day would you like me to look at?",
+          "weight": 25
+        },
+        {
+          "text": "Now, is there another day you'd like me to check?",
+          "weight": 24
+        },
+        {
+          "text": "So, is there another day you'd like me to look at?",
+          "weight": 22
+        },
+        {
+          "text": "So, what other day should I look at for you?",
+          "weight": 20
+        },
+        {
+          "text": "And which other day should I check?",
+          "weight": 18
+        }
+      ]
+    },
+    "common.tool_error": {
+      "text": "Sorry, I can't reach our system right now."
+    }
+  },
+  "policy": {
+    "offMap": "live",
+    "variety": 0.7
+  }
+}

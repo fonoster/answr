@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fonoster/answr/spec/0.1/answr.schema.json",
+  "title": "Answr graph (graph.json in a .answr bundle)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answr", "agent", "entities", "slots", "tools", "intents", "flows", "lines", "policy"],
+  "properties": {
+    "answr": { "const": "0.1" },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "language"],
+      "properties": {
+        "name": { "type": "string" },
+        "language": { "type": "string" },
+        "timezone": { "type": "string" }
+      }
+    },
+    "entities": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/entity" } },
+    "slots": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/slot" } },
+    "tools": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/tool" } },
+    "intents": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/intent" } },
+    "flows": { "$ref": "#/$defs/named", "additionalProperties": { "$ref": "#/$defs/flow" } },
+    "lines": { "type": "object", "additionalProperties": { "$ref": "#/$defs/line" } },
+    "policy": { "$ref": "#/$defs/policy" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "lineId": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$" },
+    "named": { "type": "object", "propertyNames": { "$ref": "#/$defs/id" } },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["choice", "boolean", "integer", "number", "digits", "date", "weekday", "time", "phone", "email", "person_name", "text"] },
+        "values": {
+          "description": "The closed set, when there is one. Only closed values can be recorded ahead of time",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": { "say": { "type": "string" }, "synonyms": { "type": "array", "items": { "type": "string" } } }
+          }
+        },
+        "minWords": { "type": "integer", "minimum": 1 },
+        "pattern": { "type": "string" },
+        "minimum": { "type": "number" },
+        "maximum": { "type": "number" }
+      }
+    },
+    "slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entity"],
+      "properties": {
+        "entity": { "$ref": "#/$defs/id" },
+        "description": { "type": "string" },
+        "cues": { "description": "Words that point to this slot when a flow has two of the same entity: from, to", "type": "array", "items": { "type": "string" } },
+        "filledBy": { "enum": ["caller", "tool", "context"], "default": "caller" },
+        "sensitive": { "description": "Never written to logs or traces", "type": "boolean", "default": false }
+      }
+    },
+    "when": {
+      "description": "How an HTTP answer becomes this outcome. The first match in document order wins",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 } },
+        "match": { "description": "JSON Pointer to the exact value it must have", "type": "object", "propertyNames": { "pattern": "^/" } }
+      }
+    },
+    "http": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "url"],
+      "properties": {
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "url": { "type": "string" },
+        "headers": { "description": "Secrets are references, secret://name, never values", "type": "object", "additionalProperties": { "type": "string" } },
+        "timeoutMs": { "type": "integer", "minimum": 1, "default": 5000 }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "effect", "parameters", "outcomes"],
+      "properties": {
+        "description": { "type": "string" },
+        "effect": { "enum": ["read", "write"] },
+        "parameters": { "type": "object" },
+        "outcomes": {
+          "$ref": "#/$defs/named",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "description": { "type": "string" },
+              "fields": { "description": "Field name in the answer to the slot it fills", "type": "object", "additionalProperties": { "$ref": "#/$defs/id" } },
+              "when": { "$ref": "#/$defs/when" }
+            }
+          }
+        },
+        "http": { "$ref": "#/$defs/http" }
+      }
+    },
+    "intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "description"],
+      "properties": {
+        "kind": { "enum": ["flow", "answer", "control"] },
+        "description": { "type": "string" },
+        "line": { "$ref": "#/$defs/lineId" },
+        "confidence": { "description": "Below this the turn is off the map. Set when the matcher is trained, tuned with evals", "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "if": { "properties": { "kind": { "const": "answer" } } },
+      "then": { "required": ["line"] }
+    },
+    "flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["steps"],
+      "properties": { "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } } }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id"],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": ["collect", "ask", "invalid"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "collect": { "$ref": "#/$defs/id" },
+            "ask": { "$ref": "#/$defs/lineId" },
+            "invalid": { "$ref": "#/$defs/lineId" },
+            "partial": { "$ref": "#/$defs/lineId" },
+            "again": { "$ref": "#/$defs/lineId" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["confirm"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "confirm": { "$ref": "#/$defs/lineId" },
+            "again": { "$ref": "#/$defs/lineId" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["call", "with", "on"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "call": { "$ref": "#/$defs/id" },
+            "with": { "description": "Parameter to slot", "type": "object", "additionalProperties": { "$ref": "#/$defs/id" } },
+            "on": { "type": "object", "additionalProperties": { "$ref": "#/$defs/branch" } }
+          }
+        }
+      ]
+    },
+    "branch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["then"],
+      "properties": {
+        "then": { "enum": ["next", "finish", "ask", "offer", "handoff", "end"] },
+        "say": { "$ref": "#/$defs/lineId" },
+        "again": { "$ref": "#/$defs/lineId" },
+        "clear": { "description": "ask: slots to forget. The first is the one the caller answers", "type": "array", "items": { "$ref": "#/$defs/id" }, "minItems": 1 },
+        "set": { "description": "offer: slot to the slot whose value it takes on a yes", "type": "object", "additionalProperties": { "$ref": "#/$defs/id" }, "minProperties": 1 }
+      },
+      "allOf": [
+        { "if": { "properties": { "then": { "const": "ask" } } }, "then": { "required": ["say", "clear"] } },
+        { "if": { "properties": { "then": { "const": "offer" } } }, "then": { "required": ["say", "set"] } }
+      ]
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "description": "The reference wording. {slot} inserts a value", "type": "string", "minLength": 1 },
+        "ways": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "weight"],
+            "properties": { "text": { "type": "string" }, "weight": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "closing": { "description": "Ways that also offer more help, for when nothing else is pending", "$ref": "#/$defs/line/properties/ways" }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "offMap": { "enum": ["live", "sorry", "handoff"], "default": "live" },
+        "variety": { "description": "0: always the most usual wording", "type": "number", "minimum": 0, "maximum": 1, "default": 0.7 },
+        "maxMisses": { "type": "integer", "minimum": 1, "default": 3 },
+        "afterMisses": { "enum": ["handoff", "end"], "default": "end" }
+      }
+    }
+  }
+}

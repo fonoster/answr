@@ -1,0 +1,266 @@
+# Answr architecture
+
+Draft 0.1, 2026-12-24. The product is not built yet.
+
+Answr compiles a prompt into a conversation that runs without an LLM. The LLM and the voice do their work once, before
+the call. During it, a small local model finds what the caller wants, a state machine picks the reply, and a recording
+plays. A live LLM answers only what the state machine can't.
+
+## What the prototype tells us
+
+From [AoTVoiceAI](https://github.com/psanders/AoTVoiceAI), one dental agent, held-out calls, 2026-12-23:
+
+| | Compiled | Usual pipeline |
+| :--- | ---: | ---: |
+| Wait before the agent is heard, median | 0.57 s | 2.12 s |
+| LLM and speech cost per audio call | $0.0004 | $0.043 |
+| Calls completed, text (24 each) | **75%** | **96%** |
+| Calls completed, audio (8 each) | **38%** | **88%** |
+
+Speed and cost are settled. **Quality is the risk**, and neither the language nor the server changes it. About ten fixes
+landed after that run and were never measured on held-out calls. So quality is measured at every milestone, for free
+where possible, and the paid comparison comes last.
+
+Each cause of a failed call has an owner, and it is rarely the engine:
+
+| What failed | Who fixes it |
+| :--- | :--- |
+| A piece of a sentence outvoted the whole, and the agent hung up | The matcher, measured by evals |
+| "Friday instead?" was read without the call around it | The matcher, which receives the state (see [Understanding](#understanding)) |
+| A correction was taken as a name | The matcher, measured by evals |
+| Misheard names were never read back | The prompt, with an eval for misheard names |
+| Only the first open time could be offered | The tool, which has to return more. 0.1 has no lists |
+
+**The engine and the libraries hold mechanics, not manners.** They never add a confirmation, a read-back or a question. How
+a conversation should go is written in the prompt and proven by evals. See
+[what the runtime does not decide](../spec/answr.md#what-it-does-not-decide).
+
+## Decisions
+
+| # | Topic | Choice |
+| :--- | :--- | :--- |
+| 1 | Source format | Our own small YAML, close to Autopilot, with JSON Schema for tools |
+| 2 | Bundle format | Our own `.answr`: a ZIP with a JSON state machine |
+| 3 | Language | Go, like Roomr and Routr 3 |
+| 4 | Runtime shape | A pure function: state and event in, state and effects out |
+| 5 | Matching model | Swappable, by retraining the classifier and never by swapping the file alone |
+| 6 | How others use it | They call the engine. Autopilot does too |
+| 7 | LLM interface | Chat Completions with a session key, then Responses |
+| 8 | Speech interface | A subset of OpenAI Realtime over WebSocket |
+| 9 | Conversation behavior | Comes from the prompt and evals, never from the engine or libraries |
+| 10 | Spoken languages | English and Spanish from the start |
+| 11 | Tests | Fakes and numbered cases from milestone 1 |
+| 12 | Speech in development | Whisper and Kokoro, running locally |
+| 13 | Paid API calls | At the very end, and each run needs approval |
+
+### Is there a standard to adopt?
+
+No, for either file.
+
+| Candidate | Why not |
+| :--- | :--- |
+| [Open Agent Spec](https://github.com/oracle/agent-spec) | The closest to a standard for describing agents and flows. Its language spec has no intents, slots, first message or tool outcomes, and the compiler depends on all four |
+| [Rasa CALM flows](https://www.rasa.com/docs/reference/primitives/flows) | The best model for the bundle. We take `collect` and flows made of steps. But it is one product's format, meant to be written by people, and it branches on expressions, so nobody can list every reply ahead of time |
+| [Pipecat Flows](https://docs.pipecat.ai/pipecat/flows/introduction) | Each node is a prompt for a live LLM |
+
+What we do adopt: JSON Schema for tools, BCP 47, IANA time zones, OpenAI function calls and events on the wire.
+
+The one idea of our own is **tool outcomes**. A tool lists everything it can answer. That makes the conversation finite,
+and only a finite conversation can be recorded and checked before the call.
+
+### Why Go
+
+We built the prototype's matcher in Rust and Go (tokenizer, embedding, classifier) and ran it on 272 English sentences on an
+M4 Pro. Both gave the same intent as Python on all of them.
+
+| | Rust | Go | Python today |
+| :--- | ---: | ---: | ---: |
+| Median, two runs | 2.5 and 3.2 ms | 5.7 and 6.3 ms | 3.1 ms |
+| 95th percentile, two runs | 4.1 and 5.2 ms | 11.5 and 12.7 ms | 5.1 ms |
+
+Speed doesn't decide: a few milliseconds hardly matter in a wait of 570. Rust would win if others had to embed the core in
+Node, Python or a browser. They call the engine instead, so Go wins: people, CI and release tooling carry over from Roomr
+and Routr. Go doesn't check that every event is handled in every state, so a linter and the `COR` cases have to.
+
+Spanish sentences still have to pass the same comparison.
+
+## The pieces
+
+```mermaid
+flowchart LR
+  yaml[agent.yaml] --> compiler
+  subgraph before[Before the call]
+    compiler[Compiler] <--> llm[LLM]
+    compiler <--> tts[TTS]
+    evals[Evals] <--> judge[Judge LLM]
+  end
+  compiler --> bundle[(dental.answr)]
+  bundle --> evals
+  bundle --> engine
+  subgraph during[During the call]
+    engine[Engine] --> core[Core: state machine]
+    engine --> nlu[NLU: matcher and values]
+    engine -. off the map .-> live[Live LLM and TTS]
+  end
+  client[Pipecat, Autopilot, your app] <-- OpenAI style APIs --> engine
+```
+
+One Go module. The compiler, runtime and evals are packages, and the commands are thin.
+
+| Package | Does | May import |
+| :--- | :--- | :--- |
+| `spec` | Types for both formats, validation, reading and writing bundles | |
+| `core` | The state machine. No I/O, no goroutines, no clock | spec |
+| `nlu` | Sentence and state in, reading out. Trains the classifier. One package per language for values | spec |
+| `providers` | LLM, TTS and STT clients behind three interfaces | |
+| `compiler` | Source in, bundle out | spec, nlu, providers |
+| `evals` | Scenarios, simulated callers, judge | spec, core, nlu, providers |
+| `engine` | The server | spec, core, nlu, providers |
+| `cmd/answr`, `cmd/answr-fake` | The commands | all |
+
+The rule that matters: **`core` and `spec` never import a provider, a model or a network**.
+
+## Understanding
+
+```go
+type Understander interface {
+	Read(ctx context.Context, heard Heard, state core.State) (Reading, error) // intents, values, complete, aside
+}
+```
+
+- The default is the prototype's: a multilingual MiniLM embedding, a linear classifier, and rules for values.
+- `Heard` carries text, audio or both. The prototype's `listener` finds intents straight from audio, and can plug in here
+  later without changing the core.
+- The classifier only fits the model it was trained on. `answr retrain --embedder <id>` trains it again from the
+  phrasings in the bundle, in seconds and without an LLM.
+- Rules for hearing and saying values depend on the language. English and Spanish are separate packages that pass the same
+  numbered cases.
+
+## Compiler
+
+```
+answr compile agent.yaml -o dental.answr --llm anthropic/claude-opus-5-6
+answr eval dental.answr --judge openai/<model>
+```
+
+| Stage | Uses | Result |
+| :--- | :--- | :--- |
+| 1. Load | | Source, checked against the schema |
+| 2. Draft | LLM | Slots, flows, answers, lines |
+| 3. Check | | Every structural problem, such as an outcome with no reply. Never style or behavior. Goes back to 2 until there are none, at most 4 times |
+| 4. Phrase | LLM | How callers say each intent, and what is off the map |
+| 5. Word | LLM | Several wordings per line, taken from whole calls, then checked |
+| 6. Train | | Classifier and thresholds |
+| 7. Record | TTS | Clips |
+| 8. Pack | | The bundle and its report |
+
+- Every stage is a library function with its result cached by the hash of its input. Changing one answer records one answer.
+- The previous graph goes into the next draft, so names and wording stay stable. `answr diff` shows what changed.
+- A spending limit applies to the whole command. The dental agent cost about $3 to compile.
+- Clips: the dental agent is now 1,556 clips and 267 MB as WAV. The bundle will store Opus, at roughly a tenth of that.
+  That needs a listening test over a phone line first.
+
+## Engine
+
+`answr serve --config answr.yaml`. The `model` in a request names the agent.
+
+### LLM interface
+
+`POST /v1/chat/completions`, streaming, because Pipecat, LiveKit and most voice frameworks can already point to one.
+
+Chat Completions is stateless and Answr is not. Running the history again would repeat tool calls, and the history changes
+when a caller interrupts. So a request **must carry a session key** (`metadata.answr_session` or an `Answr-Session` header),
+and one without it gets a clear error. `POST /v1/responses` follows, where `previous_response_id` does this natively.
+
+### Speech interface
+
+`GET /v1/realtime`, WebSocket. The client sends audio and gets audio, with the bundle's clips and the engine's own speech
+providers.
+
+| Client events | Server events |
+| :--- | :--- |
+| `session.update` (audio formats, context) | `session.created`, `session.updated` |
+| `input_audio_buffer.append`, `.commit`, `.clear` | `input_audio_buffer.speech_started`, `.speech_stopped`, `.committed` |
+| `conversation.item.create` (text, tool results) | `conversation.item.added`, `.done`, input transcription events |
+| `conversation.item.truncate` (what was really heard) | `response.created`, `response.output_audio.delta`, `.done`, transcript events |
+| `response.create`, `response.cancel` | `response.function_call_arguments.done`, `response.done`, `error` |
+
+- Unsupported fields, such as `instructions`, return an error. They are never ignored in silence.
+- Our own events start with `answr.`: `answr.turn` says which intent matched, how sure it was and whether the reply was recorded.
+- WebRTC and SIP are out. Roomr is the media edge.
+
+### Tools
+
+A tool with `http` is called by the engine. A tool without it is sent to the client as a function call, and the client
+returns the outcome.
+
+### Which speech and models to use
+
+| What | Where | Example |
+| :--- | :--- | :--- |
+| Which voice, recognizer and models an agent wants | `agent.yaml`, as catalog ids | `deepgram/aura-2-thalia-en` |
+| How to reach each provider | `answr.yaml`, with secrets as `env://`, `file://` or `k8s://` references | `providers.deepgram.apiKey` |
+| A different one for one run | A flag | `--judge`, `--llm` |
+
+The live voice must be the one in the recordings. The engine refuses to start an agent when it can't provide that voice.
+Whoever wants another pipeline uses the LLM interface and brings their own speech.
+
+## Fakes and conformance
+
+The approach that worked for Roomr and Fonoster: the fake is the real thing with scripted edges, and one suite runs against both.
+
+| Fake | For | What it is |
+| :--- | :--- | :--- |
+| Fake providers | Answr's own tests | LLM, TTS, STT and tool servers with set answers, delays and failures |
+| `answr-fake` | Everyone who calls Answr, such as Autopilot | The real engine with fake providers and a control API |
+
+Cases are numbered, language-neutral files in `spec/conformance/`:
+
+| Family | Covers | | Family | Covers |
+| :--- | :--- | :--- | :--- | :--- |
+| `SPC-nnn` | Formats and validation | | `CMP-nnn` | Compiler stages, with recorded LLM answers |
+| `COR-nnn` | State machine: events in, effects out | | `ENG-nnn` | HTTP and WebSocket contracts |
+| `NLU-nnn` | Values and matching, per language | | | |
+
+Tests carry their case id. A case number is never reused. An issue names the cases that must fail before it and pass after it.
+
+**Fakes prove mechanics. The benchmark agents prove quality.** A conformance case never says how an agent should converse.
+
+## Benchmark agents
+
+Written by us, all fictional, inspired by the examples that LiveKit, Pipecat and Vapi publish. Each has fake tools, scripted
+calls, and held-out callers that nobody tunes against.
+
+| Agent | Language | What it stresses |
+| :--- | :--- | :--- |
+| Dental front desk | English | Booking, moving, canceling. The link to the prototype |
+| Patient line | English | Checking identity first, then visits and billing |
+| Order support | English | Order numbers, returns |
+| Lead qualification | English | Outbound, open answers |
+| Hotel reception | Spanish | Dates, several tasks in one call, policies |
+| Personal banking | Spanish | Many similar questions, money |
+| Property management | Spanish | Picking the right task, handing off to a person |
+| Food ordering | Spanish | Several items with changes. **A stretch: measured, but blocks nothing** |
+
+## Milestones
+
+| | Delivers | Done when | Paid |
+| :--- | :--- | :--- | :--- |
+| 1 | `spec`, `core`, `nlu`, fake providers, numbered cases, a first `answr-fake` with basic Chat Completions | The dental bundle passes the prototype's 19 scenarios in the terminal and through `answr-fake`, with no network | No |
+| 2 | The eight agents and `compiler`, built on recorded LLM answers | All eight compile from recordings | No |
+| 3 | `evals` and the **free gate** | On the seven agents that count, every scripted call passes, and unseen phrasings are understood well enough. The bar is set once we have a first measurement | No |
+| 4 | The full LLM interface | Pipecat and Autopilot hold a call through it | No |
+| 5 | The speech interface, with Whisper and Kokoro | Whole calls over audio, against the fakes and locally | No |
+| 6 | **The paid gate** | Within 5 points of the usual pipeline over about 25 held-out calls per agent, and no agent more than 15 behind | Yes, each run approved |
+| 7 | Release | Docs, images, recordings with a production voice | Yes, each run approved |
+
+The risk we accept: a problem that only real conversation shows is found late, at milestone 6.
+
+## Open
+
+1. **Choosing from a tool's results** ("Tuesday at ten or Friday at two?"). Several benchmark agents need it and format 0.1
+   can't do it. It has to be designed before 0.1 is final.
+2. **Lists of items**, for food orders. Not in 0.1.
+3. **End of turn.** Whisper doesn't detect it. Development uses a silence timer, and the wait times of milestone 6 need a
+   streaming recognizer.
+4. **Kokoro's Spanish** has few voices, and nobody here has listened to them for this yet.
