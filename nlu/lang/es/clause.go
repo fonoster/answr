@@ -19,25 +19,27 @@ var (
 		"tampoco", "ahi", "no", "pero", "porque", "casi", "siempre", "sino", "aunque", "nada", "siempre"}
 
 	denied = lang.NewPhrases("no|nunca|tampoco|jamas", "imposible", "dudo", "dificil", "complica*|complicado", "evit*",
-		"muy|demasiado|poco|bastante|super|tan|ya|es temprano|tarde|pronto|justo|lejos", "mal|lejos|peor",
-		"hubiera|habria", "ni pensarlo|hablar|loca|loco|modo", "imposibilitad*")
+		"muy|demasiado|poco|bastante|super|tan|ya|es temprano|tarde|pronto|justo|lejos",
+		"mal|malo|lejos|peor|fatal|horrible|pesimo", "un caos|lio",
+		"hubiera|habria *ado|*ido", "ni pensarlo|hablar|loca|loco|modo", "imposibilitad*")
 	// A "no" that asks, that turns down something else, or that only corrects.
-	allowed = lang.NewPhrases("no me|nos|se|te|les? pueden|tienen|tiene|tendran|tendra|hay|habra|podrian|queda|quedan",
+	allowed = lang.NewPhrases("no me|nos|se|te|les? pueden|tienen|tiene|tendran|tendra|tendria|tendrian|hay|habra|habria|podrian",
+		"no te|le|les queda|quedan",
 		"no hay|importa|molesta", "no es urgente|problema|molestia",
 		"no tengo nada|problema|inconveniente|preferencia|apuro|prisa",
 		"no puedo esperar", "no me? importa|molesta", "no esta|estaria|es mal|problema|urgente",
 		"no el|la|las|los|a|al|mejor|perdon|digo|dije|espera|espere|quiero decir?",
 		"no se si?", "si no", "por que no", "no solo|solamente", "sin problema", "muy bien")
-	statement = lang.NewPhrases("no puede|podria ser", "no quiero|quiere", "no es opcion|posible",
-		"no hay forma|manera|modo")
+	statement = lang.NewPhrases("no le|les queda|quedan bien", "no tendria|tendrian tiempo", "no puede|podria ser",
+		"no quiero|quiere", "no es opcion|posible", "no hay forma|manera|modo")
 
-	reasons = lang.NewPhrases("tengo|tenemos que|clase|clases|trabajo|escuela|reunion|cita|turno|boda|viaje|visita|visitas|planes|algo|ballet|examen|examenes|compromiso|fiesta|a",
+	reasons = lang.NewPhrases("tengo|tenemos que|clase|clases|trabajo|escuela|reunion|cita|turno|boda|viaje|visita|visitas|planes|algo|examen|examenes|compromiso|fiesta|a",
 		"tengo|tenemos un|una|otro|otra|mi|el|la|los|mucho|mucha|unos|unas _", "mi|mis|su|el|la|los|las _ tiene|tienen",
 		"necesita|necesitan el|la|los|las|mi|su",
 		"estoy|estamos|esta|estan|estare|estaremos|estuve|estuvo|ando de|en|fuera|ocupad*|trabajando|viajando|cerrad*|anotad*|agendad*|programad*|apuntad*|citad*|esperando|llen*|con|ahi|alla|aca",
 		"me|nos|la|lo|estoy|quede|tienen|tiene|tengo|tenemos anot*|agendad*|agendaron|agendo|programad*|programaron|apunt*|citad*|citaron|dieron",
 		"habia|habiamos|he|hemos|ha|han _", "se? suponia", "trabajo|trabajamos|trabaja|trabajan",
-		"viajo|viajamos|viaja|viajan|vuelo|volamos", "vacaciones|boda|funeral|cumpleanos",
+		"viajo|viajamos|viaja|viajan|vuelo|volamos", "vacaciones|boda|funeral|cumpleanos|feriado|festivo",
 		"salgo|salimos|salen de|a|del|para", "iba|ibamos|volvia|volviamos|regresaba|regresabamos",
 		"vuelvo|volvemos|vuelve|regreso|regresamos|regresa", "sale de|del", "a mi|su nombre",
 		"movieron|cambiaron|pasaron", "me|nos tiene|tienen", "mi|el|la|su|tu _ dice|decia|dijo|indica", "cancel*",
@@ -45,29 +47,40 @@ var (
 		"empiezo|empieza|empezamos|empiezan|empezo|empece|comienz*|comenz*",
 		"recog*|recojo", "almuerzo|almorzamos|desayuno|ceno|cenamos", "llevo|llevamos a|al", "cumplo|cumple",
 		"me|se|nos opera|operan|operaron|casa|caso|muda|mudo|mudamos",
-		"voy|vamos|va|van a|al|de", "cierran", "nos vemos")
-	willing = lang.NewPhrases("voy|vamos a ir|querer|poder|necesitar|tomar|agendar|preferir|elegir",
+		"voy|vamos|va|van a|al|de", "me|nos voy|vamos", "cierran", "nos vemos")
+	willing = lang.NewPhrases("me|nos voy|vamos con|por", "voy|vamos a ir|querer|poder|necesitar|tomar|agendar|preferir|elegir",
 		"voy|vamos a estar libre|libres|disponible|disponibles")
 	offers = lang.NewPhrases("libre|libres", "disponible|disponibles", "disponibilidad", "tiempo", "chance", "espacio",
 		"cupo", "ganas")
 
-	wishes = lang.NewPhrases("quiero|quisiera|quisieramos|queremos|queria|gustaria|encantaria|prefiero|preferiria|preferimos",
+	// What anybody can want, or find good. "Mi mamá quiere el viernes" is a wish.
+	wants = lang.NewPhrases("quiero|quiere|quieren|quisiera|quisieramos|queremos|queria|gustaria|encantaria|prefiero|preferiria|preferimos",
 		"necesito|necesitamos|necesitaba", "necesita|necesitan un|una|cita|que|ir|venir",
 		"puedo|podria|podemos|podriamos|puede|pueden|podrian|pueda|podre|podra",
 		"agend*|reserv*|program*|apart*|pong*|ponga*|ponme|deme|denme|dame|anote*",
-		"ir|venir|atender*|pasar|verme|vean|ven",
+		"para *ar|*er|*ir un|una|otro|otra _",
 		"*game|*eme|*dame|*same|*tame|*neme", "tenga|tengan|vamonos|vayamos|diria|diriamos|conform*", "como ve|ves",
 		"dejel*|dejem*", "es|esta mas _", "acomoda*|cuadra*|calza*|encaja*|agrada*|agradec*",
 		"facil|sencillo|tranquilo|maravilla",
-		"sirve|sirven|funciona|funcionan|conviene|convienen|va|van|viene|vienen|queda|quedan|quedaria",
+		"sirve|sirven|funciona|funcionan|conviene|convienen|queda|quedan|quedaria", "me|nos|te|le|les va|van|viene|vienen",
 		"bien|perfecto|mejor|ideal|excelente|genial|libre|libres|disponible|disponibles|posible|conveniente",
-		"hay|habra|tienen|tiene|tendran|tendra", "seria|sea|fuera|digamos|digo|dije|decia|creo|supongo|pienso",
-		"que tal", "esperaba|pensaba|buscaba|busco", "tomo|quedo|elijo|escojo", "apunt*", "voy|vamos|ire|iria|iriamos",
-		"cambi*|muev*|mover*|pase|paseme|pasame|pasar*|reprogram*|reagend*|adelant*",
-		"si|claro|dale|vale|ok|okay|bueno", "gusta|gustan|molesta|importa", "quise|quiero decir",
-		"volver|volviera|vuelva|viniera|venga", "por favor", "solo|solamente|unicamente", "siempre",
+		"hay|habra|habria|tienen|tiene|tendran|tendra|tendria|tendrian",
+		"ser|seria|sea|fuera|digamos|digo|dije|decia|creo|supongo|pienso",
+		"que tal", "esperaba|pensaba|buscaba|busco", "tomo|quedo|elijo|escojo", "apunt*",
+		"si|claro|dale|vale|ok|okay|bueno",
+		"me|nos dijo|dijeron que viniera|volviera|fuera", "gusta|gustan|molesta|importa", "quise|quiero decir",
+		"por favor", "solo|solamente|unicamente", "siempre",
 		"tengo nada|tiempo|chance|espacio", "parece", "ahi estare|estaremos", "estare|estaremos ahi",
 		"algo|alguna|algun|cualquier")
+	// What the caller does about a visit. Done by somebody else, it is their plan: "mi mamá viene el viernes".
+	acts = lang.NewPhrases("va|van|voy|vamos|ire|iria|iriamos", "ir|venir|atender*|pasar|verme|vean|ven",
+		"me|nos da|das|dan", "cambi*|muev*|mover*|pase|paseme|pasame|pasar*|reprogram*|reagend*|adelant*",
+		"volver|volviera|vuelva|viniera|venga")
+	wishes = slices.Concat(wants, acts)
+	// What only the office does. "Llaman el lunes" can be anybody.
+	office = lang.NewPhrases("abren|atienden|trabajan", "esta|estan|sigue|siguen abiert*",
+		"el|la doctor|doctora|dentista viene|esta|atiende|trabaja")
+	dayOff = lang.NewPhrases("es mi|nuestro dia libre") // an offer, unless another day is wanted
 	// Words that start a clause without being its verb.
 	fillers = append([]string{"un", "una", "unos", "para", "por", "de", "del", "al", "a", "en", "con", "y", "e", "o",
 		"ni", "no", "pero", "entonces", "asi", "que", "cual", "cuando", "como", "tal", "vez", "quizas",
@@ -157,7 +170,13 @@ func (spanish) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 		switch {
 		case refuses(s, c, i, i+1) == i:
 			return lang.Turned, i
-		case because(s, i, c):
+		case i == last && s.Stop(i) == 0 && s.Find(i, c.To, dayOff) == i:
+			return lang.Supposed, i
+		case i == last && s.Stop(i) == 0 && s.Find(i, c.To, office) == i && !s.Is(i+1, owners...): // "¿el lunes abren?"
+			return lang.Wanted, i
+		case i == last && s.Stop(i) == 0 && described(s, i, c):
+			return lang.Supposed, i
+		case because(s, i, c), i == last && s.Stop(i) == 0 && says(s, i, c):
 			return lang.Because, i
 		case s.Find(i, c.To, wishes) == i:
 			// "Las diez puede ser muy temprano": the word that decides comes after the auxiliary.
@@ -167,10 +186,16 @@ func (spanish) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 			return lang.Wanted, i
 		}
 	}
+	if asksYou(s, c.From, first) {
+		return lang.Wanted, c.From
+	}
 	for i := c.From; i < first; i++ {
 		if because(s, i, c) {
 			return lang.Because, i
 		}
+	}
+	if other(s, c.From, first, things) && s.Find(c.From, first, wants) < 0 {
+		return lang.Because, c.From
 	}
 	if at := s.Find(c.From, first, wishes); at >= 0 {
 		return lang.Wanted, at
@@ -187,6 +212,36 @@ func (spanish) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 // because says that a reason starts at i, and not a plan to come or some free time.
 func because(s lang.Sentence, i int, c lang.Clause) bool {
 	return s.Find(i, c.To, reasons) == i && s.Find(i, c.To, offers) < 0 && s.Find(i, c.To, willing) != i
+}
+
+// says reads a verb right after a value that is about something else: "el lunes es mi aniversario", or "el viernes viene mi
+// mamá", where who does it comes after the verb.
+func says(s lang.Sentence, i int, c lang.Clause) bool {
+	return s.Stop(i+1) == 0 && s.Is(i+1, owners...) &&
+		(s.Is(i, "viene", "vienen", "va", "van") || s.Is(i, "es", "son") && s.Find(i, c.To, wishes) < 0 && refuses(s, c, i, c.To) < 0)
+}
+
+// described says that a value is something, in a word this package doesn't know: "el lunes es buenísimo". It can be praise.
+func described(s lang.Sentence, i int, c lang.Clause) bool {
+	return s.Is(i, "es", "son") && s.Stop(i+1) == 0 && !s.Is(i+1, owners...) && s.Find(i, c.To, reasons) < 0 &&
+		s.Find(i, c.To, wishes) < 0 && refuses(s, c, i, c.To) < 0
+}
+
+// asksYou says that a clause asks what the office does, which Spanish says without "ustedes": "¿abren el lunes?".
+func asksYou(s lang.Sentence, from, to int) bool {
+	for from < to && (s.Is(from, fillers...) || s.Is(from, "ustedes", "me", "nos")) && s.Find(from, to, office) != from {
+		from++
+	}
+	return s.Find(from, to, office) == from
+}
+
+// other says that somebody else does what the clause says: "mi mamá viene el viernes".
+func other(s lang.Sentence, from, to int, things []lang.Sentence) bool {
+	if s.Is(from, "porque") {
+		from++
+	}
+	at := verb(s, from, to, things)
+	return at >= 0 && (s.Is(at, "ella", "ellos", "alguien", "nadie") || at-2 >= from && s.Is(at-2, owners...) && !s.Is(at, "era"))
 }
 
 // refuses finds a refusal whose first word is in the range.
@@ -215,6 +270,13 @@ func verb(s lang.Sentence, from, to int, things []lang.Sentence) int {
 		start++
 	}
 	lead := s.Back(to, "el", "la", "las", "los", "a", "al", "de", "del", "para", "por", "en", "este", "como")
+	does := start + 2 // "mi hija llega", or "el avión de mi hija llega"
+	if s.Is(does, "de", "del") {
+		does += 2
+		if s.Is(does-1, owners...) {
+			does++
+		}
+	}
 	switch {
 	case start >= lead || s.Is(start, fillers...) || named(s, start, things) || named(s, start+1, things):
 		return -1
@@ -222,7 +284,7 @@ func verb(s lang.Sentence, from, to int, things []lang.Sentence) int {
 		return start
 	case start+1 < lead && s.Is(start, "me", "se", "nos", "te", "le", "les", "lo", "alguien", "nadie", "yo", "ella", "ellos", "ustedes"):
 		return start
-	case start+2 < lead && !s.Is(start+2, fillers...):
+	case does < lead && (!s.Is(does, fillers...) || s.Is(does, "sale")): // "mi hija sale", but "sale, a las tres"
 		return start + 2
 	}
 	return -1
