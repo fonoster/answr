@@ -172,7 +172,9 @@ func (c *checker) call(at string, s Step, known, collected set) set {
 		case ThenNext:
 			onward = append(onward, filled)
 		case ThenOffer, ThenChoose:
-			onward = append(onward, filled.plus(sortedKeys(branch.Set)...))
+			if !sendsAgain(s, tool, branch) {
+				onward = append(onward, filled.plus(sortedKeys(branch.Set)...))
+			}
 		}
 		if !ok {
 			if toolExists {
@@ -195,6 +197,20 @@ func (c *checker) call(at string, s Step, known, collected set) set {
 		maps.DeleteFunc(always, func(slot string, _ bool) bool { return !given[slot] })
 	}
 	return known.plus(sortedKeys(always)...)
+}
+
+// sendsAgain tells whether a yes to an offer or a choose sends the call again with other values. A write that offers other
+// values was refused, so nothing is done yet.
+func sendsAgain(s Step, tool Tool, b Branch) bool {
+	if tool.Effect != EffectWrite {
+		return false
+	}
+	for _, slot := range s.With {
+		if _, ok := b.Set[slot]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *checker) arguments(at string, s Step, tool Tool, known set) {
