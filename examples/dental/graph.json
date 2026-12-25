@@ -618,7 +618,8 @@
           },
           "on": {
             "open": {
-              "then": "next"
+              "then": "next",
+              "say": "book_visit.check_availability.open"
             },
             "taken": {
               "then": "offer",
@@ -661,7 +662,15 @@
         {
           "id": "confirm",
           "confirm": "book_visit.confirm",
-          "again": "book_visit.confirm.again"
+          "again": "book_visit.confirm.again",
+          "handlers": {
+            "no": [
+              {
+                "then": "ask",
+                "say": "book_visit.confirm.no"
+              }
+            ]
+          }
         },
         {
           "id": "do_book_visit",
@@ -735,7 +744,8 @@
           },
           "on": {
             "open": {
-              "then": "next"
+              "then": "next",
+              "say": "move_visit.check_availability.open"
             },
             "taken": {
               "then": "offer",
@@ -770,7 +780,15 @@
         {
           "id": "confirm",
           "confirm": "move_visit.confirm",
-          "again": "move_visit.confirm.again"
+          "again": "move_visit.confirm.again",
+          "handlers": {
+            "no": [
+              {
+                "then": "ask",
+                "say": "move_visit.confirm.no"
+              }
+            ]
+          }
         },
         {
           "id": "do_move_visit",
@@ -823,7 +841,15 @@
         {
           "id": "confirm",
           "confirm": "cancel_visit.confirm",
-          "again": "cancel_visit.confirm.again"
+          "again": "cancel_visit.confirm.again",
+          "handlers": {
+            "no": [
+              {
+                "then": "finish",
+                "say": "cancel_visit.confirm.no"
+              }
+            ]
+          }
         },
         {
           "id": "do_cancel_visit",
@@ -2248,6 +2274,9 @@
         }
       ]
     },
+    "book_visit.check_availability.open": {
+      "text": "Good news, {time} is open."
+    },
     "book_visit.check_availability.taken": {
       "text": "Sorry, that time is taken. The closest I have is {offer_day} at {offer_time}. Would that work?"
     },
@@ -2313,30 +2342,26 @@
       ]
     },
     "book_visit.name": {
-      "text": "Good news, {time} is open. What's your first and last name?",
+      "text": "What's your first and last name?",
       "ways": [
         {
-          "text": "Good news, {time} is open. What's your first and last name?",
+          "text": "What's your first and last name?",
           "weight": 65
         },
         {
-          "text": "Good news, {time} is open! What's your first and last name?",
-          "weight": 50
-        },
-        {
-          "text": "Good news, {time} is open. Could I get your first and last name?",
+          "text": "Could I get your first and last name?",
           "weight": 40
         },
         {
-          "text": "Good news, {time} is open. Can I get your first and last name?",
+          "text": "Can I get your first and last name?",
           "weight": 38
         },
         {
-          "text": "Good news, {time} is open. What's your first and last name, please?",
+          "text": "What's your first and last name, please?",
           "weight": 35
         },
         {
-          "text": "Good news, {time} is open. What's your name, first and last?",
+          "text": "What's your name, first and last?",
           "weight": 14
         }
       ]
@@ -2451,6 +2476,9 @@
           "weight": 28
         }
       ]
+    },
+    "book_visit.confirm.no": {
+      "text": "No problem. What day, time or service would you like instead?"
     },
     "book_visit.do_book_visit.booked": {
       "text": "You're all set for {day} at {time}. If you're new here, please come ten minutes early to fill in a form."
@@ -2794,6 +2822,9 @@
         }
       ]
     },
+    "move_visit.check_availability.open": {
+      "text": "That time is open."
+    },
     "move_visit.check_availability.taken": {
       "text": "Sorry, that time is taken. The closest I have is {offer_day} at {offer_time}. Would that work?"
     },
@@ -2855,10 +2886,13 @@
       ]
     },
     "move_visit.confirm": {
-      "text": "That time is open. Shall I move your visit to {day} at {time}?"
+      "text": "Shall I move the visit of {name} to {day} at {time}?"
     },
     "move_visit.confirm.again": {
-      "text": "Shall I move your visit to {day} at {time}?"
+      "text": "Shall I move the visit of {name} to {day} at {time}?"
+    },
+    "move_visit.confirm.no": {
+      "text": "No problem. What day or time would you like instead?"
     },
     "move_visit.do_move_visit.moved": {
       "text": "Done! Your visit is now on {day} at {time}."
@@ -3051,7 +3085,7 @@
       ]
     },
     "cancel_visit.confirm": {
-      "text": "Your visit is on {current_day} at {current_time}. Shall I cancel it?"
+      "text": "The visit of {name} is on {current_day} at {current_time}. Shall I cancel it?"
     },
     "cancel_visit.confirm.again": {
       "text": "Shall I cancel it?",
@@ -3081,6 +3115,9 @@
           "weight": 18
         }
       ]
+    },
+    "cancel_visit.confirm.no": {
+      "text": "Okay, I'll leave it as it is."
     },
     "cancel_visit.do_cancel_visit.canceled": {
       "text": "Okay, your visit is canceled.",

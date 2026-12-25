@@ -60,7 +60,7 @@ say "no that's all, thanks"
 ```
 ```text
 open: Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?
-open: Good news, ten thirty is open. What's your first and last name?
+open: What's your first and last name?
 open: So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?
 open: You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?
 ended: Thanks for calling. Have a great day!

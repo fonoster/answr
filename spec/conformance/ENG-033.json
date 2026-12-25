@@ -92,7 +92,7 @@
         ]
       },
       "status": 200,
-      "content": "Good news, ten thirty is open. What's your first and last name?",
+      "content": "What's your first and last name?",
       "answr": {"status": "open"},
       "calls": 0
     }

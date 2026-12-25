@@ -46,7 +46,7 @@ func TestSession(t *testing.T) {
 			`{"type":"tool_result","call":"c1","outcome":"taken","fields":{"offer_day":"friday","offer_time":"10:30"}}`,
 			`  {"type":"say","line":"book_visit.check_availability.taken","values":{"offer_day":"friday","offer_time":"10:30"},"text":"Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"}`,
 			`{"type":"heard","text":"yeah that works","reading":{"intents":[{"id":"affirm","confidence":1}],"complete":true,"aside":false}}`,
-			`  {"type":"say","line":"book_visit.name","values":{"time":"10:30"},"text":"Good news, ten thirty is open. What's your first and last name?"}`,
+			`  {"type":"say","line":"book_visit.name","text":"What's your first and last name?"}`,
 			`{"type":"heard","text":"My name is Bob Smith","reading":{"intents":[{"id":"inform","confidence":1}],"values":[{"entity":"person_name","value":"Bob Smith"}],"complete":true,"aside":false}}`,
 			`  {"type":"say","line":"book_visit.confirm","values":{"day":"friday","name":"Bob Smith","service":"checkup","time":"10:30"},"text":"So that's a checkup on Friday at ten thirty. The name is Bob Smith. Shall I book it?"}`,
 			`{"type":"heard","text":"yep","reading":{"intents":[{"id":"affirm","confidence":1}],"complete":true,"aside":false}}`,
@@ -132,7 +132,7 @@ func TestSession(t *testing.T) {
 		if r, err := s.Hear(t.Context(), nlu.Heard{Text: scenario[1], Final: true}); !errors.Is(err, errFlaky) || len(r.Steps) > 0 {
 			t.Errorf("got %q and %v", r.Text(), err)
 		}
-		if got := hear(t, s, scenario[1]).Text(); !strings.HasPrefix(got, "Good news, ten thirty is open.") {
+		if got := hear(t, s, scenario[1]).Text(); !strings.HasPrefix(got, "What's your first and last name?") {
 			t.Errorf("got %q", got)
 		}
 	})

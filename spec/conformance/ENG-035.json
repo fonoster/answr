@@ -249,7 +249,7 @@
         ]
       },
       "status": 200,
-      "content": "Good news, ten thirty is open. What's your first and last name?",
+      "content": "What's your first and last name?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -297,7 +297,7 @@
         ]
       },
       "status": 200,
-      "content": "So that's a checkup on Tuesday at two. The name is Ana Perez. Shall I book it?",
+      "content": "Good news, two is open. So that's a checkup on Tuesday at two. The name is Ana Perez. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 1
     },
@@ -315,7 +315,7 @@
           {"role": "user", "content": "No, Tuesday"},
           {
             "role": "assistant",
-            "content": "So that's a checkup on Tuesday at two. The name is Ana Perez. Shall I book it?"
+            "content": "Good news, two is open. So that's a checkup on Tuesday at two. The name is Ana Perez. Shall I book it?"
           },
           {"role": "user", "content": "yes"}
         ]

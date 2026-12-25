@@ -46,7 +46,7 @@
         ]
       },
       "status": 200,
-      "content": "Good news, ten thirty is open. What's your first and last name?",
+      "content": "What's your first and last name?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -64,7 +64,7 @@
         ]
       },
       "status": 200,
-      "content": "Good news, ten thirty is open. What's your first and last name?",
+      "content": "What's your first and last name?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -81,7 +81,7 @@
           {"role": "user", "content": "Yes"},
           {
             "role": "assistant",
-            "content": "Good news, ten thirty is open. What's your first and last name?"
+            "content": "What's your first and last name?"
           },
           {"role": "user", "content": "Ana Perez"}
         ]
@@ -104,7 +104,7 @@
           {"role": "user", "content": "Yes"},
           {
             "role": "assistant",
-            "content": "Good news, ten thirty is open. What's your first and last name?"
+            "content": "What's your first and last name?"
           },
           {"role": "user", "content": "Ana Perez"},
           {
@@ -133,7 +133,7 @@
           {"role": "user", "content": "Yes"},
           {
             "role": "assistant",
-            "content": "Good news, ten thirty is open. What's your first and last name?"
+            "content": "What's your first and last name?"
           },
           {"role": "user", "content": "Ana Perez"},
           {
@@ -161,7 +161,7 @@
           {"role": "user", "content": "Yes"},
           {
             "role": "assistant",
-            "content": "Good news, ten thirty is open. What's your first and last name?"
+            "content": "What's your first and last name?"
           },
           {"role": "user", "content": "Ana Perez"},
           {
@@ -190,7 +190,7 @@
           {"role": "user", "content": "Yes"},
           {
             "role": "assistant",
-            "content": "Good news, ten thirty is open. What's your first and last name?"
+            "content": "What's your first and last name?"
           },
           {"role": "user", "content": "Ana Perez"},
           {
@@ -223,7 +223,7 @@
           {"role": "user", "content": "Yes"},
           {
             "role": "assistant",
-            "content": "Good news, ten thirty is open. What's your first and last name?"
+            "content": "What's your first and last name?"
           },
           {"role": "user", "content": "Ana Perez"},
           {
@@ -257,7 +257,7 @@
           {"role": "user", "content": "Yes"},
           {
             "role": "assistant",
-            "content": "Good news, ten thirty is open. What's your first and last name?"
+            "content": "What's your first and last name?"
           },
           {"role": "user", "content": "Ana Perez"},
           {
