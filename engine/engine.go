@@ -67,6 +67,7 @@ type answer struct {
 	created  int64
 	model    string
 	says     []string
+	proof    string // the words that show it was heard
 	status   session.Status
 	messages []message
 }
@@ -226,7 +227,7 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 	c.count++
 	c.last = &answer{
 		id: fmt.Sprintf("chatcmpl-%s-%d", req.session, c.count), created: e.Now().Unix(), model: a.Name,
-		says: says(reply), status: s.Status(), messages: req.messages,
+		says: says(reply.Steps), proof: proof(reply), status: s.Status(), messages: req.messages,
 	}
 	return c.last, nil
 }
@@ -257,7 +258,7 @@ func (e *Engine) isUnheard(c *call, req *request) bool {
 		}
 	}
 	text := strings.Join(spoken, " ")
-	if hasWordsOf(text, strings.Join(c.last.says, " ")) {
+	if hasWordsOf(text, c.last.proof) {
 		return false
 	}
 	if len(words(text)) > 0 && !c.warned {
@@ -312,9 +313,24 @@ func (e *Engine) failed(req *request, err error) *failure {
 	return &failure{http.StatusInternalServerError, "engine_error", "", "the turn failed"}
 }
 
-func says(r session.Reply) []string {
+// proof is what shows that a reply was heard: all of it but the line of a retry, as in "One moment, please.", which an app can
+// say by itself while it waits.
+func proof(r session.Reply) string {
+	return strings.Join(says(slices.DeleteFunc(slices.Clone(r.Steps), isRetry)), " ")
+}
+
+// isRetry says that a call failed and was sent again.
+func isRetry(s session.Step) bool {
+	result, ok := s.Event.(spec.ToolResult)
+	return ok && slices.ContainsFunc(s.Effects, func(e spec.Effect) bool {
+		call, ok := e.(spec.Call)
+		return ok && call.Call == result.Call
+	})
+}
+
+func says(steps []session.Step) []string {
 	var out []string
-	for _, step := range r.Steps {
+	for _, step := range steps {
 		for _, effect := range step.Effects {
 			if say, ok := effect.(spec.Say); ok {
 				out = append(out, say.Text)

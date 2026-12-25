@@ -247,13 +247,14 @@ OpenAI's API. The turn runs first and is sent when it is over, so an error is al
 "yes" heard twice could book what nobody confirmed. Only the messages tell those requests from a new sentence. With only the
 last sentence in each request, a second "yes" in a row gets the first answer again.
 
-**An answer counts as heard when the request shows it.** The caller can speak again before a slow answer reaches them, and
-their "yes" is then for something else. So Answr looks for the last sentence that it answered, from the end of the
-request. After it, the `assistant` messages must have some words of that answer: its first two in a row, or any three in a
-row, whatever the case and the punctuation. A part that was cut short counts. "One moment, please.", from the app itself,
-doesn't, and neither does a blank message. When the sentence isn't there, as with only the last one in each request, the
-answer counts as heard. **So an app sends back the words that it got.** One that changes them, or leaves them out, hears each
-question again, and the log says so once for each session when it changes them.
+**An answer counts as heard when the request shows it.** The caller can speak again before a slow answer reaches them,
+and their "yes" is then for something else. So Answr looks for the last sentence that it answered, from the end of the
+request. After it, the `assistant` messages must have some words of that answer: its first two in a row, or any three in
+a row, whatever the case and the punctuation. A part that was cut short counts. "One moment, please.", from the app
+itself, doesn't, and neither does a blank message. The line that the agent says before it tries a tool again is no proof
+either. When the sentence isn't there, as with only the last one in each request, the answer counts as heard. **So an
+app sends back the words that it got.** One that changes them, or leaves them out, hears each question again, and the
+log says so once for each session when it changes them.
 
 Requests of one session run one after the other. A client that leaves doesn't stop its turn.
 

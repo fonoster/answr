@@ -18,6 +18,7 @@ import (
 
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
@@ -307,6 +308,42 @@ func TestEngine(t *testing.T) {
 			if got := strings.Count(log.String(), want); got != times {
 				t.Errorf("%q is %d times in the log, want %d:\n%s", want, got, times, log.String())
 			}
+		}
+	})
+
+	t.Run("a check that is retried, and an app with the same words", func(t *testing.T) {
+		g := readGraph(t, dental+"graph.json")
+		g.Policy.Variety = 0
+		rules, err := os.ReadFile(dental + "fake-tools.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fakes, runner := fakeTools(t, g, rules)
+		reader, err := nlu.NewReader(g, matches{
+			"i need to move my visit": {"move_visit", 1}, "maria lopez": {"inform", 1}, "friday at two": {"inform", 1}, "yes": {"affirm", 1},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := caller{h: serve(t, monday, session.New(g, reader, runner)), id: "call-1"}
+		c.say(t, "I need to move my visit")
+		c.say(t, "Maria Lopez")
+		script, err := fake.LoadRules(rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fakes.Tools.Set(fake.Behavior[fake.Rule]{FailNext: providers.KindUnavailable, Script: script})
+		const question = "That time is open. Shall I move your visit to Friday at two?"
+		c.messages = append(c.messages, said("user", "Friday at two"))
+		if got := readCompletion(t, c.send(t, nil)).content; got != "One moment, please. "+question {
+			t.Fatalf("got %q", got)
+		}
+		c.messages = append(c.messages, said("assistant", "One moment, please."))
+		if got := c.say(t, "yes").content; !strings.HasSuffix(got, question) {
+			t.Errorf("a yes to a question that nobody heard got %q", got)
+		}
+		if got := c.say(t, "yes").content; !strings.HasPrefix(got, "Done!") {
+			t.Errorf("a yes to the question got %q", got)
 		}
 	})
 

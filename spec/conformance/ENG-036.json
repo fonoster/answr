@@ -929,6 +929,113 @@
       "status": 400,
       "error": {"code": "session_ended"},
       "calls": 0
+    },
+    {
+      "session": "our own one moment",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "our own one moment",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Bob Lee"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Bob Lee. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "our own one moment",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Bob Lee"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Bob Lee. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "One moment, please. Sorry, I can't reach our system right now. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 2
+    },
+    {
+      "session": "our own one moment",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Bob Lee"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Bob Lee. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": "One moment, please."},
+          {"role": "user", "content": "thanks"}
+        ]
+      },
+      "status": 200,
+      "content": "One moment, please. Sorry, I can't reach our system right now. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "our own one moment",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Bob Lee"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Bob Lee. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": "One moment, please."},
+          {"role": "user", "content": "thanks"},
+          {
+            "role": "assistant",
+            "content": "One moment, please. Sorry, I can't reach our system right now. Is there anything else I can help you with?"
+          },
+          {"role": "user", "content": "thanks"}
+        ]
+      },
+      "status": 200,
+      "content": "Thanks for calling. Have a great day!",
+      "answr": {"status": "ended"},
+      "calls": 0
     }
   ]
 }
