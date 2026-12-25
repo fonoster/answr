@@ -4,6 +4,9 @@ The commands for a Mac with Apple silicon and macOS 14 or newer are in the [READ
 `answr setup` downloads the model that understands the caller, once:
 265 MB on Linux, 291 MB on a Mac, 349 MB on Windows.
 
+- **Downloads are kept** in `.cache/answr` in your home folder, or in `$ANSWR_CACHE`: this model, and the playground's Whisper in `whisper/`.
+- **To start over**, `answr setup --no-cache` downloads its model again. It leaves Whisper alone.
+
 ## Linux and Windows
 
 On Linux with an Intel or AMD processor. For ARM, write `arm64` instead of `x64`:

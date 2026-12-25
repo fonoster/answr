@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,7 +19,8 @@ func TestSetupAndVersion(t *testing.T) {
 	}{
 		{args: []string{"--version"}, out: "answr built from source\n"},
 		{args: []string{"setup", "-h"}, out: setupUsage},
-		{args: []string{"setup", "now"}, code: 2, err: "setup takes no arguments"},
+		{args: []string{"setup", "now"}, code: 2, err: "setup takes only flags"},
+		{args: []string{"setup", "--cache"}, code: 2, err: "flag provided but not defined: -cache"},
 	} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			got := run(t, cli.OpenModel, c.args...)
@@ -38,6 +41,27 @@ func TestSetupAsks(t *testing.T) {
 		}
 	}
 	if left, err := os.ReadDir(dir); got.code != 1 || got.err != "answr: nothing was downloaded\n" || err != nil || len(left) != 0 {
+		t.Errorf("after a no: got %+v, and %v is there", got, left)
+	}
+}
+
+func TestSetupNoCacheAsks(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("ANSWR_CACHE", dir)
+	for _, name := range []string{"model_optimized.onnx", "model_optimized.onnx.part"} {
+		if err := errors.Join(os.MkdirAll(filepath.Join(dir, "minilm"), 0o755),
+			os.WriteFile(filepath.Join(dir, "minilm", name), []byte("old"), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := runTyping(t, "n\n", cli.OpenModel, "setup", "--no-cache")
+	for _, want := range []string{"all of its files again. They go to " + dir, "the matching model    235 MB", "Download them? [Y/n] "} {
+		if !strings.Contains(got.out, want) {
+			t.Errorf("%q isn't in %q", want, got.out)
+		}
+	}
+	left, err := os.ReadDir(filepath.Join(dir, "minilm"))
+	if got.code != 1 || got.err != "answr: nothing was downloaded\n" || err != nil || len(left) != 2 {
 		t.Errorf("after a no: got %+v, and %v is there", got, left)
 	}
 }

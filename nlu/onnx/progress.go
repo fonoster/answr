@@ -101,12 +101,13 @@ func roughly(d time.Duration) string {
 	return fmt.Sprintf("%.0f h", min(999, d.Hours()))
 }
 
-// show draws the line in a terminal until stop is called, which says whether the whole file came.
-func (m *meter) show(out io.Writer) (count io.Writer, stop func(whole bool)) {
+// show draws the line in a terminal until stop is called, which says whether the whole file came. have bytes are there before.
+func (m *meter) show(out io.Writer, have int64) (count io.Writer, stop func(whole bool)) {
 	m.start = time.Now()
 	var done counter
+	done.Store(have)
 	draw := func(line string) { fmt.Fprintf(out, "\r%-79s", line) }
-	draw(m.line(m.start, 0))
+	draw(m.line(m.start, have))
 	quit, over := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(over)

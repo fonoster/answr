@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import pathlib
+import shutil
 import socket
 import sys
 import threading
@@ -29,6 +30,7 @@ os.environ["CT2_VERBOSE"] = "-1"  # and Whisper
 import httpx
 import numpy as np
 from faster_whisper import WhisperModel
+from huggingface_hub import try_to_load_from_cache
 from loguru import logger
 from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame, TranscriptionFrame, TTSAudioRawFrame
 from pipecat.pipeline.pipeline import Pipeline
@@ -48,7 +50,7 @@ from pipecat.workers.runner import WorkerRunner
 ANSWR = "http://127.0.0.1:26797/v1"
 PAGE = "http://localhost:7860"
 AGENT = pathlib.Path("agents/dental.answr")  # in the current folder
-WHISPER = pathlib.Path("whisper")
+WHISPER = pathlib.Path(os.environ.get("ANSWR_CACHE") or "~/.cache/answr").expanduser() / "whisper"
 SERVE = "    ./answr serve agents/dental.answr"
 RATE = 24000  # samples per second of the recordings
 
@@ -65,46 +67,84 @@ To hear you, it needs a speech recognizer, Whisper, which runs on this computer.
   2  small.en   486 MB  hears better, and is slower without an NVIDIA graphics card
   3  medium.en  1.5 GB  hears best, and is much slower without one
 [1], or q to quit: """
-REVISIONS = {
-    "base.en": "3d3d5dee26484f91867d81cb899cfcf72b96be6c",
-    "small.en": "d1d751a5f8271d482d14ca55d9e2deeebbae577f",
-    "medium.en": "a29b04bd15381511a9af671baec01072039215e3",
+MODELS = {  # the revision of each, and the SHA-256 of its model.bin
+    "base.en": (
+        "3d3d5dee26484f91867d81cb899cfcf72b96be6c",
+        "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef",
+    ),
+    "small.en": (
+        "d1d751a5f8271d482d14ca55d9e2deeebbae577f",
+        "62b2a45b05ee59acb4a5341b33ee35e041395d378d418a18acfe4c9e768ee37a",
+    ),
+    "medium.en": (
+        "a29b04bd15381511a9af671baec01072039215e3",
+        "11b220779aea4c6f3ce9d2549c8a95ea869ed84066864b999531ef53e594fe5b",
+    ),
 }
+FILES = "config.json", "tokenizer.json", "vocabulary.txt", "model.bin"
 
 
 def download(url, path):
-    with httpx.stream("GET", url, follow_redirects=True, timeout=60) as web, path.open("wb") as file:
-        web.raise_for_status()
-        total, start = int(web.headers.get("Content-Length", 0)), time.monotonic()
-        for data in web.iter_bytes(100_000):
-            file.write(data)
-            speed = file.tell() / (time.monotonic() - start)
-            if total > 100_000_000:  # the others take a moment
-                left = (total - file.tell()) / speed
-                left = f"{left / 60:.0f} min" if left > 90 else f"{left:.0f} s"
-                line = f"{file.tell() / 1e6:.0f} of {total / 1e6:.0f} MB   {speed / 1e6:.1f} MB/s   {left} left"
-                print(f"\r  {line:<60}", end="\n" if file.tell() == total else "", flush=True)
+    """Goes on from where the file ends."""
+    with path.open("ab") as file:
+        had = file.tell()
+        ask = {"Range": f"bytes={had}-", "Accept-Encoding": "identity"}
+        with httpx.stream("GET", url, headers=ask, follow_redirects=True, timeout=60) as web:
+            if web.status_code == 416:  # nothing is left to send
+                return
+            web.raise_for_status()
+            if web.status_code != 206:  # it sends all of it
+                file.truncate(had := 0)
+            total, start = had + int(web.headers.get("Content-Length", 0)), time.monotonic()
+            for data in web.iter_bytes(100_000):
+                file.write(data)
+                speed = (file.tell() - had) / (time.monotonic() - start)
+                if total > 100_000_000:  # the others take a moment
+                    left = (total - file.tell()) / speed
+                    left = f"{left / 60:.0f} min" if left > 90 else f"{left:.0f} s"
+                    line = f"{file.tell() / 1e6:.0f} of {total / 1e6:.0f} MB   {speed / 1e6:.1f} MB/s   {left} left"
+                    print(f"\r  {line:<60}", end="\n" if file.tell() == total else "", flush=True)
+
+
+def find_whisper():
+    """The last one that was downloaded, or one that another program left in the cache of Hugging Face."""
+    if here := [WHISPER / name for name in MODELS if (WHISPER / name).exists()]:
+        return max(here, key=lambda folder: folder.stat().st_mtime)
+    for name, (revision, _) in MODELS.items():
+        found = [try_to_load_from_cache(f"Systran/faster-whisper-{name}", file, revision=revision) for file in FILES]
+        if all(isinstance(path, str) for path in found):
+            return pathlib.Path(found[0]).parent
 
 
 def get_whisper():
-    if WHISPER.exists():
-        return
+    if found := find_whisper():
+        return found
     if not sys.stdin.isatty():
         sys.exit("It needs to ask which speech recognizer to download. Run this once in a terminal.")
     names = {"": "base.en", "1": "base.en", "2": "small.en", "3": "medium.en"}
     while (answer := input(QUESTION).strip().lower()) not in names:
         if answer == "q":
             sys.exit("Nothing was downloaded.")
-    part = WHISPER.with_suffix(".part")  # so that half a download isn't taken for a whole one
-    part.mkdir(exist_ok=True)
     name = names[answer]
+    revision, digest = MODELS[name]
+    part = WHISPER / f"{name}.part"  # so that half a download isn't taken for a whole one
+    part.mkdir(parents=True, exist_ok=True)
     try:
-        for file in "config.json", "tokenizer.json", "vocabulary.txt", "model.bin":
-            download(f"https://huggingface.co/Systran/faster-whisper-{name}/resolve/{REVISIONS[name]}/{file}", part / file)
+        for file in FILES:
+            download(f"https://huggingface.co/Systran/faster-whisper-{name}/resolve/{revision}/{file}", part / file)
+    except KeyboardInterrupt:
+        sys.exit("\nStopped. Run this again to go on from there.")
     except httpx.HTTPError as err:
-        sys.exit(f"\nThe download stopped. Check your connection, and run this again.\n({err or type(err).__name__})")
-    part.rename(WHISPER)
-    tell(f"To choose another one later, delete {WHISPER.resolve()}")
+        reason = f"({err or type(err).__name__})"
+        sys.exit(f"\nThe download stopped. Check your connection, and run this again to go on from there.\n{reason}")
+    with (part / "model.bin").open("rb") as file:
+        right = hashlib.file_digest(file, "sha256").hexdigest() == digest
+    if not right:
+        shutil.rmtree(part)
+        sys.exit("The download is damaged, so I deleted it. Run this again.")
+    part.touch()  # the last one that was chosen
+    tell(f"To choose another one later, delete {WHISPER / name}")
+    return part.rename(WHISPER / name)
 
 
 def hear(sound):
@@ -251,8 +291,7 @@ if __name__ == "__main__":
     check_port()
     check_answr()
     tell("You are about to call a dental clinic. Speak English: it doesn't understand other languages yet.")
-    get_whisper()
-    whisper = WhisperModel(str(WHISPER), compute_type="int8")
+    whisper = WhisperModel(str(get_whisper()), compute_type="int8")
     hear(np.zeros(16000, np.float32))  # the first time is slow
     bundle = zipfile.ZipFile(AGENT)
     clips = json.loads(bundle.read("speech/index.json"))
