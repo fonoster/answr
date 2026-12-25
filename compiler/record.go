@@ -15,6 +15,7 @@ import (
 
 	"github.com/fonoster/answr/core"
 	"github.com/fonoster/answr/internal/audio"
+	"github.com/fonoster/answr/internal/files"
 	"github.com/fonoster/answr/internal/limit"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/spec"
@@ -134,6 +135,9 @@ func (v *Voice) clip(ctx context.Context, id, text string) ([]byte, error) {
 	if v.Spent+cost > v.MaxCost {
 		return nil, fmt.Errorf("%w: the next recording costs $%.4f, and $%.4f is left", ErrOverLimit, cost, v.MaxCost-v.Spent)
 	}
+	if err := files.CanWrite(v.Dir); err != nil {
+		return nil, fmt.Errorf("the recording couldn't be kept, so it wasn't asked for: %w", err)
+	}
 	v.Asked++
 	v.Characters += characters
 	pcm, err := v.speak(ctx, text)
@@ -145,10 +149,7 @@ func (v *Voice) clip(ctx context.Context, id, text string) ([]byte, error) {
 		return nil, fmt.Errorf("recording %q: %w", limit.Short(text), err)
 	}
 	file = audio.EncodeClip(pcm)
-	if err := os.MkdirAll(v.Dir, 0o755); err != nil {
-		return nil, err
-	}
-	return file, os.WriteFile(path, file, 0o644)
+	return file, files.Replace(path, file)
 }
 
 func (v *Voice) speak(ctx context.Context, text string) ([]byte, error) {

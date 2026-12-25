@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/fonoster/answr/internal/files"
 	"github.com/fonoster/answr/providers"
 )
 
@@ -49,11 +50,31 @@ type record struct {
 }
 
 // answer asks until check finds nothing wrong, and gives the LLM what it found. Wrong answers are recorded too, so the same
-// build can be made again.
+// build can be made again. When all that is recorded is wrong, it asks from the start again, once.
 func (l *LLM) answer(ctx context.Context, step, system, question string, check func(jsontext.Value) error) error {
+	before := l.Asked
+	err := l.repaired(ctx, step, system, question, false, check)
+	if !errors.Is(err, ErrStillWrong) || l.Asked > before {
+		return err
+	}
+	if l.Ask != nil {
+		return l.repaired(ctx, step, system, question, true, check)
+	}
+	names := []string{step + ".json"}
+	for n := range maxRepairs {
+		names = append(names, repair(step, n+1)+".json")
+	}
+	return fmt.Errorf("%w\nThese answers are recorded, so it ends like this each time. To ask for new ones, delete these files of %s: %s",
+		err, l.Dir, strings.Join(names, ", "))
+}
+
+func repair(step string, n int) string { return fmt.Sprintf("%s.repair.%d", step, n) }
+
+// repaired is one round of answer. A fresh one takes nothing that is recorded.
+func (l *LLM) repaired(ctx context.Context, step, system, question string, fresh bool, check func(jsontext.Value) error) error {
 	name, asked := step, question
 	for n := 1; ; n++ {
-		answer, err := l.one(ctx, name, system, asked)
+		answer, err := l.one(ctx, name, system, asked, fresh)
 		if err != nil {
 			return err
 		}
@@ -66,26 +87,26 @@ func (l *LLM) answer(ctx context.Context, step, system, question string, check f
 		if n > maxRepairs {
 			return fmt.Errorf("%w %d repairs:\n%w", ErrStillWrong, maxRepairs, wrong)
 		}
-		name = fmt.Sprintf("%s.repair.%d", step, n)
+		name = repair(step, n)
 		asked = fmt.Sprintf("%s\nYour last answer:\n%s\n\nThese are its problems. Mend them, keep the rest as it is, and give the whole answer again:\n%v\n",
 			question, answer, wrong)
 	}
 }
 
 // one gives the answer to one question. It is a JSON string when the LLM wrote no JSON object.
-func (l *LLM) one(ctx context.Context, step, system, question string) (jsontext.Value, error) {
+func (l *LLM) one(ctx context.Context, step, system, question string, fresh bool) (jsontext.Value, error) {
 	input := fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(l.Model+"\n"+system+"\n"+question)))
 	path := filepath.Join(l.Dir, step+".json")
 	old, err := readRecord(path)
 	if err != nil {
 		return nil, err
 	}
-	if old != nil && old.Input == input {
+	if old != nil && old.Input == input && !fresh {
 		return old.Answer, nil
 	}
 	if l.Ask == nil {
 		if old == nil {
-			return nil, fmt.Errorf("%w: %s isn't there", ErrNotRecorded, path)
+			return nil, fmt.Errorf("%w: %s isn't there, or it is only half a file", ErrNotRecorded, path)
 		}
 		return nil, fmt.Errorf("%w: the agent file, a prompt or the model has changed since %s", ErrNotRecorded, path)
 	}
@@ -94,6 +115,9 @@ func (l *LLM) one(ctx context.Context, step, system, question string) (jsontext.
 	cost, err := l.allow(step, request)
 	if err != nil {
 		return nil, err
+	}
+	if err := files.CanWrite(l.Dir); err != nil {
+		return nil, fmt.Errorf("the answer couldn't be recorded, so it wasn't asked for: %w", err)
 	}
 	l.Asked++
 	got, err := l.Ask.Complete(ctx, request)
@@ -123,13 +147,16 @@ func objectIn(text string) jsontext.Value {
 	return object
 }
 
-// readRecord gives nil when there is no file.
+// readRecord gives nil when there is no file, or half of one.
 func readRecord(path string) (*record, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err
+	}
+	if !jsontext.Value(data).IsValid() {
+		return nil, nil
 	}
 	r := new(record)
 	if err := json.Unmarshal(data, r, json.RejectUnknownMembers(true)); err != nil {
@@ -144,10 +171,7 @@ func written(path string, r record) (jsontext.Value, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := files.Replace(path, data); err != nil {
 		return nil, err
 	}
 	again, err := readRecord(path)

@@ -39,7 +39,7 @@ records:
 | `records.url` | yes, in `records` | An `https` address. `http` is only for this machine: `localhost` or a loopback IP. A user or a password in it is refused |
 | `records.key` | no | A secret. What the receiver gets as `Authorization: Bearer` |
 
-Any other key is an error. `speechToSpeech` isn't in the file yet, so it is refused too.
+Any other key is an error. So is `speechToSpeech`: an agent with `call.stt` and `call.voice` takes audio without it.
 
 ## Providers
 
@@ -62,7 +62,7 @@ They are the same as in Routr and Roomr.
 | `${NAME}` | The environment variable, anywhere in a value: `"Bearer ${TOKEN}"`. Unset or empty is an error |
 | `${NAME:-default}` | The default when the variable is unset or empty. `${NAME:-}` gives an empty text |
 | `secret://env/NAME` | The variable, as the whole value. Only in a secret |
-| `secret://file/<path>` | A file, as the whole value. Only in a secret. The path is absolute: `secret://file/run/secrets/key` is `/run/secrets/key`. One line break at its end is dropped |
+| `secret://file/<path>` | A file, as the whole value. Only in a secret. The path is absolute: `secret://file/run/secrets/key` is `/run/secrets/key`. One line break at its end is dropped. It has to be a regular file of at most 1 MiB |
 
 - Variables are filled in after the YAML is read, so a value with `:` or `#` can't change the file. Keys aren't filled in.
 - A value that had a reference gets the type of what comes out: `enabled: "${LLM}"` works with `LLM=true`.

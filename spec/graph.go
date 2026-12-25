@@ -3,6 +3,7 @@ package spec
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"slices"
 )
 
 // Graph is graph.json, the compiled state machine. See answr.md.
@@ -87,12 +88,18 @@ type Outcome struct {
 // Field says where a field of an answer goes: into Slot, or for a list, Each field of an item into its slot.
 type Field struct {
 	Slot string
-	Each map[string]string
+	Enum []any // the only values it can have, or nil for any
+	Each map[string]Field
 }
 
-type eachField struct {
-	Each map[string]string `json:"each"`
+type fieldObject struct {
+	Slot string           `json:"slot,omitzero"`
+	Enum []any            `json:"enum,omitzero"`
+	Each map[string]Field `json:"each,omitzero"`
 }
+
+// Allows says that a value of an answer is one of Enum. Without an Enum, any is.
+func (f Field) Allows(value any) bool { return f.Enum == nil || slices.Contains(f.Enum, value) }
 
 // When is how an HTTP answer becomes an outcome.
 type When struct {
@@ -251,16 +258,16 @@ func (f *Field) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	if dec.PeekKind() == '"' {
 		return json.UnmarshalDecode(dec, &f.Slot)
 	}
-	var list eachField
-	err := json.UnmarshalDecode(dec, &list)
-	f.Each = list.Each
+	var o fieldObject
+	err := json.UnmarshalDecode(dec, &o)
+	*f = Field(o)
 	return err
 }
 
-// MarshalJSONTo writes a slot id or an object with each.
+// MarshalJSONTo writes a slot id, or an object when there is more to say.
 func (f Field) MarshalJSONTo(enc *jsontext.Encoder) error {
-	if f.Each != nil {
-		return json.MarshalEncode(enc, eachField{f.Each})
+	if f.Each != nil || f.Enum != nil {
+		return json.MarshalEncode(enc, fieldObject(f))
 	}
 	return json.MarshalEncode(enc, f.Slot)
 }

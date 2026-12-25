@@ -15,6 +15,7 @@ import (
 
 	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/internal/files"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/spec"
 )
@@ -26,8 +27,9 @@ Makes a bundle from an agent file. An LLM writes the conversation, and how calle
 the directory recorded/ next to the agent file. While nothing they depend on changes, compiling again asks for nothing.
 
 With --paid it asks the LLM for the answers that aren't recorded. Each one is recorded as soon as it arrives, so you don't pay
-for it twice. The key of the LLM comes from the same place as in answr serve: the providers of answr.yaml in the current
-directory, or without that file ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY.
+for it twice. Only when an answer and its 4 repairs are all wrong does the next --paid run ask for them again.
+The key of the LLM comes from the same place as in answr serve: the providers of answr.yaml in the current directory, or
+without that file ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY.
 
 An agent with call.stt and call.voice also gets recordings of what it says, in recorded/clips/. --paid makes the ones that
 aren't there, with the key of the voice: the same file, or DEEPGRAM_API_KEY or ELEVENLABS_API_KEY.
@@ -108,6 +110,18 @@ func (c command) compile(ctx context.Context, args []string) error {
 		return err
 	}
 
+	if *paid {
+		dirs := []string{llm.Dir}
+		if voice != nil {
+			dirs = append(dirs, voice.Dir)
+		}
+		for _, dir := range dirs {
+			if err := files.CanWrite(dir); err != nil {
+				return fmt.Errorf("what it asks for couldn't be kept, so nothing was asked: %w", err)
+			}
+		}
+	}
+
 	asking, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) // so that it still says what it spent
 	source, err := compiler.Write(asking, agent, &llm)
 	stop()
@@ -117,6 +131,9 @@ func (c command) compile(ctx context.Context, args []string) error {
 	}
 	if errors.Is(err, compiler.ErrOverLimit) {
 		return fmt.Errorf("%w. What was answered is recorded: go on with another --paid run, or a higher --max-cost", err)
+	}
+	if errors.Is(err, compiler.ErrStillWrong) && !*paid {
+		return fmt.Errorf("%w\nOr run it with --paid and --max-cost, which asks for new ones without that", err)
 	}
 	if errors.Is(err, compiler.ErrNotRecorded) {
 		return fmt.Errorf("%w. Asking the LLM costs money and needs --paid and --max-cost", err)

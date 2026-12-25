@@ -290,7 +290,7 @@ overrides an entry only when it needs something else. The closest one wins.
   | Count | Starts over when |
   | :--- | :--- |
   | `off_map` | A sentence, or the rest of one, takes a row from 3 to 14 of [the table below](#the-order-of-one-turn), or the live model gives a `text` or hands back something that works |
-  | `tool_error` | A tool gives an outcome of its own, with all its fields |
+  | `tool_error` | A tool gives an outcome of its own, with all its fields and only values that they can have |
   | `no` | A value changes, a yes is taken, or a flow starts, ends or is dropped |
 - Handlers use the same branches as outcomes, plus `retry` (the same call, with the same id), `stay` (say something and keep
   waiting) and `live` (the live model takes the turn).
@@ -318,7 +318,7 @@ which of the two they meant. When there is no rest to run, the open question com
 | `handoff`, `end` | As in a branch |
 
 **`tool_error`** uses the list of the step that called, else the graph's. It covers a timeout or a failed request (`error`), an
-outcome the tool doesn't declare, and a declared field that is missing, `null` or of the wrong type. A `call` whose value
+outcome the tool doesn't declare, and a declared field that is missing, `null`, of the wrong type or outside its `enum`. A `call` whose value
 isn't known never goes out, and is an error too. So is an `offer` when a value of its `set` isn't known.
 
 | `then` | On a tool error |
@@ -370,6 +370,9 @@ When a tool returns a list, `choose` reads the options out:
 ```json
 "fields": { "openings": { "each": { "day": "offer_day", "time": "offer_time" } } }
 ```
+
+Where a slot is named, `{ "slot": "offer_day", "enum": ["monday", "friday"] }` also says which values the tool can answer.
+Any other makes the answer an error, and is never said. `compile` takes them from the `enum` in the agent file.
 
 ```json
 { "then": "choose", "from": "openings", "say": "openings.intro", "option": "openings.option", "more": "openings.more",
@@ -678,7 +681,7 @@ format for conversations. Answr pins the draft that Fonoster uses, today core dr
 | In the vCon | From Answr |
 | :--- | :--- |
 | `parties` | The caller, and then the agent with its name and, as `uuid`, the bundle's digest |
-| `dialog` | What each one said. For an interrupted reply, what was really heard |
+| `dialog` | What each one said. For an interrupted reply, what was really heard: `""` when that is nothing, as for the greeting of a chat that starts with a sentence of the caller |
 | `analysis`, type `answr_trace` | Per turn: the reading with its confidence, the steps walked, skipped and run again and why, handlers used, tool calls with their outcome, and what was recorded or live |
 
 The body of the `answr_trace`:

@@ -60,21 +60,28 @@ Closing that gap is the main job here. We will publish the results for
 
 > [!NOTE]
 > **Only `answr compile`, `answr retrain`, `answr run`, `answr eval`, `answr serve` and `answr-fake` work so far.**
-> `compile` turns an agent file into a bundle. The answers of its LLM for the dental agent are recorded, so that one is
-> free. For another agent it needs `--paid --max-cost <dollars>`. `retrain` makes a bundle from a finished graph and its
-> phrasings. `run` talks to it in your terminal. `eval` runs the scripted calls of the agent file.
+> `retrain` makes a bundle from a finished graph and its phrasings, without an LLM. `compile` makes one from an agent file,
+> with an LLM, so it needs `--paid --max-cost <dollars>`. `run` talks to it in your terminal. `eval` runs the scripted calls of the agent file.
 > [`answr-fake`](docs/FAKES.md#run-it-as-a-server) serves it over HTTP with fake tools, to test your app against.
-> [`serve`](docs/SERVE.md) does the same with the real services of the agent and its live LLM, without speech yet. To talk
+> [`serve`](docs/SERVE.md) does the same with the real services of the agent and its live LLM, over text and audio. To talk
 > to the dental agent, with Go and a C compiler (the first command downloads the matching model, 252 MB, once):
 >
 > ```sh
 > .scripts/fetch-model.sh
-> go run ./cmd/answr compile examples/dental/agent.yaml -o dental.answr
+> go run ./cmd/answr retrain examples/dental -o dental.answr
 > go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 > go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
 > ```
 >
-> Then serve it as Chat Completions on `localhost:8080`, with fake tools:
+> All of its 35 scripted calls pass. You can also compile it from its agent file, for free, because the answers of the LLM
+> are recorded. **That bundle passes 32 of the 35**: the recorded answers lack three ways to say something, and asking for new
+> ones is a paid run that we haven't made.
+>
+> ```sh
+> go run ./cmd/answr compile examples/dental/agent.yaml -o compiled.answr
+> ```
+>
+> Then serve the first one as Chat Completions on `localhost:8080`, with fake tools:
 >
 > ```sh
 > go run ./cmd/answr-fake dental.answr
@@ -93,6 +100,7 @@ You write an agent file:
 answr: "0.1"
 name: front-desk
 language: en-US
+build: { llm: anthropic/claude-opus-5-6 } # writes the conversation, once
 firstMessage: Thanks for calling Bright Smile Dental. How can I help you?
 goodbyeMessage: Thanks for calling. Have a great day!
 systemPrompt: |
@@ -113,14 +121,14 @@ tools:
       full: { description: Nothing is open that day. }
 ```
 
-You compile it, which is when the LLM and the voice work. Then you run its scripted calls and talk to it in your terminal, both
-with fake tools, and serve it to your app:
+You compile it, which is when the LLM works. That costs money, never more than `--max-cost`, and needs `ANTHROPIC_API_KEY`. Then
+you talk to it in your terminal, with [the answers of its tools](docs/FAKES.md#tools) in `rules.json`, and serve it to your app.
+`answr eval` runs scripted calls, once the agent file has some, as [the dental agent](examples/dental/agent.yaml) does.
 
 ```sh
-answr compile agent.yaml -o front-desk.answr
-answr eval front-desk.answr agent.yaml --tools rules.json
+answr compile agent.yaml -o front-desk.answr --paid --max-cost 5
 answr run front-desk.answr --tools rules.json
-answr serve
+answr serve front-desk.answr
 ```
 
 Your app calls it like any OpenAI-style API:

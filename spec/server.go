@@ -54,7 +54,7 @@ const defaultListen = "127.0.0.1:8080"
 // What to do about a value that breaks the schema, where the words of the schema library don't say it.
 const (
 	listenAdvice = "write host:port, such as " + defaultListen
-	speechAdvice = "Answr has no speech-to-speech yet. Leave this section out"
+	speechAdvice = "an agent with call.stt and call.voice takes audio without it. Leave this section out"
 	ownAdvice    = "a provider of your own needs type: openai and a baseUrl"
 	urlAdvice    = "write an https address. http is only for this machine, such as http://127.0.0.1:9000/records"
 	secretAdvice = "write a reference, such as ${NAME}, secret://env/NAME or secret://file/<path>, and not the secret itself"

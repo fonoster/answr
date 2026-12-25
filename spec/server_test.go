@@ -14,7 +14,7 @@ func TestServerErrors(t *testing.T) {
 	const address = "write host:port, such as 127.0.0.1:8080 (schema)"
 	for text, want := range map[string]string{
 		"agent: { a: a.answr }":                      "document: additional properties 'agent' not allowed (schema)",
-		agents + "speechToSpeech: { enabled: true }": "/speechToSpeech: Answr has no speech-to-speech yet. Leave this section out (schema)",
+		agents + "speechToSpeech: { enabled: true }": "/speechToSpeech: an agent with call.stt and call.voice takes audio without it. Leave this section out (schema)",
 		"llm: { enabled: true }":                     "document: missing property 'agents' (schema)",
 		"agents: {}":                                 "/agents: minProperties: got 0, want 1 (schema)",
 		agents + "listen: \"127.0.0.1:${PORT}\"":     "/listen: the environment variable PORT is unset or empty. Set it, or write ${PORT:-default} (unset_variable)",

@@ -1,0 +1,13 @@
+{
+  "id": "SPC-081",
+  "title": "The url of a tool has no user and no password, in an agent file",
+  "format": "agent",
+  "base": "../../examples/dental/agent.yaml",
+  "rows": [
+    {"change": [{"op": "replace", "path": "/tools/0/http/url", "value": "https://user:password@clinic.example/book"}], "problems": [{"code": "bad_secret", "path": "/tools/0/http/url"}]},
+    {"change": [{"op": "replace", "path": "/tools/0/http/url", "value": "https://token@clinic.example"}], "problems": [{"code": "bad_secret", "path": "/tools/0/http/url"}]},
+    {"change": [{"op": "replace", "path": "/tools/0/http/url", "value": "http://user:100%@clinic.example/book"}], "problems": [{"code": "bad_secret", "path": "/tools/0/http/url"}]},
+    {"change": [{"op": "replace", "path": "/tools/0/http/url", "value": "https://clinic.example/book?for=ana@example.com"}], "problems": []},
+    {"change": [{"op": "replace", "path": "/tools/0/http/url", "value": "https://clinic.example/@book"}], "problems": []}
+  ]
+}

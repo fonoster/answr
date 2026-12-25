@@ -157,7 +157,7 @@ func toolsOf(a *spec.Agent, fields map[string]map[string]map[string]spec.Field) 
 				if !ok {
 					field = sameName(name, schema)
 				}
-				outcome.Fields[name] = field
+				outcome.Fields[name] = withEnums(field, schema)
 			}
 			tool.Outcomes = append(tool.Outcomes, spec.Entry[spec.Outcome]{Name: o.Name, Value: outcome})
 		}
@@ -184,9 +184,38 @@ func sameName(name string, schema spec.Schema) spec.Field {
 	if properties == nil {
 		return spec.Field{Slot: name}
 	}
-	f := spec.Field{Each: map[string]string{}}
+	f := spec.Field{Each: map[string]spec.Field{}}
 	for item := range properties {
-		f.Each[item] = item
+		f.Each[item] = spec.Field{Slot: item}
 	}
 	return f
+}
+
+// withEnums adds the values that the agent file allows, whatever the LLM wrote.
+func withEnums(f spec.Field, schema spec.Schema) spec.Field {
+	f.Enum = nil
+	if f.Each == nil {
+		f.Enum = allowed(schema)
+		return f
+	}
+	each, properties := map[string]spec.Field{}, itemsOf(schema)
+	for item, field := range f.Each {
+		of, _ := properties[item].(map[string]any)
+		each[item] = withEnums(field, of)
+	}
+	f.Each = each
+	return f
+}
+
+// allowed is the enum of a schema. A null or an object in it is left out: no answer can have one.
+func allowed(schema spec.Schema) []any {
+	list, _ := schema["enum"].([]any)
+	var out []any
+	for _, value := range list {
+		switch value.(type) {
+		case string, float64, bool:
+			out = append(out, value)
+		}
+	}
+	return out
 }
