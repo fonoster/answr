@@ -3,6 +3,7 @@ package providers
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"io"
 )
@@ -50,7 +51,51 @@ type Transcript struct {
 	EndMs      int
 }
 
+// LLM writes what comes next in a conversation, or asks for tools.
+type LLM interface {
+	Complete(ctx context.Context, r Request) (Completion, error)
+}
+
+// Request is what to ask an LLM.
+type Request struct {
+	System    string // "" sends none
+	Messages  []Message
+	Tools     []Tool
+	MaxTokens int // required. Includes what the model spends thinking
+}
+
+// Message is what the user said, or the assistant.
+type Message struct {
+	Assistant bool
+	Text      string
+}
+
+// Tool is something the LLM can ask for.
+type Tool struct {
+	Name, Description string
+	Parameters        map[string]any // JSON Schema
+}
+
+// Completion is the answer of an LLM: words, tool calls or both.
+type Completion struct {
+	Text  string
+	Calls []ToolCall
+	Usage Usage // also set when Complete fails after an answer
+}
+
+// ToolCall is a tool that the LLM asks for.
+type ToolCall struct {
+	Name      string
+	Arguments jsontext.Value // a JSON object
+}
+
+// Usage is what a completion used.
+type Usage struct{ InputTokens, OutputTokens int }
+
 // Error is what every provider returns when it fails. A caller that cancels its own context gets the context's error.
+//
+// Provider, Kind, Status and RequestID are safe to log. Message is not, and so neither is the text of the error: a provider
+// can repeat there what a caller said.
 type Error struct {
 	Provider  string // "llm", "tts", "stt", or a catalog provider such as "anthropic"
 	Kind      Kind
@@ -68,6 +113,9 @@ const (
 	KindTimeout     Kind = "provider_timeout"
 	KindBadRequest  Kind = "bad_request"
 	KindAuth        Kind = "auth"
+	KindRefused     Kind = "refused"    // the model declined
+	KindIncomplete  Kind = "incomplete" // it ran out of tokens, or stopped for a reason we don't know
+	KindBadAnswer   Kind = "bad_answer" // not what the API promises
 )
 
 func (e *Error) Error() string {
