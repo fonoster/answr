@@ -152,9 +152,9 @@ func TestRequestsThatWait(t *testing.T) {
 		{"a lookup asked for with a stop ends before the request starts", nil,
 			[]spec.Event{booking, say("cancel"), result("c1", "open"), say("stop_task opening")},
 			[]string{check}, []string{"opening.day"}},
-		{"and so does one asked for with a no, while something else is sent", noConfirm,
+		{"one asked for with a no does too, and takes back the booking that waits", noConfirm,
 			[]spec.Event{say("cancel", ana), say("book", "friday"), say("deny opening"), result("c1", "canceled"), say("inform", "monday"), found("c2")},
-			[]string{"cancel Ana Diaz", "first_opening monday"}, []string{"opening.found", "book.time"}},
+			[]string{"cancel Ana Diaz", "first_opening monday"}, []string{"opening.found", "common.anything_else"}},
 		{"a request that comes out of the live model runs after the one before it", noConfirm,
 			[]spec.Event{say("opening", "friday"), say("cancel", leo), say("off_map"), found("c1"), handBack("cancel", sam), result("c2", "canceled")},
 			[]string{"first_opening friday", "cancel Leo Marsh", "cancel Sam Lee"}, []string{"cancel.canceled", "cancel"}},
@@ -599,6 +599,68 @@ func TestNoWithValuesForARequest(t *testing.T) {
 			}
 			if got := names(last); !slices.Contains(got, no.want) || slices.Contains(got, "move_visit") {
 				t.Errorf("got %v, want %s and no move", got, no.want)
+			}
+		})
+	}
+}
+
+// TestLookupWhileACancellationWaits has nothing that confirms the cancellation, so it may only go out for the right name.
+func TestLookupWhileACancellationWaits(t *testing.T) {
+	g := withoutConfirms(t, dentalGraph)
+	value := func(entity, v string) spec.ValueReading { return spec.ValueReading{Entity: entity, Value: v} }
+	name := func(v string) spec.ValueReading { return value("person_name", v) }
+	booking := sentence([]string{"book_visit"}, value("service", "cleaning"), value("weekday", "tuesday"), value("time", "09:00"), name("Leo Marsh"))
+	cancel := func(v ...spec.ValueReading) spec.Event { return sentence([]string{"cancel_visit"}, v...) }
+	opening := func(intents string, v ...spec.ValueReading) spec.Event {
+		return sentence(strings.Fields(intents+" find_opening"), v...)
+	}
+	friday, monday := value("weekday", "friday"), value("weekday", "monday")
+
+	for _, c := range []struct {
+		title    string
+		meantime []spec.Event
+		want     []string // the visits looked up to be canceled
+	}{
+		{"a no", []spec.Event{cancel(name("Ana Diaz")), opening("deny", friday)}, nil},
+		{"a no, another day and name", []spec.Event{cancel(name("Mia Wood")), opening("deny", monday, name("Sam Lee"))}, nil},
+		{"a no, and two wait", []spec.Event{cancel(name("Ana Diaz")), cancel(name("Mia Wood")), opening("deny", friday)}, nil},
+		{"a name", []spec.Event{cancel(), opening("", friday, name("Ana Diaz"))}, []string{"find_visit Leo Marsh"}},
+		{"another day and name", []spec.Event{cancel(), opening("", monday, name("Sam Lee"))}, []string{"find_visit Leo Marsh"}},
+		{"a name, and two wait", []spec.Event{cancel(name("Mia Wood")), cancel(name("Sam Lee")), opening("", friday, name("Ana Diaz"))}, []string{"find_visit Mia Wood", "find_visit Sam Lee"}},
+		{"a cancellation after the lookup has the name", []spec.Event{opening("", friday, name("Ana Diaz")), cancel()}, []string{"find_visit Ana Diaz"}},
+	} {
+		t.Run(c.title, func(t *testing.T) {
+			s, _, err := Step(g, spec.State{}, spec.Start{Date: "2026-12-21"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var found []string
+			play := func(e spec.Event) {
+				next, effects, err := pureStep(t, g, s, e)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s = saveAndLoad(t, next)
+				for _, call := range callsIn(effects) {
+					if strings.HasPrefix(call, "find_visit") {
+						found = append(found, call)
+					}
+				}
+			}
+			play(booking)
+			play(spec.ToolResult{Call: "c1", Outcome: "open"})
+			for _, e := range c.meantime {
+				play(e)
+			}
+			for s.Pending != nil {
+				r := spec.ToolResult{Call: s.Pending.ID, Outcome: map[string]string{"book_visit": "booked", "cancel_visit": "canceled"}[s.Pending.Tool]}
+				if r.Outcome == "" {
+					r.Outcome, r.Fields = "found", map[string]any{"first_time": "10:30", "current_day": "monday", "current_time": "09:00", "current_service": "checkup"}
+				}
+				play(r)
+			}
+			if !slices.Equal(found, c.want) {
+				t.Errorf("looked up %q, want %q", found, c.want)
 			}
 		})
 	}

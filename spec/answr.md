@@ -463,7 +463,8 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   Other slots start empty. Dropping or finishing a flow also keeps the open ones. `context` slots are always kept.
 - A value that the lookup can't use and the flow set aside can, such as a name, is for that flow. It is taken when the lookup
   is over, even if the sentence also has a value for the lookup.
-- With no flow active, a name that is kept is replaced by one the caller says.
+- With no flow active, a name that is kept is replaced by one the caller says. One said for a lookup doesn't replace it while a
+  request from before it waits: that request starts with the name it would have had, or asks.
 
 ### Requests that wait
 
@@ -528,7 +529,8 @@ place of the last one.
 - A `stop_task` with no task open takes all of them back, except what was asked for in that sentence or after it.
 - When the task failed, or the caller stopped it, they stay, and the first one starts. **A flow with a `write` that has no
   `confirm` before it doesn't**: nothing may be canceled right after "forget it" that nobody confirmed. It is the same after a
-  `deny` with no value and no flow, said during a call or a live turn.
+  `deny` with no value and no flow, said during a call or a live turn, and after a `deny` with a lookup, whatever values that
+  has: "no, what's the first opening on Friday?" can be about the cancellation that waits.
 - A lookup that failed drops none of them. The agent says so and goes on with the first one, or with the task that it
   interrupted.
 - The request that the caller names next to the `stop_task` isn't dropped, and starts with the values it had: "forget it, just

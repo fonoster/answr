@@ -192,7 +192,7 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	before := len(said.Intents) + len(said.Values)
 	r := t.read(k.Heard)
 	r.kept, r.at = live.Waited, k.At
-	if r.has(stopTask) || r.isBareNo() {
+	if r.has(stopTask) || t.isBareNo(r) {
 		t.takeBack(r)
 	}
 	t.noteNo(r)

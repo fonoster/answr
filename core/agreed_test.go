@@ -1041,9 +1041,14 @@ func slotsFor(g *spec.Graph, flow string, v spec.ValueReading) []string {
 
 // isBareNo says that a no can be about anything that was asked for.
 func isBareNo(g *spec.Graph, s spec.State, r spec.Reading) bool {
-	return hasIntent(r, deny) && len(r.Values) == 0 && !slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool {
+	flow := slices.IndexFunc(r.Intents, func(i spec.IntentReading) bool {
 		return i.ID != s.Task.Flow && g.Intents[i.ID].Kind == spec.KindFlow
 	})
+	lookup := s.Task.Flow != "" && hasIntent(r, s.Task.Flow) && !writesIn(g, s.Task.Flow)
+	if flow >= 0 {
+		lookup = !writesIn(g, r.Intents[flow].ID) // of two flows, the first one counts
+	}
+	return hasIntent(r, deny) && (flow < 0 && len(r.Values) == 0 || lookup)
 }
 
 // dropUnconfirmed takes back the requests that wait and wouldn't ask before they write: after a stop, a failure or a no that

@@ -89,7 +89,7 @@ func (t *turn) heard(h spec.Heard) error {
 	t.state.Heard++
 	r.at = t.state.Heard
 	meanwhile := t.state.Pending != nil || t.state.Live != nil
-	if r.has(stopTask) || (meanwhile || h.Unheard) && r.isBareNo() {
+	if r.has(stopTask) || (meanwhile || h.Unheard) && t.isBareNo(r) {
 		t.takeBack(r)
 	}
 	take := t.reply
@@ -105,8 +105,19 @@ func (t *turn) heard(h spec.Heard) error {
 	return t.goAhead() // the flow a request waited for may be over
 }
 
-// isBareNo says that a no may be about anything that was asked for.
-func (r reading) isBareNo() bool { return r.has(deny) && r.flow == "" && len(r.Values) == 0 }
+// isBareNo says that a no may be about anything that was asked for. The values of a lookup say nothing about what waits.
+func (t *turn) isBareNo(r reading) bool {
+	return r.has(deny) && (r.flow == "" && len(r.Values) == 0 || t.asksLookup(r))
+}
+
+// asksLookup says that a sentence asks for a lookup, also for the active one.
+func (t *turn) asksLookup(r reading) bool {
+	flow := r.flow
+	if flow == "" && r.has(t.state.Task.Flow) {
+		flow = t.state.Task.Flow
+	}
+	return flow != "" && t.isLookup(flow)
+}
 
 // reply takes a sentence in the order of one turn, from row 2 of the table in spec/answr.md. The first row that applies
 // wins.
@@ -131,7 +142,8 @@ func (t *turn) reply(r reading) error {
 		t.backToQuestion()
 		return nil
 	}
-	if !t.hasTask() {
+	waited := slices.ContainsFunc(t.state.Requests, func(q spec.Request) bool { return q.At < r.at })
+	if !t.hasTask() && !(waited && t.asksLookup(r)) { // a name for a lookup isn't for what waited before it
 		t.renew(r.Values)
 	}
 	inFlow, waiting, held := t.state.Task.Flow != "", t.state.Task.Waiting.For, t.isHeld()
