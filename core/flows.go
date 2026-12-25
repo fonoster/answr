@@ -55,10 +55,7 @@ func (t *turn) isLookup(flow string) bool {
 func (t *turn) finish() error {
 	t.state.Helped = true
 	done := t.state.Task
-	t.forgetRequests(done.Flow)
-	for i, k := range t.state.Kept {
-		t.state.Kept[i].Over = append(slices.Clone(k.Over), done.Flow)
-	}
+	t.markOver(done.Flow)
 	if t.state.Aside != nil {
 		return t.goOn(t.goBack(done.Slots, done.Accepted))
 	}

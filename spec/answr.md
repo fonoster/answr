@@ -365,7 +365,7 @@ of [`wire.go`](wire.go).
    - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a
      `deny` heard meanwhile wins over it.
    - **What the live model hands back belongs to the moment its sentence was said.** For a sentence that had waited:
-     - It can't ask again for a flow that finished since. That request is dropped, with its values.
+     - It can't ask again for a flow that finished or failed since. That request is dropped, with its values.
      - It can't answer a question asked since, and `deny`, `thanks` and `goodbye` are answers too. If nothing else is left,
        the open question is asked again.
      - A request in it that has to wait takes its place among the sentences that wait, so the values said after it go with

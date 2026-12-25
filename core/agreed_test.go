@@ -467,7 +467,7 @@ type caller struct {
 
 	now    int
 	saidAt map[string]int // by the text of a sentence, which is unique
-	overAt map[string]int // when a flow was last carried out
+	overAt map[string]int // when a flow was last carried out, or failed
 	later  []meanwhile
 }
 
@@ -510,7 +510,7 @@ func (c *caller) wrongReply(g *spec.Graph, s spec.State, e spec.Event, effects [
 	return ""
 }
 
-// isOver says that a flow was carried out after a sentence was said.
+// isOver says that a flow was carried out, or failed, after a sentence was said.
 func (c *caller) isOver(flow, text string) bool { return c.overAt[flow] > c.saidAt[text] }
 
 // giveTo takes the values said since a sentence away from the active flow, when the live model reads another request in it.
@@ -538,10 +538,12 @@ func (c *caller) giveTo(g *spec.Graph, s spec.State, flow string, sure bool) {
 	}
 }
 
-// requestTakes says that one of the sentences that wait asks for a write that collects all of these values.
-func requestTakes(g *spec.Graph, kept []spec.Kept, values []spec.ValueReading) bool {
-	return slices.ContainsFunc(kept, func(k spec.Kept) bool {
-		return slices.ContainsFunc(k.Heard.Reading.Intents, func(i spec.IntentReading) bool { return writesIn(g, i.ID) && collects(g, i.ID, values) })
+// requestTakes says that one of the sentences that wait asks for another write, and that it collects all of these values.
+func requestTakes(g *spec.Graph, s spec.State, values []spec.ValueReading) bool {
+	return slices.ContainsFunc(s.Kept, func(k spec.Kept) bool {
+		return slices.ContainsFunc(k.Heard.Reading.Intents, func(i spec.IntentReading) bool {
+			return i.ID != s.Task.Flow && writesIn(g, i.ID) && collects(g, i.ID, values)
+		})
 	})
 }
 
@@ -795,7 +797,8 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 		joins := c.queue(g, before, after, e.Reading)
 		if busy(before) {
 			known := maps.Clone(c.given)
-			if !slices.ContainsFunc(before.Kept, func(k spec.Kept) bool { return len(k.Heard.Reading.Values) > 0 }) {
+			liveValues := before.Live != nil && len(before.Live.Rest.Heard.Reading.Values) > 0
+			if !liveValues && !slices.ContainsFunc(before.Kept, func(k spec.Kept) bool { return len(k.Heard.Reading.Values) > 0 }) {
 				for slot, value := range before.Task.Slots {
 					if _, ok := known[slot]; !ok {
 						known[slot] = value
@@ -806,7 +809,7 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 				delete(known, slot)
 			}
 			c.later = append(c.later, meanwhile{c.now, before.Task.Flow, e.Reading, known})
-			c.mayObject = c.mayObject || hasIntent(e.Reading, deny) || hasIntent(e.Reading, stopTask) || len(e.Reading.Values) > 0 && !(joins && requestTakes(g, before.Kept, e.Reading.Values))
+			c.mayObject = c.mayObject || hasIntent(e.Reading, deny) || hasIntent(e.Reading, stopTask) || len(e.Reading.Values) > 0 && !(joins && requestTakes(g, before, e.Reading.Values))
 		}
 		lookupWaits := slices.ContainsFunc(before.Kept, func(k spec.Kept) bool { // it can lose a value it has no slot for
 			return slices.ContainsFunc(k.Heard.Reading.Intents, func(i spec.IntentReading) bool {
@@ -831,7 +834,11 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 			stopped := slices.ContainsFunc(before.Kept, func(k spec.Kept) bool {
 				return hasIntent(k.Heard.Reading, stopTask) || hasIntent(k.Heard.Reading, deny)
 			})
-			if !worked(g, p.Tool, e) && !stopped && !asksOnError(g, before) && before.Aside == nil && after.Aside == nil && after.Task.Flow != before.Task.Flow {
+			failed := !worked(g, p.Tool, e) && !asksOnError(g, before) && before.Aside == nil && after.Aside == nil && after.Task.Flow != before.Task.Flow
+			if failed {
+				c.overAt[before.Task.Flow] = c.now
+			}
+			if failed && !stopped {
 				delete(c.asked, before.Task.Flow)
 				c.dropUnconfirmed(g)
 			}

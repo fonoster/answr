@@ -168,6 +168,14 @@ func (t *turn) forgetRequests(flow string) {
 	t.state.Kept = kept
 }
 
+// markOver notes in the sentences that still wait that a flow finished, or failed, after they were said.
+func (t *turn) markOver(flow string) {
+	t.forgetRequests(flow)
+	for i, k := range t.state.Kept {
+		t.state.Kept[i].Over = append(slices.Clone(k.Over), flow)
+	}
+}
+
 // withoutOver takes flows that are over out of a sentence that was said before that, with the values for them.
 func (t *turn) withoutOver(h spec.Heard, over ...string) spec.Reading {
 	r := h.Reading
