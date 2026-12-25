@@ -17,7 +17,47 @@ import urllib.error
 import urllib.request
 import webbrowser
 
-print("Starting. The first time, this can take a minute.", flush=True)  # what it imports next is big
+ANSWR = "http://127.0.0.1:26797/v1"
+PAGE = "http://localhost:7860"
+SERVE = "    ./answr serve my-agent.answr"
+
+
+# ---- Before the big imports: what else it needs
+
+
+def check_port():
+    try:
+        socket.create_connection(("localhost", int(PAGE.rpartition(":")[2])), timeout=1).close()
+    except OSError:
+        return  # free
+    sys.exit(f"Another program is using {PAGE}, where the page of this one goes. Stop it, and run this again.")
+
+
+def check_speech():
+    try:
+        urllib.request.urlopen(f"{ANSWR}/realtime?model={agent}")
+    except urllib.error.HTTPError as err:  # always, because this isn't a WebSocket
+        if b"no_speech" in err.read():
+            sys.exit(
+                f"{agent} can't hear or speak yet: Answr needs a Deepgram key for that. Stop Answr, set the key in its terminal, "
+                "start it again, and run this again:\n\n    export DEEPGRAM_API_KEY=...\n"
+            )
+
+
+def find_agent():
+    """The first agent that Answr serves."""
+    try:
+        return json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"][0]["id"]
+    except (OSError, ValueError):
+        sys.exit(f"Answr isn't running yet. Start it in another terminal, in this folder, and run this again:\n\n{SERVE}\n")
+
+
+if __name__ == "__main__":
+    check_port()
+    agent = find_agent()
+    check_speech()
+    print("Starting. The first time, this can take a minute.", flush=True)  # what it imports next is big
+
 os.environ["LOGURU_LEVEL"] = "ERROR"  # before Pipecat starts to log
 
 from loguru import logger
@@ -29,10 +69,6 @@ from pipecat.processors.aggregators.llm_response_universal import LLMContextAggr
 from pipecat.runner.utils import create_transport
 from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
 from pipecat.workers.runner import WorkerRunner
-
-ANSWR = "http://127.0.0.1:26797/v1"
-PAGE = "http://localhost:7860"
-SERVE = "    ./answr serve my-agent.answr"
 
 
 def tell(line):
@@ -74,33 +110,6 @@ async def bot(runner_args):
     await runner.run()
 
 
-def check_port():
-    try:
-        socket.create_connection(("localhost", int(PAGE.rpartition(":")[2])), timeout=1).close()
-    except OSError:
-        return  # free
-    sys.exit(f"Another program is using {PAGE}, where the page of this one goes. Stop it, and run this again.")
-
-
-def check_speech():
-    try:
-        urllib.request.urlopen(f"{ANSWR}/realtime?model={agent}")
-    except urllib.error.HTTPError as err:  # always, because this isn't a WebSocket
-        if b"no_speech" in err.read():
-            sys.exit(
-                f"{agent} can't hear or speak yet: Answr needs a Deepgram key for that. Stop Answr, set the key in its terminal, "
-                "start it again, and run this again:\n\n    export DEEPGRAM_API_KEY=...\n"
-            )
-
-
-def find_agent():
-    """The first agent that Answr serves."""
-    try:
-        return json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"][0]["id"]
-    except (OSError, ValueError):
-        sys.exit(f"Answr isn't running yet. Start it in another terminal, in this folder, and run this again:\n\n{SERVE}\n")
-
-
 def open_page():
     while True:
         time.sleep(0.5)
@@ -116,9 +125,6 @@ def open_page():
 if __name__ == "__main__":
     from pipecat.runner.run import main
 
-    check_port()
-    agent = find_agent()
-    check_speech()
     tell(f"You are about to call your agent {agent}. Speak the language that it was made for.")
     threading.Thread(target=open_page, daemon=True).start()
     sys.argv += ["-t", "webrtc"]

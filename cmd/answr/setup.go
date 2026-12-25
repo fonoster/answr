@@ -38,9 +38,9 @@ func (c command) setup(ctx context.Context, args []string) error {
 	if err != nil {
 		return cli.Misuse(err, setupUsage)
 	}
-	list, command, say := onnx.Missing, " setup", "Answr needs these files, once. They"
+	list, say, next := onnx.Missing, "Answr needs these files, once. They", "To go on, run: %s setup"
 	if *again {
-		list, command, say = onnx.All, " setup --no-cache", "Answr will download all of its files again. They"
+		list, say, next = onnx.All, "Answr will download all of its files again. They", "To start over, run: %s setup --no-cache"
 	}
 	needed, err := list()
 	if err != nil {
@@ -55,7 +55,7 @@ func (c command) setup(ctx context.Context, args []string) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) // so that it says how to go on
 	defer stop()
 	if err := needed.Get(ctx, c.out); errors.Is(err, onnx.ErrStopped) {
-		return fmt.Errorf("%w. To go on, run: %s", err, cli.Command()+command)
+		return fmt.Errorf("%w. "+next, err, cli.Command())
 	} else if err != nil {
 		return err
 	}
