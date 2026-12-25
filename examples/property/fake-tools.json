@@ -1,0 +1,10 @@
+[
+  { "tool": "report_repair", "outcome": "registered" },
+  { "tool": "find_repair", "arguments": { "name": "Elena Vargas" }, "outcome": "scheduled", "fields": { "visit_day": "wednesday", "visit_part": "morning" } },
+  { "tool": "find_repair", "arguments": { "name": "Hugo Paredes" }, "outcome": "waiting_for_part" },
+  { "tool": "find_repair", "outcome": "not_found" },
+  { "tool": "check_viewing", "arguments": { "day": "friday", "time": "10:00" }, "outcome": "taken", "fields": { "offer_time": "12:00" } },
+  { "tool": "check_viewing", "outcome": "open" },
+  { "tool": "book_viewing", "outcome": "booked" },
+  { "tool": "call_manager", "outcome": "answered" }
+]
