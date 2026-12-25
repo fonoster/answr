@@ -56,7 +56,7 @@ var library = map[string]download{
 	"windows/amd64": {
 		url: runtimeURL + "onnxruntime-win-x64-1.32.0.zip", size: 96945131,
 		digest: "sha256:aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127",
-		inside: &member{"onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll", "sha256:WINDOWS"},
+		inside: &member{"onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll", "sha256:348c3d29d6995eee37e3451825eaddb7ea7400be3afda6ca2286b12bc775f042"},
 	},
 }
 

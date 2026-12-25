@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -29,5 +30,14 @@ func (c command) setup(ctx context.Context, args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) // so that it still deletes what it has of a file
 	defer stop()
-	return onnx.Setup(ctx, c.out)
+	if err := onnx.Setup(ctx, c.out); err != nil {
+		return err
+	}
+	// A library of the system may be missing, and here is the best place to hear of it.
+	m, err := c.open()
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(c.out, "Answr is ready")
+	return m.Close()
 }

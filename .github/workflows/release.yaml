@@ -90,7 +90,7 @@ jobs:
           test "$(./answr --version)" = "answr $VERSION"
           ./answr-fake -h
           # Without the libraries of the compilers of this machine.
-          OLD=$PATH; PATH=/usr/bin:/bin:/c/Windows/System32
+          PATH=/usr/bin:/bin:/c/Windows/System32
           ./answr setup
           for agent in agents/*.answr; do
             tools=${agent%.answr}-tools.json
@@ -100,9 +100,6 @@ jobs:
           done
           printf '%s\n' "I want a cleaning on Tuesday at ten" "Ana Perez" "yes" "no, that's all" |
             ./answr run agents/dental.answr --tools agents/dental-tools.json | tee said.txt
-          PATH=$OLD
-          objdump -p ~/.cache/answr/*/lib/onnxruntime.dll answr.exe | grep "DLL Name" || true # TEMPORARY
-          objdump -T answr 2>/dev/null | grep -o "GLIBC_[0-9.]*" | sort -uV | tail -2 # TEMPORARY
           grep -q "You're all set for Tuesday at ten" said.txt
       - name: The commands of the README for Windows
         if: runner.os == 'Windows'

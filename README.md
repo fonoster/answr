@@ -96,8 +96,10 @@ If something doesn't work:
 - **The programs aren't signed.** With the commands above they just run. If you download them with a browser instead, macOS says
   that it can't verify `answr`: run `xattr -dr com.apple.quarantine .` in its folder. Windows says that it protected your PC:
   choose **More info**, then **Run anyway**.
-- **Linux needs glibc 2.35 or newer** and `libstdc++`, so Ubuntu 22.04 or Debian 12 work and Alpine doesn't. In a minimal container,
+- **Linux needs glibc 2.34 or newer** and `libstdc++`, so Ubuntu 22.04 or Debian 12 work and Alpine doesn't. In a minimal container,
   install `libstdc++6` and `ca-certificates`.
+- **Windows needs Microsoft's Visual C++ Redistributable**, which most computers already have. If `answr setup` ends by asking for
+  it, install [this one](https://aka.ms/vs/17/release/vc_redist.x64.exe) and run it again.
 
 Each [release](https://github.com/fonoster/answr/releases) also has the agents as single files, and `checksums.txt`.
 

@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 
 	ort "github.com/yalue/onnxruntime_go"
@@ -96,6 +97,9 @@ func start(library string) error {
 	}
 	ort.SetSharedLibraryPath(library)
 	if err := ort.InitializeEnvironment(); err != nil {
+		if runtime.GOOS == "windows" { // whose error doesn't name what is missing
+			err = fmt.Errorf("%w. It needs Microsoft's Visual C++ Redistributable: https://aka.ms/vs/17/release/vc_redist.x64.exe", err)
+		}
 		return fmt.Errorf("starting ONNX Runtime: %w", err)
 	}
 	started.library = library
