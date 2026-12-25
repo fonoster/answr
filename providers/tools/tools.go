@@ -44,9 +44,13 @@ type tool struct {
 
 // New resolves every secret, so a missing one is found before the first call. It skips the tools with no http.
 func New(g *spec.Graph, s secret.Names) (*Runner, error) {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	// On a connection that it keeps, net/http sends a call again by itself when the connection drops, so a visit could be
+	// booked twice. It also prints what a service sends after its answer, which can have a caller's details.
+	transport.DisableKeepAlives = true
 	r := &Runner{
 		client: &http.Client{
-			Transport:     http.DefaultTransport.(*http.Transport).Clone(),
+			Transport:     transport,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		tools: map[string]tool{},

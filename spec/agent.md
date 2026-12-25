@@ -119,6 +119,8 @@ Idempotency-Key: "s-81f3/c1"
   [IETF draft](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), a quoted string: the session id,
   `/`, the call id. Call ids start at `c1` in every session, so the call id alone would make two callers look like one. A
   `retry` sends the same key, so a service that honors it never books twice.
+- **One request for each call.** Answr sends it once, on a connection of its own. Only a `retry` of the agent sends it again. A
+  connection that drops is `error`.
 - **`url`**: absolute, `http` or `https`, with no user, password or secret in it.
 - **`headers`**: a value is one whole `secret://name`, `Bearer` included in the secret, or has no secret. The agent can't
   set `Idempotency-Key` or `Content-Type`.
@@ -147,9 +149,11 @@ and no other is tried, when a declared field:
 
 - is missing or null;
 - is a list or an object where a value is expected. A value is a string, a number or a boolean;
-- isn't a list of objects with every declared key where a list is expected. An empty list is a list.
+- isn't a list of objects with every declared key where a list is expected. An empty list is a list;
+- has a number above 9,007,199,254,740,991, or below its negative, also inside a list. **Ids are strings**: such a number can't
+  be kept exact, so it would name something else. A `match` never fits one.
 
-A reply would need a value that isn't there. The body has to be JSON only when something reads it, so an outcome chosen by
+A reply would need a value that isn't there, or a call would send a wrong one. The body has to be JSON only when something reads it, so an outcome chosen by
 `status`, with no fields, stands with an empty body or an HTML page.
 
 ## What it leaves out

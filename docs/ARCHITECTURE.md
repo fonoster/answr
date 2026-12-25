@@ -398,6 +398,10 @@ providers.
 A tool with `http` is called by the engine. A tool without it is sent to the client as a function call, and the client
 returns the outcome. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says what is sent and how the answer is read.
 
+**Each call opens its own connection**, which costs one or two round trips. Don't turn reuse on to save them. On a connection
+that it keeps, Go's HTTP client sends a call again by itself when the connection drops, so a visit could be booked twice.
+It also prints to the log what a service sends after the end of its answer.
+
 ### Which speech and models to use
 
 | What | Where | Example |

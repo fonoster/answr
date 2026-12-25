@@ -16,7 +16,7 @@ import (
 // read turns an answer into an outcome and its fields. Its errors never quote the answer.
 func read(outcomes spec.Ordered[spec.Outcome], status int, data []byte) (string, map[string]any, error) {
 	var body any // stays nil when it isn't JSON, so nothing is found in it
-	notJSON := json.Unmarshal(data, &body) != nil
+	notJSON := json.Unmarshal(data, &body, json.WithUnmarshalers(json.UnmarshalFromFunc(readNumber))) != nil
 	if notJSON {
 		body = nil
 	}
@@ -39,6 +39,27 @@ func read(outcomes spec.Ordered[spec.Outcome], status int, data []byte) (string,
 		return "", nil, errors.New("no outcome fits, and the answer isn't JSON")
 	}
 	return "", nil, errors.New("no outcome fits")
+}
+
+// maxExact is the largest whole number that a float64 can't mix up with its neighbor.
+const maxExact = 1<<53 - 1
+
+// inexact stands for a number past maxExact. An id would have become another one.
+type inexact struct{}
+
+func readNumber(d *jsontext.Decoder, v *any) error {
+	if d.PeekKind() != '0' {
+		return errors.ErrUnsupported
+	}
+	var number float64
+	if err := json.UnmarshalDecode(d, &number); err != nil {
+		return err
+	}
+	*v = number
+	if number > maxExact || number < -maxExact {
+		*v = inexact{}
+	}
+	return nil
 }
 
 func named(outcome string, fields map[string]any, err error) (string, map[string]any, error) {
@@ -92,6 +113,9 @@ func pick(from map[string]any, declared map[string]spec.Field) (map[string]any, 
 		each := declared[name].Each
 		if each == nil {
 			if !isValue(from[name]) {
+				if from[name] == (inexact{}) {
+					return nil, fmt.Errorf("the field %q is a number too large to keep exact. Send it as a string", name)
+				}
 				return nil, fmt.Errorf("the field %q is missing or isn't a string, number or boolean", name)
 			}
 			out[name] = from[name]
@@ -107,6 +131,9 @@ func pick(from map[string]any, declared map[string]spec.Field) (map[string]any, 
 			kept := map[string]any{}
 			for key := range each {
 				if !isValue(members[key]) {
+					if members[key] == (inexact{}) {
+						return nil, fmt.Errorf("an item of the field %q has a number too large to keep exact. Send it as a string", name)
+					}
 					return nil, fmt.Errorf("an item of the field %q lacks a declared key, or it isn't a string, number or boolean", name)
 				}
 				kept[key] = members[key]

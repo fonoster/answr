@@ -1,13 +1,17 @@
 package tools
 
 import (
+	"bytes"
 	"context"
+	"log"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -215,11 +219,7 @@ func TestSecretInBrokenAnswer(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				conn, _, err := w.(http.Hijacker).Hijack()
-				if err != nil {
-					t.Error(err)
-					return
-				}
+				conn := hijack(t, w)
 				defer conn.Close()
 				conn.Write([]byte(raw))
 			}))
@@ -228,6 +228,134 @@ func TestSecretInBrokenAnswer(t *testing.T) {
 			got, err := r.Run(t.Context(), "s1", spec.Call{Call: "c1", Tool: "check"})
 			if got.Outcome != "error" || err == nil || strings.Contains(err.Error(), fakeKey) {
 				t.Errorf("got %v (%v)", got, err)
+			}
+		})
+	}
+}
+
+// hijack gives a handler the connection, to answer in ways that net/http wouldn't, or not at all.
+func hijack(t *testing.T, w http.ResponseWriter) net.Conn {
+	t.Helper()
+	conn, _, err := w.(http.Hijacker).Hijack()
+	if err != nil {
+		t.Error(err)
+		panic(http.ErrAbortHandler)
+	}
+	return conn
+}
+
+// net/http would send a write again when the connection that it reuses drops.
+func TestOneRequest(t *testing.T) {
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		t.Run(method, func(t *testing.T) {
+			var writes atomic.Int32
+			service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/write" {
+					writes.Add(1)
+					hijack(t, w).Close()
+				}
+			}))
+			defer service.Close()
+			at := func(path string) spec.Tool {
+				return anyStatus(&spec.HTTP{Method: method, URL: service.URL + path, TimeoutMs: 5000})
+			}
+			r := newRunner(t, map[string]spec.Tool{"check": at("/check"), "write": at("/write")}, nil)
+			const calls = 5
+			for range calls {
+				for tool, want := range map[string]string{"check": "done", "write": "error"} {
+					if got, err := r.Run(t.Context(), "s1", spec.Call{Call: "c1", Tool: tool}); got.Outcome != want {
+						t.Errorf("%s: got %v (%v), want %s", tool, got, err, want)
+					}
+				}
+			}
+			if got := writes.Load(); got != calls {
+				t.Errorf("%d calls made %d requests", calls, got)
+			}
+		})
+	}
+}
+
+// net/http would print what it finds on an idle connection.
+func TestNothingLogged(t *testing.T) {
+	for name, raw := range map[string]string{
+		"more than its Content-Length": "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}Ana Perez",
+		"a 204 with a body":            "HTTP/1.1 204 No Content\r\n\r\nAna Perez",
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logged bytes.Buffer
+			old := log.Writer()
+			log.SetOutput(&logged)
+			defer log.SetOutput(old)
+			done := make(chan struct{})
+			service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				conn := hijack(t, w)
+				defer conn.Close()
+				conn.Write([]byte(raw))
+				<-done // a connection that closes at once is never idle
+			}))
+			defer service.Close()
+			tool := anyStatus(&spec.HTTP{Method: "POST", URL: service.URL, TimeoutMs: 5000})
+			tool.Outcomes[0].Value.When.Status = []int{200, 204}
+			r := newRunner(t, map[string]spec.Tool{"check": tool}, nil)
+			for range 10 {
+				if got, err := r.Run(t.Context(), "s1", spec.Call{Call: "c1", Tool: "check"}); got.Outcome != "done" {
+					t.Errorf("got %v (%v)", got, err)
+				}
+			}
+			time.Sleep(50 * time.Millisecond) // net/http prints from another goroutine
+			close(done)
+			log.SetOutput(old)
+			if logged.Len() > 0 {
+				t.Errorf("logged %q", logged.String())
+			}
+		})
+	}
+}
+
+func TestLargeNumbers(t *testing.T) {
+	const tooLarge = "too large to keep exact"
+	p := start(t)
+	field := func(f spec.Field) spec.Tool {
+		return spec.Tool{HTTP: p.Tools.HTTP("find"), Outcomes: spec.Ordered[spec.Outcome]{
+			{Name: "found", Value: spec.Outcome{When: &spec.When{Status: []int{200}}, Fields: map[string]spec.Field{"id": f}}},
+		}}
+	}
+	match := func(want float64) spec.Tool {
+		return spec.Tool{HTTP: p.Tools.HTTP("find"), Outcomes: spec.Ordered[spec.Outcome]{
+			{Name: "found", Value: spec.Outcome{When: &spec.When{Match: map[string]any{"/id": want}}}},
+		}}
+	}
+	one := field(spec.Field{Slot: "id"})
+	list := field(spec.Field{Each: map[string]string{"n": "id"}})
+	for _, c := range []struct {
+		name, id string
+		tool     spec.Tool
+		wantErr  string // "" is a success
+	}{
+		{"the limit", "9007199254740991", one, ""},
+		{"past the limit", "9007199254740992", one, tooLarge},
+		{"the negative limit", "-9007199254740991", one, ""},
+		{"past the negative limit", "-9007199254740992", one, tooLarge},
+		{"written with decimals", "9007199254740993.0", one, tooLarge},
+		{"written with an exponent", "1e300", one, tooLarge},
+		{"decimals below the limit", "0.1234567890123456789", one, ""},
+		{"in a list", `[{"n": 1}, {"n": 9007199254740993}]`, list, tooLarge},
+		{"what a match wants", "9007199254740993", match(9007199254740993), "no outcome fits"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p.Tools.Set(fake.Behavior[fake.Rule]{Script: []fake.Rule{{Tool: "find", Status: 200, Text: `{"id": ` + c.id + `}`}}})
+			got, err := newRunner(t, map[string]spec.Tool{"find": c.tool}, nil).Run(t.Context(), "s1", spec.Call{Call: "c1", Tool: "find"})
+			if c.wantErr == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if got.Outcome != "error" || err == nil || !strings.Contains(err.Error(), c.wantErr) {
+				t.Fatalf("got %v (%v), want an error with %q", got, err, c.wantErr)
+			}
+			if strings.Contains(err.Error(), "900719925474099") || strings.Contains(err.Error(), "1e") {
+				t.Errorf("the error has the number: %v", err)
 			}
 		})
 	}
