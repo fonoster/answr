@@ -114,14 +114,15 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 
 | Package | Does | May import |
 | :--- | :--- | :--- |
-| `spec` | Types for both formats and for events, effects and state, validation, reading and writing bundles | |
+| `spec` | Types for both formats and for events, effects and state, validation, reading and writing bundles | internal/envref |
 | `core` | The state machine. No I/O, no goroutines, no clock | spec |
 | `nlu` | Sentence and `spec.Turn` in, reading out. Trains the classifier. One package per language for values | spec |
 | `nlu/onnx` | Runs the matching model on this machine with ONNX Runtime, whose telemetry it turns off. The only package with cgo | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
 | `providers/openai` | Asks an LLM over Chat Completions: OpenAI, Gemini, Groq or a server of one's own | providers, providers/secret |
 | `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
-| `providers/secret` | Reads secrets from their references and keeps them out of logs | |
+| `providers/secret` | Reads secrets from their references and keeps them out of logs | internal/envref |
+| `internal/envref` | The `${NAME}` references of `answr.yaml`, and how a secret may be written | |
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
 | `session` | One call: gives the events to `core` in order, and runs the tools. The loop that every host shares | spec, core, nlu, providers/tools |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
@@ -428,7 +429,7 @@ returns the outcome. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says w
 | :--- | :--- | :--- |
 | Which models an agent wants before the call (`build`) and during it (`call`), voice and recognizer included | `agent.yaml`, as `provider/model` | `deepgram/aura-2-thalia-en` |
 | Which live LLM a bundle wants, and its prompt | `live.json` in the bundle, never with a key | `groq/openai/gpt-oss-20b` |
-| How to reach each provider | `answr.yaml`, with secrets as `env://`, `file://` or `k8s://` references | `providers.deepgram.apiKey` |
+| How to reach each provider | `answr.yaml`, with [secrets as references](../spec/server.md#references): `${NAME}`, `secret://env/NAME` or `secret://file/<path>` | `providers.deepgram.apiKey` |
 | A different one for one run | A flag, instead of `build.judge` or `build.llm` | `--judge`, `--llm` |
 
 The live voice must be the one in the recordings. The engine refuses to start an agent when it can't provide that voice.

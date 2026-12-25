@@ -1,0 +1,15 @@
+{
+  "id": "SPC-063",
+  "title": "An unknown key is an error",
+  "format": "server",
+  "rows": [
+    {
+      "text": "agent: { a: a.answr }\n",
+      "problems": [{"code": "schema", "path": ""}]
+    },
+    {
+      "text": "agents: { a: a.answr }\nllm: { enable: true }\n",
+      "problems": [{"code": "schema", "path": "/llm"}]
+    }
+  ]
+}

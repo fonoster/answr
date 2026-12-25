@@ -31,6 +31,14 @@ type changeRow struct {
 	Problems []expectedProblem `json:"problems"`
 }
 
+// serverRow is one answr.yaml.
+type serverRow struct {
+	Env      map[string]string `json:"env"`
+	Text     string            `json:"text"`
+	Value    jsontext.Value    `json:"value"`
+	Problems []expectedProblem `json:"problems"`
+}
+
 type expectedProblem struct {
 	Code string `json:"code"`
 	Path string `json:"path"`
@@ -69,6 +77,10 @@ func runCase(t *testing.T, file string) {
 	}
 	if c.Format == "bundle" {
 		runSizes(t, readRows[sizeRow](t, c.Rows))
+		return
+	}
+	if c.Format == "server" {
+		runServer(t, readRows[serverRow](t, c.Rows))
 		return
 	}
 	if c.Rows != nil {
@@ -113,6 +125,31 @@ func runDocument(t *testing.T, file string, c conformanceCase) {
 	if more != c.More {
 		t.Errorf("%s: more is %v", c.Title, more)
 	}
+}
+
+func runServer(t *testing.T, rows []serverRow) {
+	for i, row := range rows {
+		server, err := ParseServer([]byte(row.Text), lookup(row.Env))
+		got := []expectedProblem{}
+		if err != nil {
+			problems, ok := errors.AsType[Problems](err)
+			if !ok {
+				t.Fatalf("row %d: not Problems: %v", i+1, err)
+			}
+			for _, p := range problems {
+				got = append(got, expectedProblem{p.Code, p.Path})
+			}
+		}
+		if row.Problems == nil || !slices.Equal(got, row.Problems) {
+			t.Errorf("row %d\n got %v\nwant %v", i+1, got, row.Problems)
+		} else if row.Value != nil {
+			assertSameJSON(t, server, row.Value)
+		}
+	}
+}
+
+func lookup(env map[string]string) func(string) (string, bool) {
+	return func(name string) (string, bool) { value, ok := env[name]; return value, ok }
 }
 
 func document(t *testing.T, file string, c conformanceCase) []byte {

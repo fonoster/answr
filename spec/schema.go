@@ -21,6 +21,7 @@ const (
 	graphSchema    = schemaBase + "answr.schema.json"
 	manifestSchema = schemaBase + "manifest.schema.json"
 	liveSchema     = schemaBase + "live.schema.json"
+	serverSchema   = schemaBase + "server.schema.json"
 )
 
 //go:embed agent.schema.json
@@ -35,12 +36,16 @@ var manifestSchemaJSON []byte
 //go:embed live.schema.json
 var liveSchemaJSON []byte
 
+//go:embed server.schema.json
+var serverSchemaJSON []byte
+
 var schemas = sync.OnceValue(func() map[string]*jsonschema.Schema {
 	c := jsonschema.NewCompiler()
 	c.RegisterVocabulary(&jsonschema.Vocabulary{URL: schemaBase + "lists", Compile: compileLists})
 	c.AssertVocabs()
 	files := map[string][]byte{
 		agentSchema: agentSchemaJSON, graphSchema: graphSchemaJSON, manifestSchema: manifestSchemaJSON, liveSchema: liveSchemaJSON,
+		serverSchema: serverSchemaJSON,
 	}
 	for url, data := range files {
 		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
