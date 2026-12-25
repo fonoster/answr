@@ -2,7 +2,7 @@
   "id": "SPC-064",
   "title": "A server has one agent or more, with names that a client can send",
   "format": "server",
-  "items": [
+  "rows": [
     {
       "text": "llm: { enabled: true }\n",
       "problems": [{"code": "schema", "path": ""}]

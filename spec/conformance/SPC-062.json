@@ -2,7 +2,7 @@
   "id": "SPC-062",
   "title": "The file of an operator, and one with only its agents",
   "format": "server",
-  "items": [
+  "rows": [
     {
       "text": "# answr.yaml\nlisten: 0.0.0.0:8080\napiKey: \"${ANSWR_API_KEY}\"\n\nagents:\n  front-desk: ./agents/front-desk.answr\n  billing: ./agents/billing.answr\n\nllm:\n  enabled: true\n\nsecrets:\n  clinic: \"Bearer ${CLINIC_TOKEN}\"\n",
       "value": {"listen": "0.0.0.0:8080", "apiKey": "${ANSWR_API_KEY}", "agents": {"front-desk": "./agents/front-desk.answr", "billing": "./agents/billing.answr"}, "llm": {"enabled": true}, "secrets": {"clinic": "Bearer ${CLINIC_TOKEN}"}},

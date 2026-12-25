@@ -1,0 +1,11 @@
+{
+  "id": "SPC-069",
+  "title": "Every key of build and call is optional, and so are both",
+  "format": "agent",
+  "base": "../../examples/dental/agent.yaml",
+  "rows": [
+    { "change": [{ "op": "add", "path": "/build", "value": { "llm": "anthropic/claude-opus-5-6", "judge": "anthropic/claude-opus-5-6" } }, { "op": "add", "path": "/call", "value": { "llm": "groq/openai/gpt-oss-20b", "stt": "deepgram/flux-general-en-v1.5", "voice": "deepgram/aura-2-thalia-en" } }], "problems": [] },
+    { "change": [{ "op": "remove", "path": "/build" }, { "op": "remove", "path": "/call" }], "problems": [] },
+    { "change": [{ "op": "remove", "path": "/call/llm" }], "problems": [] }
+  ]
+}

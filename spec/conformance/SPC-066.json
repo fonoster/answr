@@ -2,7 +2,7 @@
   "id": "SPC-066",
   "title": "A variable that is unset or empty is an error, one for each",
   "format": "server",
-  "items": [
+  "rows": [
     {
       "env": {"EMPTY": ""},
       "text": "listen: \"${HOST}:${PORT}\"\nagents: { a: \"${EMPTY}/a.answr\" }\nsurprise: true\n",

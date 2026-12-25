@@ -1,0 +1,10 @@
+{
+  "id": "SPC-072",
+  "title": "A manifest may name live.json, and no other file",
+  "format": "manifest",
+  "base": "manifests/text.json",
+  "rows": [
+    { "change": [{ "op": "add", "path": "/files/live.json", "value": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c" }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/files/notes.json", "value": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c" }], "problems": [{ "code": "schema", "path": "/files" }] }
+  ]
+}

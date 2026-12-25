@@ -1,0 +1,11 @@
+{
+  "id": "SPC-070",
+  "title": "The models are in build and call, and nowhere else",
+  "format": "agent",
+  "base": "../../examples/dental/agent.yaml",
+  "rows": [
+    { "change": [{ "op": "add", "path": "/models", "value": { "live": "anthropic/claude-opus-5-6" } }], "problems": [{ "code": "schema", "path": "" }] },
+    { "change": [{ "op": "add", "path": "/speech", "value": { "voice": "deepgram/aura-2-thalia-en" } }], "problems": [{ "code": "schema", "path": "" }] },
+    { "change": [{ "op": "add", "path": "/build/caller", "value": "anthropic/claude-opus-5-6" }], "problems": [{ "code": "schema", "path": "/build" }] }
+  ]
+}

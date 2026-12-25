@@ -3,7 +3,7 @@
 | File | What it is | Written by |
 | :--- | :--- | :--- |
 | [`agent.md`](agent.md), [`agent.schema.json`](agent.schema.json) | The source: a prompt, tools and evals in YAML or JSON | A person |
-| [`answr.md`](answr.md), [`answr.schema.json`](answr.schema.json), [`manifest.schema.json`](manifest.schema.json) | The `.answr` bundle: the state machine and everything needed to run it | The compiler |
+| [`answr.md`](answr.md), [`answr.schema.json`](answr.schema.json), [`manifest.schema.json`](manifest.schema.json), [`live.schema.json`](live.schema.json) | The `.answr` bundle: the state machine and everything needed to run it | The compiler |
 | [`server.md`](server.md), [`server.schema.json`](server.schema.json) | `answr.yaml`, the configuration of `answr serve` | An operator |
 
 [`examples/dental`](../examples/dental) holds one agent in both forms. It was converted from the AoTVoiceAI prototype.
@@ -25,12 +25,13 @@
 
 | Key | What |
 | :--- | :--- |
-| `format` | `agent`, `graph`, `manifest`, `bundle` or `server` |
+| `format` | `agent`, `graph`, `manifest`, `live`, `bundle` or `server` |
 | `base` | The document to start from, relative to the case file |
 | `change` | JSON Patch operations on it. Only `add`, `remove` and `replace` |
 | `text` | Instead of `base` and `change`, when the case is about raw text, such as a repeated YAML key |
 | `problems` | The exact list, in order. Empty for a valid document. Messages are not compared. In a `path`, a name of more than 80 characters is cut there and ends in `…` |
 | `more` | `true` when the graph has more than the 100 problems listed, and the error must say so. Otherwise left out |
+| `rows` | A list of cases in one file. What a row has depends on the `format`: `change` and `problems` on the same `base`, or the keys below for `bundle` and `server` |
 
 The format `bundle` has only `rows`, about the size of its files:
 
@@ -43,7 +44,7 @@ In each row, a valid bundle has the file at `path` made `size` bytes long, with 
 any other file, and its digest made right. `refused` says whether that size must be refused, with an error that names the file and
 the limit. The zeros break the classifier, so there only an error about the size counts.
 
-The format `server` has only `items`. Each one is an `answr.yaml`, with these keys:
+The format `server` has only `rows` too. Each one is an `answr.yaml`, with these keys:
 
 | Key | What |
 | :--- | :--- |

@@ -2,7 +2,7 @@
   "id": "SPC-065",
   "title": "A variable goes anywhere in a value, and gives it its type",
   "format": "server",
-  "items": [
+  "rows": [
     {
       "env": {"HOST": "0.0.0.0", "LLM": "true", "DIR": "it: # {is", "TWICE": "${HOST}"},
       "text": "listen: \"${HOST}:${PORT:-9090}\"\nagents:\n  text: \"${DIR}/a.answr\"\n  empty: \"a${NOTHING:-}.answr\"\n  once: \"${TWICE}\"\n  other: \"$HOST ${not-a-name} ${HOST\"\nllm: { enabled: \"${LLM}\" }\n",

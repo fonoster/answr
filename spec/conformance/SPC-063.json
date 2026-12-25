@@ -2,7 +2,7 @@
   "id": "SPC-063",
   "title": "An unknown key is an error",
   "format": "server",
-  "items": [
+  "rows": [
     {
       "text": "agent: { a: a.answr }\n",
       "problems": [{"code": "schema", "path": ""}]

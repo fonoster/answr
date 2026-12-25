@@ -17,16 +17,22 @@ type conformanceCase struct {
 	ID       string            `json:"id"`
 	Title    string            `json:"title"`
 	Format   string            `json:"format"`
-	Items    []serverItem      `json:"items"`
 	Base     string            `json:"base"`
 	Change   []patch           `json:"change"`
 	Text     *string           `json:"text"`
 	Problems []expectedProblem `json:"problems"`
 	More     bool              `json:"more"`
-	Rows     []sizeRow         `json:"rows"`
+	Rows     jsontext.Value    `json:"rows"`
 }
 
-type serverItem struct {
+// changeRow is one of several changes of the same base.
+type changeRow struct {
+	Change   []patch           `json:"change"`
+	Problems []expectedProblem `json:"problems"`
+}
+
+// serverRow is one answr.yaml.
+type serverRow struct {
 	Env      map[string]string `json:"env"`
 	Text     string            `json:"text"`
 	Value    jsontext.Value    `json:"value"`
@@ -70,13 +76,40 @@ func runCase(t *testing.T, file string) {
 		t.Fatalf("id is %q in the file of %s", c.ID, want)
 	}
 	if c.Format == "bundle" {
-		runSizes(t, c.Rows)
+		runSizes(t, readRows[sizeRow](t, c.Rows))
 		return
 	}
 	if c.Format == "server" {
-		runServer(t, c.Items)
+		runServer(t, readRows[serverRow](t, c.Rows))
 		return
 	}
+	if c.Rows != nil {
+		if c.Change != nil || c.Problems != nil {
+			t.Fatal("with rows, change and problems go in each one")
+		}
+		for _, row := range readRows[changeRow](t, c.Rows) {
+			c.Change, c.Problems = row.Change, row.Problems
+			runDocument(t, file, c)
+		}
+		return
+	}
+	runDocument(t, file, c)
+}
+
+func readRows[T any](t *testing.T, data jsontext.Value) []T {
+	t.Helper()
+	var rows []T
+	if err := json.Unmarshal(data, &rows, json.RejectUnknownMembers(true)); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) == 0 {
+		t.Fatal("no rows")
+	}
+	return rows
+}
+
+func runDocument(t *testing.T, file string, c conformanceCase) {
+	t.Helper()
 	if c.Problems == nil {
 		t.Fatal("no problems key: a valid document says []")
 	}
@@ -87,33 +120,30 @@ func runCase(t *testing.T, file string) {
 		got = append(got, expectedProblem{p.Code, p.Path})
 	}
 	if !slices.Equal(got, c.Problems) {
-		t.Errorf("%s\n got %v\nwant %v", c.Title, got, c.Problems)
+		t.Errorf("%s, with %v\n got %v\nwant %v", c.Title, c.Change, got, c.Problems)
 	}
 	if more != c.More {
 		t.Errorf("%s: more is %v", c.Title, more)
 	}
 }
 
-func runServer(t *testing.T, items []serverItem) {
-	if len(items) == 0 {
-		t.Fatal("no items")
-	}
-	for i, item := range items {
-		server, err := ParseServer([]byte(item.Text), lookup(item.Env))
+func runServer(t *testing.T, rows []serverRow) {
+	for i, row := range rows {
+		server, err := ParseServer([]byte(row.Text), lookup(row.Env))
 		got := []expectedProblem{}
 		if err != nil {
 			problems, ok := errors.AsType[Problems](err)
 			if !ok {
-				t.Fatalf("item %d: not Problems: %v", i+1, err)
+				t.Fatalf("row %d: not Problems: %v", i+1, err)
 			}
 			for _, p := range problems {
 				got = append(got, expectedProblem{p.Code, p.Path})
 			}
 		}
-		if item.Problems == nil || !slices.Equal(got, item.Problems) {
-			t.Errorf("item %d\n got %v\nwant %v", i+1, got, item.Problems)
-		} else if item.Value != nil {
-			assertSameJSON(t, server, item.Value)
+		if row.Problems == nil || !slices.Equal(got, row.Problems) {
+			t.Errorf("row %d\n got %v\nwant %v", i+1, got, row.Problems)
+		} else if row.Value != nil {
+			assertSameJSON(t, server, row.Value)
 		}
 	}
 }
@@ -159,6 +189,8 @@ func parseDocument(t *testing.T, format string, data []byte) (_ Problems, more b
 		_, err = ParseGraph(data)
 	case "manifest":
 		_, err = ParseManifest(data)
+	case "live":
+		_, err = ParseLive(data)
 	default:
 		t.Fatalf("unknown format %q", format)
 	}

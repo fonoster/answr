@@ -2,7 +2,7 @@
   "id": "SPC-067",
   "title": "A secret is a reference with no default, and nobody reads it here",
   "format": "server",
-  "items": [
+  "rows": [
     {
       "text": "agents: { a: a.answr }\napiKey: a-key\nsecrets: { b: \"${B:-default}\", c: \"Bearer secret://env/C\", d: \"secret://other/d\", e: \"secret://env/not-a-name\", f: \"secret://file/\" }\n",
       "problems": [
