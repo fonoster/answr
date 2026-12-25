@@ -130,6 +130,7 @@ type Session struct {
 	failed error // why the status is Failed
 	notes  notes.Call
 	talk   []live.Said // what the live LLM gets of the call. The replies aren't notes
+	cut    bool        // the last of talk is what was heard of a reply
 }
 
 // Reply is everything that followed one sentence, in order.
@@ -275,7 +276,7 @@ func (s *Session) read(ctx context.Context, c notes.Call, at int64) (notes.Call,
 // turn runs a sentence, and keeps it and the reply for the live LLM.
 func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
 	before := s.talk
-	if last := len(s.talk) - 1; heard.Unheard && last >= 0 && s.talk[last].Agent {
+	if last := len(s.talk) - 1; heard.Unheard && !s.cut && last >= 0 && s.talk[last].Agent {
 		s.talk = s.talk[:last]
 	}
 	r, err := s.run(ctx, heard)
@@ -283,8 +284,20 @@ func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
 		s.talk = before
 		return r, err
 	}
-	s.talk = said(append(slices.Clip(s.talk), live.Said{Text: heard.Text}), r)
+	s.talk, s.cut = said(append(slices.Clip(s.talk), live.Said{Text: heard.Text}), r), false
 	return r, err
+}
+
+// Interrupted keeps only the words that the caller heard of the last reply, for the live LLM.
+func (s *Session) Interrupted(heard string) {
+	last := len(s.talk) - 1
+	if last < 0 || !s.talk[last].Agent {
+		return
+	}
+	s.talk = slices.Clone(s.talk[:last])
+	if heard != "" {
+		s.talk, s.cut = append(s.talk, live.Said{Agent: true, Text: heard}), true
+	}
 }
 
 // said adds a reply to the talk, and drops what is too old.

@@ -5,6 +5,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -294,5 +295,12 @@ func assertSameJSON(t *testing.T, v any, want []byte) {
 	}
 	if !reflect.DeepEqual(a, b) {
 		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+func TestVoiceAdvice(t *testing.T) {
+	_, err := ParseAgent([]byte("answr: '0.1'\nname: A\nlanguage: en-US\nfirstMessage: Hi\nsystemPrompt: Hi\ncall: { voice: elevenlabs/abc123 }"))
+	if err == nil || !strings.Contains(err.Error(), "elevenlabs/<model>/<voice id>") {
+		t.Errorf("got %v", err)
 	}
 }

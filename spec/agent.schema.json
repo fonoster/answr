@@ -35,7 +35,12 @@
       "properties": {
         "llm": { "$ref": "#/$defs/model", "description": "Answers the turns off the map. Leave out for backup lines only" },
         "stt": { "$ref": "#/$defs/model" },
-        "voice": { "$ref": "#/$defs/model", "description": "Also records the replies" }
+        "voice": {
+          "$ref": "#/$defs/model",
+          "description": "Also records the replies. ElevenLabs needs its model too: elevenlabs/<model>/<voice id>",
+          "if": { "type": "string", "pattern": "^elevenlabs/" },
+          "then": { "pattern": "^elevenlabs/[^/]+/[A-Za-z0-9_-]+$" }
+        }
       }
     },
     "policy": { "$ref": "answr.schema.json#/$defs/policy" },

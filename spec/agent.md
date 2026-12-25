@@ -56,6 +56,9 @@ evals:
   `openai/gpt-oss-20b` at Groq. It is never a credential. `call.llm` goes in the bundle, with the prompt, as
   [`live.json`](answr.md#the-live-llm). The live LLM gets the prompt, the day, the task, the values so far, the open question
   and the last 40 things said. It answers the caller, or hands the turn back with an intent or values.
+  [`live.json`](answr.md#the-live-llm).
+- **`call.voice`** is `deepgram/<voice>`, or `elevenlabs/<model>/<voice id>`, such as `elevenlabs/eleven_flash_v2_5/<voice id>`:
+  any voice of ElevenLabs can speak with any of its models. Without the model it is an error.
 - **`outcomes`**: everything a tool can answer. The compiler writes a reply for each one before any call happens, so an
   outcome that isn't listed can't be answered from the graph. `error` is always implied: a timeout, a failed request, or
   an answer that matches no outcome.
@@ -65,8 +68,9 @@ evals:
   service that needs more returns `{"outcome": "taken", "fields": {...}}` itself, which needs no `when`. See
   [the answer](#the-answer).
 - **`http`**: the request that runs the tool. See [a tool over HTTP](#a-tool-over-http).
-- **No `http`**: the engine will hand the call to the connected client, as an OpenAI function call. It doesn't yet, so the
-  outcome is `error`: nothing is sent, the agent says its error line, and the log has the reason.
+- **No `http`**: in a call over audio, the engine hands the call to the connected client, as an OpenAI function call. Over Chat
+  Completions it doesn't yet, so the outcome is `error`: nothing is sent, the agent says its error line, and the log has the
+  reason.
 - **Errors, a no, silence and turns off the map** have standard behavior. To change it, say so in the prompt: "if the
   calendar is down, offer to call back". Without `call.llm`, or when it fails, turns off the map get a
   recorded reply: the backup line of the `live` branch. The prompt can change that line too.

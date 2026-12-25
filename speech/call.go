@@ -379,5 +379,7 @@ func (c *Call) interrupt() {
 	c.hush()
 	c.pieces = nil
 	c.last.stopped, c.last.stop = true, now
-	c.Out(Interrupted{c.last.id, c.last.played(now), c.last.text(now)})
+	heard := c.last.text(now)
+	c.Session.Interrupted(heard)
+	c.Out(Interrupted{c.last.id, c.last.played(now), heard})
 }
