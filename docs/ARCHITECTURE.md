@@ -283,7 +283,7 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 
 ## Engine
 
-`answr serve --config answr.yaml`. The `model` in a request names the agent.
+`answr serve --config answr.yaml`. The `model` in a request names the agent. [`SERVE.md`](SERVE.md) says how to run it.
 
 ### LLM interface
 
@@ -318,6 +318,8 @@ Answr-Session: call-1
 - **The key.** With `Options.Key`, every request needs it as `Authorization: Bearer <key>`, `GET /v1/models` too. It is
   checked before the body is read, and it is never logged. Without it the engine asks for none and ignores one that is sent, as
   in `answr-fake`.
+- **Without a key, `answr serve` only listens on this machine**, and wraps the engine in `LocalOnly`. That refuses a request
+  from a web page of another site, and one whose `Host` isn't this machine.
 - **The session.** Chat Completions is stateless and Answr is not. Running the history again would repeat tool calls, and the
   history changes when a caller interrupts. So a request **must say which call it is**, in the `Answr-Session` header or in
   `metadata.answr_session`. A new key starts a call.
@@ -391,6 +393,7 @@ A field that is `null` counts as not there. A `content` is a string or a list of
 | Status | `code` | When |
 | :--- | :--- | :--- |
 | 401 | `invalid_api_key` | The key is missing or wrong. The answer has the header `WWW-Authenticate: Bearer` |
+| 403 | `forbidden_origin` | `LocalOnly`: a web page of another site sent it, or its `Host` isn't this machine |
 | 400 | `missing_session` | No session key |
 | 400 | `bad_session` | It is empty, has more than 200 characters, isn't printable ASCII, has `"` or `\`, or the header and `metadata` differ |
 | 400 | `session_ended` | The call is over, and the caller said something new |

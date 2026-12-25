@@ -132,6 +132,13 @@ func (e *Engine) Reset() {
 	e.calls.clear()
 }
 
+// Calls counts the calls that aren't over, and those with a turn that is running.
+func (e *Engine) Calls() (open, running int) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.calls.count(e.Now())
+}
+
 func (e *Engine) models(w http.ResponseWriter, _ *http.Request) {
 	list := modelList{Object: "list", Data: []model{}}
 	for _, a := range e.agents {

@@ -52,6 +52,10 @@ go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples
 
 # Serve it over HTTP on 127.0.0.1:8080, to test an app against. docs/FAKES.md says how to script its tools.
 go run ./cmd/answr-fake dental.answr
+
+# Serve it with its real tools, which are in the first command. docs/SERVE.md has the rest.
+go run ./examples/dental/clinic
+go run ./cmd/answr serve dental.answr
 ```
 Building needs cgo and a C compiler, because of `nlu/onnx`.
 
