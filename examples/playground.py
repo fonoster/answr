@@ -26,9 +26,9 @@ import zipfile
 os.environ["LOGURU_LEVEL"] = "ERROR"  # before Pipecat starts to log
 os.environ["CT2_VERBOSE"] = "-1"  # and Whisper
 
+import httpx
 import numpy as np
 from faster_whisper import WhisperModel
-from huggingface_hub import snapshot_download
 from loguru import logger
 from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame, TranscriptionFrame, TTSAudioRawFrame
 from pipecat.pipeline.pipeline import Pipeline
@@ -73,20 +73,37 @@ REVISIONS = {
 }
 
 
+def download(url, path):
+    with httpx.stream("GET", url, follow_redirects=True, timeout=60) as web, path.open("wb") as file:
+        web.raise_for_status()
+        total, start = int(web.headers.get("Content-Length", 0)), time.monotonic()
+        for data in web.iter_bytes(100_000):
+            file.write(data)
+            speed = file.tell() / (time.monotonic() - start)
+            if total > 100_000_000:  # the others take a moment
+                left = (total - file.tell()) / speed
+                left = f"{left / 60:.0f} min" if left > 90 else f"{left:.0f} s"
+                line = f"{file.tell() / 1e6:.0f} of {total / 1e6:.0f} MB   {speed / 1e6:.1f} MB/s   {left} left"
+                print(f"\r  {line:<60}", end="\n" if file.tell() == total else "", flush=True)
+
+
 def get_whisper():
     if WHISPER.exists():
         return
     if not sys.stdin.isatty():
         sys.exit("It needs to ask which speech recognizer to download. Run this once in a terminal.")
     names = {"": "base.en", "1": "base.en", "2": "small.en", "3": "medium.en"}
-    no_token = logging.getLogger("huggingface_hub.utils._http")
-    no_token.addFilter(lambda warning: "HF_TOKEN" not in warning.getMessage())  # it needs none
     while (answer := input(QUESTION).strip().lower()) not in names:
         if answer == "q":
             sys.exit("Nothing was downloaded.")
     part = WHISPER.with_suffix(".part")  # so that half a download isn't taken for a whole one
+    part.mkdir(exist_ok=True)
     name = names[answer]
-    snapshot_download(f"Systran/faster-whisper-{name}", revision=REVISIONS[name], local_dir=part)
+    try:
+        for file in "config.json", "tokenizer.json", "vocabulary.txt", "model.bin":
+            download(f"https://huggingface.co/Systran/faster-whisper-{name}/resolve/{REVISIONS[name]}/{file}", part / file)
+    except httpx.HTTPError as err:
+        sys.exit(f"\nThe download stopped. Check your connection, and run this again.\n({err or type(err).__name__})")
     part.rename(WHISPER)
     tell(f"To choose another one later, delete {WHISPER}")
 
