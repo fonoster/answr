@@ -48,8 +48,8 @@ With no arguments, it reads answr.yaml in the current directory: the agents, whe
 need. With a bundle it needs no file: it serves that agent on 127.0.0.1:8080, to this machine only and without a key. The
 keys of its models then come from OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, DEEPGRAM_API_KEY and ELEVENLABS_API_KEY.
 A bundle is a .answr file, or a directory with its files. The name of its agent is the last part of its path, without .answr.
-When there is an agent-tools.json next to agent.answr, the tools are fake and answer what it says, as in docs/FAKES.md. No
-real service is called then. The ready-made agents have one.
+When there is an agent-tools.json next to agent.answr, the tools are fake and answer what it says, as in docs/FAKES.md. A tool
+with an http of its own is never faked: then it doesn't start. The ready-made agents have such a file.
 
 Ctrl-C or SIGTERM stops it once the turns that are running end. A second Ctrl-C stops it at once.
 
@@ -354,6 +354,12 @@ func (s *serving) prepare(a *served, log *slog.Logger) error {
 	}
 	graph := a.bundle.Graph
 	if a.rules != "" {
+		for _, name := range slices.Sorted(maps.Keys(graph.Tools)) {
+			if graph.Tools[name].HTTP != nil { // or it would say that it booked, and book nothing
+				return fail(fmt.Errorf("the tool %q has its own http, and %s would answer for it. Take the file away to call the real service, or the http out to pretend",
+					name, a.rules))
+			}
+		}
 		rules, err := readRules(a.rules, graph)
 		if err != nil {
 			return fail(err)

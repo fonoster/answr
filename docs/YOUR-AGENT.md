@@ -61,7 +61,8 @@ curl localhost:8080/v1/chat/completions \
   -d '{"model": "my-agent", "messages": [{"role": "user", "content": "Are you open on Friday?"}]}'
 ```
 
-- **To call a real service**, give the tool an [`http`](../spec/agent.md#a-tool-over-http) and take `my-agent-tools.json` away.
+- **To call a real service**, give the tool an [`http`](../spec/agent.md#a-tool-over-http), compile again, and take
+  `my-agent-tools.json` away. With both, `answr serve` refuses to start, so that no booking is lost.
 - **`answr eval` plays scripted calls**, once the agent file has some, as [the dental agent](../examples/dental/agent.yaml) does. With
   `--tools`, `answr compile` plays them too, and the LLM mends what fails.
 - **`answr retrain` makes a bundle again** from a finished graph and its phrasings, without an LLM.

@@ -1,6 +1,7 @@
 # Install Answr
 
-The commands for a Mac are in the [README](../README.md#quick-start). `answr setup` downloads the model that understands the caller, once:
+The commands for a Mac with Apple silicon and macOS 14 or newer are in the [README](../README.md#quick-start).
+`answr setup` downloads the model that understands the caller, once:
 265 MB on Linux, 291 MB on a Mac, 349 MB on Windows.
 
 ## Linux and Windows

@@ -270,7 +270,7 @@ them the server starts anyway, with backup lines or text only, and says which ke
 needs none, so for that one the start is shorter until you set a key.
 
 **With an `<agent>-tools.json` next to `<agent>.answr`, the tools are fake**: they answer [what the file says](FAKES.md#tools), and no
-real service is called. The start says so. The ready-made agents have one. An `answr.yaml` doesn't use it.
+real service is called. The start says so. If a tool has an `http` of its own, it refuses to start: take the file or the `http` away. The ready-made agents have one. An `answr.yaml` doesn't use it.
 
 ### A tool that can't be called
 

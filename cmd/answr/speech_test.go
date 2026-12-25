@@ -417,7 +417,7 @@ func TestServeOnlyRecordings(t *testing.T) {
 	source.Files[compiler.SpeechPath] = []byte(`{"stt": "deepgram/flux-general-en-v1.5", "voice": "` + voice + `"}`)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "front-desk")
-	if err := os.Rename(unpackWith(t, bundle, source.Files, on(clinicTools(t), nil)...), path); err != nil {
+	if err := os.Rename(unpackWith(t, bundle, source.Files, offline()...), path); err != nil {
 		t.Fatal(err)
 	}
 
@@ -443,11 +443,6 @@ func TestServeOnlyRecordings(t *testing.T) {
 		"To talk to it, in a second terminal: uv run playground.py",
 	}; !slices.Equal(s.lines, want) {
 		t.Errorf("without a key: got %q", s.lines)
-	}
-	for _, name := range []string{"front-desk-tools.json", playground} {
-		if err := os.Remove(name); err != nil {
-			t.Fatal(err)
-		}
 	}
 	t.Setenv("OPENAI_API_KEY", "not-the-one-it-needs")
 	if s := startServe(t, command, path); !strings.HasSuffix(s.lines[3], "set GROQ_API_KEY to use it") || !strings.HasSuffix(s.lines[4], "set DEEPGRAM_API_KEY to use it") {

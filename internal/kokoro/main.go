@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"path/filepath"
 
 	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/spec"
 )
@@ -41,6 +43,20 @@ func copyAgent(from, to, clips string) error {
 			return err
 		}
 		s.Files[path] = data
+	}
+	// The ready-made agent has no service to call. With an http, its tools couldn't be fake.
+	graph, err := spec.ParseGraph(s.Files[compiler.GraphPath])
+	if err != nil {
+		return err
+	}
+	var offline []jsonpatch.Patch
+	for name, tool := range graph.Tools {
+		if tool.HTTP != nil {
+			offline = append(offline, jsonpatch.Patch{Op: "remove", Path: jsontext.Pointer("/tools").AppendToken(name).AppendToken("http")})
+		}
+	}
+	if s.Files[compiler.GraphPath], err = jsonpatch.Apply(s.Files[compiler.GraphPath], offline...); err != nil {
+		return err
 	}
 	speech, err := spec.ParseSpeech(s.Files[compiler.SpeechPath])
 	if err != nil {

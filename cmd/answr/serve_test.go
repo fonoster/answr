@@ -130,8 +130,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 	t.Run("with fake tools next to the bundle", func(t *testing.T) {
 		dir := t.TempDir()
 		path, rules := filepath.Join(dir, "front-desk.answr"), filepath.Join(dir, "front-desk-tools.json")
-		clinic := clinicTools(t) // the real one, which nobody may call
-		if err := os.CopyFS(path, os.DirFS(unpack(t, bundle, on(clinic, nil)...))); err != nil {
+		if err := os.CopyFS(path, os.DirFS(unpack(t, bundle, offline()...))); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(rules, []byte(`[{"tool": "nope", "outcome": "full"}]`), 0o644); err != nil {
@@ -154,8 +153,17 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 			t.Errorf("got %q, want %q", s.lines, want)
 		}
 		(&conversation{server: s, model: "front-desk"}).says(t, checkup, tenThirty)
-		if n := len(clinic.Tools.Requests()); n != 0 {
-			t.Errorf("the real service got %d requests", n)
+
+		// One tool with a real service is enough to refuse.
+		real := filepath.Join(dir, "real.answr")
+		if err := os.CopyFS(real, os.DirFS(unpack(t, bundle, offline()[1:]...))); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "real-tools.json"), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := run(t, unopened, "serve", real); got.code != 1 || !strings.Contains(got.err, `the tool "check_availability" has its own http, and `) {
+			t.Errorf("with a real service: got %+v", got)
 		}
 	})
 }
@@ -480,10 +488,21 @@ func patch(op string, path jsontext.Pointer, value any) jsonpatch.Patch {
 	return jsonpatch.Patch{Op: op, Path: path, Value: value}
 }
 
+var dentalTools = []string{"check_availability", "first_opening", "book_visit", "find_visit", "move_visit", "cancel_visit"}
+
+// offline takes the service of every tool of the dental agent away.
+func offline() []jsonpatch.Patch {
+	var out []jsonpatch.Patch
+	for _, tool := range dentalTools {
+		out = append(out, jsonpatch.Patch{Op: "remove", Path: jsontext.Pointer("/tools/" + tool + "/http")})
+	}
+	return out
+}
+
 // on points every tool of the dental agent to a service.
 func on(p *fake.Providers, headers map[string]string) []jsonpatch.Patch {
 	var out []jsonpatch.Patch
-	for _, tool := range []string{"check_availability", "first_opening", "book_visit", "find_visit", "move_visit", "cancel_visit"} {
+	for _, tool := range dentalTools {
 		h := map[string]any{"method": "POST", "url": p.Tools.HTTP(tool).URL}
 		if headers != nil {
 			h["headers"] = headers

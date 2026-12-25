@@ -9,7 +9,7 @@ Answr prepares your voice agent's replies before the call, so it answers fast. A
 
 Call the front desk of a dental clinic, from your browser. No key and no account.
 
-**You need** a Mac with Apple silicon ([Linux, Windows](docs/INSTALL.md#linux-and-windows)),
+**You need** a Mac with Apple silicon and macOS 14 or newer ([Linux, Windows](docs/INSTALL.md#linux-and-windows)),
 [uv](https://docs.astral.sh/uv/getting-started/installation/), a microphone, and 1.2 GB of disk for a download of 700 MB.
 
 **1. Download Answr.**
@@ -88,6 +88,8 @@ Then compile it. This spends 5 dollars at most.
 ```sh
 uv run playground-live.py
 ```
+
+Its bookings are pretend, until you [give it a real service](docs/YOUR-AGENT.md).
 
 ## What you get
 
