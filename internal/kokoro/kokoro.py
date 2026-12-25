@@ -29,7 +29,9 @@ def fetch(name):
     path = folder / name
     if not path.exists():
         folder.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(MODEL + name, path)
+        part = path.with_suffix(".part")  # so that half a file isn't taken for a whole one
+        urllib.request.urlretrieve(MODEL + name, part)
+        part.replace(path)
     with path.open("rb") as f:
         assert hashlib.file_digest(f, "sha256").hexdigest() == FILES[name], f"{path} is not the right file"
     return str(path)
