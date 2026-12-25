@@ -1,0 +1,85 @@
+{
+  "id": "ENG-034",
+  "title": "A streamed call",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {
+    "i'd like to book a cleaning": {"intent": "book_visit", "confidence": 0.99},
+    "bye": {"intent": "goodbye", "confidence": 0.99}
+  },
+  "tools": [],
+  "steps": [
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "developer", "content": "Please introduce yourself to the user."}],
+        "stream": true,
+        "stream_options": {"include_usage": true}
+      },
+      "status": 200,
+      "content": "Thanks for calling Bright Smile Dental. How can I help you?",
+      "answr": {"status": "open"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "developer", "content": "Please introduce yourself to the user."},
+          {
+            "role": "assistant",
+            "content": "Thanks for calling Bright Smile Dental. How can I help you?"
+          },
+          {"role": "user", "content": "I'd like to book a cleaning"}
+        ],
+        "stream": true
+      },
+      "status": 200,
+      "content": "What day works for you?",
+      "answr": {"status": "open"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "developer", "content": "Please introduce yourself to the user."},
+          {
+            "role": "assistant",
+            "content": "Thanks for calling Bright Smile Dental. How can I help you?"
+          },
+          {"role": "user", "content": "I'd like to book a cleaning"},
+          {"role": "assistant", "content": "What day works for you?"},
+          {"role": "user", "content": "Monday"}
+        ],
+        "stream": true,
+        "n": 2
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "n"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "developer", "content": "Please introduce yourself to the user."},
+          {
+            "role": "assistant",
+            "content": "Thanks for calling Bright Smile Dental. How can I help you?"
+          },
+          {"role": "user", "content": "I'd like to book a cleaning"},
+          {"role": "assistant", "content": "What day works for you?"},
+          {"role": "user", "content": "Bye"}
+        ],
+        "stream": true,
+        "stream_options": {"include_usage": true}
+      },
+      "status": 200,
+      "content": "Thanks for calling. Have a great day!",
+      "answr": {"status": "ended"}
+    }
+  ]
+}

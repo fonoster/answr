@@ -1,0 +1,124 @@
+{
+  "id": "ENG-030",
+  "title": "A body that makes no sense is refused, and starts no call",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {},
+  "tools": [],
+  "steps": [
+    {"session": "s1", "body": "not JSON", "status": 400, "error": {"code": "bad_request"}},
+    {"session": "s1", "body": "[]", "status": 400, "error": {"code": "bad_request"}},
+    {
+      "session": "s1",
+      "body": {"messages": [{"role": "user", "content": "I'd like to book a cleaning"}]},
+      "status": 400,
+      "error": {"code": "bad_request", "param": "model"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": 7, "messages": [{"role": "user", "content": "I'd like to book a cleaning"}]},
+      "status": 400,
+      "error": {"code": "bad_request", "param": "model"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent"},
+      "status": 400,
+      "error": {"code": "bad_request", "param": "messages"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": "Hello"},
+      "status": 400,
+      "error": {"code": "bad_request", "param": "messages"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": [{"role": "caller", "content": "Hello"}]},
+      "status": 400,
+      "error": {"code": "bad_request", "param": "messages[0].role"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": 7}]},
+      "status": 400,
+      "error": {"code": "bad_request", "param": "messages[0].content"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": [{"type": "text"}]}]},
+      "status": 400,
+      "error": {"code": "bad_request", "param": "messages[0].content"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": " "}]},
+      "status": 400,
+      "error": {"code": "bad_request", "param": "messages"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": [{"role": "user"}]},
+      "status": 400,
+      "error": {"code": "bad_request", "param": "messages"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "stream": "yes"
+      },
+      "status": 400,
+      "error": {"code": "bad_request", "param": "stream"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "stream_options": true
+      },
+      "status": 400,
+      "error": {"code": "bad_request", "param": "stream_options"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "stream_options": {"include_usage": 1}
+      },
+      "status": 400,
+      "error": {"code": "bad_request", "param": "stream_options.include_usage"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "metadata": "s1"
+      },
+      "status": 400,
+      "error": {"code": "bad_request", "param": "metadata"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "metadata": {"answr_session": 1}
+      },
+      "status": 400,
+      "error": {"code": "bad_request", "param": "metadata.answr_session"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": []},
+      "status": 200,
+      "content": "Thanks for calling Bright Smile Dental. How can I help you?",
+      "answr": {"status": "open"}
+    }
+  ]
+}

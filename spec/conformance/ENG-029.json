@@ -1,0 +1,153 @@
+{
+  "id": "ENG-029",
+  "title": "Fields that ask for something Answr has not are refused, and start no call",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {},
+  "tools": [],
+  "steps": [
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "n": 3
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "n"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "response_format": {"type": "json_object"}
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "response_format"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "modalities": ["text", "audio"]
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "modalities"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "audio": {"voice": "alloy", "format": "wav"}
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "audio"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "tool_choice": "required"
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "tool_choice"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "tool_choice": {"type": "function", "function": {"name": "end_call"}}
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "tool_choice"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "function_call": {"name": "end_call"}
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "function_call"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "logprobs": true
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "logprobs"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "top_logprobs": 2
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "top_logprobs"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "web_search_options": {}
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "web_search_options"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "moderation": {"model": "omni-moderation-latest"}
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "moderation"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "Hello"},
+          {
+            "role": "assistant",
+            "content": "Thanks for calling Bright Smile Dental. How can I help you?"
+          },
+          {
+            "role": "user",
+            "content": [
+              {"type": "text", "text": "Look"},
+              {
+                "type": "image_url",
+                "image_url": {"url": "https://example.com/a.png"}
+              }
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "error": {"code": "unsupported_parameter", "param": "messages[2].content[1]"}
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": []},
+      "status": 200,
+      "content": "Thanks for calling Bright Smile Dental. How can I help you?",
+      "answr": {"status": "open"}
+    }
+  ]
+}

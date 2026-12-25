@@ -1,0 +1,39 @@
+{
+  "id": "ENG-023",
+  "title": "The session can be in the metadata",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {
+    "i'd like to book a cleaning": {"intent": "book_visit", "confidence": 0.99},
+    "monday": {"intent": "inform", "confidence": 0.97}
+  },
+  "tools": [],
+  "steps": [
+    {
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "metadata": {"answr_session": "s1"}
+      },
+      "status": 200,
+      "content": "What day works for you?",
+      "answr": {"status": "open"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I'd like to book a cleaning"},
+          {"role": "assistant", "content": "What day works for you?"},
+          {"role": "user", "content": "Monday"}
+        ],
+        "metadata": {"answr_session": "s1"}
+      },
+      "status": 200,
+      "content": "And what time would you like?",
+      "answr": {"status": "open"}
+    }
+  ]
+}

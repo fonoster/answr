@@ -1,0 +1,18 @@
+{
+  "id": "ENG-031",
+  "title": "A sentence off the map gets the backup line",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {"can i bring my parrot": {"intent": "off_map", "confidence": 0.6}},
+  "tools": [],
+  "steps": [
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "Can I bring my parrot?"}]},
+      "status": 200,
+      "content": "Sorry, I didn't catch that. How can I help you?",
+      "answr": {"status": "open"}
+    }
+  ]
+}
