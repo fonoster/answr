@@ -64,9 +64,9 @@ func TestDentalOffMap(t *testing.T) {
 func TestDentalComplaint(t *testing.T) {
 	runDental(t, []dentalTurn{
 		{spec.Start{Date: "2026-12-21"}, []string{"greeting"}},
-		{sentence([]string{"price_checkup"}, spec.ValueReading{Entity: "service", Value: "checkup"}), []string{"answer.price_checkup", "common.anything_else"}},
+		{sentence([]string{"price_checkup"}, spec.ValueReading{Entity: "service", Value: "checkup"}), []string{"answer.price_checkup"}},
 		{sentence([]string{"off_map"}), []string{"ask_live"}},
-		{liveFailed(), []string{"common.not_understood", "common.anything_else"}},
+		{liveFailed(), []string{"common.not_understood"}},
 	})
 }
 

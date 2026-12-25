@@ -55,6 +55,7 @@ type Voice struct {
 	Speaker  string        // the voice that TTS is asked for
 	Language string
 	Dir      string
+	Ways     int // up to how many recordings of a line with values its other wordings are recorded too. Without it, they are spoken live
 
 	Price   float64 // in dollars for a million characters
 	MaxCost float64 // in dollars, for what this Voice records
@@ -112,7 +113,7 @@ func (v *Voice) texts(g *spec.Graph) []string {
 	}
 	slices.SortStableFunc(lines, func(a, b []string) int { return cmp.Compare(len(a), len(b)) })
 	for _, id := range slices.Sorted(maps.Keys(g.Lines)) {
-		lines = append(lines, core.OtherTexts(g, id)) // the last, since most calls never say them
+		lines = append(lines, core.OtherTexts(g, id, v.Ways)) // the last, since most calls never say them
 	}
 	var all []string
 	seen := map[string]bool{}

@@ -63,7 +63,12 @@ var (
 			{"then":"end","say":"common.give_up"}]`),
 		"silence": jsontext.Value(`[{"then":"stay","say":"common.still_there"},{"then":"end","say":"goodbye"}]`),
 	}
-	standardCompleted = jsontext.Value(`{"say":"common.anything_else","on":{"deny":{"then":"end","say":"goodbye"},
+	standardCompleted = jsontext.Value(`{"say":"common.anything_else","after":{"answer":0,"task":50,"silence":100},"times":1,
+		"on":{"deny":{"then":"end","say":"goodbye"},"thanks":{"then":"end","say":"goodbye"},"affirm":{"then":"stay","say":"common.how_help"}},
+		"unasked":{"deny":{"then":"live","say":"common.all_right"},"thanks":{"then":"stay","say":"common.welcome"},
+		"affirm":{"then":"live","say":"common.all_right"}}}`)
+	// For a draft from before common.all_right.
+	olderCompleted = jsontext.Value(`{"say":"common.anything_else","on":{"deny":{"then":"end","say":"goodbye"},
 		"thanks":{"then":"end","say":"goodbye"},"affirm":{"then":"stay","say":"common.how_help"}}}`)
 )
 
@@ -117,6 +122,9 @@ func assemble(a *spec.Agent, answer jsontext.Value) ([]byte, error) {
 	}
 	if g.Completed == nil {
 		g.Completed = standardCompleted
+		if _, ok := d.Lines["common.all_right"]; !ok {
+			g.Completed = olderCompleted
+		}
 	}
 	data, err := write(g)
 	if err != nil {

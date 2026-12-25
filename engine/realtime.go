@@ -531,7 +531,7 @@ func (c *realtime) begin() (*speech.Call, error) {
 	}
 	c.record = c.engine.newRecord(c.agent, c.id)
 	s, greeting, err := c.agent.Agent.Start(c.ctx, session.Options{
-		ID: c.id, Date: date, Seed: c.engine.Seed, Context: c.context, Client: c.askClient, Watch: watch(c.record),
+		ID: c.id, Date: date, Seed: c.engine.seed(), Context: c.context, Client: c.askClient, Watch: watch(c.record),
 	})
 	if err != nil {
 		return nil, err

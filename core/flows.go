@@ -105,7 +105,9 @@ func (t *turn) finish() error {
 	}
 	lookup := t.isLookup(done.Flow)
 	t.drop()
+	ending := afterTask
 	if lookup {
+		ending = afterAnswer
 		t.state.Carried = done.Slots
 		maps.DeleteFunc(t.state.Carried, func(slot string, _ any) bool { return t.isLasting(slot) }) // the task has those
 		t.state.Found = nil
@@ -113,7 +115,7 @@ func (t *turn) finish() error {
 			t.state.Found = slices.DeleteFunc(slices.Sorted(maps.Keys(done.Slots)), func(slot string) bool { _, ok := told[slot]; return ok })
 		}
 	}
-	t.completed()
+	t.completed(ending)
 	return nil
 }
 

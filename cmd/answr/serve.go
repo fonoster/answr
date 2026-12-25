@@ -402,7 +402,7 @@ func (s *serving) engine(m cli.Model, log *slog.Logger, sender *record.Sender) (
 	}
 	return engine.New(agents, engine.Options{
 		Record: send,
-		Seed:   time.Now().UnixNano(), Log: log, Key: s.key,
+		Log:    log, Key: s.key,
 		// Calls are forgotten in a restart, and a client can use their keys again. Without this, a service would take a new
 		// booking for one that it already did.
 		CallID: func(key string) string {

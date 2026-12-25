@@ -192,8 +192,18 @@ type Handlers struct {
 
 // Completed is what happens when a task is over and nothing else is open.
 type Completed struct {
-	Say string            `json:"say"`
-	On  map[string]Branch `json:"on"` // by the control intent of the reply: deny, thanks and affirm
+	Say     string            `json:"say"`              // the offer of more help
+	After   *After            `json:"after,omitzero"`   // nil makes the offer each time
+	Times   int               `json:"times,omitzero"`   // the most offers in a call. 0 is any number
+	On      map[string]Branch `json:"on"`               // by the control intent of the reply: deny, thanks and affirm
+	Unasked map[string]Branch `json:"unasked,omitzero"` // the same, for a reply when no offer was made. nil is On
+}
+
+// After is how often the offer is made, in percent.
+type After struct {
+	Answer  int `json:"answer"` // after an answer or a lookup
+	Task    int `json:"task"`   // after any other flow is over
+	Silence int `json:"silence"`
 }
 
 // Line is something the agent says. {slot} inserts a value.

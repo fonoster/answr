@@ -57,7 +57,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 	live("nothing is recorded", graph, 0)
 	voice := new(sound)
 	v, first, err := record(thalia, graph, voice)
-	if err != nil || v.Recorded != 1548 || v.Texts != 1548 || v.Asked != 1548 || v.Live != 0 || v.Characters != 87949 || v.Spent < 2.63 || v.Spent > 2.64 {
+	if err != nil || v.Recorded != 1600 || v.Texts != 1600 || v.Asked != 1600 || v.Live != 0 || v.Characters != 91292 || v.Spent < 2.73 || v.Spent > 2.74 {
 		t.Fatalf("got %+v, %v", v, err)
 	}
 	for _, text := range voice.texts {
@@ -77,8 +77,8 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 
 	voice = new(sound)
 	changed := bytes.ReplaceAll(graph, []byte(greeting), []byte("Dental. What can I do for you?"))
-	live("a new greeting", changed, 1547)
-	if v, _, err := record(thalia, changed, voice); err != nil || v.Recorded != 1548 || len(voice.texts) != 1 || !strings.Contains(voice.texts[0], "What can I do") {
+	live("a new greeting", changed, 1599)
+	if v, _, err := record(thalia, changed, voice); err != nil || v.Recorded != 1600 || len(voice.texts) != 1 || !strings.Contains(voice.texts[0], "What can I do") {
 		t.Errorf("a new greeting: recorded %q, %v", voice.texts, err)
 	}
 
@@ -91,7 +91,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 	if err := os.WriteFile(clip, data[:len(data)/2], 0o644); err != nil {
 		t.Fatal(err)
 	}
-	live("a broken file", graph, 1547)
+	live("a broken file", graph, 1599)
 	voice = new(sound)
 	if _, s, err := record(thalia, graph, voice); err != nil || len(voice.texts) != 1 || !maps.EqualFunc(first.Files, s.Files, bytes.Equal) {
 		t.Errorf("a broken file: recorded %q, %v", voice.texts, err)
@@ -113,7 +113,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 		}
 	}
 	voice = new(sound)
-	if v, _, err := record("deepgram/aura-2-luna-en", graph, voice); err != nil || v.Asked != 1548 {
+	if v, _, err := record("deepgram/aura-2-luna-en", graph, voice); err != nil || v.Asked != 1600 {
 		t.Errorf("another voice, after those errors: got %+v, %v", v, err)
 	}
 }

@@ -128,6 +128,9 @@ func (c *checker) walk() {
 	for reply, branch := range sorted(g.Completed.On) {
 		c.listless(pointer("completed", "on", reply), branch, atStart, inAnyFlow)
 	}
+	for reply, branch := range sorted(g.Completed.Unasked) {
+		c.listless(pointer("completed", "unasked", reply), branch, atStart, inAnyFlow)
+	}
 	for id, flow := range sorted(g.Flows) {
 		if g.Intents[id].Kind != KindFlow {
 			c.add(CodeMissingIntent, pointer("flows", id), id, "no intent of kind flow starts %q", id)

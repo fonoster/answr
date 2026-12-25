@@ -188,7 +188,7 @@ providers: { our-llama: { type: openai, baseUrl: "`+clinic.LLM.URL()+`/v1", apiK
 			if c.leaves {
 				call.says(t, "bye", "Have a great day!")
 			} else {
-				call.says(t, "yes", "You're all set for Friday at ten thirty.")
+				call.says(t, "yes", "Friday at ten thirty.")
 			}
 			var want []map[string]any
 			if !c.leaves {
@@ -217,7 +217,7 @@ providers: { our-llama: { type: openai, baseUrl: "`+clinic.LLM.URL()+`/v1", apiK
 		call.says(t, parrot, tenThirty) // as if they had asked for it
 		call.says(t, "yes please", "What's your first and last name?")
 		call.says(t, "Ana Perez", "Shall I book it?")
-		call.says(t, "yes", "You're all set for Friday at ten thirty.")
+		call.says(t, "yes", "Friday at ten thirty.")
 		if n := len(booked()) - before; n != 1 {
 			t.Errorf("booked %d times", n)
 		}

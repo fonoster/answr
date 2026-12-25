@@ -14,7 +14,7 @@
       ] },
     { "event": {"type": "heard", "text": "when do you open, how much is it, and can I bring my parrot?", "reading": {"intents": [{"id": "hours", "confidence": 1}, {"id": "price", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "when do you open, how much is it, and can I bring my parrot?", "question": "common.anything_else"}
+        {"type": "ask_live", "text": "when do you open, how much is it, and can I bring my parrot?"}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [

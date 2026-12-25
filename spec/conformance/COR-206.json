@@ -1,0 +1,33 @@
+{
+  "id": "COR-206",
+  "title": "After an answer the agent only answers, and offers more help once the caller says nothing",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op":"add","path":"/lines/common.all_right","value":{"text":"Okay. I'm here if you need more."}},
+    {"op":"add","path":"/completed/after","value":{"answer":0,"silence":100,"task":100}},
+    {"op":"add","path":"/completed/times","value":1},
+    {"op":"add","path":"/completed/unasked","value":{"affirm":{"say":"common.all_right","then":"stay"},"deny":{"say":"common.all_right","then":"stay"},"thanks":{"say":"common.welcome","then":"stay"}}}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"We open at nine."}
+      ] },
+    { "event": {"type": "heard", "text": "thanks", "reading": {"intents": [{"id": "thanks", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"common.welcome","text":"You're welcome."}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type":"say","line":"common.still_there","text":"Are you still there?"}
+      ] }
+  ]
+}

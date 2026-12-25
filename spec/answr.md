@@ -352,7 +352,8 @@ but `inform`, `thanks` or `greet`:
 - **When the live model fails, the caller hears the line of the answer**, and no other. So they do when the handler has no
   `live`, with `unheard`, and while a call or the live model is pending.
 
-**`silence`** does the same as `off_map` for a sentence with no rest, and never asks the live model. It can't come while a tool or
+**`silence`** does the same as `off_map` for a sentence with no rest, and never asks the live model. `completed` can
+[offer more help](#when-a-task-is-over) first. It can't come while a tool or
 the live model is asked: that is an error.
 
 **`tool_error`** uses the list of the step that called, else the graph's. It covers a timeout or a failed request (`error`), an
@@ -370,14 +371,14 @@ isn't known never goes out, and is an error too. So is an `offer` when a value o
 - **When `retry` can't be**, the next entry that isn't `retry` is used, or `finish` with no line. That is when the call never
   went out, when the list is used up, and for a `write` when the caller said `deny`, `stop_task` or another value for this
   flow while it was pending. A value that went to a request that waits is no objection.
-- **A failed finish** ends the flow and goes back to the one set aside, or says `completed.say`. It only passes on values of
+- **A failed finish** ends the flow and goes back to the one set aside, or ends as in `completed`. It only passes on values of
   open entities, such as a name. A lookup that failed gives nothing to the flow it interrupted.
 
 This is how Dialogflow CX event handlers and Rasa's conversation repair work, reduced to one table.
 
 ### When a task is over
 
-When a task is over and nothing else is open, the agent says the line in `say`. `on` has what a reply that is only a no, a
+When a task is over and nothing else is open, the agent offers more help with the line in `say`. `on` has what a reply that is only a no, a
 thank-you or a yes does then:
 
 ```json
@@ -400,6 +401,37 @@ thank-you or a yes does then:
 - **The agent's author decides, in the prompt.** The compiler fills the table in from there, and with the values above where
   the prompt says nothing. The runtime only follows it, and ends a call by itself only on a `goodbye`.
 - As in the agent's `handlers`, its lines can only use `context` slots.
+
+An agent that offers more help after every reply sounds as if it wants to hang up. Three optional keys say how often the offer
+in `say` is made, and what a reply does when it wasn't:
+
+```json
+"completed": {
+  "say": "common.anything_else",
+  "after": { "answer": 0, "task": 50, "silence": 100 },
+  "times": 1,
+  "on": { ... },
+  "unasked": {
+    "deny":   { "then": "live", "say": "common.all_right" },
+    "thanks": { "then": "stay", "say": "common.welcome" },
+    "affirm": { "then": "live", "say": "common.all_right" }
+  }
+}
+```
+
+- **`after`** is how often, in percent: after an `answer` or a lookup, after any other flow is over, and when the caller then says
+  nothing. The seed decides, so calls differ. With a `policy.variety` of 0 nothing is drawn: the offer is made from 50 up.
+  Without `after`, it is made each time, and never on a silence.
+- **`times`** is the most offers in a call. Without it, any number.
+- **Without the offer, the last line of the reply is said in one of its [`closing` wordings](#wordings)**, if it has any. When
+  the reply would have no words at all, a flow that is over makes the offer anyway, and anything else says the line of
+  `unasked.affirm`.
+- **On a silence**, the offer takes the place of the `silence` handler, once something was answered or done and with no flow open.
+  It isn't made after words of the live model, which may have asked something, nor when the last reply had it. Then the handler
+  runs as always.
+- **`unasked`** is `on` for a reply that had no offer and no `common.how_help`, which asks the same. Its `then` can also be `live`: the live model knows what the "yes" or the "no"
+  was about, and `say`, which is required, is the line when it can't answer. This doesn't count as a time for the `off_map` handler.
+  "No, thanks" is always in `on`: it ends the matter, asked or not. Without `unasked`, `on` is for both.
 
 ### Offering choices
 
@@ -430,8 +462,11 @@ A line has a `text`, and can have other `ways` to say it, each with a `weight`: 
 - `repeat` says the last reply word for word, and so does a reply that is said again because it was `unheard`.
 - **A wording that uses other slots than the `text` is never said**, or a yes could agree to a value that nobody heard.
 - With a `policy.variety` of 0, a line is always said as its `text`. Any other value does the above.
-- The seed isn't used: the same events always give the same words.
-- `closing` isn't used yet.
+- **`closing` has the wordings for the end of a reply**, when nothing is open and [no offer follows](#when-a-task-is-over). They
+  take the place of `text` and `ways` there. One that was said the fewest times is drawn with the seed, by `weight`. They make no
+  offer of more help: only `completed` does.
+- **How the seed draws**, from 0 up to `n`: the 32 bit FNV-1a of `<seed>/<number of the sentence>/<what>`, modulo `n`. For an offer,
+  `what` is `offer` and `n` is 100. For a closing, they are the id of the line and the sum of the weights.
 
 ### Lines the runtime uses by name
 
@@ -564,7 +599,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | 6 | `affirm`, waiting on a `confirm` or `offer` | The confirm is done, or the offer's `set` is applied. Walk |
 | 7 | `deny`, waiting on a `confirm`, an `offer` or a change, or with a `write` held | The `no` handler. With a `write` held, nothing now: the walk runs the handler in place of the `write` |
 | 8 | `goodbye` | `goodbye`, then `end` |
-| 9 | `deny`, `thanks` or `affirm`, waiting on `completed`, with no `answer` intent | The branch in `completed.on` |
+| 9 | `deny`, `thanks` or `affirm`, waiting on `completed` or right after words of the live model with no flow, with no `answer` intent | The branch in `completed.on`, or in `completed.unasked` when no offer was made |
 | 10 | An `answer` intent | Back to the open question |
 | 11 | `repeat` | The last reply again, word for word |
 | 12 | `thanks` | `common.welcome`, then back to the open question |
@@ -594,7 +629,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   offered, as in "ten thirty", is a yes too.
 - **A no with values.** With `deny`, values that only repeat the offer are ignored: "no, not ten thirty" is a no.
 - **Back to the open question** says the `again` line of what we wait for (the branch's own, if a branch asked), or its first
-  line when it has no `again`. With no flow active it is `completed.say`, or `common.how_help` when nothing has been answered
+  line when it has no `again`. With no flow active it is the end of an answer, as in [`completed`](#when-a-task-is-over), or `common.how_help` when nothing has been answered
   or done yet, this turn included.
 - **The last reply** is everything said since the last sentence we heard. What was said before a sentence that waited still
   belongs to it when both are in the same reply.

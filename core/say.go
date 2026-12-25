@@ -108,8 +108,12 @@ func capitalize(text string) string {
 // Texts gives everything that a line can be once it has its values, for recordings. It gives nothing when a value can be
 // anything, such as a name, or when there are more than most.
 func Texts(g *spec.Graph, line string, most int) []string {
-	texts := []string{g.Lines[line].Text}
-	for _, slot := range slotsIn(g.Lines[line].Text) {
+	return textsOf(g, g.Lines[line].Text, most)
+}
+
+func textsOf(g *spec.Graph, line string, most int) []string {
+	texts := []string{line}
+	for _, slot := range slotsIn(line) {
 		values := g.Entities[g.Slots[slot].Entity].Values
 		if len(values) == 0 || len(texts)*len(values) > most {
 			return nil
@@ -128,14 +132,31 @@ func Texts(g *spec.Graph, line string, most int) []string {
 	return texts
 }
 
-// OtherTexts gives the other wordings of a line without values, for recordings. Those of a line with values would be as many
-// again as the line itself, for each wording, so they are spoken live.
-func OtherTexts(g *spec.Graph, line string) []string {
-	if len(slotsIn(g.Lines[line].Text)) > 0 {
+// OtherTexts gives the other wordings of a line, for recordings. Those of a line with values are as many again as the line
+// itself, for each wording, so it gives them only for up to most: the others are spoken live.
+func OtherTexts(g *spec.Graph, line string, most int) []string {
+	l := g.Lines[line]
+	slots := slotsIn(l.Text)
+	if g.Policy.Variety == 0 || len(slots) > 0 && (most == 0 || Texts(g, line, most) == nil) {
 		return nil
 	}
-	t := turn{graph: g}
-	return t.wordings(t.render(line))[1:]
+	seen := map[string]bool{}
+	for _, text := range Texts(g, line, most) {
+		seen[text] = true
+	}
+	var texts []string
+	for _, way := range slices.Concat(l.Ways, l.Closing) {
+		if !slices.Equal(slotsIn(way.Text), slots) {
+			continue
+		}
+		for _, text := range textsOf(g, way.Text, most) {
+			if !seen[text] {
+				seen[text] = true
+				texts = append(texts, text)
+			}
+		}
+	}
+	return texts
 }
 
 // slotsIn are the slots that a text uses, once each and in order.
@@ -146,4 +167,23 @@ func slotsIn(text string) []string {
 	}
 	slices.Sort(slots)
 	return slices.Compact(slots)
+}
+
+// OnlyRecorded is the graph without the wordings that have no recording, for a voice that can't say anything else: the caller
+// would hear nothing. The `text` of a line always stays.
+func OnlyRecorded(g *spec.Graph, recorded func(text string) bool) *spec.Graph {
+	const most = 1000
+	missing := func(way spec.Way) bool {
+		texts := textsOf(g, way.Text, most)
+		return texts == nil || slices.ContainsFunc(texts, func(text string) bool { return !recorded(text) })
+	}
+	lines := maps.Clone(g.Lines)
+	for id, line := range lines {
+		line.Ways = slices.DeleteFunc(slices.Clone(line.Ways), missing)
+		line.Closing = slices.DeleteFunc(slices.Clone(line.Closing), missing)
+		lines[id] = line
+	}
+	only := *g
+	only.Lines = lines
+	return &only
 }

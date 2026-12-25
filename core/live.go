@@ -103,8 +103,9 @@ func (t *turn) askLive(text string) {
 	if flow := t.state.Task.Flow; flow != "" {
 		ask.Flow = &flow
 	}
-	if question := t.state.Task.Waiting.Line; question != "" && t.state.Task.Waiting.Unasked == "" {
-		ask.Question = &question
+	// The offer of more help is no question that the live model has to ask again.
+	if w := t.state.Task.Waiting; w.Line != "" && w.Unasked == "" && w.For != spec.WaitingCompleted {
+		ask.Question = &w.Line
 	}
 	if t.asksItself() {
 		repeats := true

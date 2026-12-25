@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/fonoster/answr/spec"
@@ -50,5 +51,21 @@ func TestWordings(t *testing.T) {
 		if got := said(c[0]); got != c[1] {
 			t.Errorf("%d: got %q, want %q", i, got, c[1])
 		}
+	}
+}
+
+// A voice with only recordings must never be asked for a text that has none: the caller would hear nothing.
+func TestOnlyRecorded(t *testing.T) {
+	g := loadGraph(t, dentalGraph)
+	const line = "book_visit.do_book_visit.booked"
+	only := OnlyRecorded(g, func(text string) bool { return !strings.HasPrefix(text, "That's booked, Friday") })
+	if n := len(only.Lines[line].Closing); n != len(g.Lines[line].Closing)-1 {
+		t.Errorf("%d wordings are left", n)
+	}
+	if none := OnlyRecorded(g, func(string) bool { return false }); len(none.Lines[line].Closing) != 0 || none.Lines[line].Text == "" {
+		t.Errorf("got %+v", none.Lines[line])
+	}
+	if len(g.Lines[line].Closing) != 3 {
+		t.Error("the graph itself changed")
 	}
 }

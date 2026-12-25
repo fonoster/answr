@@ -77,7 +77,7 @@ func (t *turn) failedFinish() error {
 		t.forgetUnconfirmed(0)
 	}
 	t.drop()
-	t.completed()
+	t.completed(afterTask)
 	return nil
 }
 

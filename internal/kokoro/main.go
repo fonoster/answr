@@ -22,7 +22,10 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-const voice = "kokoro/af_heart"
+const (
+	voice   = "kokoro/af_heart"
+	maxWays = 100 // with more recordings than this for one line, it keeps one wording
+)
 
 func main() {
 	if len(os.Args) != 4 {
@@ -70,7 +73,7 @@ func copyAgent(from, to, clips string) error {
 	if err != nil {
 		return err
 	}
-	v := &compiler.Voice{Name: voice, TTS: k, Dir: clips}
+	v := &compiler.Voice{Name: voice, TTS: k, Dir: clips, Ways: maxWays}
 	if err := errors.Join(v.Record(context.Background(), s), k.stop()); err != nil {
 		return err
 	}

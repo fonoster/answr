@@ -204,8 +204,8 @@ func (t *turn) reply(r reading) error {
 		// The walk answers it.
 	case r.has(goodbye): // row 8
 		t.goodbye()
-	case waiting == spec.WaitingCompleted && len(r.answers) == 0 && !t.saysMore(r) && (r.has(deny) || r.has(thanks) || r.has(affirm)): // row 9
-		return t.afterCompleted(r)
+	case (waiting == spec.WaitingCompleted || t.graph.Completed.Unasked != nil && !inFlow && isLive(last)) && len(r.answers) == 0 && !t.saysMore(r) && (r.has(deny) || r.has(thanks) || r.has(affirm)): // row 9
+		return t.afterCompleted(r, t.offered(last))
 	case len(r.answers) > 0: // row 10
 		t.backToQuestion()
 	case r.has(repeat): // row 11
@@ -258,7 +258,7 @@ func (t *turn) goodbye() {
 func (t *turn) stop() {
 	t.drop()
 	t.say(spec.LineStopped)
-	t.completed()
+	t.completed(afterTask)
 }
 
 func (t *turn) no() error {
@@ -266,8 +266,9 @@ func (t *turn) no() error {
 	return t.stayOrBranch(t.noHandler(step), step)
 }
 
-// afterCompleted runs the branch for a reply to "anything else?". "No, thanks" is a no.
-func (t *turn) afterCompleted(r reading) error {
+// afterCompleted runs the branch for a reply to "anything else?", or to a reply that didn't ask it. "No, thanks" is a no, and
+// one to "anything else?" even when nobody asked.
+func (t *turn) afterCompleted(r reading, offered bool) error {
 	id := affirm
 	switch {
 	case r.has(deny):
@@ -275,7 +276,21 @@ func (t *turn) afterCompleted(r reading) error {
 	case r.has(thanks):
 		id = thanks
 	}
-	return t.stayOrBranch(t.graph.Completed.On[id], spec.Step{})
+	on := t.graph.Completed.On
+	if unasked := t.graph.Completed.Unasked; !offered && unasked != nil && !(r.has(deny) && r.has(thanks)) {
+		on = unasked
+	}
+	b := on[id]
+	if b.Then == spec.ThenLive {
+		if r.live == nil { // or it was what the live model made of it
+			t.state.Live = &spec.LiveTurn{Backup: b.Say, Waited: r.kept, Rest: spec.Kept{
+				Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}, Over: r.over, At: r.at, Given: r.given, Task: r.forTask}}
+			t.askLive(r.text)
+			return nil
+		}
+		b.Then = spec.ThenStay
+	}
+	return t.stayOrBranch(b, spec.Step{})
 }
 
 // asksYes says that a yes to the open question agrees to something. It has to be the last thing the caller hears, or their
@@ -329,19 +344,8 @@ func (t *turn) backToQuestion() {
 		t.state.Task.Before = nil
 		t.speak(t.state.Task.Waiting.Again)
 	case t.state.Helped:
-		t.completed()
+		t.completed(afterAnswer)
 	default:
 		t.say(spec.LineHowHelp)
 	}
-}
-
-// completed asks for anything else, once no task is open and nothing waits.
-func (t *turn) completed() {
-	if t.moreToDo() {
-		t.wait(spec.Waiting{})
-		t.owed = t.completed
-		return
-	}
-	t.wait(spec.Waiting{For: spec.WaitingCompleted, Line: t.graph.Completed.Say})
-	t.say(t.graph.Completed.Say)
 }

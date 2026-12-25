@@ -73,7 +73,7 @@ func TestRun(t *testing.T) {
 	t.Run("a bundle in a directory, and a handoff", func(t *testing.T) {
 		dir := unpack(t, bundle, jsonpatch.Patch{
 			Op: "replace", Path: "/completed/on/deny", Value: map[string]any{"then": "handoff"},
-		})
+		}, jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0}) // so that it always offers more help
 		got := runTyping(t, "I'd like to book a cleaning\nnever mind, forget it\nno\nbye\n", open, "run", dir, "--tools", dentalRules)
 		if got.code != 0 || !strings.HasSuffix(got.out, "Is there anything else I can help you with?\nYou: ") ||
 			!strings.HasSuffix(got.err, "\n  handed off to a person\n") {
@@ -148,9 +148,10 @@ func TestModelRun(t *testing.T) {
 		"You: Agent: What day works for you?\n" +
 		"You: Agent: Good news, ten is open. What's your first and last name?\n" +
 		"You: Agent: So that's a cleaning on Tuesday at ten. Shall I book it?\n" +
-		"You: Agent: You're all set for Tuesday at ten. If you're new here, please come ten minutes early to fill in a form. " +
-		"Is there anything else I can help you with?\n" +
+		"You: Agent: (booked)\n" +
 		"You: Agent: Thanks for calling. Have a great day!\n"
+	// How a task ends differs from call to call.
+	got.out = regexp.MustCompile(`Agent: .*Tuesday at ten\. If .*`).ReplaceAllString(got.out, "Agent: (booked)")
 	if got.code != 0 || got.out != want {
 		t.Errorf("got %+v\nwant %s", got, want)
 	}

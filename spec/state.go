@@ -37,6 +37,8 @@ type State struct {
 	Answered []string `json:"answered,omitzero"` // answer intents that Reply is about
 	Helped   bool     `json:"helped,omitzero"`   // something was answered or done
 
+	Offers int `json:"offers,omitzero"` // how often we offered more help
+
 	Said map[string]int `json:"said,omitzero"` // by text: how often we said it, of the lines with more than one wording
 }
 

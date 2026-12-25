@@ -22,7 +22,7 @@
       ] },
     { "event": {"type": "heard", "text": "or a goldfish?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "or a goldfish?", "question": "common.anything_else"}
+        {"type": "ask_live", "text": "or a goldfish?"}
       ] },
     { "event": {"type": "live_done", "text": "The parrot can wait outside."},
       "effects": [] },
@@ -32,7 +32,7 @@
       ] },
     { "event": {"type": "heard", "text": "or a pony?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "or a pony?", "question": "common.anything_else"}
+        {"type": "ask_live", "text": "or a pony?"}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [] },
