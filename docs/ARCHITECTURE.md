@@ -121,6 +121,9 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `nlu/onnx` | Runs the matching model on this machine with ONNX Runtime, whose telemetry it turns off. The only package with cgo | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
 | `providers/openai` | Asks an LLM over Chat Completions: OpenAI, Gemini, Groq or a server of one's own | providers, providers/secret |
+| `providers/deepgram` | Speaks with Deepgram's voices | providers, providers/secret, providers/internal/speech |
+| `providers/elevenlabs` | Speaks with ElevenLabs' voices | providers, providers/secret, providers/internal/speech |
+| `providers/internal/speech` | The request and the audio that the voice clients share | providers, providers/secret |
 | `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | internal/envref |
 | `internal/envref` | The `${NAME}` references of `answr.yaml`, and how a secret may be written | |
