@@ -623,12 +623,34 @@ format for conversations. Answr pins the draft that Fonoster uses, today core dr
 
 | In the vCon | From Answr |
 | :--- | :--- |
-| `parties` | The caller and the agent, with the bundle's digest |
+| `parties` | The caller, and then the agent with its name and, as `uuid`, the bundle's digest |
 | `dialog` | What each one said. For an interrupted reply, what was really heard |
 | `analysis`, type `answr_trace` | Per turn: the reading with its confidence, the steps walked, skipped and run again and why, handlers used, tool calls with their outcome, and what was recorded or live |
 
+The body of the `answr_trace`:
+
+| Key | What |
+| :--- | :--- |
+| `session` | The id that the tools got in their `Idempotency-Key` |
+| `status` | `ended` or `handoff` when the agent closed the call, and `failed` after an error it couldn't survive. **`open` when it didn't end:** the caller hung up, the app never came back, or the record was taken during the call |
+| `sensitive` | The slots marked `sensitive` |
+| `events` | Every event of the state machine, in order, with `at` (the time), `event` and `effects` as in [How it runs](#how-it-runs). `dialog` has the places in the vCon's `dialog` of what was said in it, and `error` why a tool or the live LLM failed. A `say` without a `line` came from the live LLM |
+| `events[].moves` | How it got from the event to the effects: a `step` of a `flow` with a `why`, or a `handler` with the `time` in a row that it was used |
+| `notes` | What the components found: the words as they came, also those a recognizer corrected, and each reading. `at` is in ms on the clock of the host |
+
+| `why` | The step |
+| :--- | :--- |
+| `next` | Ran: it was the first one that wasn't done |
+| `changed` | Ran again: a value it was done with had changed |
+| `undone` | Has to run again: the yes it got no longer counts |
+| `filled` | Was skipped: its slot had a value |
+| `done` | Was skipped: it was done with the same values |
+
+A `dialog` starts when the sentence was taken or the reply was ready. Words that the caller said when the call was cut off are
+the last `dialog`, without a `start`.
+
 - **Nothing is left out or hidden.** Redaction belongs to another component, and vCon has its own way to link a redacted
-  copy to the original. Slots marked `sensitive` are named in the trace, to help it.
+  copy to the original. Slots marked `sensitive` are named in the trace, to help it. So a record is never written to a log.
 - The engine doesn't store records. It hands them to the destination in its configuration.
 - An implementation that doesn't know `answr_trace` can ignore it, so the vCon stays valid everywhere.
 - The vCon drafts for agent sessions and tool calls are weeks old. We follow them, and move to them once they settle.

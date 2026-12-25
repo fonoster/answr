@@ -14,11 +14,17 @@ import (
 // Step runs one event. It never changes its arguments. An error means the event can't happen in this state,
 // such as a result for a call nobody made; the state it returns is then the one it got.
 func Step(g *spec.Graph, s spec.State, e spec.Event) (spec.State, []spec.Effect, error) {
+	next, effects, _, err := Trace(g, s, e)
+	return next, effects, err
+}
+
+// Trace is Step, and also says how it got to the effects.
+func Trace(g *spec.Graph, s spec.State, e spec.Event) (spec.State, []spec.Effect, []Move, error) {
 	t := &turn{graph: g, state: s.Clone()}
 	if err := t.run(e); err != nil {
-		return s, nil, err
+		return s, nil, nil, err
 	}
-	return t.state, t.effects, nil
+	return t.state, t.effects, t.moves, nil
 }
 
 // turn is one Step in progress.
@@ -26,6 +32,7 @@ type turn struct {
 	graph   *spec.Graph
 	state   spec.State
 	effects []spec.Effect
+	moves   []Move
 	puzzled bool   // we just said that we didn't understand, so no write goes out in this event
 	at      int    // the number of the sentence that runs
 	replied int    // the sentence at the open question that the live model just read. A request in it replaces the question

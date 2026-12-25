@@ -130,6 +130,7 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `internal/envref` | The `${NAME}` references of `answr.yaml`, and how a secret may be written | |
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
 | `session` | One call: gives the events to `core` in order, and runs the tools and the live LLM. The loop that every host shares | spec, core, notes, nlu, providers, providers/live, providers/tools |
+| `record` | Turns a call into a vCon, from the steps and notes of its session. Nothing stores it yet | spec, core, notes, session |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
 | `evals` | Scenarios, simulated callers, judge | spec, core, notes, nlu, providers, session |
 | `engine` | The server | spec, core, notes, nlu, providers, providers/secret, providers/tools, session |
@@ -515,6 +516,7 @@ Cases are numbered, language-neutral files in `spec/conformance/`:
 | `SPC-nnn` | Formats and validation | | `CMP-nnn` | Compiler stages, with recorded LLM answers |
 | `COR-nnn` | State machine: events in, effects out | | `ENG-nnn` | HTTP and WebSocket contracts |
 | `NLU-nnn` | Values and matching, per language | | `TRN-nnn` | The turn: notes and times in, sentences out |
+| `REC-nnn` | Call records: a call in, a vCon out | | | |
 
 Tests carry their case id. A case number is never reused. An issue names the cases that must fail before it and pass after it.
 

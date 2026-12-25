@@ -146,7 +146,8 @@ func (r Reply) Text() string {
 type Step struct {
 	Event   spec.Event
 	Effects []spec.Effect
-	Err     error // why the outcome of a tool_result is "error", or why a live_done failed. The latter can quote the caller
+	Err     error       // why the outcome of a tool_result is "error", or why a live_done failed. The latter can quote the caller
+	Moves   []core.Move // how the state machine got to the effects
 }
 
 // Start begins a call. The reply has the greeting.
@@ -174,6 +175,9 @@ func (s *Session) Status() Status { return s.status }
 
 // Notes are what the components found so far. They have what the caller said, so they aren't for a log.
 func (s *Session) Notes() []notes.Note { return s.notes.Notes() }
+
+// Words are what the caller has said that no turn took yet.
+func (s *Session) Words() notes.Words { return s.notes.Words() }
 
 // Hear takes one sentence and returns when the agent has nothing more to say. One at a time. Once the sentence is taken,
 // the turn finishes, also when ctx ends.
@@ -327,7 +331,7 @@ func (s *Session) askLive(ctx context.Context, asked spec.AskLive) Step {
 
 // step gives one event to the state machine. It adds the step to the reply, and gives the effects that wait for an answer.
 func (s *Session) step(r *Reply, step Step) (asked []spec.Effect, err error) {
-	next, effects, err := core.Step(s.agent.graph, s.state, step.Event)
+	next, effects, moves, err := core.Trace(s.agent.graph, s.state, step.Event)
 	if err != nil {
 		// Why a live turn failed can quote the caller, and this error is logged.
 		if _, ok := step.Event.(spec.ToolResult); ok && step.Err != nil {
@@ -335,7 +339,7 @@ func (s *Session) step(r *Reply, step Step) (asked []spec.Effect, err error) {
 		}
 		return nil, err
 	}
-	s.state, step.Effects = next, effects
+	s.state, step.Effects, step.Moves = next, effects, moves
 	r.Steps = append(r.Steps, step)
 	if s.watch != nil {
 		s.watch(step)
