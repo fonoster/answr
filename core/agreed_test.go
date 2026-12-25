@@ -631,7 +631,7 @@ func agreement(g *spec.Graph, s spec.State, r spec.Reading, before spec.Values) 
 		if s.Task.Flow+"/"+step.ID != asked {
 			continue
 		}
-		for _, slot := range slotsIn(g.Lines[step.Confirm]) {
+		for _, slot := range slotsIn(g.Lines[step.Confirm].Text) {
 			about[slot] = true
 		}
 		for _, slot := range step.With {
@@ -683,7 +683,7 @@ func covers(g *spec.Graph, s spec.State, call spec.Call, agreed spec.Values, ear
 	var heard []string
 	for _, step := range g.Flows[s.Task.Flow].Steps {
 		if step.Confirm != "" {
-			heard = slotsIn(g.Lines[step.Confirm])
+			heard = slotsIn(g.Lines[step.Confirm].Text)
 		}
 		if step.ID != s.Pending.Step {
 			continue

@@ -6,12 +6,13 @@ An agent is one file. This one is in the download, as `my-agent.yaml`:
 # my-agent.yaml
 answr: "0.1"
 name: my-agent
-language: en-US
-build: { llm: anthropic/claude-opus-5-6 } # writes the conversation, once
+language: en-US # what it speaks and hears
+build:
+  llm: anthropic/claude-opus-5-6 # writes the conversation, once
 call:
   llm: groq/openai/gpt-oss-20b # answers what nobody planned
-  stt: deepgram/flux-general-en-v1.5
-  voice: deepgram/aura-2-thalia-en
+  stt: deepgram/flux-general-en-v1.5 # hears the caller
+  voice: deepgram/aura-2-thalia-en # speaks, in the recordings and live
 firstMessage: Thanks for calling Bright Smile Dental. How can I help you?
 goodbyeMessage: Thanks for calling. Have a great day!
 systemPrompt: |

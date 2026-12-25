@@ -22,13 +22,23 @@ const (
 	maxTokens = 2000 // leaves room for a model that thinks
 	handBack  = "hand_back"
 
-	task = "A program is running this conversation and couldn't place the caller's last message. You take this one turn. " +
-		"Either write what to say to the caller, and nothing else, or call " + handBack + "."
-	handBackTask = "Give the turn back to the program, when the caller's last message is one of these intents or has one of these values."
+	task = "You are on this phone call. A program handles what is planned, and it had no reply for the caller's last message, so you " +
+		"take this turn. Do one of these.\n" +
+		"1. Call " + handBack + " when the caller wants something in the list of topics, or gave a detail that the program can use, also when " +
+		"they say it in passing. Not for a topic that was just answered, nor when they can't decide or want something explained.\n" +
+		"2. Otherwise, write what you say, and nothing else. React to what they really said, as a kind and quick receptionist would: " +
+		"when they are worried, unsure, joking or annoyed, answer that. When they can't decide, give them something that helps to " +
+		"choose, such as what each option is in a few plain words. One or two short spoken sentences, at most 30 words. Never list what " +
+		"you can do unless they ask, and never repeat something you already said in this call: say it in other words, or something " +
+		"else. Use only the facts above, and when you don't know, say so. You are an automated assistant: say so only when they ask. " +
+		"You can't book or change anything yourself."
+	asks         = "End with one short question that moves the call on, if one is needed. If they need a moment, just give it."
+	repeats      = "Don't ask anything: the program asks its own question right after you."
+	handBackTask = "Lets the program go on, with the topic that the caller wants, the details that they gave, or both."
 )
 
 // controls are the intents that every graph has without naming them.
-var controls = []string{"affirm", "deny", "goodbye", "greet", "inform", "repeat", "stop_task", "thanks"}
+var controls = []string{"affirm", "deny", "goodbye", "greet", "repeat", "stop_task", "thanks"}
 
 // Turn is what the LLM gets to know.
 type Turn struct {
@@ -51,7 +61,7 @@ func Answer(ctx context.Context, llm providers.LLM, g *spec.Graph, systemPrompt 
 	defer cancel()
 	parameters := parametersOf(g)
 	c, err := llm.Complete(ctx, providers.Request{
-		System:    systemPrompt + "\n\n" + task,
+		System:    systemPrompt + "\n\n---\n" + task + "\n\n" + topics(g),
 		Messages:  []providers.Message{{Text: prompt(g, t)}},
 		Tools:     []providers.Tool{{Name: handBack, Description: handBackTask, Parameters: parameters}},
 		MaxTokens: maxTokens,
@@ -101,6 +111,10 @@ func prompt(g *spec.Graph, t Turn) string {
 	if len(about) > 0 {
 		about = append(about, "")
 	}
+	ending := asks
+	if t.Ask.Repeats != nil && *t.Ask.Repeats {
+		ending = repeats
+	}
 	for _, said := range append(slices.Clip(t.Talk), Said{Text: t.Ask.Text}) {
 		who := "Caller: "
 		if said.Agent {
@@ -108,10 +122,21 @@ func prompt(g *spec.Graph, t Turn) string {
 		}
 		about = append(about, who+oneLine(said.Text))
 	}
-	return strings.Join(about, "\n")
+	return strings.Join(append(about, "", ending), "\n")
 }
 
 var lineBreaks = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
+
+// topics says what each intent of the graph means.
+func topics(g *spec.Graph) string {
+	lines := []string{"Topics:"}
+	for _, id := range slices.Sorted(maps.Keys(g.Intents)) {
+		if id != "inform" && id != "greet" && id != "thanks" {
+			lines = append(lines, "- "+id+": "+oneLine(g.Intents[id].Description))
+		}
+	}
+	return strings.Join(lines, "\n")
+}
 
 // oneLine keeps what someone said from looking like another part of the message.
 func oneLine(text string) string { return lineBreaks.Replace(text) }

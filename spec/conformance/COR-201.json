@@ -1,0 +1,27 @@
+{
+  "id": "COR-201",
+  "title": "Next to another request, an answer that we just gave is off the map as before",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open, how much is it, and can I bring my parrot?", "reading": {"intents": [{"id": "hours", "confidence": 1}, {"id": "price", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "when do you open, how much is it, and can I bring my parrot?", "question": "common.anything_else"}
+      ] },
+    { "event": {"type": "live_done", "failed": true},
+      "effects": [
+        {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

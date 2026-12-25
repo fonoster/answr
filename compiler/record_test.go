@@ -57,7 +57,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 	live("nothing is recorded", graph, 0)
 	voice := new(sound)
 	v, first, err := record(thalia, graph, voice)
-	if err != nil || v.Recorded != 1288 || v.Texts != 1288 || v.Asked != 1288 || v.Live != 0 || v.Characters != 73210 || v.Spent < 2.19 || v.Spent > 2.20 {
+	if err != nil || v.Recorded != 1548 || v.Texts != 1548 || v.Asked != 1548 || v.Live != 0 || v.Characters != 87949 || v.Spent < 2.63 || v.Spent > 2.64 {
 		t.Fatalf("got %+v, %v", v, err)
 	}
 	for _, text := range voice.texts {
@@ -65,7 +65,8 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 			t.Errorf("a value is missing: %q", text)
 		}
 	}
-	for _, want := range []string{"Thanks for calling Bright Smile Dental. How can I help you?", "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"} {
+	for _, want := range []string{"Thanks for calling Bright Smile Dental. How can I help you?", "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?",
+		"Can I help you with anything else?"} {
 		if !slices.Contains(voice.texts, want) {
 			t.Errorf("%q isn't recorded", want)
 		}
@@ -76,8 +77,8 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 
 	voice = new(sound)
 	changed := bytes.ReplaceAll(graph, []byte(greeting), []byte("Dental. What can I do for you?"))
-	live("a new greeting", changed, 1287)
-	if v, _, err := record(thalia, changed, voice); err != nil || v.Recorded != 1288 || len(voice.texts) != 1 || !strings.Contains(voice.texts[0], "What can I do") {
+	live("a new greeting", changed, 1547)
+	if v, _, err := record(thalia, changed, voice); err != nil || v.Recorded != 1548 || len(voice.texts) != 1 || !strings.Contains(voice.texts[0], "What can I do") {
 		t.Errorf("a new greeting: recorded %q, %v", voice.texts, err)
 	}
 
@@ -112,7 +113,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 		}
 	}
 	voice = new(sound)
-	if v, _, err := record("deepgram/aura-2-luna-en", graph, voice); err != nil || v.Asked != 1288 {
+	if v, _, err := record("deepgram/aura-2-luna-en", graph, voice); err != nil || v.Asked != 1548 {
 		t.Errorf("another voice, after those errors: got %+v, %v", v, err)
 	}
 }

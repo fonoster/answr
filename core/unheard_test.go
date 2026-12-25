@@ -81,6 +81,10 @@ func readBackSession(t *testing.T, g *spec.Graph, random *rand.Rand) (writes int
 		for _, effect := range effects {
 			if line, ok := effect.(spec.Say); ok {
 				reply = append(reply, line)
+				if line.Text == "" {
+					t.Errorf("nothing is said\n%s", strings.Join(log, "\n"))
+					return writes
+				}
 			}
 			call, ok := effect.(spec.Call)
 			if !ok {
@@ -93,7 +97,7 @@ func readBackSession(t *testing.T, g *spec.Graph, random *rand.Rand) (writes int
 			writes++
 			step := stepOf(g, next)
 			i := slices.IndexFunc(g.Flows[next.Task.Flow].Steps, func(s spec.Step) bool { return s.ID == closestConfirm(g.Flows[next.Task.Flow].Steps, step) })
-			said := slotsIn(g.Lines[g.Flows[next.Task.Flow].Steps[i].Confirm])
+			said := slotsIn(g.Lines[g.Flows[next.Task.Flow].Steps[i].Confirm].Text)
 			for parameter, slot := range step.With {
 				if slices.Contains(said, slot) && !heard[call.Arguments[parameter]] {
 					t.Errorf("the caller never heard %v\n%s", call.Arguments[parameter], strings.Join(log, "\n"))

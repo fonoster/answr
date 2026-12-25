@@ -204,7 +204,7 @@ Unchanged sentences keep their clip between compiles.
 | **Handler** | What happens when a turn leaves the plan: `tool_error`, `no`, `off_map`, `silence` | conversation repair pattern |
 | **Completed** | What the agent does when a task is over and nothing else is open | `pattern_completed` |
 | **Line** | Something the agent says, with several wordings and how usual each one is | response |
-| **Policy** | How much the wording varies | |
+| **Policy** | How much the wording varies: see [Wordings](#wordings) | |
 
 Rasa's CALM flows are the closest relative, and `collect` is theirs. The differences: branches are tool outcomes and
 not expressions, so the compiler can prove that each one has a reply; and corrections are part of the semantics below.
@@ -330,7 +330,8 @@ overrides an entry only when it needs something else. The closest one wins.
 **`off_map`** uses the list of the step that asked the open question, else the graph's. **The rest** is what else the sentence
 has: another flow, answers, and values that aren't `invalid`. The rest runs after the handler as if it was said next, except
 that it never accepts a `confirm` or an `offer`. With an `affirm` next to another flow there, nothing is left: we can't tell
-which of the two they meant. When there is no rest to run, the open question comes back:
+which of the two they meant. When there is no rest to run, the open question comes back, except after most
+[words of the live model](#walking-a-flow):
 
 | `then` | On a sentence off the map |
 | :--- | :--- |
@@ -339,6 +340,15 @@ which of the two they meant. When there is no rest to run, the open question com
 | `ask` | As in a branch: the line, the `clear`. With no flow, as `stay` |
 | `finish` | The line. With a flow, a failed finish. With none, the open question |
 | `handoff`, `end` | As in a branch |
+
+**A question about what we just answered isn't a sentence off the map.** "But do you take Delta Dental specifically?", after the
+line about insurance, needs more than that line. Its reading has the `answer` intent next to `off_map`, and no other intent
+but `inform`, `thanks` or `greet`:
+
+- When every `answer` in it was in the last reply, or in the sentence that the live model has just answered, and the handler
+  has a `live`, it goes to the live model. It doesn't count as a time for the handler.
+- **When the live model fails, the caller hears the line of the answer**, and no other. So they do when the handler has no
+  `live`, with `unheard`, and while a call or the live model is pending.
 
 **`silence`** does the same as `off_map` for a sentence with no rest, and never asks the live model. It can't come while a tool or
 the live model is asked: that is an error.
@@ -409,6 +419,18 @@ Any other makes the answer an error, and is never said. `compile` takes them fro
 it can be recorded: joined whole sentences sound natural, and joins inside a sentence mostly don't. The caller can answer with a
 position ("the first one") or with any value that fits a single option ("Friday"). A no goes to the `no` handler.
 
+### Wordings
+
+A line has a `text`, and can have other `ways` to say it, each with a `weight`: how usual it is.
+
+- **A line is first said as its `text`.** When that would be the same words again in this call, it is said in the wording
+  that was said the fewest times, and among those the one with the highest `weight`. With other values the words aren't the same.
+- `repeat` says the last reply word for word, and so does a reply that is said again because it was `unheard`.
+- **A wording that uses other slots than the `text` is never said**, or a yes could agree to a value that nobody heard.
+- With a `policy.variety` of 0, a line is always said as its `text`. Any other value does the above.
+- The seed isn't used: the same events always give the same words.
+- `closing` isn't used yet.
+
 ### Lines the runtime uses by name
 
 `greeting`, `goodbye`, `common.how_help`, `common.stopped` and `common.welcome`. Every graph has them.
@@ -434,7 +456,7 @@ step(graph, state, event) -> (state, effects)
 | :--- | :--- |
 | `say` | Line, values, final text. The words of the live model have no line |
 | `call` | Tool, arguments, call id |
-| `ask_live` | The sentence, the flow and the open question. The host answers each one with one `live_done`, in order |
+| `ask_live` | The sentence, the flow and the open question, and `repeats` when the flow asks its question after the words of the live model. The host answers each one with one `live_done`, in order |
 | `handoff`, `end` | For the host to carry out |
 
 State is plain JSON, so a session can be saved, moved or replayed. The exact JSON of each event and effect is in the Go types
@@ -496,8 +518,14 @@ of [`wire.go`](wire.go).
 6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
    - `goodbye` and `stop_task` are taken at once, and discard the sentences that wait. The answer that still comes is ignored,
      also after `end`.
-   - With a `text`, its words are said, and then the rest of the sentence runs, without its answers. With `failed`, a blank
-     `text`, or something the graph can't use, the backup line is said, and then the rest runs.
+   - With a `text`, its words are said, and then the rest of the sentence runs, without its answers. **The open question isn't
+     asked again**, and neither is `completed.say`: the live model ends its turn in its own words. The question stays open, so
+     a value still answers it.
+   - **The flow does ask its question after a `text` in three cases**: at a `confirm` or an `offer`, whose yes only counts right
+     after the question, when nobody has heard the question yet, and when the walk had stopped for the sentence and goes on
+     after it. `ask_live` then has `repeats: true`, and the live model must ask nothing.
+   - With `failed`, a blank `text`, or something the graph can't use, the backup line is said, and then the rest runs. Here the
+     open question does come back.
    - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a
      `deny` heard meanwhile wins over it.
    - **What the live model hands back belongs to the moment its sentence was said.** For a sentence that had waited:
@@ -527,7 +555,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | # | When | Then |
 | :--- | :--- | :--- |
 | 1 | `aside`, or `complete` is false | Nothing. The host decides how long to wait |
-| 2 | The reading has `off_map`, or no intent and no value | The `off_map` handler. [The rest](#handlers) of the sentence runs after it: another flow, answers and values, never its yes or no. With an `affirm` next to another flow, at a `confirm` or an `offer`, there is no rest |
+| 2 | The reading has `off_map`, or no intent and no value | The `off_map` handler, or the live model for [a question about what we just answered](#handlers). [The rest](#handlers) of the sentence runs after it: another flow, answers and values, never its yes or no. With an `affirm` next to another flow, at a `confirm` or an `offer`, there is no rest |
 | 3 | A `flow` intent that isn't the active flow | Start it, or go back to it if it was set aside. Take the values as in row 5. Walk |
 | 4 | `stop_task`, with a flow active | Drop the flow, and one set aside: `common.stopped`, then `completed.say` |
 | 5 | A value the active flow can use, and it is new, invalid or partial | Keep the good ones and walk. If one is invalid or partial, say its line and wait for that slot instead |

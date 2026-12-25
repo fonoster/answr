@@ -1,0 +1,15 @@
+{
+  "id": "TRN-016",
+  "title": "Words behind a corrected word are a new turn",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "Four Friday"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 2000, "heard": {"text": "Four Friday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 2200, "words": {"text": "For Friday"}}},
+    {"now": 2290},
+    {"note": {"by": "speech", "at": 2300, "words": {"text": "For Friday at nine, please."}}},
+    {"note": {"by": "intent", "at": 2300, "about": 4, "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 3300, "heard": {"text": "at nine, please.", "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

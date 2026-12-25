@@ -140,10 +140,13 @@ Known: {"service":"cleaning"}
 The program is waiting for the answer to: What day works for you?
 
 Agent: What day works for you?
-Caller: can I bring my parrot?`},
+Caller: can I bring my parrot?
+
+` + asks},
+		"the program asks again": {Turn{Ask: spec.AskLive{Text: "hi", Repeats: pointer(true)}}, "Caller: hi\n\n" + repeats},
 		"keys in order": {Turn{Ask: spec.AskLive{Text: "hi"}, Date: "2026-12-21", Known: spec.Values{"time": "09:00", "day": "friday"}},
-			"Today is 2026-12-21.\nKnown: {\"day\":\"friday\",\"time\":\"09:00\"}\n\nCaller: hi"},
-		"nothing else": {Turn{Ask: spec.AskLive{Text: "hi"}}, "Caller: hi"},
+			"Today is 2026-12-21.\nKnown: {\"day\":\"friday\",\"time\":\"09:00\"}\n\nCaller: hi\n\n" + asks},
+		"nothing else": {Turn{Ask: spec.AskLive{Text: "hi"}}, "Caller: hi\n\n" + asks},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var got providers.Request
@@ -151,8 +154,7 @@ Caller: can I bring my parrot?`},
 				got = r
 				return providers.Completion{Text: "ok"}, nil
 			}), g, "You are a clinic.", c.turn)
-			const system = "You are a clinic.\n\nA program is running this conversation and couldn't place the caller's last message. " +
-				"You take this one turn. Either write what to say to the caller, and nothing else, or call hand_back."
+			system := "You are a clinic.\n\n---\n" + task + "\n\n" + topics(g)
 			if got.System != system || got.MaxTokens != 2000 || len(got.Messages) != 1 || got.Messages[0] != (providers.Message{Text: c.want}) {
 				t.Errorf("got %+v\nwant %s", got, c.want)
 			}
@@ -185,4 +187,14 @@ func TestLiveTimeout(t *testing.T) {
 			t.Errorf("after %s got %+v and %v", waited, got, err)
 		}
 	})
+}
+
+func TestTopics(t *testing.T) {
+	g := &spec.Graph{Intents: map[string]spec.Intent{
+		"hours": {Description: "When are you\nopen?"}, "deny": {Description: "A no."}, "greet": {Description: "A hello."},
+		"inform": {Description: "A detail."}, "thanks": {Description: "Thanks."},
+	}}
+	if got, want := topics(g), "Topics:\n- deny: A no.\n- hours: When are you open?"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
 }

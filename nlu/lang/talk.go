@@ -77,11 +77,14 @@ type Talk struct {
 	Unsure  Phrases // end a sentence: "I don't know"
 	Hanging Words   // end a sentence that isn't over: "the". With an accent it is another word: "él"
 	Stalls  Phrases // the same, for more than one word: "let me see"
+	Opens   Phrases // the same, only when they are the whole sentence: "my daughter"
 	Ends    Phrases // end a sentence that is over, although their last word is in Hanging: "I think so"
 
 	Aside      Phrases // may be for someone else: "hang on"
 	AsideAlone Phrases // the same, with nothing else in the clause
 	FirstName  Phrases // "first name"
+	Again      Phrases // want to hear it once more: "again"
+	Pardon     Phrases // the same, only at the start and without a "but" after them: "sorry"
 }
 
 func (l language) Answer(text string) string {
@@ -712,6 +715,13 @@ func (l language) Unfinished(text string) bool {
 	if end == 0 || asks(text) || t.unsure(w) || w.start(end, t.Ends, true) >= 0 {
 		return false
 	}
+	from := 0
+	for from < end && t.Openers[w.Text(from)] { // "so, my daughter"
+		from++
+	}
+	if from < end && t.at(w, from, t.Opens) == end {
+		return true
+	}
 	return t.Hanging[w.Text(end-1)] && !accented(w.Raw[end-1]) || w.start(end, t.Stalls, true) >= 0
 }
 
@@ -740,6 +750,12 @@ func (l language) Spelling(text string) bool {
 func (l language) FirstNameOnly(text string) bool {
 	w := l.written(text)
 	return w.Find(0, len(w.Sentence), l.grammar.Talk().FirstName) >= 0
+}
+
+func (l language) WantsAgain(text string) bool {
+	t, w := l.grammar.Talk(), l.written(text)
+	pardon := t.at(w, 0, t.Pardon)
+	return w.Find(0, len(w.Sentence), t.Again) >= 0 || pardon > 0 && !slices.Contains(t.Cuts, w.Text(pardon))
 }
 
 // written keeps the accents, which tell "sí" from "si".

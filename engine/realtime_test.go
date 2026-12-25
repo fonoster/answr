@@ -49,7 +49,7 @@ const (
 	visit = `{"day":"friday","name":"Bob Smith","service":"checkup","time":"10:30"}`
 )
 
-// untilConfirm gets the agent to say the confirm from 15.5 s to 19.2 s. Each character of a reply takes 60 ms.
+// untilConfirm gets the agent to say the confirm from 15 s to 18.7 s. Each character of a reply takes 60 ms.
 var untilConfirm = []fake.Heard{
 	{AtMs: 4500, Text: "I want a checkup on Friday at nine"},
 	{AtMs: 11000, Text: "yeah that works"},
@@ -116,21 +116,21 @@ func TestRealtime(t *testing.T) {
 		},
 		"a yes over a question that wasn't heard books nothing": {
 			says: after(
-				fake.Heard{AtMs: 16500, Text: "yep"}, // 1 s into the confirm, which then plays again until 22.1 s
+				fake.Heard{AtMs: 16000, Text: "yep"}, // 1 s into the confirm, which then plays again until 20.2 s
 				fake.Heard{AtMs: 23000, Text: "yep"}, fake.Heard{AtMs: 34000, Text: "bye"}),
 			heard:  []string{greeting, offer, askName, "So that's a |", confirm, allSet, anything, goodbye},
 			booked: []string{visit},
 		},
 		"a yes over the last words of a question books": {
-			says:   after(fake.Heard{AtMs: 18900, Text: "yep"}, fake.Heard{AtMs: 31000, Text: "bye"}),
+			says:   after(fake.Heard{AtMs: 18400, Text: "yep"}, fake.Heard{AtMs: 31000, Text: "bye"}),
 			heard:  []string{greeting, offer, askName, strings.TrimSuffix(confirm, " it?") + " |", allSet, anything, goodbye},
 			booked: []string{visit},
 		},
 		"a yes that comes late was said before the question": {
-			// The confirm plays from 29.5 s to 33.2 s. The yes was said 1 s into it, and comes when it is over.
+			// The confirm plays from 29 s to 32.7 s. The yes was said 1 s into it, and comes when it is over.
 			says: []fake.Heard{
 				untilConfirm[0], {AtMs: 16000, Text: "yeah that works"}, {AtMs: 24000, Text: "My name is Bob Smith"},
-				{AtMs: 30500, Text: "yep"}, {AtMs: 42000, Text: "bye"},
+				{AtMs: 30000, Text: "yep"}, {AtMs: 42000, Text: "bye"},
 			},
 			delay: 5000,
 			heard: append(slices.Clone(toConfirm), confirm, goodbye),
@@ -257,7 +257,7 @@ func TestENG051_Silence(t *testing.T) {
 		"a yes after it books once": {
 			says: append(slices.Clone(untilConfirm), fake.Heard{AtMs: 38500, Text: "yep"}, fake.Heard{AtMs: 50000, Text: "bye"}),
 			at: map[int][]string{
-				29000: {greeting, offer, askName, confirm},
+				28500: {greeting, offer, askName, confirm},
 				31000: {greeting, offer, askName, confirm, there, again},
 				51000: {greeting, offer, askName, confirm, there, again, allSet, anything, goodbye},
 			},
@@ -344,7 +344,7 @@ func TestENG052_AVoiceThatHangs(t *testing.T) {
 			booked: []string{visit}, status: websocket.StatusNormalClosure, by: 50 * time.Second,
 		},
 		"in the middle of a question": { // 1 s of it, and the caller answers over the apology
-			voice: stuckVoice{at: confirm, after: 48000}, clips: recorded, says: append(slices.Clone(untilConfirm), yes(21000), yes(30000), bye(41000)),
+			voice: stuckVoice{at: confirm, after: 48000}, clips: recorded, says: append(slices.Clone(untilConfirm), yes(20500), yes(30000), bye(41000)),
 			heard:  []string{greeting, offer, askName, confirm, "Sorry, I can't reach |", confirm, allSet, anything, goodbye},
 			booked: []string{visit}, status: websocket.StatusNormalClosure, by: 50 * time.Second,
 		},
@@ -396,6 +396,58 @@ func (s slowEars) Listen(ctx context.Context, l providers.Listen) (providers.Str
 		return s.STT.Listen(ctx, l)
 	case <-ctx.Done():
 		return nil, ctx.Err()
+	}
+}
+
+// eagerEars says at each guess that the caller seems to be done.
+type eagerEars struct{ providers.STT }
+
+func (e eagerEars) Listen(ctx context.Context, l providers.Listen) (providers.Stream, error) {
+	s, err := e.STT.Listen(ctx, l)
+	if err != nil {
+		return nil, err
+	}
+	out := make(chan providers.Transcript)
+	go func() {
+		defer close(out)
+		for t := range s.Transcripts() {
+			t.Ended = true
+			out <- t
+		}
+	}()
+	return eagerStream{s, out}, nil
+}
+
+type eagerStream struct {
+	providers.Stream
+	out <-chan providers.Transcript
+}
+
+func (s eagerStream) Transcripts() <-chan providers.Transcript { return s.out }
+
+// TestYesBut has a caller who seems to be done after a "yes" to the booking, and goes on.
+func TestYesBut(t *testing.T) {
+	for name, c := range map[string]struct {
+		says   []fake.Heard
+		booked []string
+	}{
+		"goes on": {[]fake.Heard{{AtMs: 21000, Text: "yes", Final: new(false)}, {AtMs: 21600, Text: "yes but make it two thirty"}}, nil},
+		"done":    {[]fake.Heard{{AtMs: 21000, Text: "yes", Final: new(false)}, {AtMs: 21600, Text: "Yes."}}, []string{visit}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, fakes := listeningAgent(t)
+			fakes.STT.Set(fake.Behavior[fake.Heard]{Script: append(slices.Clone(untilConfirm), c.says...)})
+			synctest.Test(t, func(t *testing.T) {
+				e := serveSpeech(t, agent, fakes, nil, nil)
+				e.agents[0].Speech.STT = eagerEars{fakes.STT}
+				p := connect(t, e).call(t, formatPCM)
+				time.Sleep(24 * time.Second)
+				if got := visits(fakes); !slices.Equal(got, c.booked) {
+					t.Errorf("booked %v, want %v, after %q", got, c.booked, p.heard())
+				}
+				p.conn.CloseNow()
+			})
+		})
 	}
 }
 
@@ -631,7 +683,7 @@ func TestRealtimeLive(t *testing.T) {
 	var asked string
 	agent = agent.WithLive(parrots{&asked}, spec.Live{LLM: "groq/m", SystemPrompt: "You are a clinic."})
 	fakes.STT.Set(fake.Behavior[fake.Heard]{Script: []fake.Heard{
-		untilConfirm[0], {AtMs: 6500, Text: "can I bring my parrot?"}, {AtMs: 11000, Text: "bye"},
+		untilConfirm[0], {AtMs: 6000, Text: "can I bring my parrot?"}, {AtMs: 11000, Text: "bye"},
 	}})
 	synctest.Test(t, func(t *testing.T) {
 		p := connect(t, serveSpeech(t, agent, fakes, nil, nil)).call(t, formatPCM)

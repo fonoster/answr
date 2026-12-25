@@ -1,0 +1,13 @@
+{
+  "id": "TRN-014",
+  "title": "A complete sentence ends the turn at once when the recognizer says that the caller is done",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "a checkup"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1100, "again": 2000},
+    {"note": {"by": "speech", "at": 1200, "words": {"text": "A checkup.", "ended": true}}},
+    {"note": {"by": "intent", "at": 1200, "about": 3, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1200, "heard": {"text": "A checkup.", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

@@ -328,7 +328,7 @@ func TestTurns(t *testing.T) {
 		{"another flow handed back for a sentence that had waited waits for the booking", nil,
 			then(checking, parrot, result("c1", "open", nil), handBack("cancel")), []string{"book.confirm"}},
 		{"the live model has answered the questions of the sentence", nil,
-			[]spec.Event{start, sentence([]string{"off_map", "hours"}), answered}, []string{"words", "common.anything_else"}},
+			[]spec.Event{start, sentence([]string{"off_map", "hours"}), answered}, []string{"words"}},
 		{"a yes with another request, off the map at a confirm, has no rest", nil,
 			then(confirmed[:len(confirmed)-1], sentence([]string{"affirm", "cancel", "off_map"}), failed),
 			[]string{"common.not_understood", "book.confirm.again"}},

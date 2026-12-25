@@ -56,6 +56,9 @@ func randomSession(t *testing.T, g *spec.Graph, random *rand.Rand) bool {
 			wrote = true
 		}
 		for _, effect := range effects {
+			if line, ok := effect.(spec.Say); ok && line.Text == "" {
+				t.Fatalf("nothing is said after %s", encode(t, e))
+			}
 			if c, ok := effect.(spec.Call); ok {
 				if problem := sameCall(g, sent, unsure, c); problem != "" {
 					t.Fatalf("%s: %s", encode(t, c), problem)

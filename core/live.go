@@ -52,6 +52,37 @@ func (t *turn) offMap(r reading) error {
 	return nil
 }
 
+// asksMore says that a sentence is a question about what we just answered, and that the answer wasn't enough.
+func (t *turn) asksMore(r reading) bool {
+	return r.live == nil && r.has(offMap) && len(r.answers) > 0 && r.only(append([]string{offMap, inform, thanks, greet}, r.answers...)...) &&
+		!slices.ContainsFunc(r.answers, func(id string) bool { return !slices.Contains(t.state.Answered, id) })
+}
+
+// hasLive says that the live model takes sentences off the map here.
+func (t *turn) hasLive() bool {
+	list := t.step(t.state.Task.Waiting.Step).Handlers.OffMap
+	if len(list) == 0 {
+		list = t.graph.Handlers.OffMap
+	}
+	return slices.ContainsFunc(list, func(b spec.Branch) bool { return b.Then == spec.ThenLive })
+}
+
+// askMore gives the question to the live model. We understood it, so it doesn't count as off the map.
+func (t *turn) askMore(r reading) {
+	t.startOver(offMap)
+	r = justAnswer(r)
+	t.state.Live = &spec.LiveTurn{Waited: r.kept, More: true, Rest: spec.Kept{
+		Heard: spec.Heard{Text: r.text, Reading: r.Reading}, Over: r.over, At: r.at, Given: r.given, Task: r.forTask,
+	}}
+	t.askLive(r.text)
+}
+
+// justAnswer is the sentence as a plain question, which gets the line of the answer.
+func justAnswer(r reading) reading {
+	r.Intents = without(r.Intents, offMap)
+	return r
+}
+
 // askOffMap puts the request of a sentence off the map in the list. It says if it goes on waiting there.
 func (t *turn) askOffMap(r *reading) bool {
 	if r.flow == "" || !t.waitsForTask(r.flow) || r.has(affirm) && t.asksYes() {
@@ -75,7 +106,18 @@ func (t *turn) askLive(text string) {
 	if question := t.state.Task.Waiting.Line; question != "" && t.state.Task.Waiting.Unasked == "" {
 		ask.Question = &question
 	}
+	if t.asksItself() {
+		repeats := true
+		ask.Repeats = &repeats
+	}
 	t.effects = append(t.effects, ask)
+}
+
+// asksItself says that the question of the flow is asked after the words of the live model. A yes only counts right after the
+// question that needs it, and the live model can't ask one that nobody has heard yet.
+func (t *turn) asksItself() bool {
+	waiting := t.state.Task.Waiting
+	return t.asksYes() || waiting.Unasked != "" || t.state.Task.Flow != "" && waiting.For == ""
 }
 
 // restOf is what else a sentence off the map has. It leaves out the yes and the no, since we didn't understand it.
@@ -157,8 +199,13 @@ func (t *turn) takeLive(live spec.LiveTurn, e spec.LiveDone) error {
 		t.startOver(offMap)
 		t.speak(spec.Say{Text: *e.Text})
 		rest := &live.Rest.Heard.Reading
-		rest.Intents = without(rest.Intents, t.read(live.Rest.Heard).answers...)
-		return t.restOrQuestion(live)
+		t.state.Answered = t.read(live.Rest.Heard).answers
+		rest.Intents = without(rest.Intents, t.state.Answered...)
+		if t.asksItself() {
+			return t.restOrQuestion(live)
+		}
+		_, err := t.runRest(live) // the live model already asked what comes next, in its own words
+		return err
 	case e.Intent != nil && t.knows(*e.Intent), e.Intent == nil && e.Values != nil:
 		return t.handedBack(live, e)
 	}
@@ -167,8 +214,10 @@ func (t *turn) takeLive(live spec.LiveTurn, e spec.LiveDone) error {
 
 func (t *turn) liveFailed(live spec.LiveTurn) error {
 	t.state.Reply, t.state.Answered = nil, nil
-	t.puzzled = true
-	t.say(live.Backup)
+	if !live.More {
+		t.puzzled = true
+		t.say(live.Backup)
+	}
 	return t.restOrQuestion(live)
 }
 

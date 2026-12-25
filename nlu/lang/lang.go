@@ -53,6 +53,8 @@ type Language interface {
 	Spelling(text string) bool
 	// FirstNameOnly says that the caller gives only a first name: "First name, Marco."
 	FirstNameOnly(text string) bool
+	// WantsAgain says that the caller wants to hear something once more: "what were your hours again?"
+	WantsAgain(text string) bool
 }
 
 // Correction is what is known when a caller may correct their name.

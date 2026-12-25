@@ -105,6 +105,7 @@ type AskLive struct {
 	Text     string  `json:"text"`
 	Flow     *string `json:"flow,omitzero"`     // the active one
 	Question *string `json:"question,omitzero"` // the line that first asked the open question
+	Repeats  *bool   `json:"repeats,omitzero"`  // the flow asks its question after the words of the live model
 }
 
 // Handoff passes the call to a person.

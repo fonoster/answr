@@ -17,7 +17,7 @@
       "effects": [] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "ask_live", "text": "I have a parrot", "flow": "book"}
+        {"type": "ask_live", "text": "I have a parrot", "flow": "book", "repeats": true}
       ] },
     { "event": {"type": "live_done", "text": "Parrots can wait outside."},
       "effects": [

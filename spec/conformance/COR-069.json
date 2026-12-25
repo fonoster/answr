@@ -20,8 +20,7 @@
       ] },
     { "event": {"type": "live_done", "text": "It can wait outside."},
       "effects": [
-        {"type": "say", "text": "It can wait outside."},
-        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
+        {"type": "say", "text": "It can wait outside."}
       ] },
     { "event": {"type": "heard", "text": "and a goldfish?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [

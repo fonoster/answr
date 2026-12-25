@@ -1,0 +1,16 @@
+{
+  "id": "TRN-018",
+  "title": "A yes that is corrected to other words isn't heard again",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "yes"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 2000, "heard": {"text": "yes", "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 2200, "words": {"text": "yeah"}}},
+    {"now": 2290},
+    {"note": {"by": "speech", "at": 2300, "words": {"text": "Oh yeah."}}},
+    {"now": 2390},
+    {"note": {"by": "speech", "at": 2400, "words": {"text": "uh sure"}}},
+    {"now": 2490}
+  ]
+}

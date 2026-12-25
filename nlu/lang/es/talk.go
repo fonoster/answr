@@ -89,6 +89,7 @@ var talk = lang.Talk{
 		es son era soy estoy voy quiero quisiera queria necesito tengo puedo llamo eh em pues bueno quizas solo ademas`),
 	Stalls: lang.NewPhrases("dejeme|dejame ver|pensar|revisar|checar|mirar|consultar?", "vamos? a ver", "un momento|momentito|segundo|segundito|minuto|minutito",
 		"permitame|espereme|esperame|espere|espera tantito?", "me gustaria", "podria", "podriamos", "querria", "tal vez", "saber|ver|se si"),
+	Opens: lang.NewPhrases("o sea", "tengo una|otra pregunta|duda", "una pregunta", "me preguntaba", "mi "+kin, "usted? puede|podria|puedes|podrias", "creo", "sabe|sabes"),
 	Ends: lang.NewPhrases("con esa|ese|eso", "lo que quiero|necesito", "si|asi|eso|esa|ese|esta|ya|cual es|son|era|soy|estoy|voy", "no puedo|quiero", "no no es",
 		"lo|la|los|las quiero|necesito|tengo|puedo", "a? la una", "asi me llamo",
 		"esta bueno"),
@@ -97,6 +98,9 @@ var talk = lang.Talk{
 	// "Lista de espera" is for us.
 	AsideAlone: lang.NewPhrases("espere|espera"),
 	FirstName:  lang.NewPhrases("primer nombre", "nombre de pila"),
+	Again: lang.NewPhrases("otra vez", "de nuevo", "una vez mas", "repetir|repetirme|repite|repita|repites|repetis|repiteme|repitame", "que me? dijo|dijiste|dijeron",
+		"no lo|la|le|te? escuche|oi|entendi|escucho|oigo|entiendo", "no alcance a oir|escuchar|entender"),
+	Pardon: lang.NewPhrases("perdon", "perdone|perdona", "disculpe|disculpa"),
 }
 
 // attached are the pronouns at the end of a verb: "cancélela", "resérvenosla".

@@ -50,7 +50,28 @@ Your own agent, with a live LLM for what nobody planned. It uses paid services.
 export ANTHROPIC_API_KEY=... GROQ_API_KEY=... DEEPGRAM_API_KEY=...
 ```
 
-**2. Edit `my-agent.yaml`**, which is in the download, and compile it. This spends 5 dollars at most.
+**2. Edit `my-agent.yaml`**, which is in the download:
+
+```yaml
+# my-agent.yaml
+answr: "0.1"
+name: my-agent
+language: en-US # what it speaks and hears
+build:
+  llm: anthropic/claude-opus-5-6 # writes the conversation, once
+call:
+  llm: groq/openai/gpt-oss-20b # answers what nobody planned
+  stt: deepgram/flux-general-en-v1.5 # hears the caller
+  voice: deepgram/aura-2-thalia-en # speaks, in the recordings and live
+firstMessage: Thanks for calling Bright Smile Dental. How can I help you?
+goodbyeMessage: Thanks for calling. Have a great day!
+systemPrompt: |
+  You answer the phone for a small dental clinic. We're open Monday to Friday, nine to five.
+  To book a visit you need the day and the caller's full name. Repeat both back before you book.
+# ... and its tools
+```
+
+Then compile it. This spends 5 dollars at most.
 
 ```sh
 ./answr compile my-agent.yaml -o my-agent.answr --paid --max-cost 5

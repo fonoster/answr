@@ -17,13 +17,11 @@
       ] },
     { "event": {"type": "live_done", "text": "Parrots can wait outside with someone."},
       "effects": [
-        {"type": "say", "text": "Parrots can wait outside with someone."},
-        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
+        {"type": "say", "text": "Parrots can wait outside with someone."}
       ] },
     { "event": {"type": "heard", "text": "sorry?", "reading": {"intents": [{"id": "repeat", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "say", "text": "Parrots can wait outside with someone."},
-        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
+        {"type": "say", "text": "Parrots can wait outside with someone."}
       ] }
   ]
 }

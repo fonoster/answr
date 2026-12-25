@@ -1,0 +1,13 @@
+{
+  "id": "TRN-019",
+  "title": "Words that stand still for almost a second in the middle of a sentence don't end the turn",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "I want a check"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1890, "again": 2000},
+    {"note": {"by": "speech", "at": 1900, "words": {"text": "I want a checkup.", "ended": true}}},
+    {"note": {"by": "intent", "at": 1900, "about": 3, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1900, "heard": {"text": "I want a checkup.", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

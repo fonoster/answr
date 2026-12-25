@@ -1,0 +1,13 @@
+{
+  "id": "TRN-013",
+  "title": "Punctuation that comes late isn't a new word",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "She is six"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": false, "aside": false}}},
+    {"note": {"by": "speech", "at": 1700, "words": {"text": "She is six."}}},
+    {"note": {"by": "intent", "at": 1700, "about": 3, "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": false, "aside": false}}},
+    {"now": 2499, "again": 2500},
+    {"now": 2500, "heard": {"text": "She is six.", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

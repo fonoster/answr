@@ -142,7 +142,7 @@ func TestListenFailed(t *testing.T) {
 	if err := s.Listen(t.Context(), notes.Words{Text: scenario[0]}, 1000); !errors.Is(err, session.ErrReading) || len(s.Notes()) != 1 {
 		t.Fatalf("got %v and the notes %+v", err, s.Notes())
 	}
-	if r, _, err := s.Next(t.Context(), 1500); err != nil || !strings.HasPrefix(r.Text(), "Sorry, that time is taken.") {
+	if r, _, err := s.Next(t.Context(), 2000); err != nil || !strings.HasPrefix(r.Text(), "Sorry, that time is taken.") {
 		t.Errorf("got %q and %v", r.Text(), err)
 	}
 }

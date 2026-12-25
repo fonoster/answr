@@ -21,6 +21,14 @@ func TestCMP021_TheAgentOfTheDocs(t *testing.T) {
 	if !strings.Contains(string(page), "```yaml\n"+string(text)+"```\n") {
 		t.Error("docs/YOUR-AGENT.md doesn't show examples/my-agent.yaml as it is")
 	}
+	readme, err := os.ReadFile("../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	top, _, _ := strings.Cut(string(text), "tools:\n")
+	if !strings.Contains(string(readme), "```yaml\n"+top+"# ... and its tools\n```\n") {
+		t.Error("README.md doesn't show the top of examples/my-agent.yaml as it is")
+	}
 	a, err := spec.ParseAgent(text)
 	if err != nil {
 		t.Fatal(err)
