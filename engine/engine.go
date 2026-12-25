@@ -37,6 +37,8 @@ const (
 type Agent struct {
 	Name  string
 	Agent *session.Agent
+	// Speech is for GET /v1/realtime. nil refuses calls over audio.
+	Speech *Speech
 }
 
 // Options are the same for every agent.
@@ -49,7 +51,7 @@ type Options struct {
 	Key    secret.Value // what clients must send. The zero Value asks for none
 }
 
-// Engine is an http.Handler with POST /v1/chat/completions and GET /v1/models.
+// Engine is an http.Handler with POST /v1/chat/completions, GET /v1/models and GET /v1/realtime.
 type Engine struct {
 	Options
 	agents  []Agent
@@ -61,6 +63,8 @@ type Engine struct {
 	calls calls
 	// ignored has the fields that were already logged, by agent.
 	ignored map[string]map[string]bool
+	// realtimes are the calls over audio, also under mu.
+	realtimes map[*realtime]bool
 }
 
 // answer is what a turn gave, and what it was for.
@@ -96,10 +100,11 @@ func New(agents []Agent, o Options) (*Engine, error) {
 	}
 	e := &Engine{
 		Options: o, agents: slices.Clone(agents), started: o.Now(), mux: http.NewServeMux(),
-		calls: calls{byID: map[string]*call{}}, ignored: map[string]map[string]bool{},
+		calls: calls{byID: map[string]*call{}}, ignored: map[string]map[string]bool{}, realtimes: map[*realtime]bool{},
 	}
 	e.mux.HandleFunc("POST /v1/chat/completions", e.chat)
 	e.mux.HandleFunc("GET /v1/models", e.models)
+	e.mux.HandleFunc("GET /v1/realtime", e.realtime)
 	return e, nil
 }
 
@@ -124,8 +129,9 @@ func (e *Engine) allows(authorization string) bool {
 	return strings.EqualFold(scheme, "Bearer") && subtle.ConstantTimeCompare(want[:], got[:]) == 1
 }
 
-// Reset forgets every session, once the turns that are running end.
+// Reset forgets every session, once the turns that are running end. It hangs up the calls over audio.
 func (e *Engine) Reset() {
+	e.hangUp()
 	e.turns.Lock()
 	defer e.turns.Unlock()
 	e.mu.Lock()
@@ -276,7 +282,7 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 	if said || c.session != nil {
 		var err error
 		reply, err = s.Hear(ctx, notes.Words{Text: sentence, Final: true, Unheard: unheard})
-		e.logFailures(req, reply)
+		e.logFailures(req.model, req.session, reply.Steps)
 		if err != nil {
 			// A new call that heard nothing never started. One that failed may have sent a booking, so it stays.
 			if s.Status() == session.Failed {
@@ -361,28 +367,34 @@ func words(text string) []string {
 }
 
 // logFailures logs why each tool and each live turn failed.
-func (e *Engine) logFailures(req *request, r session.Reply) {
-	for _, step := range r.Steps {
+func (e *Engine) logFailures(agent, id string, steps []session.Step) {
+	for _, step := range steps {
 		if step.Err == nil {
 			continue
 		}
 		switch event := step.Event.(type) {
 		case spec.ToolResult:
-			e.Log.Warn("a tool failed", "agent", req.model, "session", req.session, "call", event.Call, "reason", step.Err)
+			e.Log.Warn("a tool failed", "agent", agent, "session", id, "call", event.Call, "reason", step.Err)
 		case spec.LiveDone:
 			// The text of the error can repeat the caller.
 			why, ok := errors.AsType[*providers.Error](step.Err)
 			if !ok {
 				why = &providers.Error{}
 			}
-			e.Log.Warn("the live LLM failed", "agent", req.model, "session", req.session,
+			e.Log.Warn("the live LLM failed", "agent", agent, "session", id,
 				"provider", why.Provider, "kind", why.Kind, "status", why.Status, "request", why.RequestID)
 		}
 	}
 }
 
-// failed logs why a turn failed, without what the caller said: an error of nlu can quote it, so only its kind is logged.
+// failed logs why a turn failed.
 func (e *Engine) failed(req *request, err error) *failure {
+	e.Log.Error("a turn failed", "agent", req.model, "session", req.session, "reason", reason(err))
+	return &failure{http.StatusInternalServerError, "engine_error", "", "the turn failed"}
+}
+
+// reason is an error without what the caller said: one of nlu or of a provider can quote it, so only its kind is left.
+func reason(err error) error {
 	if errors.Is(err, session.ErrReading) {
 		kind := session.ErrReading
 		for _, cause := range []error{nlu.ErrModel, context.DeadlineExceeded} {
@@ -390,25 +402,20 @@ func (e *Engine) failed(req *request, err error) *failure {
 				kind = fmt.Errorf("%w: %w", kind, cause)
 			}
 		}
-		err = kind
+		return kind
 	}
-	e.Log.Error("a turn failed", "agent", req.model, "session", req.session, "reason", err)
-	return &failure{http.StatusInternalServerError, "engine_error", "", "the turn failed"}
+	if failed, ok := errors.AsType[*providers.Error](err); ok {
+		safe := *failed
+		safe.Message = ""
+		return &safe
+	}
+	return err
 }
 
 // proof is what shows that a reply was heard: all of it but the line of a retry, as in "One moment, please.", which an app can
 // say by itself while it waits.
 func proof(r session.Reply) string {
-	return strings.Join(says(slices.DeleteFunc(slices.Clone(r.Steps), isRetry)), " ")
-}
-
-// isRetry says that a call failed and was sent again.
-func isRetry(s session.Step) bool {
-	result, ok := s.Event.(spec.ToolResult)
-	return ok && slices.ContainsFunc(s.Effects, func(e spec.Effect) bool {
-		call, ok := e.(spec.Call)
-		return ok && call.Call == result.Call
-	})
+	return strings.Join(says(slices.DeleteFunc(slices.Clone(r.Steps), session.Step.IsRetry)), " ")
 }
 
 func says(steps []session.Step) []string {

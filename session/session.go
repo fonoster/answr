@@ -94,13 +94,18 @@ func (a *Agent) Today(now time.Time) (string, error) {
 	return now.In(zone).Format(time.DateOnly), nil
 }
 
+// Language is what the agent speaks, as en-US.
+func (a *Agent) Language() string { return a.graph.Agent.Language }
+
 // Options are what a session starts with.
 type Options struct {
 	ID      string // goes into the Idempotency-Key of every call. See tools.ValidSession
 	Date    string // required, a real day as 2026-12-21
 	Seed    int64
 	Context spec.Values
-	Watch   func(Step) // gets each step as soon as it is done, before its tool runs. May be nil
+	// Client runs a tool that has no http, where the client of the engine can. nil leaves its outcome at "error".
+	Client func(context.Context, spec.Call) (spec.ToolResult, error)
+	Watch  func(Step) // gets each step as soon as it is done, before its tool runs. May be nil
 }
 
 // Status says whether a call goes on.
@@ -118,6 +123,7 @@ const (
 type Session struct {
 	agent  *Agent
 	id     string
+	client func(context.Context, spec.Call) (spec.ToolResult, error)
 	watch  func(Step)
 	state  spec.State
 	status Status
@@ -149,6 +155,15 @@ type Step struct {
 	Err     error // why the outcome of a tool_result is "error", or why a live_done failed. The latter can quote the caller
 }
 
+// IsRetry says that a call failed and was sent again. What the agent says in it, as in "One moment, please.", is no answer.
+func (s Step) IsRetry() bool {
+	result, ok := s.Event.(spec.ToolResult)
+	return ok && slices.ContainsFunc(s.Effects, func(e spec.Effect) bool {
+		call, ok := e.(spec.Call)
+		return ok && call.Call == result.Call
+	})
+}
+
 // Start begins a call. The reply has the greeting.
 func (a *Agent) Start(ctx context.Context, o Options) (*Session, Reply, error) {
 	if !tools.ValidSession(o.ID) {
@@ -160,7 +175,7 @@ func (a *Agent) Start(ctx context.Context, o Options) (*Session, Reply, error) {
 	if a.tools == nil && len(a.graph.Tools) > 0 {
 		return nil, Reply{}, errors.New("the agent has tools, and nothing to run them")
 	}
-	s := &Session{agent: a, id: o.ID, watch: o.Watch, status: Open}
+	s := &Session{agent: a, id: o.ID, client: o.Client, watch: o.Watch, status: Open}
 	r, err := s.run(ctx, spec.Start{Context: o.Context, Date: o.Date, Seed: o.Seed})
 	if err != nil {
 		return nil, r, err
@@ -174,6 +189,9 @@ func (s *Session) Status() Status { return s.status }
 
 // Notes are what the components found so far. They have what the caller said, so they aren't for a log.
 func (s *Session) Notes() []notes.Note { return s.notes.Notes() }
+
+// Words are what the caller has said that no turn took yet.
+func (s *Session) Words() notes.Words { return s.notes.Words() }
 
 // Hear takes one sentence and returns when the agent has nothing more to say. One at a time. Once the sentence is taken,
 // the turn finishes, also when ctx ends.
@@ -306,6 +324,9 @@ func (s *Session) answer(ctx context.Context, asked spec.Effect) Step {
 		return s.askLive(ctx, asked.(spec.AskLive))
 	}
 	result, err := s.agent.tools.Run(ctx, s.id, call)
+	if errors.Is(err, tools.ErrNoHTTP) && s.client != nil {
+		result, err = s.client(ctx, call)
+	}
 	return Step{Event: result, Err: err}
 }
 

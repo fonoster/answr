@@ -21,6 +21,7 @@ import (
 	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
+	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -111,7 +112,7 @@ func TestStream(t *testing.T) {
 
 func TestModels(t *testing.T) {
 	agent, _ := dentalAgent(t)
-	e, err := New([]Agent{{"front-desk", agent}, {"billing", agent}}, monday)
+	e, err := New([]Agent{{Name: "front-desk", Agent: agent}, {Name: "billing", Agent: agent}}, monday)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +291,7 @@ func TestEngine(t *testing.T) {
 		agent, _ := dentalAgent(t)
 		o := monday
 		o.Log = slog.New(slog.NewTextHandler(&log, nil))
-		e, err := New([]Agent{{"front-desk", agent}, {"billing", agent}}, o)
+		e, err := New([]Agent{{Name: "front-desk", Agent: agent}, {Name: "billing", Agent: agent}}, o)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -408,7 +409,7 @@ func TestEngine(t *testing.T) {
 	})
 
 	t.Run("bad names", func(t *testing.T) {
-		for _, agents := range [][]Agent{{{"front-desk", nil}, {"front-desk", nil}}, {{"", nil}}} {
+		for _, agents := range [][]Agent{{{Name: "front-desk"}, {Name: "front-desk"}}, {{}}} {
 			if _, err := New(agents, Options{}); err == nil {
 				t.Errorf("%v: no error", agents)
 			}
@@ -457,6 +458,18 @@ func (f toolsFunc) Run(context.Context, string, spec.Call) (spec.ToolResult, err
 // dentalAgent has the classifier of nlutest and fake tools with the rules of the example.
 func dentalAgent(t *testing.T) (*session.Agent, *fake.Providers) {
 	t.Helper()
+	reader, runner, fakes := dentalParts(t, nlutest.Embedder(t))
+	return session.New(reader.graph, reader, runner), fakes
+}
+
+type graphReader struct {
+	*nlu.Reader
+	graph *spec.Graph
+}
+
+// dentalParts are what the dental agent is made of. It hears with an embedder.
+func dentalParts(t *testing.T, hears nlu.Embedder) (graphReader, *tools.Runner, *fake.Providers) {
+	t.Helper()
 	g := readGraph(t, dental+"graph.json")
 	g.Policy.Variety = 0
 	rules, err := os.ReadFile(dental + "fake-tools.json")
@@ -473,7 +486,7 @@ func dentalAgent(t *testing.T) (*session.Agent, *fake.Providers) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	matcher, err := nlu.NewMatcher(head, embedder)
+	matcher, err := nlu.NewMatcher(head, hears)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -481,12 +494,12 @@ func dentalAgent(t *testing.T) (*session.Agent, *fake.Providers) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return session.New(g, reader, runner), fakes
+	return graphReader{reader, g}, runner, fakes
 }
 
 func serve(t *testing.T, o Options, a *session.Agent) *Engine {
 	t.Helper()
-	e, err := New([]Agent{{"front-desk", a}}, o)
+	e, err := New([]Agent{{Name: "front-desk", Agent: a}}, o)
 	if err != nil {
 		t.Fatal(err)
 	}
