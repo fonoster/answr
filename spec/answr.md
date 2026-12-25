@@ -375,40 +375,33 @@ of [`wire.go`](wire.go).
 4. An `answer` can interrupt a flow. So can another flow whose tools, if it has any, are all `read`, and that has no
    `confirm`. Afterwards the interrupted flow repeats its question (`again`).
 5. While a call is pending, new sentences wait, and run in order after its result.
-   - `goodbye` is taken at once, and so is `stop_task` when the call is a `read`. Both discard the sentences that wait. A
-     late result is then ignored.
+   - `goodbye` is taken at once, and so is `stop_task` when the call is a `read`. Both discard the sentences that wait, and
+     `goodbye` also [the requests](#requests-that-wait). A late result is then ignored.
    - A `write` that was sent can't be taken back, so `stop_task` waits for its result. If the flow is over then, the result
      is the answer and the stop is dropped. If not, the flow is dropped before another call goes out.
    - `affirm`, `deny`, `thanks`, `repeat` and `greet` are taken out of a sentence that waits: they can't be a reply to a
      question the caller hasn't heard. Nor can a value in it accept an offer. If nothing else is left, the sentence isn't
      kept. A `deny` still counts against the next `write`, as below.
-   - **No `write` goes out while a sentence is waiting.** When the walk reaches one, the sentences that wait run first, and
-     then it walks again: "no, make it Monday", said while Friday is being checked, never books Friday. No question is open
-     at that moment, so an answer or a `repeat` is followed by the walk.
-   - A request for another flow that isn't a lookup doesn't run first: it waits until the active flow is over, however that
-     ends. "Cancel my other visit", said during the check, books and then cancels. With a `deny` or a `stop_task` it doesn't
-     wait: "no, cancel my visit instead". Nor does it wait for a lookup, unless that lookup interrupted another
-     task, which would be lost.
-   - While a request waits, a later sentence that only gives values goes with it when the flow it asks for collects every one
-     of them, unless it has a `deny`. After "cancel my other visit", "it's for Leo Marsh" is the name for the cancellation,
-     and "make it Monday" still changes the booking. A request made again keeps the values it had while it waited.
-   - Only a `deny` makes a value next to a question a correction. "Okay, and how much is a whitening?" changes nothing.
+   - **Nothing is asked and no call goes out while a sentence waits.** When the walk reaches a step, the sentences that wait run
+     first, and then it walks again: "no, make it Monday", said while Friday is being checked, never books Friday. The open
+     question and `completed.say` wait too, and so does an `invalid` or `partial` line. The question is asked after the last
+     sentence, unless one of them led to another question or a call. The lines of a branch are said at once, since they have the
+     news. An `ask_live` sent before the question has none, unless a branch has just asked one. Only the call of a lookup
+     doesn't wait: once it has its values it goes out, so what was said after it can't take its place.
+   - A request for another flow that isn't a lookup waits for the task: see [Requests that wait](#requests-that-wait).
    - Asking again for a flow that has finished by then is dropped, with its values: it was about what was just done.
-   - A request that waits, also in a sentence the live model has, is dropped after a `deny`, a `stop_task` or a failed finish
-     when no `confirm` comes before its `write`, so that no `write` follows one by itself. With a `confirm` it goes on
-     waiting, since it asks first.
    - **With `unheard`, a sentence is taken in the same way when no call is pending**, since it can't answer a question that
      nobody heard either. What differs:
      - The open question comes back in full, not as its `again`, also when a lookup comes first. The question of a task that is
        set aside does too. Only one that said a value that was cleared since comes back as its `again`.
-     - When nothing else is left of it, the last reply is said again, with its question in full. If a sentence that had waited
-       ran in that reply, only what was said from there on comes again.
-     - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn). With an `affirm` it waits.
+     - When nothing else is left of it, the last reply is said again, with its question in full.
+     - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn), also when it already waits:
+       saying it again over the reply is insisting. With an `affirm` it waits. The other requests go on waiting.
      - When the last reply ended with `completed.say`, that reply is said again before anything else, so the caller learns what
        was done. A `stop_task` is then dropped.
 6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
-   - `goodbye` and `stop_task` are taken at once, and discard what waits. The answer that still comes is ignored, also after
-     `end`.
+   - `goodbye` and `stop_task` are taken at once, and discard the sentences that wait. The answer that still comes is ignored,
+     also after `end`.
    - With a `text`, its words are said, and then the rest of the sentence runs, without its answers. With `failed`, a blank
      `text`, or something the graph can't use, the backup line is said, and then the rest runs.
    - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a
@@ -417,18 +410,21 @@ of [`wire.go`](wire.go).
      - It can't ask again for a flow that finished or failed since. That request is dropped, with its values.
      - It can't answer a question asked since, and `deny`, `thanks` and `goodbye` are answers too. If nothing else is left,
        the open question is asked again.
-     - A request in it that has to wait takes its place among the sentences that wait, so the values said after it go with
-       it: "it's for Leo Marsh" is then the name for that request, and not for the active flow.
+     - A request in it that has to wait takes its place among the others, so the values said after it go with it: "it's for
+       Leo Marsh" is then the name for that request, and not for the active flow.
 7. A `write` is **held** when the walk has reached it and a sentence still waits or is with the live model.
    - After a sentence that was handled, or a `text`, the `write` goes out.
    - After a backup line, or any other line of `off_map`, it doesn't go out in that event. The agent has just said that it
      didn't understand, so the caller's next sentence comes first. A sentence with only `repeat` or `greet` isn't an answer to
      that, so the `write` stays held: `repeat` says the last reply again, and `greet` gets `common.how_help`.
-   - **A no stops it**: a `deny` said during a call or a live turn, while the `write` is held, in a sentence off the map, or
-     handed back. When the walk gets to the next `write`, the `no` handler runs in its place. There `stay` works as on
-     a tool error, and a branch with no line and nothing to clear is a failed finish. The no stops counting once a question
-     about that flow is asked, a value of the flow changes, or the flow is over. A question of a lookup that interrupted it
-     doesn't count, but a yes to what the lookup offers for that flow does.
+   - **A no stops it.** After a `deny`, wherever it was said, the `no` handler runs in place of the flow's next `write`. There
+     `stay` works as on a tool error, and a branch with no line and nothing to clear is a failed finish.
+   - **The no counts until the caller agrees again**: with a yes to a `confirm` or an `offer` of that flow, by asking for the
+     flow again, or by giving a new value for it, asked for or not: "make it Monday". A `deny` with a new value is such a
+     value, "no, make it Monday". What was said before the no doesn't end it, and neither does an `invalid` or `partial` value.
+   - **A value for a lookup doesn't end it either**: one said together with the request for the lookup, one given while the
+     lookup goes on and that it can use, or one that it brings back. Only a yes to what the lookup offers for that flow does.
+     A `deny` at a question of the lookup itself is about the lookup.
 
 ### The order of one turn
 
@@ -456,15 +452,16 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   reading.
 - The active flow's own intent is ignored when the reading has anything else: "yes, book it" at the confirm is a yes. **The
   exception is after "what would you like to change?"**: there "yes, book it" is row 14, as "book it" is.
-- With an answer and no other flow named, only the value of the slot being asked for is taken: "how long is a whitening?"
-  doesn't choose whitening. At a `confirm` or an `offer` no slot is being asked for, so an answer there takes no values.
-  **With an `affirm` or a `deny` in the sentence, a different value is taken, question or not**: "yes, but make it eleven.
-  And when do you open?" is eleven, never a yes to nine.
+- **A value counts, whatever is next to it**, also in a sentence that waited: "make it Monday, and when do you open?" gives the
+  hours and checks Monday. A value that is only part of a question isn't in the reading, so "yes. And how much is a
+  whitening?" is a yes.
 - **A yes with another request.** `affirm` at a `confirm` or an `offer`, with a `flow` intent that isn't the active one: the
-  yes comes first, and the request is then handled as if said next. It waits when the yes sent a call. "Yes, and cancel my
-  other visit" books, then cancels. A value that the other flow can use goes to it. When such a value is different from what
-  was asked, the sentence isn't a yes: a lookup runs and comes back to the question, and for any other flow the question is
-  asked again.
+  sentence is taken as if the request wasn't in it, and the request comes after.
+  - A lookup, or the flow set aside, runs once the yes has sent its call, or before the next question when it sent none.
+  - Any other flow [waits for the task](#requests-that-wait): "yes, and cancel my other visit" books, then cancels.
+  - A value that the other flow can use goes to it. When such a value is different from what was asked, the sentence isn't a
+    yes: a lookup runs and comes back to the question, and for any other flow the question is asked again and the request
+    waits. "Yes, and cancel the visit of Leo Marsh", asked about Ana Diaz, is that.
 - **A yes only confirms what was asked.** After a refused offer or `confirm`, `affirm` alone never sends a `write`: the `confirm`
   before it is asked again, or without one the open question.
 - **A yes with values.** At an `offer`, `affirm` accepts it unless the sentence has a different value for a slot in the
@@ -475,7 +472,8 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 - **Back to the open question** says the `again` line of what we wait for (the branch's own, if a branch asked), or its first
   line when it has no `again`. With no flow active it is `completed.say`, or `common.how_help` when nothing has been answered
   or done yet, this turn included.
-- **The last reply** is everything said since the last sentence we heard.
+- **The last reply** is everything said since the last sentence we heard. What was said before a sentence that waited still
+  belongs to it when both are in the same reply.
 
 ### Leaving a flow
 
@@ -491,6 +489,83 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   is the one set aside.
 - A new flow keeps the values of slots with an **open** entity, such as a name, and from a lookup it was given values by.
   Other slots start empty. Dropping or finishing a flow also keeps the open ones. `context` slots are always kept.
+- A value that the lookup can't use and the flow set aside can, such as a name, is for that flow. It is taken when the lookup
+  is over, even if the sentence also has a value for the lookup.
+- With no flow active, a name that is kept is replaced by one the caller says. One said for a lookup doesn't replace it while a
+  request from before it waits: that request starts with the name it would have had, or asks.
+
+### Requests that wait
+
+A flow that isn't a lookup would replace the task, so one that is asked for in the middle of it waits. The requests are one
+list, in the order they were said. The first one starts when no flow is active or set aside, after the sentences that wait,
+and with no "anything else?" before it. A request is in that list until it starts, is taken back or can't be done. It never
+goes because another one starts. **It only starts when nothing else has to run first**, so a flow never starts and then waits:
+until it starts, it is in the list, and then it is the task.
+
+**Which ones wait**
+
+- A request said during a call or a live turn, also next to `off_map`, or next to a yes. With a `deny` or a `stop_task` it
+  doesn't: "no, cancel my visit instead" takes the task back and starts at once, or right after the call.
+- What is asked for after that is new, also the flow of the task that was taken back: "no, cancel that visit" and "book
+  Monday" cancel first, and then ask for the time and the name. Two such requests wait for each other.
+- During a lookup that interrupted nothing there is no task to wait for. The first request starts right after the result or the
+  live turn, and the others wait for it.
+- **A lookup that was asked for comes before a request**, also one that doesn't wait: its question is asked, and its call made,
+  first. When the request is said at that open question, it takes the place of the lookup.
+- A request for the active flow, or for the one set aside, is about that task.
+- A sentence asks for one flow: of two, the first one counts. Next to `off_map` and a yes to a `confirm`, a request isn't added
+  either, since we didn't understand what they said yes to.
+- **None is there twice.** A request with the same values as one for that flow, or with none, isn't added. One with a value
+  takes the place of one with none: "cancel my other visit" and "cancel the visit of Leo Marsh" are one cancellation. It is
+  another only when a slot has another value. A `partial` value counts as none. Two are compared as they were when the second
+  one was said, so "book Monday", "book at ten thirty" and "make it Tuesday" are one booking, for Tuesday at ten thirty. It
+  keeps the place of the sentence that asked for it first, also when the live model only finds that out later.
+- When a flow starts or ends, a request for it goes too, unless it has a value that is different from those of the flow.
+
+**What was said last wins.** Values said during a call or a live turn, in a sentence that names no flow, go together:
+
+1. To the request that got a value of the same entity last, since the last request was made, if its flow collects all of them.
+   After "cancel the visit of Leo Marsh", "no, Sam Lee" is for the cancellation. The last of two values for one slot counts.
+2. To the active flow, when that got a value of the same entity after it, or when they would go to two places.
+3. When neither did, to the last request whose flow collects them all. With a `deny`, or without such a request, to the active
+   flow: after "cancel my other visit", "it's for Leo Marsh" is for the cancellation, and "no, it's for Leo Marsh" corrects the
+   booking. When the active flow can't use the value, the request gets it with a `deny` too: "no, Monday" during a
+   cancellation is for the booking that waits.
+
+**A `deny` that names no flow always counts for the active flow**, wherever its values go: it can be about the cancellation
+too. The cost is one more question, and never a `write` that nobody agreed to.
+
+A value belongs to the request it was said for, whatever is asked for again or dropped after that: when a "no" drops a
+cancellation, "it's for Leo Marsh" goes with it, and not to the booking. A name that was said for one request isn't kept for
+another that waited with it.
+
+"No, cancel the visit of Sam Lee", when a cancellation already waits, corrects the last one, which goes on waiting. "No,
+cancel that visit" adds nothing to it, so it starts right after the call.
+
+**Asked for again at an open question**, a request goes on waiting. A value for the active flow is taken, and else the question
+is asked again. It starts at once, with the values it had, when the caller insists:
+
+- with a `deny` or a `stop_task`,
+- in reply to a line with nothing to `clear`, such as "what would you like to change?",
+- or when it adds nothing, and the same question already came back for it.
+
+With several for that flow and no value in the sentence, the first one starts. With a `deny` and another value, it starts in
+place of the last one.
+
+**When they are dropped**
+
+- A `stop_task` with no task open takes all of them back, except what was asked for in that sentence or after it.
+- When the task failed, or the caller stopped it, they stay, and the first one starts. **A flow with a `write` that has no
+  `confirm` before it doesn't**: nothing may be canceled right after "forget it" that nobody confirmed. It is the same after a
+  `deny` with no value and no flow, said during a call or a live turn, and after a `deny` with a lookup, whatever values that
+  has: "no, what's the first opening on Friday?" can be about the cancellation that waits.
+- A lookup that failed drops none of them. The agent says so and goes on with the first one, or with the task that it
+  interrupted.
+- The request that the caller names next to the `stop_task` isn't dropped, and starts with the values it had: "forget it, just
+  cancel that visit". Nor is one that was asked for after a no or a stop which only the live model finds.
+  One that doesn't wait isn't dropped either when the task fails: the caller asked for it in its place.
+- `goodbye`, `end` and `handoff` discard them all. So does a `stop_task` with no task: "cancel my visit" and "forget it", both
+  said to a busy live model, leave nothing.
 
 ### What the runtime guarantees
 

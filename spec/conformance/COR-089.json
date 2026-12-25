@@ -24,8 +24,7 @@
     { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
       "effects": [
         {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
-        {"type": "say", "line": "common.anything_else", "text": "Anything else?"},
-        {"type": "ask_live", "text": "make it Monday", "question": "common.anything_else"}
+        {"type": "ask_live", "text": "make it Monday"}
       ] }
   ]
 }
