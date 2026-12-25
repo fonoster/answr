@@ -34,8 +34,12 @@ type LLM struct {
 	Ask   providers.LLM // nil for the recorded answers only
 	Dir   string
 
+	Price   Price   // of Model. The zero one is free
+	MaxCost float64 // in dollars, for all the requests together
+
 	Asked int // how many answers weren't recorded
 	Used  providers.Usage
+	Spent float64 // in dollars, at the most
 }
 
 // record is a file of LLM.Dir.
@@ -86,12 +90,14 @@ func (l *LLM) one(ctx context.Context, step, system, question string) (jsontext.
 		return nil, fmt.Errorf("%w: the agent file, a prompt or the model has changed since %s", ErrNotRecorded, path)
 	}
 
+	request := providers.Request{System: system, Messages: []providers.Message{{Text: question}}, MaxTokens: maxTokens}
+	cost, err := l.allow(step, request)
+	if err != nil {
+		return nil, err
+	}
 	l.Asked++
-	got, err := l.Ask.Complete(ctx, providers.Request{
-		System: system, Messages: []providers.Message{{Text: question}}, MaxTokens: maxTokens,
-	})
-	l.Used.InputTokens += got.Usage.InputTokens
-	l.Used.OutputTokens += got.Usage.OutputTokens
+	got, err := l.Ask.Complete(ctx, request)
+	l.spend(cost, got.Usage, err)
 	if err != nil {
 		return nil, err
 	}

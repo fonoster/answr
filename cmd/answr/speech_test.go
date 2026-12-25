@@ -156,7 +156,7 @@ func TestCompiledCall(t *testing.T) {
 		"http://127.0.0.1:8099/check_availability", clinic.Tools.HTTP("check_availability").URL,
 		"voice: deepgram/aura-2-thalia-en", "voice: "+flash).Replace(string(readFile(t, dentalAgent)))
 	agent := compileAgent(t, []byte(source))
-	if got := agent.run("--paid"); got.code != 0 {
+	if got := agent.paid("openai/gpt-6.2-sol", "1"); got.code != 0 {
 		t.Fatalf("got %+v", got)
 	}
 

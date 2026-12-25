@@ -59,12 +59,13 @@ Closing that gap is the main job here. We will publish the results for
 ## How it will look
 
 > [!NOTE]
-> **Only `answr compile`, `answr retrain`, `answr run`, `answr eval`, `answr serve` and `answr-fake` work so far.** `compile`
-> turns an agent file into a bundle. It can't ask an LLM yet, so it needs answers that are already recorded, as those of the
-> dental agent. `retrain` makes a bundle from a finished graph and its phrasings. `run` talks to it in your terminal. `eval` runs
-> the scripted calls of the agent file. [`answr-fake`](docs/FAKES.md#run-it-as-a-server) serves it over HTTP with fake tools,
-> to test your app against. [`serve`](docs/SERVE.md) does the same with the real services of the agent and its live LLM,
-> without speech yet. To talk to the dental agent, with Go and a C compiler (the first command downloads the matching model, 252 MB, once):
+> **Only `answr compile`, `answr retrain`, `answr run`, `answr eval`, `answr serve` and `answr-fake` work so far.**
+> `compile` turns an agent file into a bundle. The answers of its LLM for the dental agent are recorded, so that one is
+> free. For another agent it needs `--paid --max-cost <dollars>`. `retrain` makes a bundle from a finished graph and its
+> phrasings. `run` talks to it in your terminal. `eval` runs the scripted calls of the agent file.
+> [`answr-fake`](docs/FAKES.md#run-it-as-a-server) serves it over HTTP with fake tools, to test your app against.
+> [`serve`](docs/SERVE.md) does the same with the real services of the agent and its live LLM, without speech yet. To talk
+> to the dental agent, with Go and a C compiler (the first command downloads the matching model, 252 MB, once):
 >
 > ```sh
 > .scripts/fetch-model.sh

@@ -192,22 +192,11 @@ func withoutFile(path string) (*serving, error) {
 
 // readServing reads the file and its secrets. "" is answr.yaml in the current directory.
 func readServing(config string) (*serving, error) {
-	path := cmp.Or(config, serverFile)
-	data, err := os.ReadFile(path)
+	path, file, err := readServer(config)
 	if config == "" && errors.Is(err, fs.ErrNotExist) {
 		return nil, errors.New("there is no answr.yaml here. Write one, name another with --config, or serve one agent with: answr serve <bundle>")
 	} else if err != nil {
 		return nil, err
-	}
-	file, err := spec.ParseServer(data, os.LookupEnv)
-	if problems, ok := errors.AsType[spec.Problems](err); ok {
-		var each []error
-		for _, p := range problems {
-			each = append(each, fmt.Errorf("%s: %w", path, spec.Problems{p}))
-		}
-		return nil, errors.Join(each...)
-	} else if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
 	s := &serving{file: path, listen: file.Listen, names: file.Secrets, providers: file.Providers}
@@ -232,6 +221,26 @@ func readServing(config string) (*serving, error) {
 		s.agents = append(s.agents, served{name: a.Name, path: bundle})
 	}
 	return s, nil
+}
+
+// readServer reads the file of --config, or answr.yaml in the current directory.
+func readServer(config string) (path string, file *spec.Server, _ error) {
+	path = cmp.Or(config, serverFile)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", nil, err
+	}
+	file, err = spec.ParseServer(data, os.LookupEnv)
+	if problems, ok := errors.AsType[spec.Problems](err); ok {
+		var each []error
+		for _, p := range problems {
+			each = append(each, fmt.Errorf("%s: %w", path, spec.Problems{p}))
+		}
+		return "", nil, errors.Join(each...)
+	} else if err != nil {
+		return "", nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return path, file, nil
 }
 
 // address is where to listen: an IP, so that a name isn't looked up again and can't change after the check. Without a key it

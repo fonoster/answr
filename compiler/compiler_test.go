@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -36,6 +37,7 @@ func readAgent(t *testing.T, dir string) *spec.Agent {
 type inOrder struct {
 	answers []string
 	asked   []providers.Request
+	used    providers.Usage // of each answer. {10, 1} when there is none
 }
 
 func (l *inOrder) Complete(_ context.Context, r providers.Request) (providers.Completion, error) {
@@ -45,7 +47,7 @@ func (l *inOrder) Complete(_ context.Context, r providers.Request) (providers.Co
 	}
 	text := l.answers[0]
 	l.answers = l.answers[1:]
-	return providers.Completion{Text: text, Usage: providers.Usage{InputTokens: 10, OutputTokens: 1}}, nil
+	return providers.Completion{Text: text, Usage: cmp.Or(l.used, providers.Usage{InputTokens: 10, OutputTokens: 1})}, nil
 }
 
 // recorded are the answers of an agent, in the order in which they are asked for.

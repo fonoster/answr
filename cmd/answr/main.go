@@ -28,7 +28,7 @@ Run "answr <command> -h" for the flags of one.
 `
 
 func main() {
-	c := command{in: os.Stdin, out: os.Stdout, err: os.Stderr, open: cli.OpenModel, llm: noLLM, listen: net.Listen, patience: 20 * time.Second}
+	c := command{in: os.Stdin, out: os.Stdout, err: os.Stderr, open: cli.OpenModel, llm: compilerLLM, listen: net.Listen, patience: 20 * time.Second}
 	os.Exit(c.run(context.Background(), os.Args[1:]))
 }
 
@@ -36,8 +36,8 @@ func main() {
 type command struct {
 	in       io.Reader
 	out, err io.Writer
-	open     func() (cli.Model, error) // the matching model
-	llm      func(name string) (providers.LLM, error)
+	open     func() (cli.Model, error)                                // the matching model
+	llm      func(config, agent, model string) (providers.LLM, error) // for compile
 
 	// For serve.
 	listen   func(network, address string) (net.Listener, error)

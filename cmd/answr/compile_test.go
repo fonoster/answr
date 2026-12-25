@@ -14,7 +14,6 @@ import (
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
-	"github.com/fonoster/answr/providers/openai"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -29,11 +28,12 @@ func readFile(t *testing.T, path string) []byte {
 
 // compiling is an agent file next to a fake LLM that answers as the recorded one did.
 type compiling struct {
-	llm   *fake.Providers
-	draft string // the graph
-	open  func() (cli.Model, error)
-	out   string // the bundle
-	run   func(args ...string) result
+	llm    *fake.Providers
+	draft  string // the graph
+	open   func() (cli.Model, error)
+	out    string // the bundle
+	config string // the file with the key of the LLM
+	run    func(args ...string) result
 }
 
 func compileAgent(t *testing.T, source []byte) compiling {
@@ -70,6 +70,8 @@ func compileAgent(t *testing.T, source []byte) compiling {
 		script = append(script, fake.Reply{Content: string(phrasings)}) // the compiler takes the intents that it asked for
 	}
 	p.LLM.Set(fake.Behavior[fake.Reply]{Script: script})
+	t.Setenv("ANSWR_TEST_KEY", serverKey)
+	config := writeConfig(t, "agents: { none: none.answr }\nproviders: { our-llama: { type: openai, baseUrl: \""+p.LLM.URL()+"/v1\", apiKey: \"${ANSWR_TEST_KEY}\" } }\n")
 
 	dir := t.TempDir()
 	agent, out := filepath.Join(dir, "agent.yaml"), filepath.Join(dir, "dental.answr")
@@ -77,23 +79,42 @@ func compileAgent(t *testing.T, source []byte) compiling {
 	run := func(args ...string) result {
 		var stdout, stderr strings.Builder
 		c := command{out: &stdout, err: &stderr, open: open}
-		c.llm = func(name string) (providers.LLM, error) {
-			return openai.New(openai.Config{Provider: "fake", Model: name, BaseURL: p.LLM.URL() + "/v1"})
+		c.llm = func(config, agent, model string) (providers.LLM, error) {
+			return compilerLLM(config, agent, "our-llama/"+model) // the fake, at the price of the model
 		}
 		code := c.run(t.Context(), append([]string{"compile", agent, "-o", out}, args...))
+		if strings.Contains(stdout.String()+stderr.String(), serverKey) {
+			t.Errorf("%q: the key is in the output:\n%s%s", args, stdout.String(), stderr.String())
+		}
 		return result{code, stdout.String(), stderr.String()}
 	}
-	return compiling{p, string(draft.Answer), open, out, run}
+	return compiling{p, string(draft.Answer), open, out, config, run}
+}
+
+// paid asks the fake LLM as if it was a real one.
+func (c compiling) paid(llm, limit string) result {
+	return c.run("--llm", llm, "--paid", "--max-cost", limit, "--config", c.config)
 }
 
 func TestCMP005_Compile(t *testing.T) {
 	c := compileAgent(t, readFile(t, dentalAgent))
-	p, out, compile := c.llm, c.out, c.run
+	p, out, compile, paid, config := c.llm, c.out, c.run, c.paid, c.config
+	const sol, astra = "openai/gpt-6.2-sol", "openai/gpt-6.2-astra"
+	behaves := func(script ...fake.Reply) {
+		p.LLM.Set(fake.Behavior[fake.Reply]{Script: script})
+	}
 	if got := compile(); got.code != 1 || !strings.Contains(got.err, "--paid") || len(p.LLM.Requests()) != 0 {
 		t.Errorf("without --paid: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
-	got := compile("--paid")
-	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 9 times: ") || !strings.HasPrefix(got.out, out+": 34 intents, 170 phrasings, ") {
+	if got := compile("--paid", "--max-cost", "5", "--config", config); got.code != 1 || len(p.LLM.Requests()) != 0 ||
+		!strings.Contains(got.err, "there is no price for anthropic/claude-opus-5-6") {
+		t.Errorf("without a price: got %+v and %d requests", got, len(p.LLM.Requests()))
+	}
+	if got := paid(sol, "0.10"); got.code != 1 || got.out != "" || len(p.LLM.Requests()) != 0 || !strings.Contains(got.err, "draft could cost up to $0.") {
+		t.Errorf("the first request could go over the limit: got %+v and %d requests", got, len(p.LLM.Requests()))
+	}
+	got := paid(sol, "1")
+	if got.code != 0 || !strings.HasPrefix(got.err, "asked openai/gpt-6.2-sol 9 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+": 34 intents, 170 phrasings, ") {
 		t.Fatalf("got %+v", got)
 	}
 	_, b := readBundle(t, out)
@@ -108,24 +129,34 @@ func TestCMP005_Compile(t *testing.T) {
 		!strings.Contains(got.out, "21 of 21 passed") {
 		t.Errorf("got %+v", got)
 	}
-	if again := compile(); again.code != 0 || again.err != "" || again.out != got.out || len(p.LLM.Requests()) != 9 {
+	for _, r := range p.LLM.Requests() {
+		if r.Headers.Get("Authorization") != "Bearer "+serverKey {
+			t.Errorf("a request with %q", r.Headers.Get("Authorization"))
+		}
+	}
+	if again := compile("--llm", sol); again.code != 0 || again.err != "" || again.out != got.out || len(p.LLM.Requests()) != 9 {
 		t.Errorf("the second time: got %+v and %d requests", again, len(p.LLM.Requests()))
 	}
-	if other := compile("--llm", "test/other"); other.code != 1 || !strings.Contains(other.err, "has changed since") {
+	if other := compile("--llm", astra); other.code != 1 || !strings.Contains(other.err, "has changed since") {
 		t.Errorf("another LLM: got %+v", other)
 	}
 
 	// An LLM that never answers right leaves the bundle that is there alone, and so does one that fails.
 	before := readFile(t, out)
 	broken := strings.Replace(c.draft, `"common.give_up"`, `"common.gave_up"`, 1)
-	p.LLM.Set(fake.Behavior[fake.Reply]{Script: slices.Repeat([]fake.Reply{{Content: broken}}, 5)})
-	got = compile("--paid", "--llm", "test/bad")
+	behaves(slices.Repeat([]fake.Reply{{Content: broken}}, 5)...)
+	got = paid(astra, "50")
 	if got.code != 1 || got.out != "" || !strings.Contains(got.err, `still wrong after 4 repairs`) || !strings.Contains(got.err, `there is no line "common.give_up"`) {
 		t.Errorf("an LLM that is always wrong: got %+v", got)
 	}
-	p.LLM.Set(fake.Behavior[fake.Reply]{Script: []fake.Reply{{Content: broken, Stop: fake.StopLength}}})
-	if got = compile("--paid", "--llm", "test/short"); got.code != 1 || got.out != "" || !strings.Contains(got.err, "ran out of tokens") {
+	behaves(fake.Reply{Content: broken, Stop: fake.StopLength})
+	if got = paid("groq/openai/gpt-oss-20b", "50"); got.code != 1 || got.out != "" || !strings.Contains(got.err, "ran out of tokens") ||
+		!strings.Contains(got.err, "asked groq/openai/gpt-oss-20b 1 times: ") {
 		t.Errorf("an answer that is cut: got %+v", got)
+	}
+	p.LLM.Set(fake.Behavior[fake.Reply]{RejectKey: true})
+	if got = paid("groq/openai/gpt-oss-20b", "50"); got.code != 1 || !strings.Contains(got.err, "It cost at most $0.0000") || !strings.Contains(got.err, "auth") {
+		t.Errorf("a wrong key: got %+v", got)
 	}
 	if !bytes.Equal(before, readFile(t, out)) {
 		t.Error("the bundle was replaced")
@@ -133,10 +164,52 @@ func TestCMP005_Compile(t *testing.T) {
 }
 
 func TestCompileMisuse(t *testing.T) {
-	for _, args := range [][]string{{}, {"agent.yaml"}, {"-o", "x"}, {"a.yaml", "b.yaml", "-o", "x"}, {"--fast", "a.yaml", "-o", "x"}} {
+	for _, args := range [][]string{{}, {"agent.yaml"}, {"-o", "x"}, {"a.yaml", "b.yaml", "-o", "x"}, {"--fast", "a.yaml", "-o", "x"},
+		{"a.yaml", "-o", "x", "--paid"}, {"a.yaml", "-o", "x", "--paid", "--max-cost", "0"}, {"a.yaml", "-o", "x", "--paid", "--max-cost", "-1"},
+		{"a.yaml", "-o", "x", "--paid", "--max-cost", "NaN"}, {"a.yaml", "-o", "x", "--paid", "--max-cost", "Inf"},
+		{"a.yaml", "-o", "x", "--paid", "--max-cost", "$5"}, {"a.yaml", "-o", "x", "--max-cost", "5"}, {"a.yaml", "-o", "x", "--config", "c.yaml"}} {
 		if got := run(t, nil, append([]string{"compile"}, args...)...); got.code != 2 || !strings.Contains(got.err, "Usage: answr compile") {
 			t.Errorf("%q: got %+v", args, got)
 		}
+	}
+}
+
+// The key is found as serve finds it. No client here makes a request.
+func TestCMP009_WhereTheKeyComesFrom(t *testing.T) {
+	const model = "groq/openai/gpt-oss-20b"
+	for _, name := range []string{"OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "ANSWR_TEST_UNSET"} {
+		t.Setenv(name, "")
+	}
+	t.Setenv("ANSWR_TEST_KEY", serverKey)
+	file := func(providers string) string {
+		return writeConfig(t, "agents: { none: none.answr }\napiKey: \"${ANSWR_TEST_UNSET}\"\nproviders: { "+providers+" }\n")
+	}
+	good, unset := file(`groq: { apiKey: "${ANSWR_TEST_KEY}" }`), file(`groq: { apiKey: "${ANSWR_TEST_UNSET}" }`)
+	for _, c := range []struct{ name, here, config, variable, want string }{
+		{"nothing", "", "", "", "agent.yaml wants " + model + ": set GROQ_API_KEY to use it"},
+		{"the variable", "", "", serverKey, ""},
+		{"answr.yaml", good, "", "", ""},
+		{"--config", unset, good, "", ""},
+		{"answr.yaml goes before the variable", unset, "", serverKey, "/providers/groq/apiKey: ${ANSWR_TEST_UNSET}: unset or empty"},
+		{"a file without the provider", file(`openai: { apiKey: "${ANSWR_TEST_KEY}" }`), "", serverKey, `has no provider "groq". Add providers.groq with its apiKey`},
+		{"a file that is wrong", file(`groq: { key: 1 }`), "", serverKey, "/providers/groq"},
+		{"a --config that isn't there", good, "nowhere.yaml", serverKey, "nowhere.yaml"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if c.here != "" {
+				dir = filepath.Dir(c.here)
+			}
+			t.Chdir(dir)
+			t.Setenv("GROQ_API_KEY", c.variable)
+			llm, err := compilerLLM(c.config, "agent.yaml", model)
+			switch {
+			case c.want == "" && (err != nil || llm == nil):
+				t.Errorf("got %v", err)
+			case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), serverKey)):
+				t.Errorf("got %v\nwant %s", err, c.want)
+			}
+		})
 	}
 }
 

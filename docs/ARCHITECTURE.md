@@ -298,9 +298,8 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 7. Record | TTS | Clips |
 | 8. Pack | | The bundle and its report |
 
-**Stages 1 to 4, 6 and 8 are built**, and `answr compile` runs them, without the report. It can't ask a real LLM yet, so the
-spending limit isn't there either. The sentences of stage 4 are repaired like the draft. After 4 repairs the compiler stops, and
-writes no bundle.
+**Stages 1 to 4, 6 and 8 are built**, and `answr compile` runs them, without the report. The sentences
+of stage 4 are repaired like the draft. After 4 repairs the compiler stops, and writes no bundle.
 
 - **What the LLM writes is in the prompts**, `compiler/prompts/`: how to behave in a conversation is said there, and never in
   code. It writes entities, slots, intents, flows and lines. The code adds the tools, the greeting, the goodbye, the intents
@@ -310,7 +309,11 @@ writes no bundle.
   with `--paid`. In `examples/`, those files are in the repository, and the tests build every agent from them.
 - Changing one answer records one clip again.
 - The previous graph goes into the next draft, so names and wording stay stable. `answr diff` shows what changed.
-- A spending limit applies to the whole command. The dental agent cost about $3 to compile.
+- `--paid` needs `--max-cost <dollars>`, a limit for the whole command. Before each request, the compiler counts the most it can
+  cost: a token for each byte of input, and all the output it may use. It stops if that could go over the limit, and always
+  says what it spent. The prices are in `compiler/price.go`, for the provider's standard tier, and a model without one is
+  refused. The dental agent cost about $3 to compile.
+- The keys are those of `answr serve`: the `providers` of `answr.yaml`, or the variables.
 - Clips: the dental agent is now 1,556 clips and 267 MB as WAV. The bundle will store Opus, at roughly a tenth of that.
   That needs a listening test over a phone line first.
 
