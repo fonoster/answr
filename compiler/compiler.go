@@ -20,13 +20,14 @@ const (
 	GraphPath    = "graph.json"
 	LivePath     = "live.json"
 	SpeechPath   = "speech.json"
+	ClipsPath    = "speech/index.json"
 	ExamplesPath = "nlu/examples.json"
 	headPath     = "nlu/head.safetensors"
 )
 
 // Source is what a bundle is made of before its classifier is trained.
 type Source struct {
-	Files    map[string][]byte // graph.json, nlu/examples.json and maybe live.json and speech.json
+	Files    map[string][]byte // graph.json, nlu/examples.json and maybe live.json, speech.json and the recordings
 	Examples nlu.Examples
 }
 

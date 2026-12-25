@@ -1,0 +1,13 @@
+{
+  "id": "SPC-079",
+  "title": "The speech index has a voice and what each recording says",
+  "format": "recordings",
+  "base": "recordings/one.json",
+  "rows": [
+    { "change": [], "problems": [] },
+    { "change": [{ "op": "add", "path": "/clips/hello", "value": "Hello." }], "problems": [{ "code": "schema", "path": "/clips" }] },
+    { "change": [{ "op": "add", "path": "/clips/d5e7cc5dca21aab2b10d1c5de2a0b02e53cb4ecf051239cb0b2d9ff599fa3229", "value": "" }], "problems": [{ "code": "schema", "path": "/clips/d5e7cc5dca21aab2b10d1c5de2a0b02e53cb4ecf051239cb0b2d9ff599fa3229" }] },
+    { "change": [{ "op": "add", "path": "/rate", "value": 24000 }], "problems": [{ "code": "schema", "path": "" }] },
+    { "change": [{ "op": "remove", "path": "/voice" }], "problems": [{ "code": "schema", "path": "" }] }
+  ]
+}

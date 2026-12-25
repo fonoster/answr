@@ -112,8 +112,12 @@ func (c command) serve(ctx context.Context, args []string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
+		voice := speech.Voice{TTS: fakes.TTS, Clips: speech.Recordings(s.bundle.Clips)}
+		if s.bundle.Speech != nil {
+			voice.Name = s.bundle.Speech.Voice
+		}
 		agents = append(agents, engine.Agent{
-			Name: s.name, Agent: agent, Speech: &engine.Speech{STT: fakes.STT, Voice: speech.Voice{TTS: fakes.TTS}},
+			Name: s.name, Agent: agent, Speech: &engine.Speech{STT: fakes.STT, Voice: voice},
 		})
 	}
 	e, err := engine.New(agents, engine.Options{Seed: 1, Log: slog.New(slog.NewTextHandler(c.err, nil))})

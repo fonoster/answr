@@ -2,8 +2,11 @@ package core
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 	"unicode"
 
 	"github.com/fonoster/answr/spec"
@@ -40,12 +43,14 @@ func (t *turn) render(id string) spec.Say {
 	return spec.Say{Line: id, Values: used, Text: capitalize(text)}
 }
 
-func (t *turn) spoken(slot string, value any) string {
+func (t *turn) spoken(slot string, value any) string { return spoken(t.graph, slot, value) }
+
+func spoken(g *spec.Graph, slot string, value any) string {
 	text := fmt.Sprint(value)
 	if number, ok := value.(float64); ok {
 		text = strconv.FormatFloat(number, 'f', -1, 64)
 	}
-	if say := t.graph.Entities[t.graph.Slots[slot].Entity].Values[text].Say; say != "" {
+	if say := g.Entities[g.Slots[slot].Entity].Values[text].Say; say != "" {
 		return say
 	}
 	return text
@@ -62,6 +67,29 @@ func capitalize(text string) string {
 		}
 	}
 	return text
+}
+
+// Texts gives everything that a line can be once it has its values, for recordings. It gives nothing when a value can be
+// anything, such as a name, or when there are more than most.
+func Texts(g *spec.Graph, line string, most int) []string {
+	texts := []string{g.Lines[line].Text}
+	for _, slot := range slices.Compact(slices.Sorted(slices.Values(slotsIn(g.Lines[line])))) {
+		values := g.Entities[g.Slots[slot].Entity].Values
+		if len(values) == 0 || len(texts)*len(values) > most {
+			return nil
+		}
+		var filled []string
+		for _, text := range texts {
+			for _, value := range slices.Sorted(maps.Keys(values)) {
+				filled = append(filled, strings.ReplaceAll(text, "{"+slot+"}", spoken(g, slot, value)))
+			}
+		}
+		texts = filled
+	}
+	for i := range texts {
+		texts[i] = capitalize(texts[i])
+	}
+	return texts
 }
 
 func slotsIn(line spec.Line) []string {

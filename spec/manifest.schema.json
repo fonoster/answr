@@ -31,10 +31,18 @@
         "speech.json": {
           "$ref": "#/$defs/digest"
         },
+        "speech/index.json": {
+          "$ref": "#/$defs/digest"
+        },
         "nlu/examples.json": {
           "$ref": "#/$defs/digest"
         },
         "nlu/head.safetensors": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "patternProperties": {
+        "^speech/clips/[0-9a-f]{64}\\.wav$": {
           "$ref": "#/$defs/digest"
         }
       }

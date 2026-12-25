@@ -1,11 +1,14 @@
 {
   "id": "SPC-072",
-  "title": "A manifest may name live.json and speech.json, and no other file",
+  "title": "A manifest may name live.json, speech.json and recordings, and no other file",
   "format": "manifest",
   "base": "manifests/text.json",
   "rows": [
     { "change": [{ "op": "add", "path": "/files/live.json", "value": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c" }], "problems": [] },
     { "change": [{ "op": "add", "path": "/files/speech.json", "value": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c" }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/files/speech~1index.json", "value": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c" }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/files/speech~1clips~1d5e7cc5dca21aab2b10d1c5de2a0b02e53cb4ecf051239cb0b2d9ff599fa3229.wav", "value": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c" }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/files/speech~1clips~1hello.wav", "value": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c" }], "problems": [{ "code": "schema", "path": "/files" }] },
     { "change": [{ "op": "add", "path": "/files/notes.json", "value": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c" }], "problems": [{ "code": "schema", "path": "/files" }] }
   ]
 }
