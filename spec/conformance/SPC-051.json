@@ -1,0 +1,10 @@
+{
+  "id": "SPC-051",
+  "title": "A digest is sha256 and 64 lower-case hex digits",
+  "format": "manifest",
+  "base": "manifests/text.json",
+  "change": [
+    { "op": "replace", "path": "/files/graph.json", "value": "sha256:0F1C" }
+  ],
+  "problems": [{ "code": "schema", "path": "/files/graph.json" }]
+}

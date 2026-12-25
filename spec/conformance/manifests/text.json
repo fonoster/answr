@@ -1,0 +1,19 @@
+{
+  "answr": "0.1",
+  "files": {
+    "graph.json": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c",
+    "nlu/examples.json": "sha256:3f5f3f5f3f5f3f5f3f5f3f5f3f5f3f5f3f5f3f5f3f5f3f5f3f5f3f5f3f5f3f5f",
+    "nlu/head.safetensors": "sha256:9ab29ab29ab29ab29ab29ab29ab29ab29ab29ab29ab29ab29ab29ab29ab29ab2"
+  },
+  "nlu": {
+    "model": {
+      "id": "Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q@faf4aa4225822f3bc6376869cb1164e8e3feedd0",
+      "digest": "sha256:634d0f66c29dc934c8fa72b8a4fe91dd4d420a22f1d82a241058d4316e659a99",
+      "tokenizer": "sha256:fa685fc160bbdbab64058d4fc91b60e62d207e8dc60b9af5c002c5ab946ded00",
+      "dimensions": 384,
+      "maxTokens": 128,
+      "pooling": "mean",
+      "cleaning": "words-1"
+    }
+  }
+}

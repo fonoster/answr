@@ -1,0 +1,10 @@
+{
+  "id": "SPC-054",
+  "title": "The model names its tokenizer",
+  "format": "manifest",
+  "base": "manifests/text.json",
+  "change": [
+    { "op": "remove", "path": "/nlu/model/tokenizer" }
+  ],
+  "problems": [{ "code": "schema", "path": "/nlu/model" }]
+}

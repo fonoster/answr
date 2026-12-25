@@ -14,9 +14,10 @@ import (
 )
 
 const (
-	schemaBase  = "https://github.com/fonoster/answr/spec/0.1/"
-	agentSchema = schemaBase + "agent.schema.json"
-	graphSchema = schemaBase + "answr.schema.json"
+	schemaBase     = "https://github.com/fonoster/answr/spec/0.1/"
+	agentSchema    = schemaBase + "agent.schema.json"
+	graphSchema    = schemaBase + "answr.schema.json"
+	manifestSchema = schemaBase + "manifest.schema.json"
 )
 
 //go:embed agent.schema.json
@@ -25,11 +26,15 @@ var agentSchemaJSON []byte
 //go:embed answr.schema.json
 var graphSchemaJSON []byte
 
+//go:embed manifest.schema.json
+var manifestSchemaJSON []byte
+
 var schemas = sync.OnceValue(func() map[string]*jsonschema.Schema {
 	c := jsonschema.NewCompiler()
 	c.RegisterVocabulary(&jsonschema.Vocabulary{URL: schemaBase + "names", Compile: compileNames})
 	c.AssertVocabs()
-	for url, data := range map[string][]byte{agentSchema: agentSchemaJSON, graphSchema: graphSchemaJSON} {
+	files := map[string][]byte{agentSchema: agentSchemaJSON, graphSchema: graphSchemaJSON, manifestSchema: manifestSchemaJSON}
+	for url, data := range files {
 		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
 		if err != nil {
 			panic(err)
@@ -38,7 +43,11 @@ var schemas = sync.OnceValue(func() map[string]*jsonschema.Schema {
 			panic(err)
 		}
 	}
-	return map[string]*jsonschema.Schema{agentSchema: c.MustCompile(agentSchema), graphSchema: c.MustCompile(graphSchema)}
+	compiled := map[string]*jsonschema.Schema{}
+	for url := range files {
+		compiled[url] = c.MustCompile(url)
+	}
+	return compiled
 })
 
 // breaksSchema gives the deepest place where doc breaks a schema.

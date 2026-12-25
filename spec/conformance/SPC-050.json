@@ -1,0 +1,11 @@
+{
+  "id": "SPC-050",
+  "title": "A newer format is the only problem, whatever else is new",
+  "format": "manifest",
+  "base": "manifests/text.json",
+  "change": [
+    { "op": "replace", "path": "/answr", "value": "0.2" },
+    { "op": "add", "path": "/voice", "value": "maria" }
+  ],
+  "problems": [{ "code": "newer_format", "path": "/answr" }]
+}
