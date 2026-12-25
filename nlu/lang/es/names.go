@@ -12,7 +12,11 @@ var names = lang.Names{
 	Weak:   lang.NewPhrases("habla", "soy", "es", "es para", "para"),
 	Reach:  lang.NewPhrases("me puede|puedes|pueden|podes llamar"),
 	Put:    lang.NewPhrases("me? puede|puedes|pueden|podes poner"),
-	Most:   6,
+	Try: lang.NewPhrases("prueba|pruebe|probar|intenta|intente|intentar con",
+		"cancela|cancele|cancelar|mueve|mueva|mover|cambia|cambie|cambiar|reprograma|reprograme|reprogramar la cita|visita de|del"),
+	Moves:   lang.NewPhrases("mueve|mueva|mover|cambia|cambie|cambiar|pasa|pase|pasar|reprograma|reprograme|reprogramar a"),
+	Towards: lang.NewWords("a al para"),
+	Most:    6,
 
 	Everyday: lang.NewWords(`llamó a al ante bajo con contra desde durante el la lo los las un una unos unas en entre hacia hasta para por segun sin sobre
 		tras y e o u ni que quien quienes cual cuales cuando cuanto cuanta cuantos cuantas donde adonde como porque pues si no sino
@@ -100,6 +104,7 @@ var names = lang.Names{
 	Breaks:    lang.NewWords("y pero sino"),
 	Refuse:    lang.NewWords("no"),
 	Fix:       lang.NewWords("no perdon digo disculpe corrijo sino"),
+	Thanks:    lang.NewPhrases("gracias", "adios|chao|bye", "hasta luego|pronto"),
 	Seeks: lang.NewWords("que cual cuanto cuando donde como quien problema esto eso esta este ese motivo lo hoy no idioma medico llamo tiempo",
 		"todo aqui duda pregunta cosa"),
 	Goes: lang.NewWords("a al con en que por porque para si sobre"),
@@ -116,6 +121,7 @@ var names = lang.Names{
 	Spelling:  lang.NewWords("es con se escribe deletreo le mi el la nombre apellido asi letras letra seria espacio mayuscula y"),
 	Naming:    lang.NewWords("con letra una la"),
 	About:     lang.NewWords("nombre nombres apellido apellidos"),
+	Spares:    lang.NewPhrases("no es? el nombre|apellido"),
 	NotAbout:  lang.NewPhrases("de|del"),
 	Mistake:   lang.NewWords("no mal incorrecto equivocado equivocada equivoco error erroneo errado"),
 	Fine:      lang.NewWords("bien correcto correcta perfecto exacto"),

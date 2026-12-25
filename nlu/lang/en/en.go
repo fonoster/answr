@@ -228,15 +228,15 @@ func ordinal(s lang.Sentence, i int) (day int, digits bool, to int) {
 }
 
 // Times have a marker, or are a bare number.
-func (english) Times(s lang.Sentence, days []lang.Mention) []lang.Mention {
-	return s.Corrected(lang.ScanTimes(s, days, timeAt), corrections...)
+func (e english) Times(s lang.Sentence, days []lang.Mention) []lang.Mention {
+	return s.Corrected(lang.ScanTimes(s, days, e.timeAt), corrections...)
 }
 
 // Words that change a time for another: "nine, sorry, ten".
 var corrections = []string{"sorry", "no", "wait", "actually", "i", "mean", "meant", "make", "that", "scratch", "oh", "oops", "or", "rather", "better", "say", "um", "uh", "well", "if", "not"}
 
 // timeAt reads the time at i. A To beyond i without a time says how much isn't one.
-func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
+func (e english) timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 	// Days leaves out a date it can't place, and its number is still not a time.
 	if _, _, _, to := date(s, i); to > 0 {
 		return lang.Mention{To: to}, false
@@ -274,7 +274,8 @@ func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 		m.To += 2
 	}
 	m = half(s, m)
-	m.Weak = !marked && !minutes && !oclock && m.Half == lang.NoHalf
+	m.Weak = !marked && !minutes && !oclock && m.Half == lang.NoHalf &&
+		!(hour <= 12 && s.Is(i-1, "like", "do") && s.Whole(s.Phrase(i, func(i int) bool { return e.Opens(s, i, nil) }), proposed))
 	switch {
 	// Three more numbers around it make it a piece of something longer, such as a phone number.
 	case m.Weak && (s.Is(i-1, counters...) || s.Before(i, ofThe) || s.Is(i-1, "the") && s.After(m.To, both)), s.After(m.To, address):
@@ -296,6 +297,7 @@ var (
 	counters = []string{"those", "these", "all", "any", "both", "other", "of", "were", "are", "us"}
 	ofThe    = lang.NewPhrases("of the|those|these|your")
 	both     = lang.NewPhrases("both|work|are|sound")
+	proposed = lang.NewPhrases("like _ instead?", "but? can|could we do _ instead?") // "can we do two visits" is no time
 	goFor    = lang.NewPhrases("go|going with|for", "take|say")
 	address  = lang.NewPhrases("_ _? street|road|avenue|drive|lane|boulevard|court|place", "street|road|avenue|drive|lane|boulevard|court|place")
 )
