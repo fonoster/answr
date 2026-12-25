@@ -32,8 +32,17 @@ func TestReadExamplesRefuses(t *testing.T) {
 }
 
 func dentalExamples(t *testing.T) Examples {
+	return readExamples(t, "../examples/dental/nlu/examples.json")
+}
+
+// referenceExamples are the phrasings that the reference was made with. The dental agent has learned more since.
+func referenceExamples(t *testing.T) Examples {
+	return readExamples(t, "testdata/reference-examples.json")
+}
+
+func readExamples(t *testing.T, file string) Examples {
 	t.Helper()
-	data, err := os.ReadFile("../examples/dental/nlu/examples.json")
+	data, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,14 +54,19 @@ func dentalExamples(t *testing.T) Examples {
 }
 
 func TestDentalExamples(t *testing.T) {
-	x := dentalExamples(t)
-	phrasings, check := 0, 0
-	for _, p := range x {
-		phrasings += len(p.Train) + len(p.Check)
-		check += len(p.Check)
-	}
-	if len(x) != 34 || phrasings != 2313 || check != 460 {
-		t.Errorf("got %d intents and %d phrasings, %d of them to check", len(x), phrasings, check)
+	for _, c := range []struct {
+		name      string
+		x         Examples
+		phrasings int
+	}{{"dental", dentalExamples(t), 2667}, {"reference", referenceExamples(t), 2313}} {
+		phrasings, check := 0, 0
+		for _, p := range c.x {
+			phrasings += len(p.Train) + len(p.Check)
+			check += len(p.Check)
+		}
+		if len(c.x) != 34 || phrasings != c.phrasings || check != 460 {
+			t.Errorf("%s: got %d intents and %d phrasings, %d of them to check", c.name, len(c.x), phrasings, check)
+		}
 	}
 }
 
@@ -98,7 +112,7 @@ func TestCleanMatchesTheReference(t *testing.T) {
 func referenceChecks(t *testing.T) []checked {
 	t.Helper()
 	want := map[string]string{}
-	for intent, p := range dentalExamples(t) {
+	for intent, p := range referenceExamples(t) {
 		for _, text := range p.Check {
 			want[Clean(text)] = intent
 		}

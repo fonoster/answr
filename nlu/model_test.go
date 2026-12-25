@@ -43,7 +43,7 @@ func TestModelMatchesTheReference(t *testing.T) {
 		maxOtherIntents = 3
 		maxExtraCost    = 2
 	)
-	e, x, want, second := openModel(t), dentalExamples(t), readReference(t), readSecond(t)
+	e, x, want, second := openModel(t), referenceExamples(t), readReference(t), readSecond(t)
 
 	var h *Head
 	var first []byte
@@ -126,7 +126,7 @@ func TestModelMatchesTheReference(t *testing.T) {
 }
 
 func TestModelConcurrent(t *testing.T) {
-	e, x := openModel(t), dentalExamples(t)
+	e, x := openModel(t), referenceExamples(t)
 	// A few phrasings are enough here, and training on all of them is slow with the race detector.
 	for intent, p := range x {
 		x[intent] = Phrasings{Train: p.Train[:min(3, len(p.Train))]}
