@@ -153,7 +153,7 @@ func (c Call) turn() turn {
 			}
 			said := joined(parts)
 			if said.Text != t.words.Text || said.Ended && !t.words.Ended {
-				if !sameWords(said.Text, t.words.Text) {
+				if !SameWords(said.Text, t.words.Text) {
 					t.at = n.At
 				}
 				t.reading, changed = nil, c.open+i+1
@@ -246,7 +246,8 @@ func alike(a, b string) int {
 	return 0
 }
 
-func sameWords(a, b string) bool {
+// SameWords says that two texts differ at most in case and punctuation.
+func SameWords(a, b string) bool {
 	return slices.EqualFunc(strings.Fields(a), strings.Fields(b), func(a, b string) bool { return strings.EqualFold(bare(a), bare(b)) })
 }
 

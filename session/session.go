@@ -145,6 +145,7 @@ type Session struct {
 	notes  notes.Call
 	talk   []live.Said // what the live LLM gets of the call. The replies aren't notes
 	cut    bool        // talk has only what was heard of the last reply
+	early  early
 }
 
 // Reply is everything that followed one sentence, in order.
@@ -274,9 +275,12 @@ func (s *Session) Next(ctx context.Context, now int64) (r Reply, again int64, er
 	call, heard, again := notes.Next(s.notes, now)
 	s.notes = call
 	if heard == nil {
+		s.askEarly(ctx, again)
 		return Reply{}, again, nil
 	}
 	r, err = s.turn(ctx, *heard)
+	s.early.stop()
+	s.early = early{}
 	return r, 0, err
 }
 
@@ -312,9 +316,7 @@ func (s *Session) read(ctx context.Context, c notes.Call, at int64) (notes.Call,
 // turn runs a sentence, and keeps it and the reply for the live LLM.
 func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
 	before := s.talk
-	if last := len(s.talk) - 1; heard.Unheard && !s.cut && last >= 0 && s.talk[last].Agent {
-		s.talk = s.talk[:last]
-	}
+	s.talk = s.talkBefore(heard)
 	r, err := s.run(ctx, heard)
 	if len(r.Steps) == 0 { // the state machine refused the sentence
 		s.talk = before
@@ -322,6 +324,14 @@ func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
 	}
 	s.talk, s.cut = said(append(slices.Clip(s.talk), live.Said{Text: heard.Text}), r), false
 	return r, err
+}
+
+// talkBefore is the talk without a reply that the caller hadn't heard when they said something.
+func (s *Session) talkBefore(heard spec.Heard) []live.Said {
+	if last := len(s.talk) - 1; heard.Unheard && !s.cut && last >= 0 && s.talk[last].Agent {
+		return s.talk[:last]
+	}
+	return s.talk
 }
 
 // Interrupted keeps only the words that the caller heard of the last reply, for the live LLM.
@@ -389,10 +399,21 @@ func (s *Session) askLive(ctx context.Context, asked spec.AskLive) Step {
 		failed := true
 		return Step{Event: spec.LiveDone{Failed: &failed}}
 	}
-	now := s.state.Turn()
-	done, _, err := live.Answer(ctx, a.llm, a.graph, a.liveWith.SystemPrompt, live.Turn{
-		Ask: asked, Date: now.Date, Known: now.Slots, Talk: s.talk,
-	})
+	turn := liveTurn(asked, s.state, s.talk)
+	if s.early.isAbout(turn) {
+		<-s.early.done
+		return *s.early.step
+	}
+	return a.ask(ctx, turn)
+}
+
+func liveTurn(asked spec.AskLive, state spec.State, talk []live.Said) live.Turn {
+	now := state.Turn()
+	return live.Turn{Ask: asked, Date: now.Date, Known: now.Slots, Talk: talk}
+}
+
+func (a *Agent) ask(ctx context.Context, turn live.Turn) Step {
+	done, _, err := live.Answer(ctx, a.llm, a.graph, a.liveWith.SystemPrompt, turn)
 	if e, ok := errors.AsType[*providers.Error](err); ok && e.Provider == "" {
 		e.Provider, _, _ = strings.Cut(a.liveWith.LLM, "/")
 	}
