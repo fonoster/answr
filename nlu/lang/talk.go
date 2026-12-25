@@ -35,7 +35,6 @@ type Talk struct {
 	Around     Words   // can be next to a value that is said again: "it's for Ana"
 	Asks       Phrases // open a question: "how much"
 	Holds      Phrases // ask what a yes would cost: "is there a fee"
-	Pointing   Words   // are about what was just asked, in a question: "that"
 
 	Requests Phrases // ask to do something, without saying to what: "cancel it"
 	NoVerb   Words   // fit there and ask for nothing: "not that one"
@@ -110,6 +109,11 @@ func (l language) Behind(text string, a About) Behind {
 		}
 		i = to
 	}
+	for k := first; k < len(w.Sentence) && !b.Adds; k++ {
+		before := w
+		before.Sentence = w.Sentence[:k]
+		b.Adds = t.at(w, k, t.Joins) > k && l.harmless(before, first, a)
+	}
 	if !approved && !l.harmless(w, first, a) {
 		b.Text = strings.Join(w.Raw[i:], " ")
 	}
@@ -124,8 +128,7 @@ func (l language) Behind(text string, a About) Behind {
 		i = to
 	}
 	b.Asks = b.Asks || t.at(w, i, t.Asks) > i
-	b.Holds = w.Find(first, len(w.Sentence), t.Holds) >= 0 ||
-		!a.When && b.Asks && slices.ContainsFunc(w.Sentence[first:], func(word Word) bool { return t.Pointing[word.Text] })
+	b.Holds = w.Find(first, len(w.Sentence), t.Holds) >= 0
 	return b
 }
 

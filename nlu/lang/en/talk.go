@@ -4,10 +4,10 @@ import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
 	Openers: lang.NewWords("oh ah um uh er hmm well so okay ok alright hi hello hey actually sorry"),
-	Yes:     lang.NewPhrases("yes", "yeah", "yep", "yup", "sure", "absolutely", "definitely", "correct", "of course"),
+	Yes:     lang.NewPhrases("yes", "yeah", "yep", "yup", "sure thing?", "absolutely", "definitely", "correct", "of course"),
 	No:      lang.NewPhrases("no", "nope", "nah", "of course not", "absolutely|definitely not"),
 	Agree: lang.NewPhrases("okay|ok|alright", "all right", "sounds good|great", "go ahead", "great", "perfect", "good", "fine", "uh huh", "uhhuh",
-		"works for me", "do it", "lets do it"),
+		"works for me", "do it", "lets do it", "fine|okay|ok|alright by|with|for me|us", "all right by|with|for me|us", "good|great|perfect with|for me|us", "sounds good|great|fine to me|us"),
 	Polite: lang.NewPhrases("please", "thanks", "thank you"),
 	Neither: lang.NewPhrases("no problem|problems|worries|rush|hurry|trouble|doubt|matter|one", "no later|earlier|more|less than", "no more? questions|changes",
 		"correct the|my|that|it",
@@ -52,14 +52,13 @@ var talk = lang.Talk{
 		"there|theres are|is? no|nothing changes|change|else|wrong|problem", "why not", "thing", "maam|sir|madam|miss", "thats all|everything|it", "you got it|that", "at all", "very|so much", "for your|the|all help",
 		"i|we cant do|make|come any other day|time", "ive|weve been waiting for? a? weeks|months|days|ages|while|long|forever time?", "no changes|mistakes|errors|worries",
 		"i|we was|were hoping for that"),
-	Coming: lang.NewPhrases("i|id want|like|love it", "i|we can make|do it|that|then?", "im|were|i|we am|are? free|available|good|ready then|that day?", "im|were|i|we am|are? free|available",
+	Coming: lang.NewPhrases("just? put me|us down for? it|that|this?", "count|lock me|us in", "i|id want|like|love it", "i|we can make|do it|that|then?", "im|were|i|we am|are? free|available|good|ready then|that day?", "im|were|i|we am|are? free|available",
 		"im|were|i|we am|are? not busy then|that? day?", "ill|well|i|we will? be there|here then?", "see you then|there|soon",
 		"that|it|this|the day|time|date works|suits for|with? me|us?", "that|it|this|the day|time|date would|will|should|does work|suit|do for|with? me|us?"),
 	Around: lang.NewWords("its it for on at a an the is my name and with under that thats this in am pm oclock names i want id like works great good fine perfect to"),
 	Asks:   lang.NewPhrases("what|whats|where|wheres|when|whens|who|whos|which|why|how|hows|do|does|did|is|are|am|will|should|may|can|could|would"),
 
-	Holds:    lang.NewPhrases("a|any|the|some? fee|fees|charge|penalty|deposit", "be|get charged", "you charge", "cost|costs me|us|to", "have to pay", "lose my|the|our"),
-	Pointing: lang.NewWords("it that this"),
+	Holds: lang.NewPhrases("a|any|the|some? fee|fees|charge|penalty|deposit", "be|get charged", "you charge", "cost|costs me|us|to", "have to pay", "lose my|the|our"),
 
 	Requests: lang.NewPhrases("_ it|that|this one?"),
 	NoVerb:   lang.NewWords("not never dont is isnt was wasnt does did will or and but nor only just except without besides about with for of on in at to from by like than if unless until before after because no neither maybe perhaps even another other either any every all both"),

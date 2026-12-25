@@ -121,7 +121,8 @@ type Behind struct {
 	Objects Objection
 	Asks    bool // it is a question
 	Joined  bool // it starts with "and"
-	Holds   bool // it asks about what they say yes to, so they may not want it after the answer: "is there a fee for that?"
+	Adds    bool // the same, or "and" comes after more of the yes: "yes, that's right, and where are you?"
+	Holds   bool // it asks what a yes would cost, so they may not want it after the answer: "and is there a fee for that?"
 }
 
 // Shape is what a whole sentence does as an answer to a question. A question or a negation is none of them, except in Changes.

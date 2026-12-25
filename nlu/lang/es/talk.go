@@ -6,8 +6,9 @@ var talk = lang.Talk{
 	Openers: lang.NewWords("ah oh ay uy eh em este bueno pues mm okay ok vale hola perdon disculpe"),
 	Yes:     lang.NewPhrases("si", "claro", "claro que si", "correcto", "asi es", "por supuesto", "por supuesto que si"),
 	No:      lang.NewPhrases("no", "claro que no", "por supuesto que no"),
-	Agree:   lang.NewPhrases("okay|ok", "vale", "dale", "de acuerdo", "esta bien", "perfecto", "adelante"),
-	Polite:  lang.NewPhrases("por favor", "muchas? gracias"),
+	Agree: lang.NewPhrases("okay|ok", "vale", "dale", "de acuerdo", "esta bien", "perfecto", "adelante",
+		"por mi esta? bien|perfecto", "esta? bien|perfecto por|para mi", "me parece bien|perfecto", "me? suena bien|perfecto"),
+	Polite: lang.NewPhrases("por favor", "muchas? gracias"),
 	// "No" also goes before a verb, where it answers nothing: "no le escucho".
 	Neither: lang.NewPhrases("no hay problema|prisa|cuidado", "no se|te preocupe|preocupes", "no pasa nada", "no importa", "no lo? se",
 		"no me|te|le|lo|la|los? oigo|oi|escucho|escuche|entiendo|entendi", "no me? recuerdo|acuerdo", "no estoy seguro|segura", "no tengo idea"),
@@ -30,11 +31,10 @@ var talk = lang.Talk{
 	Harmless: lang.NewPhrases("una cita", "me? quedo con esa|ese|eso", "la|lo tomo", "tomemos esa|ese|eso", "me suena bien|perfecto", "puede|puedes reservarla|reservarlo|agendarla|agendarlo|apartarla|apartarlo", "todo|eso|asi? me? esta|es|son|parece|suena todo? muy|mucho? bien|mejor|perfecto|correcto|excelente", "todo|asi queda todo? muy|mucho? bien|mejor|perfecto|correcto|excelente", "eso|es es? lo que yo? quiero|queria|necesito", "eso es todo?",
 		"reservela|reservemela|agendela|agendemela|apartela|confirmela|hagalo|reservelo|agendelo|confirmelo|reserve|agende",
 		"para mi", "muy amable", "muchas? gracias", "gracias por todo|su|la ayuda?", "senorita|senor|senora", "eso es todo", "no se preocupe", "claro", "nada mas", "adelante"),
-	Coming:   lang.NewPhrases("ahi estare|estaremos", "ahi nos vemos", "eso|esa? me? queda|viene|va|funciona|sirve muy? bien|perfecto|excelente?", "puedo ir|asistir|llegar? ese|a? dia|hora|esa?"),
-	Around:   lang.NewWords("es son para el la los las a de con en por mi nombre y cita quiero quisiera bien perfecto"),
-	Asks:     lang.NewPhrases("que", "cual|cuales|cuanto|cuanta|cuantos|cuantas|donde|cuando|como|quien", "a que hora", "hay|tienen|aceptan|puedo|se puede"),
-	Holds:    lang.NewPhrases("algun|un|una? costo|cargo|multa|penalizacion|deposito", "me|nos cobran|cobraran|cobrarian|cuesta", "tengo que pagar", "pierdo el|mi|la"),
-	Pointing: lang.NewWords("eso esto"),
+	Coming: lang.NewPhrases("apunteme|anoteme", "cuente conmigo", "ahi estare|estaremos", "ahi nos vemos", "eso|esa? me? queda|viene|va|funciona|sirve muy? bien|perfecto|excelente?", "puedo ir|asistir|llegar? ese|a? dia|hora|esa?"),
+	Around: lang.NewWords("es son para el la los las a de con en por mi nombre y cita quiero quisiera bien perfecto"),
+	Asks:   lang.NewPhrases("que", "cual|cuales|cuanto|cuanta|cuantos|cuantas|donde|cuando|como|quien", "a que hora", "hay|tienen|aceptan|puedo|se puede"),
+	Holds:  lang.NewPhrases("algun|un|una? costo|cargo|multa|penalizacion|deposito", "me|nos cobran|cobraran|cobrarian|cuesta", "tengo que pagar", "pierdo el|mi|la"),
 
 	// The pronoun is part of the verb: "cancelela". Or it comes before: "la puede cancelar".
 	Requests: lang.NewPhrases("*ala|*ela|*alo|*elo|*arla|*arlo|*erla|*erlo|*irla|*irlo", "la|lo quiero|quisiera|puede|puedes *ar|*er|*ir"),

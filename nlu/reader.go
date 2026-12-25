@@ -302,7 +302,11 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 	case slices.Contains([]string{affirm, thanks, goodbye}, rest.Intent):
 		harmless = b.Objects == lang.NoObjection && !b.Asks
 	}
+	// What they ask can change their mind, so it is answered before the write. "And" only adds to the yes.
+	first := b.Asks && !b.Adds && t.Waiting == spec.WaitingConfirm
 	switch {
+	case first && (sure && harmless || b.Objects == lang.But && !flow && rest.Intent != deny):
+		return unclear, nil
 	case sure && harmless:
 		return counts, nil
 	case b.Objects != lang.NoObjection, rest.Intent == deny, flow && rest.Intent != t.Flow:
