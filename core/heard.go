@@ -26,11 +26,13 @@ type reading struct {
 	flow    string   // the flow it asks for, when that isn't the active one
 	answers []string // in the order of the reading
 
-	kept     bool     // said during a call or a live turn, so before the open question was asked
-	corrects bool     // kept, and it had a no
-	over     []string // kept: flows that finished since
-	place    int      // and how many sentences that still wait were said before it
-	rest     bool     // what is left of a sentence off the map, which never accepts a question
+	kept     bool           // said during a call or a live turn, so before the open question was asked
+	corrects bool           // kept, and it had a no
+	over     []string       // kept: flows that finished since
+	at       int            // its number
+	given    map[string]int // kept: what the task got before it, as in spec.Kept
+	forTask  bool           // kept: its values are for the task
+	rest     bool           // what is left of a sentence off the map, which never accepts a question
 
 	live    *spec.LiveTurn // the live model handed it back
 	unnamed bool           // and gave no values, so those of the caller don't accept an offer
@@ -56,6 +58,24 @@ func (r reading) has(id string) bool {
 	return slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == id })
 }
 
+// takeBack takes back what waits, on a no or a stop, except what the sentence itself asks for. Without a task, a stop is about
+// all of them.
+func (t *turn) takeBack(r reading) {
+	if r.flow != "" && t.waitsForTask(r.flow) {
+		t.addRequest(r)
+	} else if named := r; r.flow == "" && r.has(t.state.Task.Flow) && len(r.Values) > 0 {
+		named.flow = t.state.Task.Flow
+		if i := t.sameRequest(named); i >= 0 {
+			t.addValues(i, named) // the task is for another name, and this one waits
+		}
+	}
+	if waited := len(t.state.Requests); r.has(stopTask) && !t.hasTask() {
+		t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool { return !askedSince(q, r.at) })
+		t.stopped = len(t.state.Requests) < waited
+	}
+	t.forgetUnconfirmed(r.at)
+}
+
 // only says that the reading has no intent besides these.
 func (r reading) only(ids ...string) bool {
 	return !slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return !slices.Contains(ids, i.ID) })
@@ -66,25 +86,47 @@ func (t *turn) heard(h spec.Heard) error {
 	if r.Aside || !r.Complete { // row 1
 		return nil
 	}
-	if r.has(deny) || r.has(stopTask) {
-		t.forgetUnconfirmed()
+	t.state.Heard++
+	r.at = t.state.Heard
+	meanwhile := t.state.Pending != nil || t.state.Live != nil
+	if r.has(stopTask) || (meanwhile || h.Unheard) && t.isBareNo(r) {
+		t.takeBack(r)
 	}
-	if t.state.Pending != nil || t.state.Live != nil {
-		return t.heardMeanwhile(r)
-	}
-	if h.Unheard {
+	take := t.reply
+	switch {
+	case meanwhile:
+		take = t.heardMeanwhile
+	case h.Unheard:
 		return t.unheard(r)
 	}
-	if err := t.reply(r); err != nil {
+	if err := take(r); err != nil {
 		return err
 	}
 	return t.goAhead() // the flow a request waited for may be over
 }
 
+// isBareNo says that a no may be about anything that was asked for. The values of a lookup say nothing about what waits.
+func (t *turn) isBareNo(r reading) bool {
+	return r.has(deny) && (r.flow == "" && len(r.Values) == 0 || t.asksLookup(r))
+}
+
+// asksLookup says that a sentence asks for a lookup, also for the active one.
+func (t *turn) asksLookup(r reading) bool {
+	flow := r.flow
+	if flow == "" && r.has(t.state.Task.Flow) {
+		flow = t.state.Task.Flow
+	}
+	return flow != "" && t.isLookup(flow)
+}
+
 // reply takes a sentence in the order of one turn, from row 2 of the table in spec/answr.md. The first row that applies
 // wins.
 func (t *turn) reply(r reading) error {
+	t.at = r.at
 	t.noteNo(r)
+	if r.has(t.state.Task.Flow) && r.at > t.state.Task.Refused {
+		t.state.Task.Refused = 0 // they ask for it again, after the no
+	}
 	if t.isHeld() && r.only(greet, repeat, inform) && (r.has(greet) || r.has(repeat)) && len(r.Values) == 0 {
 		t.puzzled = true // they haven't heard us yet
 	}
@@ -96,16 +138,27 @@ func (t *turn) reply(r reading) error {
 	t.startOver(offMap)
 	t.beginReply(r)
 
+	if t.keepForAside(&r) && len(r.Values) == 0 && r.only(inform) {
+		t.backToQuestion()
+		return nil
+	}
+	waited := slices.ContainsFunc(t.state.Requests, func(q spec.Request) bool { return q.At < r.at })
+	if !t.hasTask() && !(waited && t.asksLookup(r)) { // a name for a lookup isn't for what waited before it
+		t.renew(r.Values)
+	}
 	inFlow, waiting, held := t.state.Task.Flow != "", t.state.Task.Waiting.For, t.isHeld()
 	values := t.fit(r)
 	accepted := t.accepts(r, values)
+	if r.flow == "" {
+		t.given(r, values)
+	}
 
 	switch {
-	case r.flow != "" && r.has(affirm) && !r.has(stopTask) && (waiting == spec.WaitingConfirm || waiting == spec.WaitingOffer):
-		return t.yesAnd(r, values) // row 6, and then row 3
+	case r.flow != "" && r.has(affirm) && !r.has(stopTask) && t.asksYes(), t.waitsAgain(r):
+		return t.andRequest(r, values) // rows 5 and 6, and then row 3
 	case r.flow != "": // row 3
 		return t.enter(r)
-	case r.has(stopTask) && inFlow: // row 4
+	case r.has(stopTask) && (inFlow || t.stopped): // row 4
 		t.stop()
 	case slices.ContainsFunc(values, t.isNew) && !accepted: // row 5
 		return t.take(r, values, nil)
@@ -153,7 +206,7 @@ func (t *turn) reply(r reading) error {
 // beginReply starts a new reply with the answers of the sentence, which come before anything else. The rest of a sentence
 // goes on with the reply to it.
 func (t *turn) beginReply(r reading) {
-	if !r.rest {
+	if goesOn := r.kept && len(t.effects) > 0; !r.rest && !goesOn {
 		t.state.Reply, t.state.Answered = nil, nil
 	}
 	for _, id := range r.answers {
@@ -222,10 +275,23 @@ func (t *turn) repeat(last []spec.Say, answered []string) {
 	t.state.Answered = answered
 }
 
+// backToQuestion asks the open question again, once nothing waits.
 func (t *turn) backToQuestion() {
 	switch {
 	case t.isHeld():
 		// The walk goes on after this sentence.
+	case t.moreToDo():
+		if t.owed == nil {
+			t.owed = t.backToQuestion
+		}
+	case t.owed != nil:
+		ask := t.owed
+		t.owed = nil
+		ask()
+	case t.state.Task.Waiting.Unasked != "":
+		line := t.state.Task.Waiting.Unasked
+		t.state.Task.Waiting.Unasked = ""
+		t.say(line)
 	case t.state.Task.Flow != "":
 		t.state.Task.Before = nil
 		t.speak(t.state.Task.Waiting.Again)
@@ -236,8 +302,13 @@ func (t *turn) backToQuestion() {
 	}
 }
 
-// completed asks for anything else, once no task is open.
+// completed asks for anything else, once no task is open and nothing waits.
 func (t *turn) completed() {
-	t.state.Task.Waiting = spec.Waiting{For: spec.WaitingCompleted, Line: t.graph.Completed.Say}
+	if t.moreToDo() {
+		t.wait(spec.Waiting{})
+		t.owed = t.completed
+		return
+	}
+	t.wait(spec.Waiting{For: spec.WaitingCompleted, Line: t.graph.Completed.Say})
 	t.say(t.graph.Completed.Say)
 }

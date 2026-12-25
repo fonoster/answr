@@ -3,7 +3,7 @@
 | File | What it is | Written by |
 | :--- | :--- | :--- |
 | [`agent.md`](agent.md), [`agent.schema.json`](agent.schema.json) | The source: a prompt, tools and evals in YAML or JSON | A person |
-| [`answr.md`](answr.md), [`answr.schema.json`](answr.schema.json), [`manifest.schema.json`](manifest.schema.json) | The `.answr` bundle: the state machine and everything needed to run it | The compiler |
+| [`answr.md`](answr.md), [`answr.schema.json`](answr.schema.json), [`manifest.schema.json`](manifest.schema.json), [`live.schema.json`](live.schema.json) | The `.answr` bundle: the state machine and everything needed to run it | The compiler |
 
 [`examples/dental`](../examples/dental) holds one agent in both forms. It was converted from the AoTVoiceAI prototype.
 
@@ -24,12 +24,13 @@
 
 | Key | What |
 | :--- | :--- |
-| `format` | `agent`, `graph`, `manifest` or `bundle` |
+| `format` | `agent`, `graph`, `manifest`, `live` or `bundle` |
 | `base` | The document to start from, relative to the case file |
 | `change` | JSON Patch operations on it. Only `add`, `remove` and `replace` |
 | `text` | Instead of `base` and `change`, when the case is about raw text, such as a repeated YAML key |
 | `problems` | The exact list, in order. Empty for a valid document. Messages are not compared. In a `path`, a name of more than 80 characters is cut there and ends in `…` |
 | `more` | `true` when the graph has more than the 100 problems listed, and the error must say so. Otherwise left out |
+| `rows` | Instead of `change` and `problems`: a list of cases on the same `base`, each with its own two keys |
 
 The format `bundle` has only `rows`, about the size of its files:
 

@@ -30,13 +30,13 @@ tools:
         when: { match: { /status: taken } }
     http: { method: POST, url: https://clinic.example/availability, headers: { Authorization: secret://clinic } }
 
-models:                               # catalog ids, never credentials
-  compile: anthropic/claude-opus-5-6
+build:                                # before the call, once
+  llm: anthropic/claude-opus-5-6
   judge: anthropic/claude-opus-5-6
-  live: anthropic/claude-haiku-5-5
-speech:                               # leave out for a text-only bundle
-  voice: deepgram/aura-2-thalia-en
+call:                                 # during the call
+  llm: groq/openai/gpt-oss-20b        # leave out for backup lines only
   stt: deepgram/flux-general-en-v1.5
+  voice: deepgram/aura-2-thalia-en    # also records the replies
 
 evals:
   toolResults: { check_availability: { outcome: open } }
@@ -51,6 +51,10 @@ evals:
 
 ## What it adds to an Autopilot file
 
+- **`build` and `call`**: which model works before the call, and which one during it. Every key is optional, and so are both
+  sections. A value is `provider/model`: the provider ends at the first `/`, so `groq/openai/gpt-oss-20b` is the model
+  `openai/gpt-oss-20b` at Groq. It is never a credential. `call.llm` goes in the bundle, with the prompt, as
+  [`live.json`](answr.md#the-live-llm).
 - **`outcomes`**: everything a tool can answer. The compiler writes a reply for each one before any call happens, so an
   outcome that isn't listed can't be answered from the graph. `error` is always implied: a timeout, a failed request, or
   an answer that matches no outcome.
@@ -62,7 +66,7 @@ evals:
 - **`http`**: the request that runs the tool. See [a tool over HTTP](#a-tool-over-http).
 - **No `http`**: the engine hands the call to the connected client, as an OpenAI function call.
 - **Errors, a no, silence and turns off the map** have standard behavior. To change it, say so in the prompt: "if the
-  calendar is down, offer to call back". Without `models.live`, or when it fails, turns off the map get a
+  calendar is down, offer to call back". Without `call.llm`, or when it fails, turns off the map get a
   recorded reply: the backup line of the `live` branch. The prompt can change that line too.
 - **How a call ends** has standard behavior too: when a task is over, the agent asks if there is anything else, and says
   goodbye on a no or a thank-you. To change it, say so in the prompt: "when they need nothing else, remind them to

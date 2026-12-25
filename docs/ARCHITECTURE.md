@@ -406,9 +406,10 @@ It also prints to the log what a service sends after the end of its answer.
 
 | What | Where | Example |
 | :--- | :--- | :--- |
-| Which voice, recognizer and models an agent wants | `agent.yaml`, as catalog ids | `deepgram/aura-2-thalia-en` |
+| Which models an agent wants before the call (`build`) and during it (`call`), voice and recognizer included | `agent.yaml`, as `provider/model` | `deepgram/aura-2-thalia-en` |
+| Which live LLM a bundle wants, and its prompt | `live.json` in the bundle, never with a key | `groq/openai/gpt-oss-20b` |
 | How to reach each provider | `answr.yaml`, with secrets as `env://`, `file://` or `k8s://` references | `providers.deepgram.apiKey` |
-| A different one for one run | A flag | `--judge`, `--llm` |
+| A different one for one run | A flag, instead of `build.judge` or `build.llm` | `--judge`, `--llm` |
 
 The live voice must be the one in the recordings. The engine refuses to start an agent when it can't provide that voice.
 Whoever wants another pipeline uses the LLM interface and brings their own speech.

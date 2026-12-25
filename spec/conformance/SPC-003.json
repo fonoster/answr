@@ -4,9 +4,9 @@
   "format": "agent",
   "base": "../../examples/dental/agent.yaml",
   "change": [
-    {"op": "add", "path": "/models/compiler", "value": "anthropic/claude-opus-5-6"}
+    {"op": "add", "path": "/build/compiler", "value": "anthropic/claude-opus-5-6"}
   ],
   "problems": [
-    {"code": "schema", "path": "/models"}
+    {"code": "schema", "path": "/build"}
   ]
 }

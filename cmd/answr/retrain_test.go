@@ -118,6 +118,24 @@ func TestRetrain(t *testing.T) {
 			t.Errorf("%v: the bytes differ", args)
 		}
 	}
+
+	live := filepath.Join(dir, livePath)
+	write(t, live, []byte(`{"llm": "groq/openai/gpt-oss-20b", "systemPrompt": "Be brief."}`))
+	if got := run(t, open, "retrain", dir, "-o", path); got.code != 0 {
+		t.Fatalf("got %+v", got)
+	}
+	if _, b := readBundle(t, path); b.Live == nil || *b.Live != (spec.Live{LLM: "groq/openai/gpt-oss-20b", SystemPrompt: "Be brief."}) {
+		t.Errorf("got %+v", b.Live)
+	}
+	if err := os.Remove(live); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(t, open, "retrain", dir, "-o", path); got.code != 0 {
+		t.Fatalf("got %+v", got)
+	}
+	if again, b := readBundle(t, path); !bytes.Equal(again, data) || b.Live != nil || len(b.Manifest.Files) != 3 {
+		t.Errorf("without a live.json the bundle has %v", b.Manifest.Files)
+	}
 }
 
 func TestRetrainMisuse(t *testing.T) {
@@ -192,6 +210,12 @@ func TestRetrainFails(t *testing.T) {
 			"graph.json is over the limit of 4 MiB"},
 		{"phrasings over the limit", replace(examplesPath, `{`, `{`+strings.Repeat(" ", 4<<20)), unused,
 			"nlu/examples.json is over the limit of 4 MiB"},
+		{"a bad live.json", func(t *testing.T, dir string) {
+			write(t, filepath.Join(dir, livePath), []byte(`{"llm": "gpt-oss-20b", "systemPrompt": "Be brief."}`))
+		}, unused, "live.json: /llm"},
+		{"a live.json over the limit", func(t *testing.T, dir string) {
+			write(t, filepath.Join(dir, livePath), bytes.Repeat([]byte(" "), 4<<20+1))
+		}, unused, "live.json is over the limit of 4 MiB"},
 		{"no model", nil, func() (cli.Model, error) { return nil, errors.New("the matching model isn't there") },
 			"the matching model isn't there"},
 		{"training fails", replace(examplesPath, "invented phrasing 1 of hours", "are you open late"), works, "are you open late"},

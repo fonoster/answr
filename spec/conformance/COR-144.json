@@ -1,0 +1,26 @@
+{
+  "id": "COR-144",
+  "title": "\"Forget it\" during the check drops the booking, and then the request that waited starts",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Ana Diaz", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "heard", "text": "cancel my other visit", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "heard", "text": "forget it", "reading": {"intents": [{"id": "stop_task", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.stopped", "text": "Okay, I dropped it."},
+        {"type": "say", "line": "cancel.confirm", "values": {"name": "Ana Diaz"}, "text": "Cancel the visit of Ana Diaz?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "cancel", "arguments": {"name": "Ana Diaz"}}
+      ] }
+  ]
+}

@@ -20,8 +20,7 @@
     { "event": {"type": "tool_result", "call": "c1", "outcome": "error"},
       "effects": [
         {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
-        {"type": "say", "line": "common.anything_else", "text": "Anything else?"},
-        {"type": "ask_live", "text": "please just cancel it", "question": "common.anything_else"}
+        {"type": "ask_live", "text": "please just cancel it"}
       ] },
     { "event": {"type": "live_done", "intent": "cancel"},
       "effects": [

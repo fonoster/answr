@@ -1,0 +1,10 @@
+{
+  "id": "SPC-071",
+  "title": "A model is named provider/model, and only the first / counts",
+  "format": "agent",
+  "base": "../../examples/dental/agent.yaml",
+  "rows": [
+    { "change": [{ "op": "add", "path": "/call/llm", "value": "gpt-oss-20b" }], "problems": [{ "code": "schema", "path": "/call/llm" }] },
+    { "change": [{ "op": "add", "path": "/call/llm", "value": "groq/openai/gpt-oss-20b" }], "problems": [] }
+  ]
+}

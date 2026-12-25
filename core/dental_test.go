@@ -1,6 +1,7 @@
 package core
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -177,4 +178,45 @@ func names(effects []spec.Effect) []string {
 		}
 	}
 	return out
+}
+
+// TestDentalSaysWhatItWrites has a yes always follow what will be booked, moved or canceled, also when the question comes back
+// after an answer about something else.
+func TestDentalSaysWhatItWrites(t *testing.T) {
+	g := loadGraph(t, dentalGraph)
+	written := map[string][]string{
+		"book_visit":   {"service", "day", "time"},
+		"move_visit":   {"name", "day", "time"},
+		"cancel_visit": {"name", "current_day", "current_time"},
+	}
+	check := func(line string, slots []string) {
+		wordings := append([]spec.Way{{Text: g.Lines[line].Text}}, slices.Concat(g.Lines[line].Ways, g.Lines[line].Closing)...)
+		for _, way := range wordings {
+			for _, slot := range slots {
+				if !strings.Contains(way.Text, "{"+slot+"}") {
+					t.Errorf("%s doesn't say the %s: %q", line, slot, way.Text)
+				}
+			}
+		}
+	}
+	for flow, f := range g.Flows {
+		confirmed := false
+		for _, step := range f.Steps {
+			if step.Confirm != "" {
+				confirmed = true
+				check(step.Confirm, written[flow])
+				check(step.Again, written[flow])
+			}
+			if step.Call != "" && g.Tools[step.Call].Effect == spec.EffectWrite && (!confirmed || written[flow] == nil) {
+				t.Errorf("%s: nothing says what %s writes", flow, step.Call)
+			}
+			for _, branch := range step.On {
+				if branch.Then == spec.ThenOffer {
+					offered := slices.Collect(maps.Values(branch.Set))
+					check(branch.Say, offered)
+					check(branch.Again, offered)
+				}
+			}
+		}
+	}
 }

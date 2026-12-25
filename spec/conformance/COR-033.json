@@ -17,10 +17,8 @@
       "effects": [] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.name", "text": "What's your full name?"},
-        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}, "text": "Friday at nine for Ana Diaz, right?"},
         {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
-        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}, "text": "Friday at nine for Ana Diaz, right?"}
       ] }
   ]
 }

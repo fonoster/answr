@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -20,8 +21,8 @@ import (
 const retrainUsage = `Usage: answr retrain <directory> -o <file>
 
 Trains the matcher of an agent from its phrasings, and writes a whole bundle. It uses no LLM and no network.
-It reads only graph.json and nlu/examples.json from the directory. To change a bundle, unzip it, edit one of
-them, and retrain the directory.
+It reads only graph.json, nlu/examples.json and, if there is one, live.json from the directory. To change a
+bundle, unzip it, edit one of them, and retrain the directory.
 
 Flags:
   -o <file>   The .answr file to write. One that is already there is replaced
@@ -29,6 +30,7 @@ Flags:
 
 const (
 	graphPath    = "graph.json"
+	livePath     = "live.json"
 	examplesPath = "nlu/examples.json"
 	headPath     = "nlu/head.safetensors"
 )
@@ -76,7 +78,7 @@ func (c command) retrain(ctx context.Context, args []string) error {
 	return nil
 }
 
-// readSource reads what a bundle is trained from. It finds every mistake before the model loads, which takes a while.
+// readSource reads what goes in a bundle as it is. It finds every mistake before the model loads, which takes a while.
 func readSource(dir string) (map[string][]byte, nlu.Examples, error) {
 	files := map[string][]byte{}
 	for _, path := range []string{graphPath, examplesPath} {
@@ -103,6 +105,16 @@ func readSource(dir string) (map[string][]byte, nlu.Examples, error) {
 		if _, ok := g.Intents[intent]; !ok && intent != spec.OffMap {
 			return nil, nil, fmt.Errorf("%s: the intent %q isn't in %s", examplesPath, limit.Short(intent), graphPath)
 		}
+	}
+	switch live, err := readJSON(dir, livePath); {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return nil, nil, err
+	default:
+		if _, err := spec.ParseLive(live); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", livePath, err)
+		}
+		files[livePath] = live
 	}
 	return files, x, nil
 }

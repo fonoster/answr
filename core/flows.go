@@ -1,6 +1,7 @@
 package core
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/fonoster/answr/spec"
@@ -8,27 +9,53 @@ import (
 
 // enter starts the flow a sentence asks for, or goes back to it when it was set aside, and takes the values.
 func (t *turn) enter(r reading) error {
-	if !r.kept {
-		r.Values = slices.Concat(t.takeRequest(r.flow), r.Values)
-	}
-	var changed map[string]bool
-	if t.state.Aside != nil && t.state.Aside.Flow == r.flow {
-		changed = t.goBack(t.lasting(t.state.Task.Slots), false)
-	} else {
-		if r.has(stopTask) {
-			t.drop() // or a lookup would come back to the task the caller stopped
+	if t.isAside(r.flow) {
+		changed := t.goBack(t.lasting(t.state.Task.Slots), 0)
+		for _, v := range t.fit(r) {
+			t.forgetOlder(v.slot, r.at)
 		}
-		t.startFlow(r.flow)
+		return t.takeFirst(r, changed)
 	}
-	return t.take(r, t.fit(r), changed)
+	if t.waitsForTask(r.flow) {
+		i := t.addRequest(r)
+		if !slices.ContainsFunc(t.state.Kept, t.canRun) {
+			return t.startRequest(i, r)
+		}
+		t.dontWait(i, r.at) // for the task. What was said since comes first
+		return nil
+	}
+	if r.has(stopTask) {
+		t.drop() // or a lookup would come back to the task the caller stopped
+	}
+	return t.begin(r)
 }
 
+// begin starts a flow with these values, so the same request no longer waits.
+func (t *turn) begin(r reading) error {
+	t.startFlow(r.flow)
+	values := t.fit(r)
+	has := slices.DeleteFunc(t.known(), func(k slotValue) bool {
+		return slices.ContainsFunc(values, func(v slotValue) bool { return v.slot == k.slot })
+	})
+	t.dropRequests(r.flow, slices.Concat(has, values))
+	return t.takeFirst(r, nil)
+}
+
+// takeFirst takes the values of the sentence that started a flow, or went back to it.
+func (t *turn) takeFirst(r reading, changed map[string]bool) error {
+	values := t.fit(r)
+	t.given(r, values)
+	return t.take(r, values, changed)
+}
+
+func (t *turn) isAside(flow string) bool { return t.state.Aside != nil && t.state.Aside.Flow == flow }
+
 func (t *turn) startFlow(flow string) {
+	if !t.isLookup(flow) {
+		t.forgetAside()
+	}
 	interrupted := t.state.Task
-	switch {
-	case !t.isLookup(flow):
-		t.state.Aside = nil
-	case interrupted.Flow != "" && !t.isLookup(interrupted.Flow):
+	if t.isLookup(flow) && interrupted.Flow != "" && !t.isLookup(interrupted.Flow) {
 		t.state.Aside = &interrupted
 	}
 	t.state.Task = spec.Task{Flow: flow, Slots: t.lasting(interrupted.Slots)}
@@ -63,15 +90,24 @@ func (t *turn) finish() error {
 	t.drop()
 	if lookup {
 		t.state.Carried = done.Slots
+		maps.DeleteFunc(t.state.Carried, func(slot string, _ any) bool { return t.isLasting(slot) }) // the task has those
 	}
 	t.completed()
 	return nil
 }
 
-// goBack returns to the flow set aside with what was learned since, and tells which of its slots changed. Without
-// replace, only empty slots take a value.
-func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
+// goBack returns to the flow set aside with what was learned since, and tells which of its slots changed. Unless the caller
+// accepted an offer, only empty slots take a value, and that doesn't end a no: it was said for the lookup, as may be a value in
+// a sentence that still waits.
+func (t *turn) goBack(learned spec.Values, accepted int) map[string]bool {
+	replace := accepted > 0
+	lookup := t.state.Task.Flow
 	t.state.Task, t.state.Aside = *t.state.Aside, nil
+	if slices.ContainsFunc(t.state.Kept, func(k spec.Kept) bool {
+		return slices.ContainsFunc(k.Heard.Reading.Values, func(v spec.ValueReading) bool { return t.canUse(lookup, v) })
+	}) {
+		t.state.Task.Unclear = t.state.Heard
+	}
 	t.startOver(refusal)
 	question := t.state.Task.Waiting
 	t.state.Task.Before = &question
@@ -81,22 +117,24 @@ func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
 			continue
 		}
 		if replace && !t.isLasting(slot) {
-			t.state.Task.Refused = false // they took an offer about this flow
+			if accepted > t.state.Task.Refused {
+				t.state.Task.Refused = 0 // they took an offer about this flow, after the no
+			}
+			t.forgetOlder(slot, accepted)
 		}
 		if kept, filled := t.state.Task.Slots[slot]; filled && (!replace || kept == value) {
 			continue
 		}
 		t.fill(slot, value)
 		changed[slot] = true
-		t.valuesChanged()
 	}
 	return changed
 }
 
 // drop leaves the active flow and one set aside. The values that outlive a flow stay.
 func (t *turn) drop() {
+	t.forgetAside()
 	t.state.Task = spec.Task{Slots: t.lasting(t.state.Task.Slots)}
-	t.state.Aside = nil
 	t.startOver(refusal)
 }
 

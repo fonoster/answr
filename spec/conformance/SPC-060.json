@@ -9,6 +9,8 @@
     { "path": "graph.json", "size": 4194305, "refused": true },
     { "path": "nlu/examples.json", "size": 4194304, "refused": false },
     { "path": "nlu/examples.json", "size": 4194305, "refused": true },
+    { "path": "live.json", "size": 4194304, "refused": false },
+    { "path": "live.json", "size": 4194305, "refused": true },
     { "path": "nlu/head.safetensors", "size": 4194305, "refused": false },
     { "path": "nlu/head.safetensors", "size": 67108864, "refused": false },
     { "path": "nlu/head.safetensors", "size": 67108865, "refused": true }

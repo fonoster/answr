@@ -24,14 +24,11 @@
     { "event": {"type": "live_done", "text": "It can wait outside."},
       "effects": [
         {"type": "say", "text": "It can wait outside."},
-        {"type": "say", "line": "book.day.again", "text": "So, what day?"},
-        {"type": "say", "line": "book.time", "text": "What time?"},
-        {"type": "ask_live", "text": "or a goldfish?", "flow": "book", "question": "book.time"}
+        {"type": "ask_live", "text": "or a goldfish?", "flow": "book"}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [
         {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
-        {"type": "say", "line": "book.time.again", "text": "So, what time?"},
         {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
       ] },
     { "event": {"type": "live_done", "failed": true},

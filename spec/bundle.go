@@ -25,7 +25,17 @@ type Bundle struct {
 	Graph    *Graph
 	Examples []byte // nlu/examples.json, for nlu.ReadExamples
 	Head     []byte // nlu/head.safetensors, for nlu.ReadHead
+	Live     *Live  // nil for backup lines only
 }
+
+// Live is live.json: what a live LLM needs to answer the turns off the map.
+type Live struct {
+	LLM          string `json:"llm"` // provider/model
+	SystemPrompt string `json:"systemPrompt"`
+}
+
+// ParseLive reads a live.json. For an invalid one the error is Problems.
+func ParseLive(data []byte) (*Live, error) { return parse[Live](data, liveSchema) }
 
 // ReadBundle reads and checks a .answr file. A ZIP from any tool will do.
 func ReadBundle(data []byte) (*Bundle, error) {
@@ -114,7 +124,13 @@ func readBundle(found map[string][]opener) (*Bundle, error) {
 	if err := checkIntents(g, files[examplesPath]); err != nil {
 		return nil, fmt.Errorf("%s: %w", examplesPath, err)
 	}
-	return &Bundle{Manifest: *m, Digest: digest(manifest), Graph: g, Examples: files[examplesPath], Head: files[headPath]}, nil
+	b := &Bundle{Manifest: *m, Digest: digest(manifest), Graph: g, Examples: files[examplesPath], Head: files[headPath]}
+	if data, ok := files[livePath]; ok {
+		if b.Live, err = ParseLive(data); err != nil {
+			return nil, fmt.Errorf("%s: %w", livePath, err)
+		}
+	}
+	return b, nil
 }
 
 func missing(path string) error  { return fmt.Errorf("%s is missing from the bundle", path) }

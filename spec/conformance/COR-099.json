@@ -1,0 +1,33 @@
+{
+  "id": "COR-099",
+  "title": "A yes with a lookup books first, and then looks",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Ana Diaz", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}, "text": "Friday at nine for Ana Diaz, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes, and when's the first opening on Friday?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
+      "effects": [
+        {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
+        {"type": "call", "call": "c3", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c3", "outcome": "found", "fields": {"time": "09:00"}},
+      "effects": [
+        {"type": "say", "line": "opening.found", "values": {"day": "friday", "offer_time": "09:00"}, "text": "The first one on Friday is nine."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}
