@@ -13,14 +13,22 @@ var blank = regexp.MustCompile(`\{[^}]*\}`)
 
 // Talk is what a language says to answer, to think aloud or to talk to someone else. Each language writes its own.
 type Talk struct {
-	Openers  Words   // can come before an answer: "oh", "well"
-	Yes, No  Phrases // an answer when a sentence opens with one
-	Agree    Phrases // a yes only when the sentence has nothing else: "sounds good"
-	Polite   Phrases // can be with those: "please"
-	Neither  Phrases // open like an answer and aren't one: "no problem"
-	Links    Phrases // join two parts of a sentence, so an answer can come after them: "and", "I mean"
-	Joins    Phrases // those that add: "and"
-	Stressed Words   // are another word without their accent, so they need it when a word follows: "sí", "sé"
+	Openers  Words    // can come before an answer: "oh", "well"
+	Yes, No  Phrases  // an answer when a sentence opens with one
+	Agree    Phrases  // a yes only when the sentence has nothing else: "sounds good"
+	Polite   Phrases  // can be with those: "please"
+	Neither  Phrases  // open like an answer and aren't one: "no problem"
+	Links    Phrases  // join two parts of a sentence, so an answer can come after them: "and", "I mean"
+	Joins    Phrases  // those that add: "and"
+	Cuts     []string // can cut a sentence in two: "and", "but"
+	Ors      []string // join like those, and never cut: "a cleaning or a whitening"
+	Details  Phrases  // ask about a value, anywhere: "how much", "cost"
+	About    Phrases  // the same, where a clause starts: "do you"
+	Maybe    Phrases  // start like About, and ask for a value: "do you have"
+	Takes    Phrases  // choose what comes after them: "book", "go with"
+	That     Phrases  // mean what was just said: "one", in "I'd like to book one for Friday"
+	After    Words    // can come after That, when it means nothing else: "for". Not "o'clock"
+	Stressed Words    // are another word without their accent, so they need it when a word follows: "sí", "sé"
 
 	Objects    Phrases // object to something, anywhere after a yes: "wrong", "another day"
 	When       Phrases // the same, only when the yes settles a day or a time: "do you have a later time"
@@ -310,6 +318,8 @@ func (l language) Shape(text string, a About) Shape {
 		}
 		i = max(to, i+1)
 	}
+	leads := skip(0, t.Openers, t.Yes, t.No, t.Polite, t.Agree, t.Joins)
+	s.Leads = t.at(w, leads, t.Leads) > leads
 	if asks(text) {
 		return s
 	}
@@ -579,6 +589,59 @@ func (l language) FirstNameOnly(text string) bool {
 
 // written keeps the accents, which tell "sí" from "si".
 func (l language) written(text string) Written { return l.grammar.Names().write(text) }
+
+func (l language) Joins() []string { return l.grammar.Talk().Cuts }
+func (l language) Ors() []string   { return l.grammar.Talk().Ors }
+
+func (l language) PointsBack(text string, task bool) bool {
+	t, w := l.grammar.Talk(), l.written(text)
+	end := len(w.Sentence)
+	opening := true // "okay, can I get"
+	for i := 0; i < end; {
+		from := t.at(w, i, t.Takes)
+		to := t.at(w, from, t.That)
+		if to > from && (opening || from > i) && (to == end || w.Stop(to) != 0 || t.After[w.Text(to)]) {
+			return true
+		}
+		next := i
+		for _, ps := range []Phrases{t.Yes, t.Polite, t.Agree, t.Joins, t.Wants, t.Leads} {
+			next = max(next, t.at(w, i, ps))
+		}
+		if next == i && max(t.at(w, i, t.No), t.at(w, i, t.TurnsFirst)) > i { // "I don't want to book one"
+			break
+		}
+		if opening = next > i || opening && t.Openers[w.Text(i)]; !opening && !task {
+			break
+		}
+		i = max(next, i+1)
+	}
+	return false
+}
+
+func (l language) AsksAbout(text string) (before string, detail, ok bool) {
+	t, w := l.grammar.Talk(), l.written(text)
+	i := 0
+	for next := 0; next < len(w.Sentence); i = next {
+		for _, ps := range []Phrases{t.Yes, t.No, t.Polite, t.Agree, t.Links} {
+			next = max(next, t.at(w, i, ps))
+		}
+		if next == i && (t.Openers[w.Text(i)] || slices.Contains(t.Cuts, w.Text(i))) {
+			next++
+		}
+		if next == i {
+			break
+		}
+	}
+	from := t.at(w, i, t.Maybe) // "how early can I"
+	d := w.Find(from, len(w.Sentence), t.Details)
+	if from == i && t.at(w, i, t.About) > i {
+		return "", d >= 0, true
+	}
+	if d < 0 {
+		return "", false, false
+	}
+	return strings.Join(w.Raw[:d], " "), true, true
+}
 
 // at is where the longest of the phrases ends when it starts at i, with no punctuation inside. It is i when there is none.
 func (t *Talk) at(w Written, i int, ps Phrases) int {

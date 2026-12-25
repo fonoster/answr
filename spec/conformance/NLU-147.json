@@ -1,0 +1,12 @@
+{
+  "id": "NLU-147",
+  "title": "A request after a comma counts like one after a question mark",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"how much is a whitening i'll take a cleaning": {"intent": "price_whitening", "confidence": 0.5137}, "how much is a whitening": {"intent": "price_whitening", "confidence": 0.9959}, "i'll take a cleaning": {"intent": "off_map", "confidence": 0.3556}}, "text": "How much is a whitening, I'll take a cleaning", "reading": {"intents": [{"id": "price_whitening", "confidence": 0.5137}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "time"}, "matches": {"do you open at nine i'd like nine thirty": {"intent": "off_map", "confidence": 0.3897}, "do you open at nine": {"intent": "hours", "confidence": 0.9302}, "i'd like nine thirty": {"intent": "inform", "confidence": 0.9224}}, "text": "Do you open at nine, I'd like nine thirty", "reading": {"intents": [{"id": "hours", "confidence": 0.9302}], "values": [{"entity": "time", "value": "09:30"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"how much is a whitening and a cleaning": {"intent": "price_whitening", "confidence": 0.5498}, "how much is a whitening": {"intent": "price_whitening", "confidence": 0.9959}, "and a cleaning": {"intent": "inform", "confidence": 0.7787}}, "text": "How much is a whitening, and a cleaning", "reading": {"intents": [{"id": "price_whitening", "confidence": 0.5498}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"how much is a whitening book a cleaning": {"intent": "price_whitening", "confidence": 0.4604}, "how much is a whitening": {"intent": "price_whitening", "confidence": 0.9959}, "book a cleaning": {"intent": "book_visit", "confidence": 0.6704}}, "text": "How much is a whitening, book a cleaning", "reading": {"intents": [{"id": "book_visit", "confidence": 0.6704}, {"id": "price_whitening", "confidence": 0.4604}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "NLU-101",
+  "title": "A name with \"y\", \"de la\" or a comma stays whole, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "name"}, "matches": {"josé fernández de la vega y dónde están": {"intent": "hours", "confidence": 0.7}, "josé fernández de la vega": {"intent": "off_map", "confidence": 0.4}, "y dónde están": {"intent": "hours", "confidence": 0.9}}, "text": "José Fernández de la Vega, ¿y dónde están?", "reading": {"intents": [{"id": "hours", "confidence": 0.7}], "values": [{"entity": "person_name", "value": "José Fernández de la Vega"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "name"}, "matches": {"ana pérez y garcía": {"intent": "off_map", "confidence": 0.4}, "ana pérez": {"intent": "inform", "confidence": 0.825}, "garcía": {"intent": "inform", "confidence": 0.7273}}, "text": "Ana Pérez y García", "reading": {"intents": [], "values": [{"entity": "person_name", "value": "Ana Pérez"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "name"}, "matches": {"pérez ana": {"intent": "off_map", "confidence": 0.4}, "pérez": {"intent": "inform", "confidence": 0.7404}, "ana": {"intent": "off_map", "confidence": 0.4396}}, "text": "Pérez, Ana", "reading": {"intents": [], "values": [{"entity": "person_name", "value": "Pérez", "problem": "partial"}], "complete": false, "aside": false}}
+  ]
+}

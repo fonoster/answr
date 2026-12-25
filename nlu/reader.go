@@ -143,21 +143,31 @@ func NewReader(g *spec.Graph, m interface {
 
 // Read says what a sentence means, given the call around it.
 func (r *Reader) Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, error) {
-	values, doubted, corrected := r.values(h.Text, t)
+	values, doubted, corrected := r.values(h.Text, t, true)
 	intents := []spec.IntentReading{{ID: inform, Confidence: 1}}
 	if !corrected {
 		m, err := r.match(ctx, h.Text)
 		if err != nil {
 			return spec.Reading{}, err
 		}
-		if m.Intent != inform && m.Intent != spec.OffMap {
-			values = slices.DeleteFunc(values, func(v spec.ValueReading) bool { return slices.Contains(doubted, v.Entity) })
-		}
-		if intents, values, err = r.intents(ctx, h.Text, t, m, values); err != nil {
+		s, ok, err := r.apart(ctx, h.Text, t, m, values)
+		if err != nil {
 			return spec.Reading{}, err
 		}
-		intents = r.ordinary(h.Text, t, m, values, intents)
+		if !ok {
+			s = said{[]spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}, without(values, doubted, m), m, h.Text, false, s.long, false, false}
+		}
+		if intents, values, err = r.intents(ctx, h.Text, t, m, s.values, s.intents); err != nil {
+			return spec.Reading{}, err
+		}
+		intents = r.ordinary(h.Text, t, s.match, values, intents)
 		intents = r.placed(t, values, intents)
+		if s.goesOn { // "yes, and how much is a whitening? Let's do that."
+			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == affirm })
+		}
+		if r.replaces(s, t, values, intents) {
+			intents = slices.Insert(intents, 0, spec.IntentReading{ID: deny, Confidence: 1})
+		}
 	}
 	out := spec.Reading{Intents: intents}
 	if len(values) > 0 {
@@ -176,6 +186,10 @@ func (r *Reader) asks(intents []spec.IntentReading) bool {
 	})
 }
 
+func (r *Reader) isAnswer(i spec.IntentReading) bool {
+	return r.graph.Intents[i.ID].Kind == spec.KindAnswer
+}
+
 // commits says that a yes agrees to what is open, which can write.
 func commits(t spec.Turn) bool {
 	return t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer
@@ -191,8 +205,7 @@ func only(intents []spec.IntentReading, ids ...string) bool {
 	return !slices.ContainsFunc(intents, func(i spec.IntentReading) bool { return !slices.Contains(ids, i.ID) })
 }
 
-func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match, values []spec.ValueReading) ([]spec.IntentReading, []spec.ValueReading, error) {
-	intents := []spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}
+func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match, values []spec.ValueReading, intents []spec.IntentReading) ([]spec.IntentReading, []spec.ValueReading, error) {
 	drop := func(ids ...string) {
 		intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return slices.Contains(ids, i.ID) })
 	}
@@ -216,7 +229,7 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 			}
 			if b := r.lang.Behind(text, r.about(t, values)); commits(t) && b.Alters {
 				v = refused
-			} else if to, _, _ := r.values(b.To, t); commits(t) && r.fresh(t, to) {
+			} else if to, _, _ := r.values(b.To, t, false); commits(t) && r.fresh(t, to) {
 				v, values = refused, to // "yes, but make it eleven, and do you close at four?"
 			}
 			switch {
@@ -448,6 +461,34 @@ func (r *Reader) placed(t spec.Turn, values []spec.ValueReading, intents []spec.
 	return slices.Insert(intents, 0, spec.IntentReading{ID: deny, Confidence: 1})
 }
 
+// replaces says that a sentence with an answer also gives a new value for what is open: "make it noon. When are you open?",
+// or "actually, a checkup, please", which the matcher hears as a price. The state machine ignores a value next to an
+// answer, unless there is a deny. Text is what isn't a question to the matcher, which can miss one: "is a whitening painful?"
+func (r *Reader) replaces(s said, t spec.Turn, values []spec.ValueReading, intents []spec.IntentReading) bool {
+	other := func(i spec.IntentReading) bool {
+		return r.graph.Intents[i.ID].Kind == spec.KindFlow && i.ID != t.Flow
+	}
+	if !commits(t) && t.Waiting != spec.WaitingChange || !r.fresh(t, values) || !slices.ContainsFunc(intents, r.isAnswer) ||
+		has(intents, affirm, deny, goodbye) || slices.ContainsFunc(intents, other) {
+		return false
+	}
+	about := r.about(t, values)
+	shape := r.lang.Shape(s.text, about)
+	confirm := t.Waiting == spec.WaitingConfirm
+	asks := (confirm || slices.ContainsFunc(values, r.isThing)) && r.lang.Behind(s.text, about).Asks &&
+		!shape.Changes && !(shape.Leads && (s.apart || !confirm))
+	// "A whitening, how much is it?" and "my wife had a whitening" only ask about it. "Actually, a checkup, please" doesn't.
+	first := strings.Fields(s.text)
+	opening, _, _ := r.values(strings.Join(first[:min(4, len(first))], " "), t, false) // "it's actually a checkup"
+	wants := s.goesOn || shape.Changes || shape.Leads
+	only := !wants && (s.ofIt || r.answers(s.match) && len(opening) == 0)
+	if s.long || asks || only {
+		return false
+	}
+	// Next to a deny, it also ignores a value that repeats the offer. It is safer to ask again.
+	return !slices.ContainsFunc(values, func(v spec.ValueReading) bool { return r.offered(t, v) })
+}
+
 // unplaced says that the open flow can't tell which of its slots a new value is for.
 func (r *Reader) unplaced(t spec.Turn, v spec.ValueReading) bool {
 	slots := r.collected(t, v)
@@ -467,19 +508,25 @@ func (r *Reader) collected(t spec.Turn, v spec.ValueReading) (slots []string) {
 
 // known says that the open flow already has a value, or offers it.
 func (r *Reader) known(t spec.Turn, v spec.ValueReading) bool {
+	return r.offered(t, v) || slices.ContainsFunc(r.collected(t, v), func(slot string) bool { return reflect.DeepEqual(t.Slots[slot], v.Value) })
+}
+
+// offered says that we just offered a value.
+func (r *Reader) offered(t spec.Turn, v spec.ValueReading) bool {
+	if t.Waiting != spec.WaitingOffer {
+		return false
+	}
 	slots := r.collected(t, v)
-	if t.Waiting == spec.WaitingOffer {
-		for _, s := range r.graph.Flows[t.Flow].Steps {
-			for _, branch := range s.On {
-				for to, from := range branch.Set {
-					if slices.Contains(slots, to) {
-						slots = append(slots, from)
-					}
+	for _, s := range r.graph.Flows[t.Flow].Steps {
+		for _, branch := range s.On {
+			for to, from := range branch.Set {
+				if slices.Contains(slots, to) && reflect.DeepEqual(t.Slots[from], v.Value) {
+					return true
 				}
 			}
 		}
 	}
-	return slices.ContainsFunc(slots, func(slot string) bool { return reflect.DeepEqual(t.Slots[slot], v.Value) })
+	return false
 }
 
 // changes says that a request for a flow can be about what the open one asked: it fills the same kind of slot. A name
@@ -557,7 +604,7 @@ func (r *Reader) complete(text string, t spec.Turn, got spec.Reading) bool {
 			}
 			partial = true
 		}
-		if partial { // a last name often follows
+		if partial && !slices.ContainsFunc(got.Intents, r.isAnswer) { // a last name often follows, but not after a question
 			return t.Partial[t.Slot] != nil || r.lang.FirstNameOnly(text)
 		}
 	}
@@ -574,10 +621,10 @@ func (r *Reader) complete(text string, t spec.Turn, got spec.Reading) bool {
 }
 
 // values hears every entity. Doubted are the entities of names that were heard only because we asked for one. Corrected says
-// that the sentence is about the name we have.
-func (r *Reader) values(text string, t spec.Turn) (values []spec.ValueReading, doubted []string, corrected bool) {
+// that the sentence is about the name we have. Only a whole sentence corrects one.
+func (r *Reader) values(text string, t spec.Turn, corrects bool) (values []spec.ValueReading, doubted []string, corrected bool) {
 	for _, e := range r.entities {
-		if v, ok := r.correct(e, text, t); ok {
+		if v, ok := r.correct(e, text, t); corrects && ok {
 			values = append(values, e.reading("", v))
 			corrected = true
 			continue

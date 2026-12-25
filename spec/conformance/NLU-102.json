@@ -1,0 +1,12 @@
+{
+  "id": "NLU-102",
+  "title": "A request in the shape of a question",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"can i get a cleaning and how much is it": {"intent": "price_cleaning", "confidence": 0.8273}, "can i get a cleaning": {"intent": "duration_cleaning", "confidence": 0.5392}, "how much is it": {"intent": "prices", "confidence": 0.9507}}, "text": "Can I get a cleaning and how much is it?", "reading": {"intents": [{"id": "price_cleaning", "confidence": 0.8273}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"can i have a whitening": {"intent": "duration_whitening", "confidence": 0.738}}, "text": "Can I have a whitening?", "reading": {"intents": [{"id": "duration_whitening", "confidence": 0.738}], "values": [{"entity": "service", "value": "whitening"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"can i get the price of a whitening": {"intent": "price_whitening", "confidence": 0.9874}}, "text": "Can I get the price of a whitening?", "reading": {"intents": [{"id": "price_whitening", "confidence": 0.9874}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"i'd like to know how much a whitening is": {"intent": "price_whitening", "confidence": 0.9874}}, "text": "I'd like to know how much a whitening is", "reading": {"intents": [{"id": "price_whitening", "confidence": 0.9874}], "complete": false, "aside": false}}
+  ]
+}

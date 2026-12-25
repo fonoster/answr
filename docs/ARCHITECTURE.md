@@ -155,8 +155,11 @@ type Heard struct {
   complete. Without it, `complete` says whether to wait for more, and `Final` never changes the intents or the values.
 - **`Unheard` says that the last reply never reached the caller.** The reading is the same, and the `heard` event carries it.
 - **At a `confirm` or an `offer`, a yes with more behind it has to earn it**, because a yes that counts can write. The words
-  behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone. That is the only second
-  call of the matcher.
+  behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone.
+- **A sentence with a value is also matched in pieces**, cut at its signs and at "and" or "but". A piece that is
+  surely a question about its value doesn't give it: "make it Monday, and how much is a whitening?" is Monday, and no service.
+  In doubt the value stays, because requests have no end of forms and questions have few. With more than 8 pieces, nothing is cut.
+  When a cut would lose or change a value, as in "las nueve y media", it isn't made.
 - `Heard` has only text for now. The prototype's `listener` finds intents straight from audio, and can plug in here later
   without changing the core.
 - The classifier only fits the model it was trained on. `answr retrain <directory> -o <file>` trains it again from

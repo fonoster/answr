@@ -1,0 +1,12 @@
+{
+  "id": "NLU-145",
+  "title": "\"Never mind\" next to a question is about the question",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "thursday", "time": "11:00", "name": "Ana Diaz"}}, "matches": {"how much is a whitening never mind": {"intent": "price_whitening", "confidence": 0.9925}, "how much is a whitening": {"intent": "price_whitening", "confidence": 0.9959}, "never mind": {"intent": "stop_task", "confidence": 0.8213}}, "text": "How much is a whitening? Never mind.", "reading": {"intents": [{"id": "price_whitening", "confidence": 0.9925}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "thursday", "time": "11:00", "name": "Ana Diaz"}}, "matches": {"do you close at four never mind": {"intent": "hours", "confidence": 0.6227}, "do you close at four": {"intent": "hours", "confidence": 0.9262}, "never mind": {"intent": "stop_task", "confidence": 0.8213}}, "text": "Do you close at four? Never mind.", "reading": {"intents": [{"id": "hours", "confidence": 0.6227}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "thursday", "time": "11:00", "name": "Ana Diaz"}}, "matches": {"how much is a whitening never mind just a checkup": {"intent": "price_whitening", "confidence": 0.6057}, "how much is a whitening": {"intent": "price_whitening", "confidence": 0.9959}, "never mind": {"intent": "stop_task", "confidence": 0.8213}, "just a checkup": {"intent": "off_map", "confidence": 0.3892}}, "text": "How much is a whitening? Never mind, just a checkup.", "reading": {"intents": [{"id": "deny", "confidence": 1}, {"id": "price_whitening", "confidence": 0.6057}], "values": [{"entity": "service", "value": "checkup"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "thursday", "time": "11:00", "name": "Ana Diaz"}}, "matches": {"never mind": {"intent": "stop_task", "confidence": 0.8213}}, "text": "Never mind.", "reading": {"intents": [{"id": "stop_task", "confidence": 0.8213}], "complete": true, "aside": false}}
+  ]
+}

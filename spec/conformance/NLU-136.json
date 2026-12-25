@@ -1,0 +1,17 @@
+{
+  "id": "NLU-136",
+  "title": "The open question decides what a question gives, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"me puede dar el viernes": {"intent": "hours", "confidence": 0.9}}, "text": "¿Me puede dar el viernes?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"podría ser el lunes": {"intent": "hours", "confidence": 0.9}}, "text": "¿Podría ser el lunes?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"qué tal el viernes": {"intent": "hours", "confidence": 0.9}}, "text": "¿Qué tal el viernes?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el viernes está bien": {"intent": "hours", "confidence": 0.9}}, "text": "¿El viernes está bien?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"tienen algo el lunes": {"intent": "hours", "confidence": 0.9}}, "text": "¿Tienen algo el lunes?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"abren los viernes": {"intent": "hours", "confidence": 0.9}}, "text": "¿Abren los viernes?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "service"}, "matches": {"cuánto cuesta una limpieza": {"intent": "hours", "confidence": 0.9}}, "text": "¿Cuánto cuesta una limpieza?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "service"}, "matches": {"limpieza cuánto": {"intent": "hours", "confidence": 0.9}}, "text": "limpieza cuánto", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "service"}, "matches": {"hacen limpiezas": {"intent": "hours", "confidence": 0.9}}, "text": "¿Hacen limpiezas?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}}
+  ]
+}

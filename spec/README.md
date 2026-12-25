@@ -288,7 +288,7 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | :--- | :--- |
 | `graph`, `change` | As in the state machine cases |
 | `turn` | What is known about the call, with the keys of `turn` in a state machine case. A key left out is empty |
-| `matches` | What the matcher gives, by clean text, so no case needs a model. A sentence that isn't listed fails the case |
+| `matches` | What the matcher gives, by clean text, so no case needs a model. A sentence with a value is also matched in pieces, and they are listed too. A text that isn't listed fails the case |
 | `text` | What the caller said |
 | `final` | The host knows that the caller is done. Default false |
 | `reading` | The reading, compared whole. `confidence` must be equal |
