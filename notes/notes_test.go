@@ -97,14 +97,14 @@ func TestCall(t *testing.T) {
 	}
 
 	secret := call(words("Bob Smith"), reading(spec.Reading{Values: []spec.ValueReading{{Entity: "person_name", Value: "Bob Smith"}}}))
-	for name, handler := range map[string]func(*strings.Builder) slog.Handler{
-		"text": func(b *strings.Builder) slog.Handler { return slog.NewTextHandler(b, nil) },
-		"json": func(b *strings.Builder) slog.Handler { return slog.NewJSONHandler(b, nil) },
+	for want, handler := range map[string]func(*strings.Builder) slog.Handler{
+		`call.notes=2`:       func(b *strings.Builder) slog.Handler { return slog.NewTextHandler(b, nil) },
+		`"call":{"notes":2}`: func(b *strings.Builder) slog.Handler { return slog.NewJSONHandler(b, nil) },
 	} {
 		var log strings.Builder
 		slog.New(handler(&log)).Info("a call", "call", secret)
-		if out := log.String(); slices.ContainsFunc([]string{"Bob", "Smith", "person_name"}, func(s string) bool { return strings.Contains(out, s) }) || !strings.Contains(out, "2") {
-			t.Errorf("%s: got %s", name, out)
+		if out := log.String(); slices.ContainsFunc([]string{"Bob", "Smith", "person_name"}, func(s string) bool { return strings.Contains(out, s) }) || !strings.Contains(out, want) {
+			t.Errorf("got %s, want %s", out, want)
 		}
 	}
 }
