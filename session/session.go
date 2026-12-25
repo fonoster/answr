@@ -262,6 +262,7 @@ func (s *Session) Listen(ctx context.Context, w notes.Words, at int64) error {
 // turn goes on the reply has no steps, and again is when to ask next if no other words come. 0 is never.
 //
 // A host asks at that time, and before it gives words that came after it. So the notes and their times give the same turns.
+// ctx has to live until the turn is over: a question to the live LLM can start in one call and be used in a later one.
 func (s *Session) Next(ctx context.Context, now int64) (r Reply, again int64, err error) {
 	switch {
 	case s.status == Failed:
@@ -279,8 +280,6 @@ func (s *Session) Next(ctx context.Context, now int64) (r Reply, again int64, er
 		return Reply{}, again, nil
 	}
 	r, err = s.turn(ctx, *heard)
-	s.early.stop()
-	s.early = early{}
 	return r, 0, err
 }
 
@@ -315,6 +314,10 @@ func (s *Session) read(ctx context.Context, c notes.Call, at int64) (notes.Call,
 
 // turn runs a sentence, and keeps it and the reply for the live LLM.
 func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
+	defer func() {
+		s.early.stop()
+		s.early = early{}
+	}()
 	before := s.talk
 	s.talk = s.talkBefore(heard)
 	r, err := s.run(ctx, heard)
@@ -401,7 +404,7 @@ func (s *Session) askLive(ctx context.Context, asked spec.AskLive) Step {
 	}
 	turn := liveTurn(asked, s.state, s.talk)
 	if s.early.isAbout(turn) {
-		<-s.early.done
+		<-s.early.done // it has a time limit
 		return *s.early.step
 	}
 	return a.ask(ctx, turn)

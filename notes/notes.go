@@ -29,7 +29,7 @@ const (
 
 // How long the caller is quiet before a spoken turn ends, in ms since the last new word came.
 const (
-	Pause   = 500  // when the reading is complete
+	Pause   = 1000 // when the reading is complete. A recognizer can be silent for half a second while the caller speaks
 	Silence = 1500 // when it isn't
 )
 
@@ -71,6 +71,12 @@ func (c Call) Len() int { return len(c.notes) }
 func (c Call) Unread() bool {
 	t := c.turn()
 	return t.any && t.reading == nil
+}
+
+// Complete says that the words of the open turn were read, and are a whole sentence.
+func (c Call) Complete() bool {
+	t := c.turn()
+	return t.reading != nil && t.reading.Complete
 }
 
 // Last is when the last note came, or 0.

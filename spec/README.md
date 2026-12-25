@@ -117,8 +117,8 @@ A `TRN` case is the notes of one call and the times at which the host asks wheth
   "steps": [
     { "note": { "by": "speech", "at": 1000, "words": { "text": "a checkup" } } },
     { "note": { "by": "intent", "at": 1010, "about": 1, "reading": { "intents": [{ "id": "book", "confidence": 1 }], "complete": true, "aside": false } } },
-    { "now": 1499, "again": 1500 },
-    { "now": 1500, "heard": { "text": "a checkup", "reading": { "intents": [{ "id": "book", "confidence": 1 }], "complete": true, "aside": false } } }
+    { "now": 1999, "again": 2000 },
+    { "now": 2000, "heard": { "text": "a checkup", "reading": { "intents": [{ "id": "book", "confidence": 1 }], "complete": true, "aside": false } } }
   ]
 }
 ```

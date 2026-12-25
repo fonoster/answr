@@ -22,6 +22,10 @@ import (
 const (
 	chunkMs    = 80 // what Deepgram strongly recommends for each message
 	maxMessage = 1 << 20
+
+	// seemsDone is how sure Flux must be to tell that the caller may be done. The words then have to look complete too, so it
+	// can be low.
+	seemsDone = "0.5"
 )
 
 // STT is a providers.STT. Many streams can run at once.
@@ -53,7 +57,8 @@ func (s *STT) Listen(ctx context.Context, l providers.Listen) (providers.Stream,
 	case !slices.Contains(rates, l.Rate):
 		return nil, s.api.BadRequest(fmt.Sprintf("it can't hear %d samples per second, only %v", l.Rate, rates))
 	}
-	query := url.Values{"model": {l.Model}, "encoding": {"linear16"}, "sample_rate": {strconv.Itoa(l.Rate)}}
+	query := url.Values{"model": {l.Model}, "encoding": {"linear16"}, "sample_rate": {strconv.Itoa(l.Rate)},
+		"eager_eot_threshold": {seemsDone}}
 	if l.Language != "" && strings.HasPrefix(l.Model, "flux-general-multi") {
 		query.Set("language_hint", l.Language) // an English model refuses it
 	}
@@ -275,7 +280,7 @@ func (s *stream) receive(data []byte) error {
 	if t.Text != "" {
 		s.until = t.EndMs
 	}
-	if !t.Final && t.Text == s.said {
+	if !t.Ended && t.Text == s.said {
 		return nil // Deepgram repeats itself four times a second
 	}
 	if s.said = t.Text; t.Final {
@@ -296,7 +301,7 @@ func (s *stream) receive(data []byte) error {
 // heard is the whole turn so far. Each one replaces the one before it, until one is final.
 func (m message) heard(language string) providers.Transcript {
 	t := providers.Transcript{
-		Text: m.Transcript, Final: m.Event == "EndOfTurn", Language: language,
+		Text: m.Transcript, Final: m.Event == "EndOfTurn", Ended: m.Event == "EndOfTurn" || m.Event == "EagerEndOfTurn", Language: language,
 		StartMs: ms(m.WindowStart), EndMs: ms(m.WindowEnd),
 	}
 	if len(m.Languages) > 0 {

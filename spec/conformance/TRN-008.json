@@ -5,8 +5,8 @@
   "steps": [
     {"note": {"by": "speech", "at": 1000, "words": {"text": "yes"}}},
     {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
-    {"now": 1500, "heard": {"text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
-    {"note": {"by": "speech", "at": 1700, "words": {"text": "Yes."}}},
+    {"now": 2000, "heard": {"text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 2200, "words": {"text": "Yes."}}},
     {"now": 5000},
     {"note": {"by": "speech", "at": 5100, "words": {"text": "oh yes"}}},
     {"now": 9000}

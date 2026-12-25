@@ -10,7 +10,7 @@
     {"now": 1300, "again": 2500},
     {"note": {"by": "speech", "at": 1800, "words": {"text": "I want to book"}}},
     {"note": {"by": "intent", "at": 1800, "about": 5, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
-    {"now": 1800, "again": 2300},
-    {"now": 2300, "heard": {"text": "I want to book", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+    {"now": 1800, "again": 2800},
+    {"now": 2800, "heard": {"text": "I want to book", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
   ]
 }

@@ -70,3 +70,64 @@ func TestAskedEarly(t *testing.T) {
 		})
 	}
 }
+
+// halfRead reads a sentence as complete when it has more than two words.
+type halfRead struct{ offMap }
+
+func (h *halfRead) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Reading, error) {
+	r, err := h.offMap.Read(ctx, c, t)
+	r.Complete = len(strings.Fields(c.Words().Text)) > 2
+	return r, err
+}
+
+// hangs is an LLM that never answers. It tells when it gets a question and when it is stopped.
+type hangs chan string
+
+func (l hangs) Complete(ctx context.Context, _ providers.Request) (providers.Completion, error) {
+	l <- "asked"
+	<-ctx.Done()
+	l <- "stopped"
+	return providers.Completion{}, ctx.Err()
+}
+
+// TestEarlyStops has a caller who goes on, with words that aren't a sentence yet, and then hangs up while the LLM thinks.
+func TestEarlyStops(t *testing.T) {
+	llm := make(hangs, 10)
+	agent := session.New(graph(t, "../examples/dental/graph.json"), &halfRead{}, toolsFunc(nil)).
+		WithLive(llm, spec.Live{LLM: "fake/fake", SystemPrompt: "You are a clinic."})
+	s, _ := start(t, agent, session.Options{ID: "s1", Date: "2026-12-21"})
+	ctx, hangUp := context.WithCancel(t.Context())
+	defer hangUp()
+	say := func(text string, start, at int64) {
+		t.Helper()
+		if err := s.Listen(t.Context(), notes.Words{Text: text, Start: start}, at); err != nil {
+			t.Fatal(err)
+		}
+		if r, _, err := s.Next(ctx, at); err != nil || len(r.Steps) > 0 {
+			t.Fatalf("the turn is over: %+v, %v", r, err)
+		}
+	}
+	expect := func(want string) {
+		t.Helper()
+		select {
+		case got := <-llm:
+			if got != want {
+				t.Fatalf("the LLM was %s, want %s", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the LLM wasn't %s", want)
+		}
+	}
+	say("can I bring", 900, 1000)
+	expect("asked")
+	say("can I", 900, 1100)
+	expect("stopped")
+	say("Can I?", 900, 1700) // a late question mark, 0.9 s before the end of the turn
+	say("can I bring my parrot", 900, 1800)
+	expect("asked")
+	hangUp()
+	expect("stopped")
+	if len(llm) > 0 {
+		t.Errorf("the LLM was also %s", <-llm)
+	}
+}

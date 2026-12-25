@@ -129,6 +129,9 @@ func (s *sound) close() {
 func (v Voice) play(ctx context.Context, s *sound, sentence int, out chan<- piece) bool {
 	defer s.close()
 	send := func(p piece) bool {
+		if ctx.Err() != nil {
+			return false // an error now is only that
+		}
 		if p.err != nil && context.Cause(s.ctx) == errSlow {
 			p.err = errSlow
 		}

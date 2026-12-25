@@ -42,7 +42,7 @@ func (e *early) isAbout(t live.Turn) bool {
 // askEarly asks the live LLM now, if the turn would ask it at the time when it ends, and nothing changes until then. Only words
 // that look complete are worth it.
 func (s *Session) askEarly(ctx context.Context, ends int64) {
-	if s.agent.llm == nil || ends == 0 || ends-s.notes.Last() > notes.Pause {
+	if s.agent.llm == nil || ends == 0 || !s.notes.Complete() {
 		s.early.stop()
 		return
 	}
