@@ -12,7 +12,18 @@ import (
 	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/session"
+	"github.com/fonoster/answr/spec"
 )
+
+// quiet is how long nobody speaks before the agent does something about it, in ms.
+const quiet = 10000
+
+// patience is how long a provider may take to connect a recognizer, or to give the next sound of a voice. Good ones take well
+// under a second, and a caller who hears nothing for longer than this hangs up.
+const patience = 5 * time.Second
+
+// maxEarly is how many seconds of audio wait for the recognizer. A client may send faster than the caller speaks.
+const maxEarly = 30
 
 const maxTurn = 2000 // characters of one turn. Reading them takes time that grows with the square of their length
 
@@ -22,6 +33,11 @@ var ErrTooLong = fmt.Errorf("one turn of the caller has more than %d characters"
 // ErrNotHeard says that a call has no recognizer.
 var ErrNotHeard = errors.New("nothing hears the caller in this call")
 
+var (
+	errSlow  = &providers.Error{Provider: "speech", Kind: providers.KindTimeout, Message: "it took more than 5 seconds"}
+	errEarly = errors.New("too much audio came before the recognizer was there")
+)
+
 // Options are what a call over audio needs.
 type Options struct {
 	Session  *session.Session
@@ -29,11 +45,12 @@ type Options struct {
 	STT      providers.STT    // nil when the caller only types
 	Listen   providers.Listen // how to hear the caller. Its Rate is that of Write
 	Voice    Voice
+	Sorry    []string    // what to say when the voice fails, in the first wording that has a recording
 	Out      func(Event) // gets the events in order, one at a time. The call waits for it
 }
 
-// Event is what happens in a call: SpeechStarted, Words, Turn, Audio, Said, Interrupted, Failed or Over.
-// Words, Turn and Interrupted have what was said, so they aren't for a log. Neither is the error of Failed.
+// Event is what happens in a call: SpeechStarted, Words, Turn, TurnGoesOn, Audio, Said, Interrupted, Failed or Over.
+// Words, Turn and Interrupted have what was said, so they aren't for a log. Neither are the errors.
 type Event interface{ event() }
 
 // SpeechStarted says that the caller began to speak. The client stops what it plays.
@@ -46,11 +63,15 @@ type Words struct{ Text string }
 type Turn struct {
 	AtMs   int64
 	Reply  int    // the number of what the agent says, 0 for nothing
-	Text   string // "" for the greeting
+	Text   string // "" for the greeting, and when nobody has spoken for a while
 	Typed  bool
 	Steps  []session.Step
 	Status session.Status
+	Spare  bool // it isn't from the session: the voice failed, and this takes the place of what was to be said
 }
+
+// TurnGoesOn has the whole turn, with all that followed since the Turn with the same Reply.
+type TurnGoesOn struct{ Turn }
 
 // Audio is a part of the sound of a reply: PCM, 16-bit little-endian mono, at the rate of the voice.
 type Audio struct {
@@ -63,12 +84,13 @@ type Audio struct {
 // Said says that all the sound of a reply was sent. It can still be playing.
 type Said struct{ Reply int }
 
-// Interrupted says that a reply was stopped, how much of it had played, and the words of that part. Reply is 0 for a greeting
+// Interrupted says that a reply was stopped, or that its voice failed, how much of it had played, and the words of that part. Reply is 0 for a greeting
 // that was never said, because the caller spoke first or the call ended before.
 type Interrupted struct {
 	Reply    int
 	PlayedMs int64
 	Heard    string
+	Err      error // why the voice failed, or nil. Not for a client
 }
 
 // Failed is something that went wrong in a call that goes on.
@@ -80,6 +102,7 @@ type Over struct{ Status session.Status }
 func (SpeechStarted) event() {}
 func (Words) event()         {}
 func (Turn) event()          {}
+func (TurnGoesOn) event()    {}
 func (Audio) event()         {}
 func (Said) event()          {}
 func (Interrupted) event()   {}
@@ -92,7 +115,6 @@ type Call struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	began  time.Time
-	stream providers.Stream
 	done   chan struct{}
 	err    error // for after done
 
@@ -101,14 +123,22 @@ type Call struct {
 	queue   []input
 	wake    chan struct{}
 
+	listening sync.Mutex       // for what follows
+	stream    providers.Stream // nil until the recognizer is there
+	early     []byte           // audio that came before
+	finalize  bool             // so did a Finalize
+
 	// These are only for the loop.
-	again   int64 // when the turn may be over, 0 for never
-	from    int64 // when the caller began to speak, to know what they had heard by then
-	opened  bool  // the greeting was said, or it is too late for it
-	replies int
-	last    *utterance // nil until the agent says something
-	pieces  chan piece // of last. nil when there are no more
-	hush    context.CancelFunc
+	again     int64 // when the turn may be over, 0 for never
+	from      int64 // when the caller began to speak, to know what they had heard by then
+	active    int64 // when the caller last spoke, or the agent last did something
+	opened    bool  // the greeting was said, or it is too late for it
+	replies   int
+	last      *utterance // nil until the agent says something
+	pieces    chan piece // of last. nil when there are no more
+	hush      context.CancelFunc
+	meanwhile chan struct{} // closed when what is said during a turn was sent
+	broken    error         // why the voice failed, until voiceFailed
 }
 
 // input is what the loop does next.
@@ -117,7 +147,8 @@ type input struct {
 	do func(at int64) error // an error ends the call
 }
 
-// Start begins a call. The agent listens, and says nothing before Greet. It ends when the agent ends it, when ctx ends, or with Close.
+// Start begins a call. The agent listens, and says nothing before Greet. It ends when the agent ends it, when ctx ends, or with
+// Close.
 func Start(ctx context.Context, o Options) (*Call, error) {
 	if o.Voice.Rate <= 0 || o.STT != nil && o.Listen.Rate <= 0 {
 		return nil, errors.New("the audio has no rate")
@@ -125,34 +156,84 @@ func Start(ctx context.Context, o Options) (*Call, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	c := &Call{Options: o, ctx: ctx, cancel: cancel, began: time.Now(), done: make(chan struct{}), wake: make(chan struct{}, 1)}
 	if o.STT != nil {
-		var err error
-		if c.stream, err = o.STT.Listen(ctx, o.Listen); err != nil {
-			cancel()
-			return nil, err
-		}
-		go c.receive()
+		go c.listen()
 	}
 	go c.run()
 	return c, nil
 }
 
-// Write gives audio of the caller to the recognizer: PCM, 16-bit little-endian mono.
+// Write gives audio of the caller to the recognizer: PCM, 16-bit little-endian mono. While that connects, the audio waits.
 func (c *Call) Write(pcm []byte) error {
-	if c.stream == nil {
+	if c.STT == nil {
 		return ErrNotHeard
 	}
 	c.mu.Lock()
 	c.written += len(pcm)
 	c.mu.Unlock()
-	return c.stream.Write(pcm)
+	c.listening.Lock()
+	defer c.listening.Unlock()
+	if c.stream != nil {
+		return c.stream.Write(pcm)
+	}
+	if len(c.early)+len(pcm) > 2*c.Listen.Rate*maxEarly {
+		return errEarly
+	}
+	c.early = append(c.early, pcm...)
+	return nil
 }
 
 // Finalize asks the recognizer for the words of what it has.
 func (c *Call) Finalize() error {
-	if c.stream == nil {
+	if c.STT == nil {
 		return ErrNotHeard
 	}
-	return c.stream.Finalize()
+	c.listening.Lock()
+	defer c.listening.Unlock()
+	if c.stream != nil {
+		return c.stream.Finalize()
+	}
+	c.finalize = true
+	return nil
+}
+
+// listen connects the recognizer, gives it what the caller said meanwhile, and receives.
+func (c *Call) listen() {
+	ctx, cancel := context.WithCancelCause(c.ctx)
+	defer cancel(nil)
+	limit := time.AfterFunc(patience, func() { cancel(errSlow) })
+	stream, err := c.STT.Listen(ctx, c.Options.Listen)
+	if !limit.Stop() {
+		err = errSlow
+	}
+	if err == nil {
+		err = c.connected(stream)
+	}
+	if err != nil {
+		if stream != nil {
+			stream.Close()
+		}
+		c.push(func(int64) error { return fmt.Errorf("the recognizer can't hear: %w", err) })
+		return
+	}
+	defer stream.Close()
+	c.receive(stream)
+}
+
+func (c *Call) connected(stream providers.Stream) error {
+	c.listening.Lock()
+	defer c.listening.Unlock()
+	if len(c.early) > 0 {
+		if err := stream.Write(c.early); err != nil {
+			return err
+		}
+	}
+	if c.finalize {
+		if err := stream.Finalize(); err != nil {
+			return err
+		}
+	}
+	c.stream, c.early = stream, nil
+	return nil
 }
 
 // Greet says the greeting, unless the caller spoke first or it was said already.
@@ -160,7 +241,7 @@ func (c *Call) Greet() {
 	c.push(func(int64) error {
 		if !c.opened {
 			c.opened = true
-			c.reply(Turn{Steps: c.Greeting.Steps})
+			c.reply(Turn{Steps: c.Greeting.Steps}, false)
 		}
 		return nil
 	})
@@ -216,8 +297,8 @@ func (c *Call) next() (input, bool) {
 }
 
 // receive takes the transcripts as they come, also while a turn runs, so that each has its time.
-func (c *Call) receive() {
-	for t := range c.stream.Transcripts() {
+func (c *Call) receive(stream providers.Stream) {
+	for t := range stream.Transcripts() {
 		c.mu.Lock()
 		written := int64(c.written) * 1000 / int64(2*c.Listen.Rate)
 		c.mu.Unlock()
@@ -228,7 +309,7 @@ func (c *Call) receive() {
 		c.push(func(at int64) error { return c.heard(t, at, at-late) })
 	}
 	c.push(func(int64) error {
-		return fmt.Errorf("the recognizer stopped: %w", cmp.Or(c.stream.Err(), errors.New("it gave no reason")))
+		return fmt.Errorf("the recognizer stopped: %w", cmp.Or(stream.Err(), errors.New("it gave no reason")))
 	})
 }
 
@@ -240,9 +321,6 @@ func (c *Call) run() {
 		}
 		c.skipGreeting()
 		c.cancel()
-		if c.stream != nil {
-			c.stream.Close()
-		}
 	}()
 	for {
 		if c.err = c.ctx.Err(); c.err != nil {
@@ -259,18 +337,24 @@ func (c *Call) run() {
 			continue
 		}
 		var due <-chan time.Time
-		if c.again > 0 {
-			due = time.After(time.Duration(c.again-c.now()) * time.Millisecond)
+		at, do := c.again, c.endTurn
+		if at == 0 {
+			at, do = c.quietAt(), c.silence
+		}
+		if at > 0 {
+			due = time.After(time.Duration(at-c.now()) * time.Millisecond)
 		}
 		select {
 		case <-c.ctx.Done():
 		case <-c.wake:
 		case <-due:
-			if c.err = c.endTurn(c.again); c.err != nil {
+			if c.err = do(at); c.err != nil {
 				return
 			}
 		case p, ok := <-c.pieces:
-			c.sound(p, ok)
+			if c.err = c.sound(p, ok); c.err != nil {
+				return
+			}
 		}
 	}
 }
@@ -298,7 +382,9 @@ func (c *Call) heard(t providers.Transcript, at, said int64) error {
 	case text == "": // silence, or a correction of a turn that is over
 		c.again = 0
 		return nil
-	case !speaking:
+	}
+	c.active = at
+	if !speaking {
 		c.Out(SpeechStarted{at})
 		c.skipGreeting()
 		c.interrupt()
@@ -318,8 +404,9 @@ func (c *Call) typed(text string, at int64) error {
 	c.from, c.again = at, 0
 	c.skipGreeting()
 	c.interrupt()
-	r, err := c.Session.Hear(c.ctx, notes.Words{Text: text, Final: true, Unheard: c.unheard()})
-	return c.turned(Turn{Text: text, Steps: r.Steps, Typed: true}, err)
+	return c.take(Turn{Text: text, Typed: true}, func() (session.Reply, error) {
+		return c.Session.Hear(c.ctx, notes.Words{Text: text, Final: true, Unheard: c.unheard()})
+	})
 }
 
 // unheard says that the caller began to speak before they had heard the last reply.
@@ -334,15 +421,39 @@ func (c *Call) endTurnBy(at int64) error {
 }
 
 func (c *Call) endTurn(now int64) error {
-	text := c.Session.Words().Text
-	r, again, err := c.Session.Next(c.ctx, now)
-	c.again = again
-	return c.turned(Turn{Text: text, Steps: r.Steps}, err)
+	return c.take(Turn{Text: c.Session.Words().Text}, func() (r session.Reply, err error) {
+		r, c.again, err = c.Session.Next(c.ctx, now)
+		return r, err
+	})
 }
 
-func (c *Call) turned(t Turn, err error) error {
+// quietAt is when nobody has spoken for a while, counted from when the caller heard the last word of the agent. It is 0 while
+// anybody speaks, and before the greeting.
+func (c *Call) quietAt() int64 {
+	if c.last == nil || c.pieces != nil || c.Session.Words().Text != "" {
+		return 0
+	}
+	return max(c.active, c.last.end()) + quiet
+}
+
+func (c *Call) silence(int64) error {
+	return c.take(Turn{}, func() (session.Reply, error) { return c.Session.Silence(c.ctx) })
+}
+
+// take runs a turn and says what follows. What comes before a tool or the live LLM is said while that runs.
+func (c *Call) take(t Turn, run func() (session.Reply, error)) error {
+	started := false
+	c.Session.BeforeWait(func(r session.Reply) {
+		if t.Steps = r.Steps; started || r.Text() != "" {
+			c.reply(t, started)
+			started = true
+			c.sayMeanwhile()
+		}
+	})
+	r, err := run()
+	t.Steps, c.active = r.Steps, c.now()
 	if len(t.Steps) > 0 {
-		c.reply(t)
+		c.reply(t, started)
 	}
 	if err != nil && c.Session.Status() == session.Failed {
 		return err
@@ -350,42 +461,128 @@ func (c *Call) turned(t Turn, err error) error {
 	if err != nil && c.ctx.Err() == nil {
 		c.Out(Failed{err})
 	}
+	if c.broken != nil {
+		return c.voiceFailed()
+	}
 	return nil
 }
 
-// reply says what followed a turn.
-func (c *Call) reply(t Turn) {
+// reply says what followed a turn, or the rest of it when it has started.
+func (c *Call) reply(t Turn, started bool) {
 	t.AtMs, t.Status = c.now(), c.Session.Status()
-	u := newUtterance(c.replies+1, t.Steps)
-	if len(u.sentences) == 0 {
-		c.Out(t)
+	if !started {
+		u := &utterance{id: c.replies + 1, cut: -1}
+		u.sentences = sentencesOf(t.Steps)
+		if len(u.sentences) == 0 {
+			c.Out(t)
+			return
+		}
+		c.say(t, u)
 		return
 	}
+	<-c.meanwhile
+	u := c.last
+	t.Reply = u.id
+	c.Out(TurnGoesOn{t})
+	from := len(u.sentences)
+	u.sentences = append(u.sentences, sentencesOf(t.Steps)[from:]...)
+	if c.broken == nil {
+		c.hush()
+		c.speak(from)
+	}
+}
+
+func (c *Call) say(t Turn, u *utterance) {
 	c.replies++
 	c.last, t.Reply = u, u.id
 	c.Out(t)
+	c.speak(0)
+}
+
+// speak asks for the sound of the last reply, from one of its sentences on.
+func (c *Call) speak(from int) {
 	ctx, cancel := context.WithCancel(c.ctx)
 	c.pieces, c.hush = make(chan piece), cancel
-	go c.Voice.say(ctx, u.texts(), c.pieces)
+	go c.Voice.say(ctx, c.last.sentences, from, c.pieces)
+}
+
+// sayMeanwhile passes on the sound of what was said so far, while the loop is in a turn. The turn waits for the end of it before
+// it says more.
+func (c *Call) sayMeanwhile() {
+	done, pieces := make(chan struct{}), c.pieces
+	c.meanwhile = done
+	if c.broken != nil {
+		close(done)
+		return
+	}
+	go func() {
+		defer close(done)
+		for p := range pieces {
+			if p.err != nil {
+				c.broken = p.err
+				return
+			}
+			c.play(p)
+		}
+	}()
 }
 
 // sound passes on a piece of the last reply.
-func (c *Call) sound(p piece, ok bool) {
-	u := c.last
-	if !ok || p.err != nil {
-		c.hush()
-		c.pieces, u.sent = nil, true
-		if p.err != nil {
-			c.Out(Failed{fmt.Errorf("the voice failed: %w", p.err)})
-		}
-		c.Out(Said{u.id})
-		return
+func (c *Call) sound(p piece, ok bool) error {
+	switch {
+	case p.err != nil:
+		c.broken = p.err
+		return c.voiceFailed()
+	case ok:
+		c.play(p)
+	default:
+		c.sent()
+		c.Out(Said{c.last.id})
 	}
+	return nil
+}
+
+func (c *Call) play(p piece) {
+	u := c.last
 	u.add(p.sentence, int64(len(p.pcm))*1000/int64(2*c.Voice.Rate), c.now())
 	u.sentences[p.sentence].whole = p.done
 	if len(p.pcm) > 0 {
 		c.Out(Audio{u.id, p.sentence, p.pcm, p.recorded})
 	}
+}
+
+func (c *Call) sent() {
+	c.hush()
+	c.pieces, c.last.sent, c.active = nil, true, c.now()
+}
+
+// voiceFailed tells the caller that something is wrong, so that they don't wait in silence. When nothing can be said the call
+// ends with an error.
+func (c *Call) voiceFailed() error {
+	why := fmt.Errorf("the voice failed: %w", c.broken)
+	u := c.last
+	c.broken = nil
+	c.sent()
+	end := max(c.active, u.end()) // what was sent still plays
+	heard := u.text(end)
+	if !u.spare {
+		c.Session.Interrupted(heard)
+	}
+	c.Out(Interrupted{Reply: u.id, PlayedMs: u.played(end), Heard: heard, Err: why})
+	if c.Session.Status() != session.Open {
+		return nil // it was the last thing to say, and the loop ends the call
+	}
+	text := c.Voice.recordedOf(c.Sorry)
+	if text == "" && len(c.Sorry) > 0 && !errors.Is(why, errSlow) { // a voice that hangs would take as long again
+		text = c.Sorry[0]
+	}
+	if text == "" || u.spare {
+		return fmt.Errorf("there is nothing to say: %w", why)
+	}
+	step := session.Step{Effects: []spec.Effect{spec.Say{Text: text}}}
+	c.say(Turn{AtMs: c.now(), Steps: []session.Step{step}, Status: session.Open, Spare: true},
+		&utterance{id: c.replies + 1, cut: -1, spare: true, after: end, sentences: sentencesOf([]session.Step{step})})
+	return nil
 }
 
 // skipGreeting takes a greeting that wasn't said out of the call, so that nobody believes the caller heard it.
@@ -407,6 +604,8 @@ func (c *Call) interrupt() {
 	c.pieces = nil
 	c.last.stopped, c.last.stop = true, now
 	heard := c.last.text(now)
-	c.Session.Interrupted(heard)
-	c.Out(Interrupted{c.last.id, c.last.played(now), heard})
+	if !c.last.spare {
+		c.Session.Interrupted(heard)
+	}
+	c.Out(Interrupted{Reply: c.last.id, PlayedMs: c.last.played(now), Heard: heard})
 }

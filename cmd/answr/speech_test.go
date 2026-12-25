@@ -296,6 +296,11 @@ providers:
 	if dialog := kept["ended"][0]; len(dialog) != len(caller)+len(want) || dialog[1] != caller[0] || !strings.Contains(dialog[len(dialog)-1], "Thanks for calling.") {
 		t.Errorf("the record of the call has %q", dialog)
 	}
+	for _, dialog := range kept["open"] { // issue 124
+		if said := strings.Join(dialog, " "); strings.Contains(said, "Shall I book it?") {
+			t.Errorf("the record has what no voice said: %q", said)
+		}
+	}
 	log := s.log.String()
 	if !strings.Contains(log, "stopped with 1 open call") || !strings.Contains(log, "elevenlabs: auth") {
 		t.Errorf("got the log %s", log)

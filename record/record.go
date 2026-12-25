@@ -137,11 +137,21 @@ func (c *Call) Watch(step session.Step) {
 		c.reply, c.cut = nil, false
 		e.Dialog = append(e.Dialog, c.say(caller, at, heard.Text))
 	}
+	if _, ok := step.Event.(spec.Silence); ok { // its reply is one of its own
+		c.reply, c.cut = nil, false
+	}
 	if text := (session.Reply{Steps: []session.Step{step}}).Text(); text != "" {
 		i := c.say(agent, at, text)
 		e.Dialog, c.reply = append(e.Dialog, i), append(c.reply, i)
 	}
 	c.trace.Events = append(c.trace.Events, e)
+}
+
+// Said adds what the agent said without the session: its voice failed, and this took the place of the reply.
+func (c *Call) Said(text string) {
+	at := stamp(c.now())
+	c.vcon.UpdatedAt = at
+	c.reply, c.cut = []int{c.say(agent, at, text)}, true // the caller heard it, although not the reply
 }
 
 func (c *Call) say(party int, at, text string) int {
