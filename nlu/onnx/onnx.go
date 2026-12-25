@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 
 	ort "github.com/yalue/onnxruntime_go"
@@ -27,7 +28,7 @@ var model = spec.MatchModel{
 	Cleaning:   "words-1",
 }
 
-// Config says where the files are. .scripts/fetch-model.sh downloads them.
+// Config says where the files are. Setup downloads them.
 type Config struct {
 	Model, Tokenizer, Library string // paths
 	Threads                   int    // for one sentence. The default is 2
@@ -96,6 +97,9 @@ func start(library string) error {
 	}
 	ort.SetSharedLibraryPath(library)
 	if err := ort.InitializeEnvironment(); err != nil {
+		if runtime.GOOS == "windows" { // whose error doesn't name what is missing
+			err = fmt.Errorf("%w. It needs Microsoft's Visual C++ Redistributable: https://aka.ms/vs/17/release/vc_redist.x64.exe", err)
+		}
 		return fmt.Errorf("starting ONNX Runtime: %w", err)
 	}
 	started.library = library

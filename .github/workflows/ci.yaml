@@ -53,9 +53,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/answr
-          key: model-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scripts/fetch-model.sh') }}
+          key: model-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('nlu/onnx/setup.go') }}
       - name: Download the matching model
-        run: .scripts/fetch-model.sh
+        run: go run ./cmd/answr setup
       - name: Tests of the matching model
         env:
           ANSWR_MODEL_TESTS: 1

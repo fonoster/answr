@@ -9,14 +9,13 @@ import (
 func TestCached(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("ANSWR_CACHE", dir)
-	missing := "the matching model isn't in " + dir + ": run .scripts/fetch-model.sh"
+	missing := "the matching model isn't in " + dir + ". To download it, once, run: answr setup"
 	if _, err := Cached(); err == nil || err.Error() != missing {
 		t.Errorf("got %v", err)
 	}
 
 	for _, path := range []string{
-		"minilm/model_optimized.onnx", "minilm/tokenizer.json",
-		"onnxruntime-1.32.0/lib/libonnxruntime.so", "onnxruntime-1.32.0/lib/libonnxruntime.dylib",
+		modelPath, tokenizerPath, libraryPath,
 	} {
 		path = filepath.Join(dir, path)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

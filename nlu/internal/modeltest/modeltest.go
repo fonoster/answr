@@ -1,4 +1,4 @@
-// Package modeltest finds the files that .scripts/fetch-model.sh downloads, for the tests that run the real model.
+// Package modeltest finds the files that answr setup downloads, for the tests that run the real model.
 package modeltest
 
 import (
@@ -13,7 +13,7 @@ import (
 func Files(t *testing.T) (model, tokenizer, library string) {
 	t.Helper()
 	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
-		t.Skip("needs the matching model: run .scripts/fetch-model.sh and set ANSWR_MODEL_TESTS=1")
+		t.Skip("needs the matching model: run answr setup and set ANSWR_MODEL_TESTS=1")
 	}
 	cache := os.Getenv("ANSWR_CACHE")
 	if cache == "" {
@@ -23,16 +23,19 @@ func Files(t *testing.T) (model, tokenizer, library string) {
 		}
 		cache = filepath.Join(home, ".cache", "answr")
 	}
-	extension := ".so"
-	if runtime.GOOS == "darwin" {
-		extension = ".dylib"
+	name := "libonnxruntime.so"
+	switch runtime.GOOS {
+	case "darwin":
+		name = "libonnxruntime.dylib"
+	case "windows":
+		name = "onnxruntime.dll"
 	}
 	model = filepath.Join(cache, "minilm", "model_optimized.onnx")
 	tokenizer = filepath.Join(cache, "minilm", "tokenizer.json")
-	library = filepath.Join(cache, "onnxruntime-1.32.0", "lib", "libonnxruntime"+extension)
+	library = filepath.Join(cache, "onnxruntime-1.32.0", "lib", name)
 	for _, file := range []string{model, tokenizer, library} {
 		if _, err := os.Stat(file); err != nil {
-			t.Fatalf("run .scripts/fetch-model.sh first: %v", err)
+			t.Fatalf("run answr setup first: %v", err)
 		}
 	}
 	return model, tokenizer, library

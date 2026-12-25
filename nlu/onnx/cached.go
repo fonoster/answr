@@ -9,28 +9,49 @@ import (
 	"runtime"
 )
 
-// Cached finds what .scripts/fetch-model.sh downloaded, in $ANSWR_CACHE or ~/.cache/answr.
-func Cached() (Config, error) {
-	dir := os.Getenv("ANSWR_CACHE")
-	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return Config{}, fmt.Errorf("looking for the matching model: %w", err)
-		}
-		dir = filepath.Join(home, ".cache", "answr")
+// Where each file is in the cache.
+var (
+	modelPath     = filepath.Join("minilm", "model_optimized.onnx")
+	tokenizerPath = filepath.Join("minilm", "tokenizer.json")
+	libraryPath   = filepath.Join("onnxruntime-1.32.0", "lib", libraryName())
+)
+
+func libraryName() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "libonnxruntime.dylib"
+	case "windows":
+		return "onnxruntime.dll"
 	}
-	library := "libonnxruntime.so"
-	if runtime.GOOS == "darwin" {
-		library = "libonnxruntime.dylib"
+	return "libonnxruntime.so"
+}
+
+// cache is $ANSWR_CACHE or ~/.cache/answr.
+func cache() (string, error) {
+	if dir := os.Getenv("ANSWR_CACHE"); dir != "" {
+		return dir, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("looking for the matching model: %w", err)
+	}
+	return filepath.Join(home, ".cache", "answr"), nil
+}
+
+// Cached finds what Setup downloaded.
+func Cached() (Config, error) {
+	dir, err := cache()
+	if err != nil {
+		return Config{}, err
 	}
 	c := Config{
-		Model:     filepath.Join(dir, "minilm", "model_optimized.onnx"),
-		Tokenizer: filepath.Join(dir, "minilm", "tokenizer.json"),
-		Library:   filepath.Join(dir, "onnxruntime-1.32.0", "lib", library),
+		Model:     filepath.Join(dir, modelPath),
+		Tokenizer: filepath.Join(dir, tokenizerPath),
+		Library:   filepath.Join(dir, libraryPath),
 	}
 	for _, path := range []string{c.Model, c.Tokenizer, c.Library} {
 		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-			return Config{}, fmt.Errorf("the matching model isn't in %s: run .scripts/fetch-model.sh", dir)
+			return Config{}, fmt.Errorf("the matching model isn't in %s. To download it, once, run: answr setup", dir)
 		} else if err != nil {
 			return Config{}, fmt.Errorf("looking for the matching model: %w", err)
 		}

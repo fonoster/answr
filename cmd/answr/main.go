@@ -17,14 +17,18 @@ import (
 const usage = `Usage: answr <command>
 
 Commands:
+  setup     Download the matching model, once, before anything else
   compile   Make a bundle from an agent file
   run       Talk to an agent in the terminal
   eval      Run the scripted calls of an agent
   retrain   Train the matcher of an agent from its phrasings, and write a bundle
   serve     Serve agents over HTTP, as OpenAI's Chat Completions
 
-Run "answr <command> -h" for the flags of one.
+Run "answr <command> -h" for the flags of one, and "answr --version" for the version.
 `
+
+// version is the tag of a release. .scripts/release.sh sets it.
+var version = "built from source"
 
 func main() {
 	c := command{in: os.Stdin, out: os.Stdout, err: os.Stderr, open: cli.OpenModel, listen: net.Listen, patience: 20 * time.Second}
@@ -61,6 +65,8 @@ func (c command) dispatch(ctx context.Context, args []string) error {
 		return cli.Misuse(errors.New("a command is needed"), usage)
 	}
 	switch args[0] {
+	case "setup":
+		return c.setup(ctx, args[1:])
 	case "compile":
 		return c.compile(ctx, args[1:])
 	case "run":
@@ -71,6 +77,9 @@ func (c command) dispatch(ctx context.Context, args []string) error {
 		return c.retrain(ctx, args[1:])
 	case "serve":
 		return c.serve(ctx, args[1:])
+	case "-version", "--version":
+		fmt.Fprintf(c.out, "answr %s\n", version)
+		return nil
 	case "-h", "-help", "--help":
 		return cli.Misuse(flag.ErrHelp, usage)
 	}

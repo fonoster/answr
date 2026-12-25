@@ -52,7 +52,7 @@ type Model interface {
 	Close() error
 }
 
-// OpenModel opens the model that .scripts/fetch-model.sh downloaded.
+// OpenModel opens the model that answr setup downloaded.
 func OpenModel() (Model, error) {
 	files, err := onnx.Cached()
 	if err != nil {

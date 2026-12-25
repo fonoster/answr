@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -138,6 +139,8 @@ func TestServeMistakes(t *testing.T) {
 	}
 	defer taken.Close()
 	busy := taken.Addr().String()
+	_, err = net.Listen("tcp", busy)
+	inUse, _ := errors.AsType[syscall.Errno](err) // each system has its words
 	bank := unpack(t, bundle, patch("add", "/tools/find_visit/http/headers", map[string]string{"Authorization": "secret://bank"}))
 	relative := unpack(t, bundle, patch("replace", "/tools/find_visit/http/url", "/find_visit"))
 	zone := unpack(t, bundle, patch("replace", "/agent/timezone", "America/Old_York"))
@@ -172,7 +175,7 @@ func TestServeMistakes(t *testing.T) {
 			`agent "apiKey": there is no bundle at the path that answr.yaml gives it` + "\n"},
 		{"a secret that isn't there", billing(bank),
 			`agent "billing": tool "find_visit": the header Authorization: secret "bank": no secret has this name` + "\n"},
-		{"a taken address", good + "listen: " + busy + "\n", "listening on " + busy + ": address already in use\n"},
+		{"a taken address", good + "listen: " + busy + "\n", "listening on " + busy + ": " + inUse.Error() + "\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Chdir(filepath.Dir(writeConfig(t, c.config)))
@@ -325,6 +328,9 @@ func TestServeNoHTTP(t *testing.T) {
 }
 
 func TestServeStop(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a process can't send itself a signal")
+	}
 	open, bundle := dentalBundle(t)
 	for _, c := range []struct {
 		name     string
@@ -362,8 +368,8 @@ func TestServeStop(t *testing.T) {
 			}
 			leave()
 			<-left
-			if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-				t.Fatal(err)
+			if self, err := os.FindProcess(os.Getpid()); err != nil || self.Signal(syscall.SIGTERM) != nil {
+				t.Fatal("no signal")
 			}
 			code := <-s.done
 			s.done <- code // for stop, in the cleanup

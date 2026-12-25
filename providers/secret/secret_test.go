@@ -4,10 +4,12 @@ import (
 	"bytes"
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -88,7 +90,10 @@ func TestResolve(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("ANSWR_TEST_DIR", dir)
 	t.Setenv("ANSWR_TEST_TO_ENV", "secret://env/ANSWR_TEST_KEY")
-	t.Setenv("ANSWR_TEST_TO_FILE", "secret://file"+dir+"/none")
+	inDir := "secret://file/" + strings.TrimPrefix(filepath.ToSlash(dir), "/") + "/" // on Windows it starts with C:
+	_, err := os.Stat("/answr/no/such/file")
+	noFile := errors.Unwrap(err).Error() // each system has its words
+	t.Setenv("ANSWR_TEST_TO_FILE", inDir+"none")
 	t.Setenv("ANSWR_TEST_TO_NOWHERE", "secret://file/answr/no/such/file")
 	t.Setenv("ANSWR_TEST_TO_EMPTY", "secret://env/ANSWR_TEST_EMPTY")
 	t.Setenv("ANSWR_TEST_TO_K8S", "secret://k8s/clinic#token")
@@ -98,7 +103,7 @@ func TestResolve(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		return "secret://file" + dir + "/" + name
+		return inDir + name
 	}
 	for text, want := range map[string]string{
 		"${ANSWR_TEST_KEY}":                      fakeKey,
@@ -131,13 +136,13 @@ func TestResolve(t *testing.T) {
 		"${ANSWR_TEST_EMPTY}":                "${ANSWR_TEST_EMPTY}: unset or empty",
 		"secret://env/ANSWR_TEST_UNSET":      "secret://env/ANSWR_TEST_UNSET: unset or empty",
 		"secret://env/ANSWR_TEST_EMPTY":      "secret://env/ANSWR_TEST_EMPTY: unset or empty",
-		"secret://file/answr/no/such/file":   "secret://file/answr/no/such/file: no such file or directory",
+		"secret://file/answr/no/such/file":   "secret://file/answr/no/such/file: " + noFile,
 		empty:                                empty + ": unset or empty",
-		"secret://file/dev/zero":             "secret://file/dev/zero: it isn't a regular file",
+		inDir:                                inDir + ": it isn't a regular file",
 		large:                                large + ": the file is over the limit of 1 MiB",
 		"secret://k8s/clinic#token":          "secret://k8s/clinic#token: not supported yet",
 		"${ANSWR_TEST_KEY:-" + fakeKey + "}": "a secret can't have a default",
-		"${ANSWR_TEST_TO_NOWHERE}":           "${ANSWR_TEST_TO_NOWHERE}: no such file or directory",
+		"${ANSWR_TEST_TO_NOWHERE}":           "${ANSWR_TEST_TO_NOWHERE}: " + noFile,
 		"${ANSWR_TEST_TO_EMPTY}":             "${ANSWR_TEST_TO_EMPTY}: unset or empty",
 		"${ANSWR_TEST_TO_K8S}":               "${ANSWR_TEST_TO_K8S}: not supported yet",
 		"${ANSWR_TEST_TO_BAD}":               "${ANSWR_TEST_TO_BAD}: " + use,
@@ -153,5 +158,11 @@ func TestResolve(t *testing.T) {
 		if v, err := Resolve(text); err == nil || err.Error() != want || v.Reveal() != "" {
 			t.Errorf("%s gives %q (%v), want %s", text, v.Reveal(), err, want)
 		}
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	if _, err := Resolve("secret://file/dev/zero"); err == nil || !strings.HasSuffix(err.Error(), "it isn't a regular file") {
+		t.Errorf("/dev/zero gives %v", err)
 	}
 }
