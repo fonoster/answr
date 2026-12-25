@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -325,6 +326,9 @@ func TestServeNoHTTP(t *testing.T) {
 }
 
 func TestServeStop(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a process can't send itself a signal")
+	}
 	open, bundle := dentalBundle(t)
 	for _, c := range []struct {
 		name     string
@@ -362,8 +366,8 @@ func TestServeStop(t *testing.T) {
 			}
 			leave()
 			<-left
-			if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-				t.Fatal(err)
+			if self, err := os.FindProcess(os.Getpid()); err != nil || self.Signal(syscall.SIGTERM) != nil {
+				t.Fatal("no signal")
 			}
 			code := <-s.done
 			s.done <- code // for stop, in the cleanup

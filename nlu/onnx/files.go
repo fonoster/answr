@@ -13,19 +13,27 @@ import (
 )
 
 func checkDigest(what, path, want string) error {
-	f, err := os.Open(path)
+	got, err := digestOf(path)
 	if err != nil {
 		return fmt.Errorf("the %s: %w", what, err)
+	}
+	if got != want {
+		return fmt.Errorf("the %s %s has the digest %s, not %s", what, path, got, want)
+	}
+	return nil
+}
+
+func digestOf(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
 	}
 	defer f.Close()
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
-		return fmt.Errorf("the %s: %w", what, err)
+		return "", err
 	}
-	if got := fmt.Sprintf("sha256:%x", h.Sum(nil)); got != want {
-		return fmt.Errorf("the %s %s has the digest %s, not %s", what, path, got, want)
-	}
-	return nil
+	return fmt.Sprintf("sha256:%x", h.Sum(nil)), nil
 }
 
 // tokenizer splits a sentence into the ids that the model reads. It is safe for concurrent use.

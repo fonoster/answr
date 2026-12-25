@@ -27,7 +27,7 @@ var model = spec.MatchModel{
 	Cleaning:   "words-1",
 }
 
-// Config says where the files are. .scripts/fetch-model.sh downloads them.
+// Config says where the files are. Setup downloads them.
 type Config struct {
 	Model, Tokenizer, Library string // paths
 	Threads                   int    // for one sentence. The default is 2

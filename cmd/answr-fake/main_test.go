@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -85,13 +86,16 @@ func TestFake(t *testing.T) {
 	})
 
 	t.Run("the directory it is in, and SIGTERM", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("a process can't send itself a signal")
+		}
 		t.Chdir(frontDesk)
 		f := start(t, open, ".", "--listen", "127.0.0.1:0")
 		if f.agents != "agents: front-desk" {
 			t.Errorf("the second line is %q", f.agents)
 		}
-		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-			t.Fatal(err)
+		if self, err := os.FindProcess(os.Getpid()); err != nil || self.Signal(syscall.SIGTERM) != nil {
+			t.Fatal("no signal")
 		}
 		if code := <-f.done; code != 0 {
 			t.Errorf("exit code %d: %s", code, f.err)

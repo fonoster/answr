@@ -1,0 +1,2 @@
+# Git for Windows would change the ends of the lines, and with them the golden files and the bundles.
+* text=auto eol=lf

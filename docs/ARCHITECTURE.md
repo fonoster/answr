@@ -118,7 +118,7 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `core` | The state machine. No I/O, no goroutines, no clock | spec |
 | `notes` | What the components of a call found, and the turn, which decides when the caller is done. No I/O, no goroutines, no clock | spec |
 | `nlu` | The notes of a call and `spec.Turn` in, reading out. Trains the classifier. One package per language for values | spec, notes |
-| `nlu/onnx` | Runs the matching model on this machine with ONNX Runtime, whose telemetry it turns off. The only package with cgo | spec |
+| `nlu/onnx` | Runs the matching model on this machine with ONNX Runtime, whose telemetry it turns off, and downloads both for `answr setup`. The only package with cgo | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
 | `providers/openai` | Asks an LLM over Chat Completions: OpenAI, Gemini, Groq or a server of one's own | providers, providers/secret |
 | `providers/anthropic` | Asks Claude over the Messages API, for the compiler | providers, providers/secret, providers/internal/speech |

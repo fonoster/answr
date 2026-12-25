@@ -1,8 +1,8 @@
 <a href="https://github.com/fonoster/answr"><img src="./assets/banner.svg" alt="Answr: Ahead-of-Time compiler and runtime for Voice AI agents. The LLM and the voice do their work before the call. During it, the answers are ready." width="100%"></a>
 
 > [!WARNING]
-> **We're just getting started.** Answr is being designed and built in the open, and there is nothing to install yet.
-> Formats, commands and APIs will change fast over the next few weeks. Watch the repo to follow along.
+> **Answr is experimental.** You can [try it](#try-it) today, but don't answer real calls with it. Formats, commands and APIs
+> will change fast over the next few weeks. Watch the repo to follow along.
 
 [![Discord](https://img.shields.io/discord/1016419835455996076?color=5865F2&label=Discord&logo=discord&logoColor=white)](https://discord.gg/4QWgSz4hTC) ![License](https://img.shields.io/github/license/fonoster/answr?color=%2347b96d)
 
@@ -31,6 +31,76 @@ flowchart LR
   end
 ```
 
+## Try it
+
+Talk to a ready-made agent, the front desk of a dental clinic, in a few minutes. It needs no account and no key, and costs
+nothing. Its bookings are fake.
+
+**1. Download Answr and run `answr setup`.** It downloads the model that understands the caller, once: 265 MB on Linux, 291 MB on a
+Mac, 349 MB on Windows.
+
+On a Mac with Apple silicon and macOS 14 or newer:
+
+```sh
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/answr-macos-arm64.tar.gz
+tar -xzf answr-macos-arm64.tar.gz
+cd answr-macos-arm64
+./answr setup
+```
+
+On Linux with an Intel or AMD processor. For ARM, write `arm64` instead of `x64`:
+
+```sh
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/answr-linux-x64.tar.gz
+tar -xzf answr-linux-x64.tar.gz
+cd answr-linux-x64
+./answr setup
+```
+
+On 64-bit Windows, in PowerShell:
+
+```powershell
+curl.exe -fLO https://github.com/fonoster/answr/releases/latest/download/answr-windows-x64.zip
+tar -xf answr-windows-x64.zip
+cd answr-windows-x64
+.\answr setup
+```
+
+**2. Talk to the agent by typing.** On Windows, start with `.\answr` instead of `./answr`:
+
+```sh
+./answr run agents/dental.answr --tools agents/dental-tools.json
+```
+```text
+Agent: Thanks for calling Bright Smile Dental. How can I help you?
+You: I want a checkup on Friday at nine
+Agent: Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?
+You: yes please
+Agent: What's your first and last name?
+You: Ana Perez
+Agent: So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?
+You: yes
+Agent: You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?
+You: no that's all, thanks
+Agent: Thanks for calling. Have a great day!
+```
+
+Between the lines, it also prints what it heard and what it asked of the booking system.
+
+**3. Talk to it with your voice**, in your browser: [connect Pipecat](#connect-pipecat).
+
+If something doesn't work:
+
+- **There is no download for a Mac with an Intel processor**, because ONNX Runtime, which runs the model, no longer has a build
+  for it.
+- **The programs aren't signed.** With the commands above they just run. If you download them with a browser instead, macOS says
+  that it can't verify `answr`: run `xattr -dr com.apple.quarantine .` in its folder. Windows says that it protected your PC:
+  choose **More info**, then **Run anyway**.
+- **Linux needs glibc 2.35 or newer** and `libstdc++`, so Ubuntu 22.04 or Debian 12 work and Alpine doesn't. In a minimal container,
+  install `libstdc++6` and `ca-certificates`.
+
+Each [release](https://github.com/fonoster/answr/releases) also has the agents as single files, and `checksums.txt`.
+
 ## What the prototype showed
 
 We tested the idea in a [prototype](https://github.com/psanders/AoTVoiceAI), with one dental agent and a small number of
@@ -57,41 +127,6 @@ Closing that gap is the main job here. We will publish the results for
 - **A fake for your tests.** `answr-fake` is the real engine with scripted models, so your tests are fast and free.
 
 ## How it will look
-
-> [!NOTE]
-> **Only `answr compile`, `answr retrain`, `answr run`, `answr eval`, `answr serve` and `answr-fake` work so far.**
-> `retrain` makes a bundle from a finished graph and its phrasings, without an LLM. `compile` makes one from an agent file,
-> with an LLM, so it needs `--paid --max-cost <dollars>`. `run` talks to it in your terminal. `eval` runs the scripted calls of the agent file.
-> [`answr-fake`](docs/FAKES.md#run-it-as-a-server) serves it over HTTP with fake tools, to test your app against.
-> [`serve`](docs/SERVE.md) does the same with the real services of the agent and its live LLM, over text and audio. To talk
-> to the dental agent, with Go and a C compiler (the first command downloads the matching model, 252 MB, once):
->
-> ```sh
-> .scripts/fetch-model.sh
-> go run ./cmd/answr retrain examples/dental -o dental.answr
-> go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
-> go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
-> ```
->
-> All of its 35 scripted calls pass. You can also compile it from its agent file, for free, because the answers of the LLM
-> are recorded. **That bundle passes 32 of the 35**: the recorded answers lack three ways to say something, and asking for new
-> ones is a paid run that we haven't made.
->
-> ```sh
-> go run ./cmd/answr compile examples/dental/agent.yaml -o compiled.answr
-> ```
->
-> Then serve the first one as Chat Completions on `localhost:8080`, with fake tools:
->
-> ```sh
-> go run ./cmd/answr-fake dental.answr
-> ```
->
-> Or with its real tools, as [`docs/SERVE.md`](docs/SERVE.md) says:
->
-> ```sh
-> go run ./cmd/answr serve dental.answr
-> ```
 
 You write an agent file:
 
@@ -139,12 +174,37 @@ curl localhost:8080/v1/chat/completions \
   -d '{"model": "front-desk", "messages": [{"role": "user", "content": "Are you open on Friday?"}]}'
 ```
 
+`answr serve` calls the real services of the agent, and a live LLM for what is off the map: [Serve an agent](docs/SERVE.md).
+[`answr-fake`](docs/FAKES.md#run-it-as-a-server) serves it with fake ones, to test your app against. `answr retrain` makes a bundle
+again from a finished graph and its phrasings, without an LLM.
+
 ## Connect Pipecat
 
 [Pipecat](https://docs.pipecat.ai) brings the microphone, the speech to text and the voice, and Answr is its LLM. This bot lets
 you talk to the dental agent in your browser. Whisper and Kokoro run on your machine, so it needs no account and costs nothing.
 
-First [start the clinic and `answr serve`](docs/SERVE.md#book-a-visit). Then save this as `bot.py`:
+First serve the dental agent with fake bookings, in the folder of [the download](#try-it). Leave it running:
+
+```sh
+./answr-fake agents/dental.answr
+```
+
+In a second terminal, in the same folder, say what its tools answer:
+
+```sh
+{ printf '{"script":'; cat agents/dental-tools.json; printf '}'; } | curl -X PUT 127.0.0.1:8080/providers/tools -d @-
+```
+
+On Windows, the two commands are:
+
+```powershell
+.\answr-fake agents/dental.answr
+```
+```powershell
+'{"script":' + (Get-Content -Raw agents/dental-tools.json) + '}' | curl.exe -X PUT 127.0.0.1:8080/providers/tools -d '@-'
+```
+
+Then save this as `bot.py`:
 
 ```python
 import uuid
@@ -182,7 +242,7 @@ async def bot(runner_args):  # one call
         api_key="unused",  # or the apiKey of answr.yaml
         base_url="http://127.0.0.1:8080/v1",
         default_headers={"Answr-Session": str(uuid.uuid4())},  # a new one for each call
-        settings=AnswrLLMService.Settings(model="front-desk"),
+        settings=AnswrLLMService.Settings(model="dental"),
     )
     stt = WhisperSTTService(settings=WhisperSTTService.Settings(model="base.en"))
     tts = KokoroTTSService(settings=KokoroTTSService.Settings(voice="af_heart"))
@@ -220,6 +280,8 @@ uv run --python 3.12 --with "pipecat-ai[kokoro,mlx-whisper,runner,webrtc,whisper
 Leave out `mlx-whisper` if you aren't on a Mac with Apple silicon. The first run downloads up to 1.5 GB of packages, and the first
 call 500 MB of models.
 
+- **`model` is the name of the agent**: its file, without `.answr`. To use the real services of an agent, start
+  [`answr serve`](docs/SERVE.md) instead of `answr-fake`. The bot stays the same.
 - **Use a new `Answr-Session` for each call.** With an old one, Answr goes on with the old call.
 - **Never use `EagerUserTurnStrategies`.** It asks for a reply before the caller is done and may throw it away, and a booking
   can't be thrown away.
@@ -231,8 +293,8 @@ call 500 MB of models.
 ### Speech to speech
 
 Answr can also take the audio itself, and then Pipecat needs no speech to text and no voice. **This costs money:** set
-`DEEPGRAM_API_KEY` before you start `answr serve`, and `ELEVENLABS_API_KEY` too if your agent has a voice of ElevenLabs. In
-`bot.py`, use this class, take out `stt` and `tts`, and keep the rest:
+`DEEPGRAM_API_KEY` before you start [`answr serve`](docs/SERVE.md#calls-over-audio) with your agent, and
+`ELEVENLABS_API_KEY` too if your agent has a voice of ElevenLabs. In `bot.py`, use this class, take out `stt` and `tts`, and keep the rest:
 
 ```python
 from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
@@ -251,7 +313,7 @@ class AnswrRealtimeLLMService(OpenAIRealtimeLLMService):
     llm = AnswrRealtimeLLMService(
         api_key="unused",  # or the apiKey of answr.yaml
         base_url="ws://127.0.0.1:8080/v1/realtime",
-        settings=AnswrRealtimeLLMService.Settings(model="front-desk"),
+        settings=AnswrRealtimeLLMService.Settings(model="dental"),
     )
     user, assistant = LLMContextAggregatorPair(LLMContext())
     worker = PipelineWorker(Pipeline([transport.input(), user, llm, transport.output(), assistant]))
@@ -261,6 +323,26 @@ class AnswrRealtimeLLMService(OpenAIRealtimeLLMService):
   bundle, and an old "yes" must not book anything.
 - **It is only tested against [`answr-fake`](docs/FAKES.md)**, which is free and hears a script. [What Answr sends and
   takes](docs/ARCHITECTURE.md#speech-interface).
+
+## Build from source
+
+You need Go and a C compiler. This makes the same bundle of the dental agent, talks to it, and runs its 35 scripted calls,
+which all pass:
+
+```sh
+git clone https://github.com/fonoster/answr && cd answr
+go run ./cmd/answr setup
+go run ./cmd/answr retrain examples/dental -o dental.answr
+go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
+go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
+```
+
+You can also compile it from its agent file, for free, because the answers of the LLM are recorded. **That bundle passes 32 of
+the 35**: the recorded answers lack three ways to say something, and asking for new ones is a paid run that we haven't made.
+
+```sh
+go run ./cmd/answr compile examples/dental/agent.yaml -o compiled.answr
+```
 
 ## Read more
 

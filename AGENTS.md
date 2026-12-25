@@ -36,8 +36,8 @@ go vet ./...
 go test -race ./...
 go test -race -run 'TestConformance/SPC-011' ./spec/...   # one case
 
-# The tests of the real matching model. The first line downloads 252 MB, once, to ~/.cache/answr or to $ANSWR_CACHE.
-.scripts/fetch-model.sh
+# The tests of the real matching model. The first line downloads up to 349 MB, once, to ~/.cache/answr or to $ANSWR_CACHE.
+go run ./cmd/answr setup
 ANSWR_MODEL_TESTS=1 go test -v -run TestModel ./nlu/... ./cmd/...
 ANSWR_MODEL_TESTS=1 go test -race -v -run TestModelConcurrent ./nlu/
 
@@ -60,7 +60,11 @@ go run ./cmd/answr-fake dental.answr
 # Serve it with its real tools, which are in the first command. docs/SERVE.md has the rest.
 go run ./examples/dental/clinic
 go run ./cmd/answr serve dental.answr
+
+# The archive of a release for this machine, in dist/. It takes the bundles in agents/, as release.yaml makes them.
+.scripts/release.sh v0.0.0 macos-arm64
 ```
+A tag `v*` makes a release. Its file names never change, because the README downloads `releases/latest/download/<name>`.
 Building needs cgo and a C compiler, because of `nlu/onnx`.
 
 ## Compatibility

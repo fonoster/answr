@@ -9,11 +9,11 @@ sends [audio](#calls-over-audio).
 ## Book a visit
 
 The dental agent of this repository comes with a small booking service, the clinic, that keeps its visits in memory. You need
-Go, a C compiler, `curl` and `jq`. The last command downloads the matching model, 252 MB, once:
+Go, a C compiler, `curl` and `jq`. The last command downloads the matching model and ONNX Runtime, up to 349 MB, once:
 
 ```bash
 git clone https://github.com/fonoster/answr && cd answr
-.scripts/fetch-model.sh
+go run ./cmd/answr setup
 ```
 
 Start the clinic in one terminal, and leave it there:
