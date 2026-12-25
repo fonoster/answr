@@ -4,6 +4,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -25,17 +26,21 @@ type turn struct {
 	graph   *spec.Graph
 	state   spec.State
 	effects []spec.Effect
+	puzzled bool // we just said that we didn't understand, so no write goes out in this event
 }
+
+var errNoLive = errors.New("nobody asked the live model")
 
 func (t *turn) run(e spec.Event) error {
 	_, isStart := e.(spec.Start)
 	_, isResult := e.(spec.ToolResult)
+	_, isLiveDone := e.(spec.LiveDone)
 	switch {
 	case isStart && t.state.Started:
 		return errors.New("the session already started")
 	case !isStart && !t.state.Started:
 		return errors.New("the session hasn't started")
-	case t.state.Ended && !isResult:
+	case t.state.Ended && !isResult && !isLiveDone:
 		return errors.New("the session is over")
 	}
 	switch e := e.(type) {
@@ -46,15 +51,13 @@ func (t *turn) run(e spec.Event) error {
 		return t.heard(e)
 	case spec.ToolResult:
 		return t.result(e)
+	case spec.LiveDone:
+		return t.liveDone(e)
 	}
 	return notSupported(fmt.Sprintf("the event %T", e))
 }
 
 func notSupported(what string) error { return fmt.Errorf("%s is not supported yet", what) }
-
-func (t *turn) toolError() error { return notSupported("the tool_error handler") }
-
-func (t *turn) offMap() error { return notSupported("the off_map handler") }
 
 func (t *turn) start(e spec.Start) {
 	t.state.Started, t.state.Date, t.state.Seed = true, e.Date, e.Seed
@@ -75,61 +78,108 @@ func (t *turn) result(e spec.ToolResult) error {
 	if t.state.Pending == nil || t.state.Pending.ID != e.Call {
 		return fmt.Errorf("no call %q is waiting for a result", e.Call)
 	}
-	step := t.step(t.state.Pending.Step)
+	call := *t.state.Pending
+	step := t.step(call.Step)
 	t.state.Pending = nil
 	outcome, ok := t.graph.Tools[step.Call].Outcomes.Get(e.Outcome)
-	if !ok {
-		return t.toolError()
+	worked := ok && hasFields(outcome, e.Fields)
+	t.settle(call, step, worked)
+	var err error
+	if worked {
+		t.startOver(toolError)
+		t.fillFields(outcome, e.Fields)
+		err = t.branch(step.On[e.Outcome], step)
+	} else {
+		err = t.failed(step, &call)
 	}
-	t.fillFields(outcome, e.Fields)
-	if err := t.branch(step.On[e.Outcome], step); err != nil {
+	if err != nil {
 		return err
 	}
-	return t.runKept()
+	return t.goAhead()
 }
 
-// fillFields puts the fields of an answer in their slots. A field the tool left out empties its slot, so a line never
-// says the value of an earlier answer. What the caller gave stays.
-func (t *turn) fillFields(o spec.Outcome, fields map[string]any) {
-	for name, field := range o.Fields {
-		if field.Slot == "" {
-			continue // a list, for a choose
+// goAhead takes the sentences that waited, and goes on to a write they held back.
+func (t *turn) goAhead() error {
+	for {
+		if err := t.runKept(); err != nil || !t.isHeld() {
+			return err
 		}
-		switch value := fields[name].(type) {
-		case string, float64, bool:
-			t.fill(field.Slot, value)
-		default:
-			if !t.collects(field.Slot) {
-				delete(t.state.Task.Slots, field.Slot)
+		if err := t.walk(); err != nil {
+			return err
+		}
+		if t.isHeld() && t.puzzled {
+			if len(t.effects) == 0 {
+				t.say(spec.LineHowHelp) // the handler has no line, and nobody may be left in silence
 			}
+			return nil
 		}
 	}
 }
 
-// call sends a tool call out. Without one of its values it can't go.
+// hasFields says that an answer has every field of its outcome, each of the right type.
+func hasFields(o spec.Outcome, fields map[string]any) bool {
+	for name, field := range o.Fields {
+		switch value := fields[name].(type) {
+		case string, float64, bool:
+			if field.Slot == "" {
+				return false
+			}
+		case []any:
+			notObject := func(item any) bool { _, ok := item.(map[string]any); return !ok }
+			if field.Slot != "" || slices.ContainsFunc(value, notObject) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// fillFields puts the fields of an answer in their slots. What the caller gave stays.
+func (t *turn) fillFields(o spec.Outcome, fields map[string]any) {
+	for name, field := range o.Fields {
+		if field.Slot != "" { // or it is a list, for a choose
+			t.fill(field.Slot, fields[name])
+		}
+	}
+}
+
+// call sends a tool call out. Without one of its values it can't go. A write that ended in an error goes out again with its
+// id, so a service that keeps the ids doesn't do it twice.
 func (t *turn) call(step spec.Step) error {
 	arguments := spec.Values{}
 	for parameter, slot := range step.With {
 		value, ok := t.state.Task.Slots[slot]
 		if !ok {
-			return t.toolError()
+			return t.failed(step, nil)
 		}
 		arguments[parameter] = value
 	}
-	t.state.Calls++
-	id := "c" + strconv.Itoa(t.state.Calls)
-	t.state.Pending = &spec.PendingCall{ID: id, Step: step.ID}
-	t.state.Task.Waiting = spec.Waiting{}
-	t.effects = append(t.effects, spec.Call{Call: id, Tool: step.Call, Arguments: arguments})
+	id, again := t.isUnsure(step.Call, arguments)
+	if !again {
+		t.state.Calls++
+		id = "c" + strconv.Itoa(t.state.Calls)
+	}
+	t.send(spec.PendingCall{ID: id, Step: step.ID, Tool: step.Call, Arguments: arguments})
 	return nil
 }
 
-// forgetCall stops waiting for the pending call, if any, and discards the sentences that waited with it.
+func (t *turn) send(call spec.PendingCall) {
+	t.state.Pending = &call
+	t.state.Task.Waiting = spec.Waiting{}
+	t.effects = append(t.effects, spec.Call{Call: call.ID, Tool: call.Tool, Arguments: maps.Clone(call.Arguments)})
+}
+
+// forgetCall stops waiting for the pending call or the live model, and discards the sentences that waited with it.
 func (t *turn) forgetCall() {
 	if t.state.Pending != nil {
 		t.state.Late = append(t.state.Late, t.state.Pending.ID)
 	}
-	t.state.Pending, t.state.Kept = nil, nil
+	if t.state.Live != nil {
+		t.state.Stale++
+	}
+	t.state.Pending, t.state.Live, t.state.Kept = nil, nil, nil
 }
 
 // endSession closes the session with an End or a Handoff.

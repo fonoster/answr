@@ -20,7 +20,12 @@ type State struct {
 	Calls   int          `json:"calls,omitzero"` // how many went out, for their ids
 	Pending *PendingCall `json:"pending,omitzero"`
 	Late    []string     `json:"late,omitzero"` // calls whose result no longer matters
-	Kept    []Heard      `json:"kept,omitzero"` // sentences that wait for the pending call, or for the active flow to be over
+	Kept    []Kept       `json:"kept,omitzero"` // sentences that wait for the pending call, or for the active flow to be over
+
+	Live    *LiveTurn      `json:"live,omitzero"`    // the sentence the live model has
+	Stale   int            `json:"stale,omitzero"`   // answers of the live model that still come and no longer matter
+	Handled map[string]int `json:"handled,omitzero"` // by handler: how often it ran since its count started over
+	Unsure  []PendingCall  `json:"unsure,omitzero"`  // writes that ended in an error, so nobody knows if they were done
 
 	Reply    []Say    `json:"reply,omitzero"`    // everything said since the last sentence we heard
 	Answered []string `json:"answered,omitzero"` // answer intents in Reply
@@ -38,6 +43,7 @@ type Task struct {
 	Asked    string            `json:"asked,omitzero"` // the slot whose rest we asked for
 	Rejected Values            `json:"rejected,omitzero"`
 	Accepted bool              `json:"accepted,omitzero"` // the caller took an offer
+	Refused  bool              `json:"refused,omitzero"`  // a no that the next write has to answer
 }
 
 // What the runtime can be waiting for.
@@ -55,14 +61,33 @@ type Waiting struct {
 	Step  string `json:"step,omitzero"`  // the step that asked
 	Slot  string `json:"slot,omitzero"`  // only for a slot
 	Offer Values `json:"offer,omitzero"` // slot to the value it takes with a yes
-	Text  string `json:"text,omitzero"`  // the question as it was first asked
+	Line  string `json:"line,omitzero"`  // the line that first asked
+	Text  string `json:"text,omitzero"`  // and what it said
 	Again Say    `json:"again,omitzero"`
 }
 
 // PendingCall is a call whose result hasn't come.
 type PendingCall struct {
-	ID   string `json:"id"`
-	Step string `json:"step"`
+	ID        string `json:"id"`
+	Step      string `json:"step"`
+	Tool      string `json:"tool"`
+	Arguments Values `json:"arguments"`
+	Objected  bool   `json:"objected,omitzero"` // the caller said no, stop or another value while it was pending
+}
+
+// Kept is a sentence that waits.
+type Kept struct {
+	Heard Heard    `json:"heard"`
+	Over  []string `json:"over,omitzero"` // flows that finished or failed since it was said
+}
+
+// LiveTurn is a sentence the live model has, until its LiveDone.
+type LiveTurn struct {
+	Rest   Kept   `json:"rest"`            // what else the sentence has, which runs afterwards
+	Backup string `json:"backup,omitzero"` // the line to say when the model fails
+	Waited bool   `json:"waited,omitzero"` // the sentence was said during a call or another live turn
+	Place  int    `json:"place,omitzero"`  // if it waited, how many sentences in State.Kept were said before it
+	Denied bool   `json:"denied,omitzero"` // the caller said no since
 }
 
 // Clone copies everything that a step of the state machine changes in place.
@@ -72,6 +97,16 @@ func (s State) Clone() State {
 		aside := s.Aside.clone()
 		s.Aside = &aside
 	}
+	if s.Pending != nil {
+		pending := *s.Pending
+		s.Pending = &pending
+	}
+	if s.Live != nil {
+		live := *s.Live
+		s.Live = &live
+	}
+	s.Handled = maps.Clone(s.Handled)
+	s.Unsure = slices.Clone(s.Unsure)
 	s.Late = slices.Clone(s.Late)
 	s.Kept = slices.Clone(s.Kept)
 	s.Reply = slices.Clone(s.Reply)

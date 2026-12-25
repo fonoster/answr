@@ -50,9 +50,10 @@ func TestRun(t *testing.T) {
 			name:  "off the map",
 			typed: "can I bring my parrot?\nI'd like to book a cleaning\n",
 			out: "Agent: Thanks for calling Bright Smile Dental. How can I help you?\n" +
-				"You: You: Agent: What day works for you?\n" +
+				"You: Agent: Sorry, I didn't catch that. How can I help you?\n" +
+				"You: Agent: What day works for you?\n" +
 				"You: \n",
-			err: "  error: the off_map handler is not supported yet\n" +
+			err: "  heard: off_map #\n" +
 				"  heard: book_visit #, service=cleaning\n",
 		},
 	} {
@@ -80,7 +81,8 @@ func TestRun(t *testing.T) {
 		rules := filepath.Join(t.TempDir(), "rules.json")
 		write(t, rules, []byte(`[{"tool": "check_availability", "status": 500}]`))
 		got := runTyping(t, "I want a checkup on Friday at nine\nbye\n", open, "run", bundle, "--tools", rules)
-		if got.code != 1 || !strings.Contains(got.err, "\nanswr: "+`the tool_error handler is not supported yet: tool "check_availability": HTTP 500`) {
+		if got.code != 0 || !strings.Contains(got.err, `-> error: tool "check_availability": HTTP 500`) ||
+			!strings.Contains(got.out, "Agent: Sorry, I can't reach our system right now.") {
 			t.Errorf("got %+v", got)
 		}
 	})
