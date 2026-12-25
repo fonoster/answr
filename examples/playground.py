@@ -24,6 +24,7 @@ import uuid
 import webbrowser
 import zipfile
 
+print("Starting. The first time, this can take a minute.", flush=True)  # what it imports next is big
 os.environ["LOGURU_LEVEL"] = "ERROR"  # before Pipecat starts to log
 os.environ["CT2_VERBOSE"] = "-1"  # and Whisper
 

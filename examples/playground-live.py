@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 
+print("Starting. The first time, this can take a minute.", flush=True)  # what it imports next is big
 os.environ["LOGURU_LEVEL"] = "ERROR"  # before Pipecat starts to log
 
 from loguru import logger
