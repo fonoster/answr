@@ -1,0 +1,21 @@
+{
+  "id": "SPC-080",
+  "title": "Records go to an https address, or to this machine, with a key that is a reference",
+  "format": "server",
+  "rows": [
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"https://${HOST}/records\", key: \"${KEY}\" }\n", "env": {"HOST": "example.com"}, "problems": [], "value": {"listen": "127.0.0.1:8080", "agents": {"a": "a.answr"}, "llm": {"enabled": false}, "records": {"url": "https://example.com/records", "key": "${KEY}"}}},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"http://127.0.0.1:9000\" }\n", "problems": []},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"http://[::1]:9000/\" }\n", "problems": []},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"http://localhost:9000/\" }\n", "problems": []},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"http://example.com/\" }\n", "problems": [{"code": "schema", "path": "/records/url"}]},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"http://10.0.0.5/\" }\n", "problems": [{"code": "schema", "path": "/records/url"}]},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"http://localhost.example.com/\" }\n", "problems": [{"code": "schema", "path": "/records/url"}]},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"https://user:not-a-real-key@example.com/\" }\n", "problems": [{"code": "schema", "path": "/records/url"}]},
+    {"text": "agents: { a: a.answr }\nrecords: { url: ./records }\n", "problems": [{"code": "schema", "path": "/records/url"}]},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"https://\" }\n", "problems": [{"code": "schema", "path": "/records/url"}]},
+    {"text": "agents: { a: a.answr }\nrecords: { key: \"${KEY}\" }\n", "problems": [{"code": "schema", "path": "/records"}]},
+    {"text": "agents: { a: a.answr }\nrecords: { dir: ./records }\n", "problems": [{"code": "schema", "path": "/records"}]},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"https://example.com/\", key: not-a-real-key }\n", "problems": [{"code": "bad_secret", "path": "/records/key"}]},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"https://example.com/\", key: }\n", "problems": [{"code": "bad_secret", "path": "/records/key"}]}
+  ]
+}

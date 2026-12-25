@@ -17,6 +17,7 @@ import (
 
 	"github.com/fonoster/answr/internal/limit"
 	"github.com/fonoster/answr/providers"
+	"github.com/fonoster/answr/record"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 	"github.com/fonoster/answr/speech"
@@ -52,6 +53,8 @@ type realtime struct {
 	in, out audioFormat
 	context spec.Values
 	call    *speech.Call // nil until the first event of the client
+	session *session.Session
+	record  *record.Call // nil when none is kept
 	typed   []string     // what waits for a response.create
 
 	mu       sync.Mutex // for what follows
@@ -113,6 +116,9 @@ func (e *Engine) realtime(w http.ResponseWriter, r *http.Request) {
 	c.cancel()
 	if c.call != nil {
 		c.call.Wait() // a booking that went out still gets its answer
+		if c.record != nil {
+			e.Record(c.record.VCon(c.session))
+		}
 	}
 }
 
@@ -484,12 +490,14 @@ func (c *realtime) begin() (*speech.Call, error) {
 	if err != nil {
 		return nil, err
 	}
+	c.record = c.engine.newRecord(c.agent, c.id)
 	s, greeting, err := c.agent.Agent.Start(c.ctx, session.Options{
-		ID: c.id, Date: date, Seed: c.engine.Seed, Context: c.context, Client: c.askClient,
+		ID: c.id, Date: date, Seed: c.engine.Seed, Context: c.context, Client: c.askClient, Watch: watch(c.record),
 	})
 	if err != nil {
 		return nil, err
 	}
+	c.session = s
 	voice := c.agent.Speech.Voice
 	voice.Rate, voice.Language = c.out.Rate, c.agent.Agent.Language()
 	return speech.Start(c.ctx, speech.Options{
@@ -610,6 +618,9 @@ func (c *realtime) happened(e speech.Event) {
 	case speech.Said:
 		c.answer("completed", c.said)
 	case speech.Interrupted:
+		if c.record != nil {
+			c.record.Interrupted(e.Heard)
+		}
 		if !c.answered {
 			c.answer("cancelled", e.Heard)
 		}

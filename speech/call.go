@@ -222,6 +222,9 @@ func (c *Call) receive() {
 func (c *Call) run() {
 	defer close(c.done)
 	defer func() {
+		if c.err != nil {
+			c.interrupt() // nobody hears the rest of what the agent was saying
+		}
 		c.cancel()
 		if c.stream != nil {
 			c.stream.Close()

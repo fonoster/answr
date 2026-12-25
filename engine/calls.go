@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"time"
 
+	"github.com/fonoster/answr/record"
 	"github.com/fonoster/answr/session"
 )
 
@@ -18,6 +19,8 @@ type calls struct {
 	byID map[string]*call
 	// The calls that no request is using, those used last at the back. So the next one to forget is always in front.
 	open, over list.List
+	// forgets gets each call that nobody came back to, before it is gone. It may be nil.
+	forgets func(*call)
 }
 
 // call is one session. The state is only for whoever has the turn.
@@ -33,6 +36,7 @@ type call struct {
 
 	agent   string
 	session *session.Session // nil until the call starts
+	record  *record.Call     // nil when none is kept, and once it was given away
 	count   int              // of answers
 	last    *answer          // nil when the first turn failed
 	warned  bool             // that the app says other words
@@ -92,6 +96,9 @@ func (cs *calls) forgetOld(now time.Time) {
 
 func (cs *calls) forget(idle *list.List, until time.Time) {
 	for e := idle.Front(); e != nil && !e.Value.(*call).used.After(until); e = idle.Front() {
+		if cs.forgets != nil {
+			cs.forgets(e.Value.(*call))
+		}
 		cs.remove(e.Value.(*call))
 	}
 }

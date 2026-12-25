@@ -167,7 +167,8 @@ func TestCompiledCall(t *testing.T) {
 	var broken atomic.Bool
 	command := serveCommand(agent.open)
 	command.addresses = map[string]string{"deepgram": fakeDeepgram(t, says), "elevenlabs": fakeElevenLabs(t, &broken)}
-	s := startServe(t, command, "--config", writeConfig(t, anyPort+modeOn+"agents: { front-desk: "+agent.out+` }
+	records := receiveRecords(t)
+	s := startServe(t, command, "--config", writeConfig(t, anyPort+modeOn+records.config()+"agents: { front-desk: "+agent.out+` }
 providers:
   deepgram: { apiKey: "${ANSWR_TEST_DEEPGRAM}" }
   elevenlabs: { apiKey: "${ANSWR_TEST_ELEVENLABS}" }
@@ -218,6 +219,13 @@ providers:
 	}
 	if _, _, err := conn.Read(t.Context()); err == nil {
 		t.Error("the call went on")
+	}
+	got := records.byStatus(t)
+	if len(got["ended"]) != 1 || len(got["open"]) != 2 || len(got) != 2 {
+		t.Fatalf("got the records %v", got)
+	}
+	if dialog := got["ended"][0]; len(dialog) != len(caller)+len(want) || dialog[1] != caller[0] || !strings.Contains(dialog[len(dialog)-1], "Thanks for calling.") {
+		t.Errorf("the record of the call has %q", dialog)
 	}
 	log := s.log.String()
 	if !strings.Contains(log, "stopped with 1 open call") || !strings.Contains(log, "elevenlabs") {

@@ -155,6 +155,10 @@ func TestServeMistakes(t *testing.T) {
 		{"an empty key", good + "apiKey:\n", "answr.yaml: /apiKey: it's empty: "},
 		{"an unset key", good + "apiKey: \"${ANSWR_TEST_UNSET}\"\n", "answr.yaml: /apiKey: ${ANSWR_TEST_UNSET}: unset or empty\n"},
 		{"a key that nobody can send", good + "apiKey: \"${ANSWR_TEST_LINES}\"\n", "answr.yaml: /apiKey: the key has a line break inside"},
+		{"an unset key for the records", good + "records: { url: \"https://example.com/\", key: \"${ANSWR_TEST_UNSET}\" }\n",
+			"answr.yaml: /records/key: ${ANSWR_TEST_UNSET}: unset or empty\n"},
+		{"records to another machine without TLS", good + "records: { url: \"http://example.com/?not-a-real-key\" }\n",
+			"answr.yaml: /records/url: write an https address"},
 		{"an unset secret", good + "secrets: { bank: \"${ANSWR_TEST_UNSET}\" }\n", "answr.yaml: /secrets/bank: ${ANSWR_TEST_UNSET}: unset or empty\n"},
 		{"no mode", "agents: { billing: " + bundle + " }\n", "answr.yaml: /llm: no mode is on. Set llm.enabled to true\n"},
 		{"no key", good + "listen: 0.0.0.0:8080\n",
@@ -520,10 +524,14 @@ func startServe(t *testing.T, c command, args ...string) *server {
 		return code
 	}
 	t.Cleanup(func() { s.stop() })
-	for lines := bufio.NewScanner(out); len(s.lines) < 5 && lines.Scan(); {
+	want := 5
+	if config, err := os.ReadFile(args[len(args)-1]); err == nil && bytes.Contains(config, []byte("\nrecords:")) {
+		want = 6
+	}
+	for lines := bufio.NewScanner(out); len(s.lines) < want && lines.Scan(); {
 		s.lines = append(s.lines, lines.Text())
 	}
-	if len(s.lines) < 5 {
+	if len(s.lines) < want {
 		t.Fatalf("got %q: %s", s.lines, s.log)
 	}
 	address, _, _ := strings.Cut(strings.TrimPrefix(s.lines[0], "answr listening on "), ",")

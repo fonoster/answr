@@ -21,6 +21,7 @@ import (
 	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/secret"
+	"github.com/fonoster/answr/record"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -39,6 +40,7 @@ type Agent struct {
 	Agent *session.Agent
 	// Speech is for GET /v1/realtime. nil refuses calls over audio.
 	Speech *Speech
+	Bundle *spec.Bundle // what the agent was made from. Only for Options.Record
 }
 
 // Options are the same for every agent.
@@ -49,6 +51,9 @@ type Options struct {
 	// CallID gives the id that a new session sends to its tools, from the key of its session. nil uses the key itself.
 	CallID func(key string) string
 	Key    secret.Value // what clients must send. The zero Value asks for none
+	// Record gets the record of each call when it is over, and of one that nobody came back to when it is forgotten. It must
+	// not wait. nil keeps no records.
+	Record func(record.VCon)
 }
 
 // Engine is an http.Handler with POST /v1/chat/completions, GET /v1/models and GET /v1/realtime.
@@ -89,6 +94,8 @@ func New(agents []Agent, o Options) (*Engine, error) {
 			return nil, errors.New("an agent has no name")
 		case names[a.Name]:
 			return nil, fmt.Errorf("two agents have the name %q", a.Name)
+		case o.Record != nil && a.Bundle == nil:
+			return nil, fmt.Errorf("the agent %q has no bundle for its records", a.Name)
 		}
 		names[a.Name] = true
 	}
@@ -102,6 +109,7 @@ func New(agents []Agent, o Options) (*Engine, error) {
 		Options: o, agents: slices.Clone(agents), started: o.Now(), mux: http.NewServeMux(),
 		calls: calls{byID: map[string]*call{}}, ignored: map[string]map[string]bool{}, realtimes: map[*realtime]bool{},
 	}
+	e.calls.forgets = e.keep
 	e.mux.HandleFunc("POST /v1/chat/completions", e.chat)
 	e.mux.HandleFunc("GET /v1/models", e.models)
 	e.mux.HandleFunc("GET /v1/realtime", e.realtime)
@@ -129,7 +137,7 @@ func (e *Engine) allows(authorization string) bool {
 	return strings.EqualFold(scheme, "Bearer") && subtle.ConstantTimeCompare(want[:], got[:]) == 1
 }
 
-// Reset forgets every session, once the turns that are running end. It hangs up the calls over audio.
+// Reset forgets every session, without a record, once the turns that are running end. It hangs up the calls over audio.
 func (e *Engine) Reset() {
 	e.HangUp(context.Background())
 	e.turns.Lock()
@@ -137,6 +145,52 @@ func (e *Engine) Reset() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.calls.clear()
+}
+
+// Close gives the records of the calls that are still open, after the last request and HangUp. A call with a turn that runs has
+// none, since the turn is using it.
+func (e *Engine) Close() {
+	if e.Record == nil {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for idle := e.calls.open.Front(); idle != nil; idle = idle.Next() {
+		e.keep(idle.Value.(*call))
+	}
+	lost := func(id string) { e.Log.Error("a call has no record: its turn didn't end in time", "session", id) }
+	for id, c := range e.calls.byID {
+		if c.idle == nil {
+			lost(id)
+		}
+	}
+	for c := range e.realtimes {
+		lost(c.id)
+	}
+}
+
+// newRecord starts the record of a call. It is nil when none is kept.
+func (e *Engine) newRecord(a Agent, id string) *record.Call {
+	if e.Record == nil {
+		return nil
+	}
+	return record.New(record.Options{Session: id, Agent: a.Name, Bundle: a.Bundle, Now: e.Now})
+}
+
+// watch is what a session tells a record, which may be nil.
+func watch(r *record.Call) func(session.Step) {
+	if r == nil {
+		return nil
+	}
+	return r.Watch
+}
+
+// keep gives the record of a call away, once.
+func (e *Engine) keep(c *call) {
+	if c.record != nil {
+		e.Record(c.record.VCon(c.session))
+		c.record = nil
+	}
 }
 
 // Calls counts the calls that aren't over, and those with a turn that is running.
@@ -263,7 +317,7 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 		return nil, badField("messages", fmt.Sprintf("must end with a sentence of at most %d characters", maxSentence))
 	}
 
-	s := c.session
+	s, rec := c.session, c.record
 	var reply session.Reply
 	if s == nil {
 		id := req.session
@@ -273,7 +327,8 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 		now := e.Now()
 		date, err := a.Agent.Today(now)
 		if err == nil {
-			s, reply, err = a.Agent.Start(ctx, session.Options{ID: id, Date: date, Seed: e.Seed})
+			rec = e.newRecord(a, id)
+			s, reply, err = a.Agent.Start(ctx, session.Options{ID: id, Date: date, Seed: e.Seed, Watch: watch(rec)})
 		}
 		if err != nil {
 			return nil, e.failed(req, err)
@@ -286,7 +341,8 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 		if err != nil {
 			// A new call that heard nothing never started. One that failed may have sent a booking, so it stays.
 			if s.Status() == session.Failed {
-				c.agent, c.session = a.Name, s
+				c.agent, c.session, c.record = a.Name, s, rec
+				e.keep(c)
 			}
 			return nil, e.failed(req, err)
 		}
@@ -294,7 +350,10 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 	if c.session == nil && req.sentences() > 1 {
 		e.Log.Warn("a new session with an earlier conversation: it starts from the beginning", "agent", a.Name, "session", req.session)
 	}
-	c.agent, c.session = a.Name, s
+	c.agent, c.session, c.record = a.Name, s, rec
+	if c.isOver() {
+		e.keep(c)
+	}
 	c.count++
 	c.last = &answer{
 		id: fmt.Sprintf("chatcmpl-%s-%d", req.session, c.count), created: e.Now().Unix(), model: a.Name,

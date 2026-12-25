@@ -96,6 +96,24 @@
         }
       }
     },
+    "records": {
+      "description": "Where the record of each call is sent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "description": "https, or http to this machine",
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "$ref": "#/$defs/secret"
+        }
+      }
+    },
     "speechToSpeech": false
   },
   "$defs": {

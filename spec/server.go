@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -26,6 +28,13 @@ type Server struct {
 	Secrets map[string]string `json:"secrets,omitzero"` // as they are written, for secret.Names
 
 	Providers map[string]Provider `json:"providers,omitzero"` // by the name that call.llm of an agent starts with
+	Records   *ServerRecords      `json:"records,omitzero"`   // nil keeps none
+}
+
+// ServerRecords is where the record of each call goes.
+type ServerRecords struct {
+	URL string `json:"url"`
+	Key string `json:"key,omitzero"` // as it is written, for secret.Resolve
 }
 
 // Provider is how to reach the models of a provider. Type and BaseURL are only for one of your own.
@@ -47,6 +56,7 @@ const (
 	listenAdvice = "write host:port, such as " + defaultListen
 	speechAdvice = "Answr has no speech-to-speech yet. Leave this section out"
 	ownAdvice    = "a provider of your own needs type: openai and a baseUrl"
+	urlAdvice    = "write an https address. http is only for this machine, such as http://127.0.0.1:9000/records"
 	secretAdvice = "write a reference, such as ${NAME}, secret://env/NAME or secret://file/<path>, and not the secret itself"
 )
 
@@ -74,7 +84,11 @@ func ParseServer(data []byte, lookup func(string) (string, bool)) (*Server, erro
 		return nil, err
 	}
 	s.Listen = cmp.Or(s.Listen, defaultListen)
-	if problems := s.checkSecrets(); len(problems) > 0 {
+	problems = s.checkSecrets()
+	if s.Records != nil && !canGetRecords(s.Records.URL) {
+		problems = append(problems, Problem{CodeSchema, "/records/url", urlAdvice})
+	}
+	if len(problems) > 0 {
 		return nil, problems
 	}
 	return s, nil
@@ -104,13 +118,23 @@ func advise(p *Problem) {
 	}
 }
 
+// canGetRecords says that what callers said may go to an address.
+func canGetRecords(address string) bool {
+	u, err := url.Parse(address)
+	if err != nil || u.Hostname() == "" || u.User != nil {
+		return false
+	}
+	ip, err := netip.ParseAddr(u.Hostname())
+	return u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "localhost" || err == nil && ip.IsLoopback())
+}
+
 var knownProviders = []string{"/providers/openai", "/providers/gemini", "/providers/groq", "/providers/anthropic", "/providers/deepgram", "/providers/elevenlabs"}
 
 func isSecret(place jsontext.Pointer) bool {
 	if parts := strings.Split(string(place), "/"); len(parts) >= 4 && parts[1] == "providers" && parts[3] == "apiKey" {
 		return true
 	}
-	return strings.HasPrefix(string(place)+"/", "/apiKey/") || strings.HasPrefix(string(place), "/secrets/")
+	return strings.HasPrefix(string(place)+"/", "/apiKey/") || strings.HasPrefix(string(place)+"/", "/records/key/") || strings.HasPrefix(string(place), "/secrets/")
 }
 
 func (s *Server) checkSecrets() Problems {
@@ -134,6 +158,9 @@ func (s *Server) checkSecrets() Problems {
 		if key := s.Providers[name].APIKey; key != "" {
 			check(pointer("providers", name, "apiKey"), key)
 		}
+	}
+	if s.Records != nil && s.Records.Key != "" {
+		check("/records/key", s.Records.Key)
 	}
 	return problems
 }
