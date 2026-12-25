@@ -40,16 +40,16 @@ func (c command) talk(ctx context.Context, args []string) error {
 	bundles, err := cli.Parse(flags, args)
 	switch {
 	case err != nil:
-		return misuse{err, runUsage}
+		return cli.Misuse(err, runUsage)
 	case len(bundles) != 1:
-		return misuse{fmt.Errorf("run takes one bundle, not %d", len(bundles)), runUsage}
+		return cli.Misuse(fmt.Errorf("run takes one bundle, not %d", len(bundles)), runUsage)
 	}
 
 	b, err := cli.OpenBundle(bundles[0])
 	if err != nil {
 		return err
 	}
-	return c.withFakes(b, *rulesPath, func(m model, t session.Tools) error {
+	return c.withFakes(b, *rulesPath, func(m cli.Model, t session.Tools) error {
 		agent, err := session.Load(b, m, t)
 		if err != nil {
 			return err
@@ -59,7 +59,7 @@ func (c command) talk(ctx context.Context, args []string) error {
 }
 
 // withFakes does something with the matching model, and with fake tools that answer from a file of rules.
-func (c command) withFakes(b *spec.Bundle, rulesPath string, do func(model, session.Tools) error) error {
+func (c command) withFakes(b *spec.Bundle, rulesPath string, do func(cli.Model, session.Tools) error) error {
 	// Everything that can be wrong is found before the model loads, which takes a while.
 	rules, err := readRules(rulesPath, b.Graph)
 	if err != nil {

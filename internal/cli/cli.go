@@ -2,14 +2,59 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"maps"
 	"os"
+	_ "time/tzdata" // a machine may have no time zones
 
+	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/nlu/onnx"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/spec"
 )
+
+type misuse struct {
+	error
+	usage string
+}
+
+// Misuse is a mistake in the arguments, or flag.ErrHelp. Exit shows the usage for both.
+func Misuse(err error, usage string) error { return misuse{err, usage} }
+
+// Exit shows how a command ended, and gives its exit code: 0, 1 for an error, or 2 for misuse.
+func Exit(name string, err error, out, errOut io.Writer) int {
+	wrong, misused := errors.AsType[misuse](err)
+	switch {
+	case err == nil:
+		return 0
+	case !misused:
+		fmt.Fprintf(errOut, "%s: %v\n", name, err)
+		return 1
+	case wrong.error == flag.ErrHelp:
+		fmt.Fprint(out, wrong.usage)
+		return 0
+	}
+	fmt.Fprintf(errOut, "%v\n\n%s", err, wrong.usage)
+	return 2
+}
+
+// Model is the matching model.
+type Model interface {
+	nlu.Embedder
+	Close() error
+}
+
+// OpenModel opens the model that .scripts/fetch-model.sh downloaded.
+func OpenModel() (Model, error) {
+	files, err := onnx.Cached()
+	if err != nil {
+		return nil, err
+	}
+	return onnx.Open(files)
+}
 
 // Parse parses flags wherever they are among the arguments, and gives the other arguments. The flag package alone stops
 // at the first one that isn't a flag.

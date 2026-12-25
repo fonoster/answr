@@ -59,15 +59,17 @@ Closing that gap is the main job here. We will publish the results for
 ## How it will look
 
 > [!NOTE]
-> **Only `answr retrain`, `answr run` and `answr eval` work so far.** `retrain` turns a finished graph and its example
-> phrasings into a bundle, with no LLM. `run` talks to it in your terminal. `eval` runs the scripted calls of the agent file.
-> The other commands below show where we are going. To talk to the dental agent, with Go and a C compiler:
+> **Only `answr retrain`, `answr run`, `answr eval` and `answr-fake` work so far.** `retrain` turns a finished graph and its
+> example phrasings into a bundle, with no LLM. `run` talks to it in your terminal. `eval` runs the scripted calls of the agent
+> file. [`answr-fake`](docs/FAKES.md#run-it-as-a-server) serves it over HTTP with fake tools, to test your app against. The
+> other commands below show where we are going. To talk to the dental agent, with Go and a C compiler:
 >
 > ```sh
 > .scripts/fetch-model.sh   # the matching model: 252 MB, once
 > go run ./cmd/answr retrain examples/dental -o dental.answr
 > go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 > go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
+> go run ./cmd/answr-fake dental.answr   # Chat Completions on localhost:8080
 > ```
 
 You write an agent file:
@@ -121,6 +123,7 @@ curl localhost:8080/v1/chat/completions \
 | [Architecture](docs/ARCHITECTURE.md) | The pieces, the decisions and the milestones |
 | [The agent file](spec/agent.md) | What you write |
 | [The `.answr` format](spec/answr.md) | What the compiler makes, and how a runtime runs it |
+| [The fakes](docs/FAKES.md) | Test your app against `answr-fake` |
 | [An example](examples/dental) | One agent in both forms |
 
 ## The family
