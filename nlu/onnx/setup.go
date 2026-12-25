@@ -25,6 +25,7 @@ const (
 // download is a file of the cache, and where it comes from.
 type download struct {
 	what   string
+	nth    string // which one of how many
 	url    string
 	size   int64  // of what is at the URL
 	digest string // of the same
@@ -109,13 +110,17 @@ func megabytes(size int64) int64 { return (size + 500_000) / 1_000_000 }
 
 // Get downloads them, and says on out how it goes. Nothing else downloads.
 func (d *Downloads) Get(ctx context.Context, out io.Writer) error {
-	for _, f := range d.files {
+	for i, f := range d.files {
+		f.nth = fmt.Sprintf("%d/%d ", i+1, len(d.files))
 		if err := f.get(ctx, d.Dir, out); err != nil {
 			return fmt.Errorf("%s: %w", f.what, err)
 		}
 	}
 	return nil
 }
+
+// ErrStopped is for a download that was cancelled. Those that ended before it stay.
+var ErrStopped = errors.New("stopped")
 
 var errNoBuild = fmt.Errorf("ONNX Runtime 1.32.0 has no build for %s on %s", runtime.GOOS, runtime.GOARCH)
 
@@ -147,7 +152,7 @@ func (d download) get(ctx context.Context, dir string, out io.Writer) error {
 			break
 		}
 		if ctx.Err() != nil {
-			return errors.New("stopped. Run answr setup again to go on")
+			return ErrStopped
 		}
 		if try == 3 {
 			return err
@@ -173,22 +178,34 @@ func (d download) fetch(ctx context.Context, f *os.File, out io.Writer) error {
 	if err := errors.Join(f.Truncate(0), rewind(f)); err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.url, nil)
-	if err != nil {
-		return err
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: %s", d.url, resp.Status)
-	}
-	fmt.Fprintf(out, "%s, %d MB:", d.what, max(1, megabytes(d.size)))
 	h := sha256.New()
-	_, err = io.Copy(io.MultiWriter(f, h, &progress{out: out, size: d.size}), io.LimitReader(resp.Body, d.size+1))
-	fmt.Fprintln(out)
+	copyTo := func(count io.Writer) error {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.url, nil)
+		if err != nil {
+			return err
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("%s: %s", d.url, resp.Status)
+		}
+		_, err = io.Copy(io.MultiWriter(f, h, count), io.LimitReader(resp.Body, d.size+1))
+		return err
+	}
+	var err error
+	if isTerminal(out) {
+		m := &meter{what: d.nth + d.what, size: d.size}
+		count, stop := m.show(out)
+		err = copyTo(count)
+		stop(err == nil)
+	} else {
+		fmt.Fprintf(out, "%s, %d MB:", d.what, max(1, megabytes(d.size)))
+		err = copyTo(&tenths{out: out, size: d.size})
+		fmt.Fprintln(out)
+	}
 	if err != nil {
 		return err
 	}
@@ -196,22 +213,6 @@ func (d download) fetch(ctx context.Context, f *os.File, out io.Writer) error {
 		return fmt.Errorf("%s has the digest %s, not %s", d.url, got, d.digest)
 	}
 	return nil
-}
-
-// progress prints each tenth of a download.
-type progress struct {
-	out        io.Writer
-	size, done int64
-	tenths     int64
-}
-
-func (p *progress) Write(data []byte) (int, error) {
-	p.done += int64(len(data))
-	for p.tenths < 10 && p.done*10 >= p.size*(p.tenths+1) {
-		p.tenths++
-		fmt.Fprintf(p.out, " %d%%", p.tenths*10)
-	}
-	return len(data), nil
 }
 
 func (d download) extract(archive, to *os.File) error {
