@@ -399,6 +399,58 @@ func (s slowEars) Listen(ctx context.Context, l providers.Listen) (providers.Str
 	}
 }
 
+// eagerEars says at each guess that the caller seems to be done.
+type eagerEars struct{ providers.STT }
+
+func (e eagerEars) Listen(ctx context.Context, l providers.Listen) (providers.Stream, error) {
+	s, err := e.STT.Listen(ctx, l)
+	if err != nil {
+		return nil, err
+	}
+	out := make(chan providers.Transcript)
+	go func() {
+		defer close(out)
+		for t := range s.Transcripts() {
+			t.Ended = true
+			out <- t
+		}
+	}()
+	return eagerStream{s, out}, nil
+}
+
+type eagerStream struct {
+	providers.Stream
+	out <-chan providers.Transcript
+}
+
+func (s eagerStream) Transcripts() <-chan providers.Transcript { return s.out }
+
+// TestYesBut has a caller who seems to be done after a "yes" to the booking, and goes on.
+func TestYesBut(t *testing.T) {
+	for name, c := range map[string]struct {
+		says   []fake.Heard
+		booked []string
+	}{
+		"goes on": {[]fake.Heard{{AtMs: 21000, Text: "yes", Final: new(false)}, {AtMs: 21600, Text: "yes but make it two thirty"}}, nil},
+		"done":    {[]fake.Heard{{AtMs: 21000, Text: "yes", Final: new(false)}, {AtMs: 21600, Text: "Yes."}}, []string{visit}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, fakes := listeningAgent(t)
+			fakes.STT.Set(fake.Behavior[fake.Heard]{Script: append(slices.Clone(untilConfirm), c.says...)})
+			synctest.Test(t, func(t *testing.T) {
+				e := serveSpeech(t, agent, fakes, nil, nil)
+				e.agents[0].Speech.STT = eagerEars{fakes.STT}
+				p := connect(t, e).call(t, formatPCM)
+				time.Sleep(24 * time.Second)
+				if got := visits(fakes); !slices.Equal(got, c.booked) {
+					t.Errorf("booked %v, want %v, after %q", got, c.booked, p.heard())
+				}
+				p.conn.CloseNow()
+			})
+		})
+	}
+}
+
 func TestENG053_ARecognizerThatIsSlowToConnect(t *testing.T) {
 	for name, c := range map[string]struct {
 		takes  time.Duration

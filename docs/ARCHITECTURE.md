@@ -231,10 +231,20 @@ corrects a word.
 **The turn** is a pure function, like `core`: the notes and the time go in, and "wait" or "the caller is done" comes out. It
 is the only place that combines end of turn, `complete` and the silence timer. The host owns the clock.
 
-- **Spoken words end a turn after a pause**, counted from the last new word: 500 ms when the reading is `complete`, 1.5 seconds
-  when it isn't. `complete` alone isn't enough, since a recognizer sends "a checkup" on the way to "a checkup on Friday".
-  Typed words that are `complete` end it at once, and so do spoken ones with `Ended`. Punctuation that comes late isn't a new
-  word.
+- **Spoken words end a turn after a pause**, counted from the last new word: 1 second when the reading is `complete`, 1.5
+  seconds when it isn't. `complete` alone isn't enough, since a recognizer sends "a checkup" on the way to "a checkup on Friday".
+  A shorter pause cuts callers off: Deepgram's words can stand still for 0.5 to 1.1 seconds in the middle of a sentence.
+  Typed words that are `complete` end it at once, and so do spoken ones with `Ended`. So the pause only counts
+  when the recognizer doesn't say how the caller sounds. Punctuation that comes late isn't a new word.
+- **Deepgram sets `Ended` early**, with its `EagerEndOfTurn` at a confidence of 0.5: the words have to look complete too. A caller
+  who goes on after it is heard as somebody who interrupts.
+- **At a `confirm` or an `offer`, that early sign doesn't end a turn.** The turn waits for Deepgram's `EndOfTurn` or for the pause, since a
+  caller can say "yes" and then "but make it Monday", and the first word alone would book.
+- **The live LLM is asked before the turn is over**, as soon as the words look complete. When the caller goes on, the answer is
+  dropped, and nothing that they said or agreed to depends on it. A turn asks at most 3 times early and once at its end, and
+  the provider can charge for each. A sentence that needs a tool isn't asked early.
+- **The voice is asked for the next sentence while one plays**, so there is no gap between them. When the caller interrupts, the
+  provider may charge for a sentence that nobody heard.
 - **The recognizer has to send what it has so far** while the caller speaks. One that only sends whole sentences comes too late to
   keep the turn open.
 - **Words with the same `start` correct each other**, and a different `start` adds to the turn. When a turn is over, a

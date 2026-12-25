@@ -74,20 +74,65 @@ func (v Voice) say(ctx context.Context, sentences []sentence, from int, out chan
 	for _, s := range sentences[from:] {
 		texts = append(texts, s.text)
 	}
+	var next *sound
+	defer func() {
+		if next != nil {
+			next.close()
+		}
+	}()
 	for i, text := range texts {
-		if !v.sayOne(ctx, text, from+i, out) {
+		now := next
+		if now == nil {
+			now = v.ask(ctx, text)
+		}
+		if next = nil; i+1 < len(texts) {
+			next = v.ask(ctx, texts[i+1]) // so that there is no gap before it
+		}
+		if !v.play(ctx, now, from+i, out) {
 			return
 		}
 	}
 }
 
-func (v Voice) sayOne(ctx context.Context, text string, sentence int, out chan<- piece) bool {
-	asking, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-	limit := time.AfterFunc(patience, func() { cancel(errSlow) })
-	defer limit.Stop()
+// sound is a sentence that was asked for.
+type sound struct {
+	ctx      context.Context
+	cancel   context.CancelCauseFunc
+	limit    *time.Timer // for the voice to answer, and then for each part of the sound
+	ready    chan struct{}
+	pcm      io.ReadCloser // these are for after ready
+	recorded bool
+	err      error
+}
+
+func (v Voice) ask(ctx context.Context, text string) *sound {
+	s := &sound{ready: make(chan struct{})}
+	s.ctx, s.cancel = context.WithCancelCause(ctx)
+	s.limit = time.AfterFunc(patience, func() { s.cancel(errSlow) })
+	go func() {
+		defer close(s.ready)
+		s.pcm, s.recorded, s.err = v.open(s.ctx, text)
+		s.limit.Stop() // it may wait for the sentence before it
+	}()
+	return s
+}
+
+func (s *sound) close() {
+	s.cancel(nil)
+	<-s.ready
+	s.limit.Stop()
+	if s.pcm != nil {
+		s.pcm.Close()
+	}
+}
+
+func (v Voice) play(ctx context.Context, s *sound, sentence int, out chan<- piece) bool {
+	defer s.close()
 	send := func(p piece) bool {
-		if p.err != nil && context.Cause(asking) == errSlow {
+		if ctx.Err() != nil {
+			return false // an error now is only that
+		}
+		if p.err != nil && context.Cause(s.ctx) == errSlow {
 			p.err = errSlow
 		}
 		select {
@@ -97,26 +142,25 @@ func (v Voice) sayOne(ctx context.Context, text string, sentence int, out chan<-
 			return false
 		}
 	}
-	pcm, recorded, err := v.open(asking, text)
-	if err != nil {
-		return send(piece{sentence: sentence, err: err})
+	<-s.ready
+	if s.err != nil {
+		return send(piece{sentence: sentence, err: s.err})
 	}
-	defer pcm.Close()
 	for {
+		s.limit.Reset(patience)
 		chunk := make([]byte, 2*max(1, v.Rate*chunkMs/1000))
-		n, err := io.ReadFull(pcm, chunk)
+		n, err := io.ReadFull(s.pcm, chunk)
 		done := err == io.EOF || err == io.ErrUnexpectedEOF
 		if err != nil && !done {
 			return send(piece{sentence: sentence, err: err})
 		}
-		limit.Stop() // the client may take its time
-		if !send(piece{sentence: sentence, pcm: chunk[:n/2*2], recorded: recorded, done: done}) {
+		s.limit.Stop() // the client may take its time
+		if !send(piece{sentence: sentence, pcm: chunk[:n/2*2], recorded: s.recorded, done: done}) {
 			return false
 		}
 		if done {
 			return true
 		}
-		limit.Reset(patience)
 	}
 }
 

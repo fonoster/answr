@@ -145,6 +145,7 @@ type Session struct {
 	notes  notes.Call
 	talk   []live.Said // what the live LLM gets of the call. The replies aren't notes
 	cut    bool        // talk has only what was heard of the last reply
+	early  early
 }
 
 // Reply is everything that followed one sentence, in order.
@@ -251,9 +252,14 @@ func (s *Session) Listen(ctx context.Context, w notes.Words, at int64) error {
 	case s.status != Open:
 		return ErrOver
 	}
+	waiting := s.state.Turn().Waiting
+	w.Deciding = waiting == spec.WaitingConfirm || waiting == spec.WaitingOffer
 	s.notes = s.notes.With(notes.Note{By: notes.Speech, At: at, Words: &w})
 	var err error
 	s.notes, err = s.read(ctx, s.notes, at)
+	if s.Words().Text == "" { // the recognizer took it all back
+		s.early.stop()
+	}
 	return err
 }
 
@@ -261,6 +267,7 @@ func (s *Session) Listen(ctx context.Context, w notes.Words, at int64) error {
 // turn goes on the reply has no steps, and again is when to ask next if no other words come. 0 is never.
 //
 // A host asks at that time, and before it gives words that came after it. So the notes and their times give the same turns.
+// ctx has to live until the turn is over: a question to the live LLM can start in one call and be used in a later one.
 func (s *Session) Next(ctx context.Context, now int64) (r Reply, again int64, err error) {
 	switch {
 	case s.status == Failed:
@@ -274,6 +281,7 @@ func (s *Session) Next(ctx context.Context, now int64) (r Reply, again int64, er
 	call, heard, again := notes.Next(s.notes, now)
 	s.notes = call
 	if heard == nil {
+		s.askEarly(ctx, again)
 		return Reply{}, again, nil
 	}
 	r, err = s.turn(ctx, *heard)
@@ -311,10 +319,12 @@ func (s *Session) read(ctx context.Context, c notes.Call, at int64) (notes.Call,
 
 // turn runs a sentence, and keeps it and the reply for the live LLM.
 func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
+	defer func() {
+		s.early.stop()
+		s.early = early{}
+	}()
 	before := s.talk
-	if last := len(s.talk) - 1; heard.Unheard && !s.cut && last >= 0 && s.talk[last].Agent {
-		s.talk = s.talk[:last]
-	}
+	s.talk = s.talkBefore(heard)
 	r, err := s.run(ctx, heard)
 	if len(r.Steps) == 0 { // the state machine refused the sentence
 		s.talk = before
@@ -322,6 +332,14 @@ func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
 	}
 	s.talk, s.cut = said(append(slices.Clip(s.talk), live.Said{Text: heard.Text}), r), false
 	return r, err
+}
+
+// talkBefore is the talk without a reply that the caller hadn't heard when they said something.
+func (s *Session) talkBefore(heard spec.Heard) []live.Said {
+	if last := len(s.talk) - 1; heard.Unheard && !s.cut && last >= 0 && s.talk[last].Agent {
+		return s.talk[:last]
+	}
+	return s.talk
 }
 
 // Interrupted keeps only the words that the caller heard of the last reply, for the live LLM.
@@ -389,10 +407,21 @@ func (s *Session) askLive(ctx context.Context, asked spec.AskLive) Step {
 		failed := true
 		return Step{Event: spec.LiveDone{Failed: &failed}}
 	}
-	now := s.state.Turn()
-	done, _, err := live.Answer(ctx, a.llm, a.graph, a.liveWith.SystemPrompt, live.Turn{
-		Ask: asked, Date: now.Date, Known: now.Slots, Talk: s.talk,
-	})
+	turn := liveTurn(asked, s.state, s.talk)
+	if s.early.isAbout(turn) {
+		<-s.early.done // it has a time limit
+		return *s.early.step
+	}
+	return a.ask(ctx, turn)
+}
+
+func liveTurn(asked spec.AskLive, state spec.State, talk []live.Said) live.Turn {
+	now := state.Turn()
+	return live.Turn{Ask: asked, Date: now.Date, Known: now.Slots, Talk: talk}
+}
+
+func (a *Agent) ask(ctx context.Context, turn live.Turn) Step {
+	done, _, err := live.Answer(ctx, a.llm, a.graph, a.liveWith.SystemPrompt, turn)
 	if e, ok := errors.AsType[*providers.Error](err); ok && e.Provider == "" {
 		e.Provider, _, _ = strings.Cut(a.liveWith.LLM, "/")
 	}

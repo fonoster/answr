@@ -8,7 +8,7 @@
     {"note": {"by": "speech", "at": 1300, "words": {"text": "a checkup"}}},
     {"now": 1600},
     {"note": {"by": "intent", "at": 1600, "about": 3, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
-    {"now": 1600, "again": 1800},
-    {"now": 1800, "heard": {"text": "a checkup", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+    {"now": 1600, "again": 2300},
+    {"now": 2300, "heard": {"text": "a checkup", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
   ]
 }

@@ -89,8 +89,8 @@ func turn(event, transcript, words string) string {
 
 func TestListenAsks(t *testing.T) {
 	for want, l := range map[string]providers.Listen{
-		"/v2/listen?encoding=linear16&model=flux-general-en-v1.5&sample_rate=8000":                    english,
-		"/v2/listen?encoding=linear16&language_hint=es-MX&model=flux-general-multi&sample_rate=16000": {Model: "flux-general-multi", Language: "es-MX", Rate: 16000},
+		"/v2/listen?eager_eot_threshold=0.5&encoding=linear16&model=flux-general-en-v1.5&sample_rate=8000":                    english,
+		"/v2/listen?eager_eot_threshold=0.5&encoding=linear16&language_hint=es-MX&model=flux-general-multi&sample_rate=16000": {Model: "flux-general-multi", Language: "es-MX", Rate: 16000},
 	} {
 		asked := make(chan string, 1)
 		s, err := newSTT(t, func(w http.ResponseWriter, r *http.Request) {
@@ -126,11 +126,11 @@ func TestTranscripts(t *testing.T) {
 	}, turn("Update", "", ""), turn("StartOfTurn", "Hi", hi))))
 	for i, want := range []providers.Transcript{
 		{Text: "Hi", Language: "en", Confidence: 0.5, StartMs: 420, EndMs: 560, Words: []providers.Word{word}},
-		{Text: "Hi there.", Final: true, Language: "en", Confidence: 0.75, StartMs: 420, EndMs: 1200, Words: []providers.Word{
+		{Text: "Hi there.", Final: true, Ended: true, Language: "en", Confidence: 0.75, StartMs: 420, EndMs: 1200, Words: []providers.Word{
 			word, {Text: "there.", Confidence: 1, StartMs: 600, EndMs: 1200},
 		}},
 		// Without times for the words, those of the window.
-		{Text: "Hola", Final: true, Language: "es", Confidence: 1, EndMs: 1700, Words: []providers.Word{{Text: "Hola", Confidence: 1}}},
+		{Text: "Hola", Final: true, Ended: true, Language: "es", Confidence: 1, EndMs: 1700, Words: []providers.Word{{Text: "Hola", Confidence: 1}}},
 	} {
 		if got := <-s.Transcripts(); !reflect.DeepEqual(got, want) {
 			t.Errorf("got  %+v\nwant %+v", got, want)
@@ -351,5 +351,25 @@ func TestTakenBack(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestSeemsDone has a caller who pauses, and goes on.
+func TestSeemsDone(t *testing.T) {
+	next := make(chan bool)
+	s := listen(t, t.Context(), newSTT(t, socket(t, func(ctx context.Context, c *websocket.Conn) {
+		for _, text := range []string{turn("EagerEndOfTurn", "a checkup", ""), turn("TurnResumed", "a checkup on", ""), turn("EndOfTurn", "a checkup on Friday", "")} {
+			<-next
+			c.Write(ctx, websocket.MessageText, []byte(text))
+		}
+		hearing(ctx, c)
+	}, turn("StartOfTurn", "a checkup", ""))))
+	for i, want := range [][2]bool{{false, false}, {true, false}, {false, false}, {true, true}} {
+		if got := <-s.Transcripts(); got.Ended != want[0] || got.Final != want[1] {
+			t.Errorf("%q: ended %v and final %v, want %v", got.Text, got.Ended, got.Final, want)
+		}
+		if i < 3 {
+			next <- true
+		}
 	}
 }

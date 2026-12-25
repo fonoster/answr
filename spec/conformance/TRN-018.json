@@ -5,12 +5,12 @@
   "steps": [
     {"note": {"by": "speech", "at": 1000, "words": {"text": "yes"}}},
     {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
-    {"now": 1500, "heard": {"text": "yes", "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
-    {"note": {"by": "speech", "at": 1700, "words": {"text": "yeah"}}},
-    {"now": 1790},
-    {"note": {"by": "speech", "at": 1800, "words": {"text": "Oh yeah."}}},
-    {"now": 1890},
-    {"note": {"by": "speech", "at": 1900, "words": {"text": "uh sure"}}},
-    {"now": 1990}
+    {"now": 2000, "heard": {"text": "yes", "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 2200, "words": {"text": "yeah"}}},
+    {"now": 2290},
+    {"note": {"by": "speech", "at": 2300, "words": {"text": "Oh yeah."}}},
+    {"now": 2390},
+    {"note": {"by": "speech", "at": 2400, "words": {"text": "uh sure"}}},
+    {"now": 2490}
   ]
 }

@@ -117,8 +117,8 @@ A `TRN` case is the notes of one call and the times at which the host asks wheth
   "steps": [
     { "note": { "by": "speech", "at": 1000, "words": { "text": "a checkup" } } },
     { "note": { "by": "intent", "at": 1010, "about": 1, "reading": { "intents": [{ "id": "book", "confidence": 1 }], "complete": true, "aside": false } } },
-    { "now": 1499, "again": 1500 },
-    { "now": 1500, "heard": { "text": "a checkup", "reading": { "intents": [{ "id": "book", "confidence": 1 }], "complete": true, "aside": false } } }
+    { "now": 1999, "again": 2000 },
+    { "now": 2000, "heard": { "text": "a checkup", "reading": { "intents": [{ "id": "book", "confidence": 1 }], "complete": true, "aside": false } } }
   ]
 }
 ```
@@ -127,6 +127,8 @@ A `TRN` case is the notes of one call and the times at which the host asks wheth
 | :--- | :--- |
 | `note` | Adds a note. `by` is `typed`, `speech` or `intent`, and `at` is when it came, in ms. `about` is how many notes a reading has read. Without it, all before it |
 | `words.ended` | In a spoken `note`: the recognizer believes that the caller is done. A `complete` reading then ends the turn at once, and one that isn't still waits. Default false |
+| `words.unsure` | With `ended`: the recognizer isn't sure, and the caller can go on. Default false |
+| `words.deciding` | In a spoken `note`: the agent asked a `confirm` or an `offer`. An `unsure` end then doesn't end the turn: it waits for one that is sure, or for the pause. Default false |
 | `now` | Asks at that time |
 | `heard` | What the caller said, when they are done: the event without its `type`. Without it, the answer must be to wait |
 | `again` | When to ask next if no other note comes. Without it, the answer must be that there is no such time |

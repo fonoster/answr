@@ -45,6 +45,7 @@ type Stream interface {
 type Transcript struct {
 	Text       string
 	Final      bool
+	Ended      bool // the caller seems to be done, from how they sound. They may still go on, unless it is Final
 	Language   string
 	Confidence float64
 	StartMs    int
