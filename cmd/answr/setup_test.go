@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -24,5 +25,19 @@ func TestSetupAndVersion(t *testing.T) {
 				t.Errorf("got %+v", got)
 			}
 		})
+	}
+}
+
+func TestSetupAsks(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("ANSWR_CACHE", dir)
+	got := runTyping(t, "n\n", cli.OpenModel, "setup")
+	for _, want := range []string{"They go to " + dir, "the matching model    235 MB", "in all", "Download them? [Y/n] "} {
+		if !strings.Contains(got.out, want) {
+			t.Errorf("%q isn't in %q", want, got.out)
+		}
+	}
+	if left, err := os.ReadDir(dir); got.code != 1 || got.err != "answr: nothing was downloaded\n" || err != nil || len(left) != 0 {
+		t.Errorf("after a no: got %+v, and %v is there", got, left)
 	}
 }

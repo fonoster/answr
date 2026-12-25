@@ -1,0 +1,226 @@
+# /// script
+# requires-python = ">=3.11,<3.14"
+# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0", "faster-whisper==1.2.1"]
+# ///
+"""Talk to the dental agent of Answr in your browser. English only.
+
+Pipecat brings the page and the microphone. Whisper hears you, on this computer. Answr decides what to say, and its recordings
+play. Run it with `uv run playground.py`, while `./answr serve agents/dental.answr` runs in another terminal."""
+
+import asyncio
+import contextlib
+import hashlib
+import json
+import logging
+import os
+import pathlib
+import sys
+import threading
+import time
+import urllib.request
+import uuid
+import webbrowser
+import zipfile
+
+os.environ["LOGURU_LEVEL"] = "ERROR"  # before Pipecat starts to log
+os.environ["CT2_VERBOSE"] = "-1"  # and Whisper
+
+import numpy as np
+from faster_whisper import WhisperModel
+from huggingface_hub import snapshot_download
+from loguru import logger
+from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame, TranscriptionFrame, TTSAudioRawFrame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineWorker
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.runner.utils import create_transport
+from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.services.settings import STTSettings, TTSSettings
+from pipecat.services.stt_service import SegmentedSTTService
+from pipecat.services.tts_service import TTSService
+from pipecat.utils.text.base_text_aggregator import Aggregation, TextType
+from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
+from pipecat.utils.time import time_now_iso8601
+from pipecat.workers.runner import WorkerRunner
+
+ANSWR = "http://127.0.0.1:8080/v1"
+PAGE = "http://localhost:7860"
+HERE = pathlib.Path(__file__).parent
+AGENT = HERE / "agents" / "dental.answr"
+WHISPER = HERE / "whisper"
+RATE = 24000  # samples per second of the recordings
+
+
+def tell(line):
+    print(line, file=sys.__stdout__, flush=True)
+
+
+# ---- Hear: Whisper
+
+QUESTION = """
+Which Whisper should I download, to hear you?
+  1  base.en    148 MB  the fastest, and enough for this example
+  2  small.en   486 MB  hears better, and is slower without an NVIDIA graphics card
+  3  medium.en  1.5 GB  hears best, and is much slower without one
+[1], or q to quit: """
+
+
+def get_whisper():
+    if WHISPER.exists():
+        return
+    if not sys.stdin.isatty():
+        sys.exit("Whisper isn't here yet, and nobody can say which one to download. Run this once in a terminal.")
+    names = {"": "base.en", "1": "base.en", "2": "small.en", "3": "medium.en"}
+    while (answer := input(QUESTION).strip().lower()) not in names:
+        if answer == "q":
+            sys.exit("Nothing was downloaded.")
+    part = WHISPER.with_suffix(".part")  # so that half a download isn't taken for a whole one
+    snapshot_download(f"Systran/faster-whisper-{names[answer]}", local_dir=part)
+    part.rename(WHISPER)
+    tell(f"To choose another one, delete {WHISPER}")
+
+
+def hear(sound):
+    segments, _ = whisper.transcribe(sound, language="en", beam_size=1, condition_on_previous_text=False)
+    return " ".join(s.text.strip() for s in segments).strip()
+
+
+class Whisper(SegmentedSTTService):
+    """Pipecat gives it each thing that you say, once you stop."""
+
+    wants_wav_segments = False  # but plain samples
+    segment_sample_rate = 16000
+
+    def __init__(self):
+        super().__init__(settings=STTSettings(model=None, language=None))
+
+    async def run_stt(self, audio):
+        text = await asyncio.to_thread(hear, np.frombuffer(audio, np.int16).astype(np.float32) / 32768)
+        if text:
+            tell(f"You:   {text}")
+            yield TranscriptionFrame(text, self._user_id, time_now_iso8601(), None)
+
+
+# ---- Think: Answr
+
+
+class Answr(OpenAILLMService):
+    """Hangs up after the goodbye. Pipecat drops answr.status, so this reads it from the chunks."""
+
+    async def get_chat_completions(self, context):
+        async def chunks(stream):
+            async with stream:
+                async for chunk in stream:
+                    yield chunk
+                    status = getattr(chunk, "answr", {}).get("status", "open")
+                    if status != "open":  # "ended", or "handoff" to a person
+                        await self.push_frame(EndWorkerFrame(reason=status))
+
+        return chunks(await super().get_chat_completions(context))
+
+
+# ---- Speak: the recordings in the .answr file
+
+
+class WholeLines(SimpleTextAggregator):
+    """Answr sends each line whole, and a recording is of a whole line. Pipecat would cut it into sentences."""
+
+    async def aggregate(self, text):
+        yield Aggregation(text=text.strip(), type=TextType.SENTENCE)
+
+
+class Recordings(TTSService):
+    """To say what isn't recorded, as with a live LLM, use a text-to-speech service of Pipecat instead."""
+
+    def __init__(self):
+        settings = TTSSettings(model=None, voice=None, language=None)
+        super().__init__(sample_rate=RATE, push_start_frame=True, push_stop_frames=True, settings=settings)
+        self._text_aggregator = WholeLines()
+
+    async def run_tts(self, text, context_id):
+        tell(f"Agent: {text}")
+        name = hashlib.sha256(f"{clips['voice']}\n{text}".encode()).hexdigest()
+        if name not in clips["clips"]:
+            tell("       (this isn't recorded, so you can't hear it)")
+            return
+        await self.stop_ttfb_metrics()
+        sound = decode(bundle.read(f"speech/clips/{name}.wav")[58:])  # after the header
+        for i in range(0, len(sound), RATE // 5):  # 100 ms
+            yield TTSAudioRawFrame(sound[i : i + RATE // 5], RATE, 1, context_id=context_id)
+
+
+def decode(ulaw):
+    """G.711 µ-law, as on the phone, to 16-bit samples."""
+    u = ~np.frombuffer(ulaw, np.uint8)
+    size = (((u & 15).astype(np.int32) * 8 + 132) << (u >> 4 & 7)) - 132
+    return np.where(u & 128, -size, size).astype(np.int16).tobytes()
+
+
+# ---- One call
+
+
+async def bot(runner_args):
+    logger.remove()
+    logger.add(sys.stderr, level="ERROR")
+    transport = await create_transport(runner_args)
+    answr = Answr(
+        api_key="unused",
+        base_url=ANSWR,
+        default_headers={"Answr-Session": str(uuid.uuid4())},  # a new one for each call
+        settings=Answr.Settings(model=AGENT.stem),
+    )
+    user, assistant = LLMContextAggregatorPair(LLMContext())
+    worker = PipelineWorker(
+        Pipeline([transport.input(), Whisper(), user, answr, Recordings(), transport.output(), assistant])
+    )
+
+    @worker.rtvi.event_handler("on_client_ready")
+    async def greet(rtvi):
+        await worker.queue_frame(LLMRunFrame())  # nobody has spoken yet, so Answr greets
+
+    @transport.event_handler("on_client_disconnected")
+    async def hang_up(transport, client):
+        await worker.cancel()
+
+    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+    await runner.add_workers(worker)
+    await runner.run()
+
+
+def check_answr():
+    try:
+        urllib.request.urlopen(f"{ANSWR}/models")
+    except OSError:
+        sys.exit("Answr isn't running. In another terminal: ./answr serve agents/dental.answr")
+
+
+def open_page():
+    while True:
+        time.sleep(0.5)
+        try:
+            urllib.request.urlopen(PAGE)
+        except OSError:
+            continue  # not yet
+        if not webbrowser.open(PAGE):
+            tell(f"Open {PAGE} in your browser.")
+        return
+
+
+if __name__ == "__main__":
+    from pipecat.runner.run import main
+
+    tell("English only.")
+    check_answr()
+    get_whisper()
+    whisper = WhisperModel(str(WHISPER), compute_type="int8")
+    hear(np.zeros(16000, np.float32))  # the first time is slow
+    bundle = zipfile.ZipFile(AGENT)
+    clips = json.loads(bundle.read("speech/index.json"))
+    threading.Thread(target=open_page, daemon=True).start()
+    sys.argv += ["-t", "webrtc"]
+    logging.disable(logging.WARNING)
+    logger.disable("pipecat.runner")
+    logger.disable("pipecat.transports")
+    with open(os.devnull, "w") as nowhere, contextlib.redirect_stdout(nowhere):  # Pipecat's own start lines
+        main()

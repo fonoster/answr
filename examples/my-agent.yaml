@@ -1,0 +1,27 @@
+# my-agent.yaml
+answr: "0.1"
+name: my-agent
+language: en-US
+build: { llm: anthropic/claude-opus-5-6 } # writes the conversation, once
+call:
+  llm: groq/openai/gpt-oss-20b # answers what nobody planned
+  stt: deepgram/flux-general-en-v1.5
+  voice: deepgram/aura-2-thalia-en
+firstMessage: Thanks for calling Bright Smile Dental. How can I help you?
+goodbyeMessage: Thanks for calling. Have a great day!
+systemPrompt: |
+  You answer the phone for a small dental clinic. We're open Monday to Friday, nine to five.
+  To book a visit you need the day and the caller's full name. Repeat both back before you book.
+tools:
+  - name: book_visit
+    description: Book a visit.
+    effect: write
+    parameters:
+      type: object
+      properties:
+        day: { type: string, enum: [monday, tuesday, wednesday, thursday, friday] }
+        name: { type: string }
+      required: [day, name]
+    outcomes:
+      booked: { description: The visit is booked. }
+      full: { description: Nothing is open that day. }

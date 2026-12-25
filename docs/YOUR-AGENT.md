@@ -1,13 +1,17 @@
 # Your agent in one file
 
-An agent is one file:
+An agent is one file. This one is in the download, as `my-agent.yaml`:
 
 ```yaml
-# agent.yaml
+# my-agent.yaml
 answr: "0.1"
-name: front-desk
+name: my-agent
 language: en-US
 build: { llm: anthropic/claude-opus-5-6 } # writes the conversation, once
+call:
+  llm: groq/openai/gpt-oss-20b # answers what nobody planned
+  stt: deepgram/flux-general-en-v1.5
+  voice: deepgram/aura-2-thalia-en
 firstMessage: Thanks for calling Bright Smile Dental. How can I help you?
 goodbyeMessage: Thanks for calling. Have a great day!
 systemPrompt: |
@@ -28,13 +32,14 @@ tools:
       full: { description: Nothing is open that day. }
 ```
 
-Compile it, which is when the LLM works. That costs money, never more than `--max-cost`, and needs `ANTHROPIC_API_KEY`:
+Compile it, which is when the LLM writes the conversation and the voice records it. That costs money, never more than
+`--max-cost`, and needs `ANTHROPIC_API_KEY` and `DEEPGRAM_API_KEY`:
 
 ```sh
-answr compile agent.yaml -o front-desk.answr --paid --max-cost 5
+./answr compile my-agent.yaml -o my-agent.answr --paid --max-cost 5
 ```
 
-This agent has no booking service yet, so say what its tool [answers](FAKES.md#tools), in `front-desk-tools.json`:
+This agent has no booking service yet, so `my-agent-tools.json` says what its tool [answers](FAKES.md#tools):
 
 ```json
 [{ "tool": "book_visit", "outcome": "booked" }]
@@ -43,8 +48,8 @@ This agent has no booking service yet, so say what its tool [answers](FAKES.md#t
 Talk to it in your terminal, and serve it to your app. `answr serve` takes the same file, because it is next to the bundle:
 
 ```sh
-answr run front-desk.answr --tools front-desk-tools.json
-answr serve front-desk.answr
+./answr run my-agent.answr --tools my-agent-tools.json
+./answr serve my-agent.answr
 ```
 
 Your app calls it like any OpenAI-style API:
@@ -52,12 +57,22 @@ Your app calls it like any OpenAI-style API:
 ```sh
 curl localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" -H "Answr-Session: call-1" \
-  -d '{"model": "front-desk", "messages": [{"role": "user", "content": "Are you open on Friday?"}]}'
+  -d '{"model": "my-agent", "messages": [{"role": "user", "content": "Are you open on Friday?"}]}'
 ```
 
-- **To call a real service**, give the tool an [`http`](../spec/agent.md#a-tool-over-http) and take `front-desk-tools.json` away.
-- **For a live LLM and speech**, add [`call`](../README.md#full-experience).
+- **To call a real service**, give the tool an [`http`](../spec/agent.md#a-tool-over-http) and take `my-agent-tools.json` away.
 - **`answr eval` plays scripted calls**, once the agent file has some, as [the dental agent](../examples/dental/agent.yaml) does. With
   `--tools`, `answr compile` plays them too, and the LLM mends what fails.
 - **`answr retrain` makes a bundle again** from a finished graph and its phrasings, without an LLM.
 - **[`answr-fake`](FAKES.md#run-it-as-a-server)** serves it with fake models, to test your app against.
+
+## Choose the models
+
+| In the file | What it does | What works | Its key |
+| :--- | :--- | :--- | :--- |
+| `build.llm` | Writes the conversation | `anthropic/claude-opus-5-6`, or [another with a known price](../compiler/price.go) | `ANTHROPIC_API_KEY`, or that of the other |
+| `call.llm` | Answers what nobody planned | `groq/`, `openai/` or `gemini/` | `GROQ_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` |
+| `call.stt` | Hears | `deepgram/` | `DEEPGRAM_API_KEY` |
+| `call.voice` | Speaks | `deepgram/` or `elevenlabs/<model>/<voice id>` | `DEEPGRAM_API_KEY` or `ELEVENLABS_API_KEY` |
+
+Without the key of `call.llm`, the agent says one of its backup lines instead.

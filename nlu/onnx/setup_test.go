@@ -78,7 +78,7 @@ func TestSetupDownloads(t *testing.T) {
 		out      string
 	}{
 		{name: "a file", d: from("/plain", nil), requests: 1, out: "the thing, 1 MB: 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%\n"},
-		{name: "already there", d: from("/plain", nil), before: "the library", out: "already in"},
+		{name: "already there", d: from("/plain", nil), before: "the library"},
 		{name: "damaged", d: from("/plain", nil), before: "the libr", requests: 1},
 		{name: "a broken connection", d: from("/plain", nil), failures: 2, requests: 3, out: "Trying again"},
 		{name: "always broken", d: from("/plain", nil), failures: 3, requests: 3, err: "unexpected EOF"},
@@ -103,7 +103,10 @@ func TestSetupDownloads(t *testing.T) {
 			}
 			requests, failures = 0, c.failures
 			var out bytes.Buffer
-			err := c.d.get(t.Context(), dir, &out)
+			there, err := c.d.isIn(dir)
+			if err == nil && !there {
+				err = (&Downloads{Dir: dir, files: []download{c.d}}).Get(t.Context(), &out)
+			}
 			if requests != c.requests || !strings.Contains(out.String(), c.out) {
 				t.Errorf("%d requests: %s", requests, &out)
 			}

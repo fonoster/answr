@@ -2,12 +2,71 @@
 
 [Pipecat](https://docs.pipecat.ai) can connect to Answr in two ways: speech to speech, or with Answr as its LLM.
 
+Two scripts in the download are ready to run, and to copy from: `playground-live.py` for the first way, and `playground.py` for
+the second, with Whisper on your computer and the recordings of the dental agent. Below is the least that each way needs.
+
 ## Speech to speech
 
-The `bot.py` of the [quick start](../README.md#quick-start). Answr takes the audio itself, so Pipecat needs no speech to text and no
+Answr takes the audio itself, so Pipecat needs no speech to text and no
 voice. **Answr hears with Deepgram, which costs money:** set `DEEPGRAM_API_KEY` before you start
 [`answr serve`](SERVE.md#calls-over-audio), and `ELEVENLABS_API_KEY` too if your agent has a voice of ElevenLabs. With an
 `answr.yaml` that has an `apiKey`, give it to the bot as `api_key`.
+
+```python
+from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.runner.utils import create_transport
+from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
+from pipecat.workers.runner import WorkerRunner
+
+
+class Answr(OpenAIRealtimeLLMService):
+    async def _receive_task_handler(self):
+        await super()._receive_task_handler()  # until Answr ends the call
+        self.set_audio_input_paused(True)
+        await self.push_frame(EndWorkerFrame())
+
+
+async def bot(runner_args):
+    transport = await create_transport(runner_args)
+    answr = Answr(
+        api_key="unused",
+        base_url="ws://127.0.0.1:8080/v1/realtime",
+        settings=Answr.Settings(model="dental"),
+    )
+    user, assistant = LLMContextAggregatorPair(LLMContext())
+    worker = PipelineWorker(
+        Pipeline([transport.input(), user, answr, transport.output(), assistant]),
+        params=PipelineParams(audio_in_sample_rate=24000),  # what Answr hears
+    )
+
+    @worker.rtvi.event_handler("on_client_ready")
+    async def greet(rtvi):
+        await worker.queue_frame(LLMRunFrame())
+
+    @transport.event_handler("on_client_disconnected")
+    async def hang_up(transport, client):
+        await worker.cancel()
+
+    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+    await runner.add_workers(worker)
+    await runner.run()
+
+
+if __name__ == "__main__":
+    from pipecat.runner.run import main
+
+    main()
+```
+
+Save it as `bot.py`, set `model` to your agent, and run it:
+
+```sh
+uv run --python 3.12 --with "pipecat-ai[runner,webrtc]==1.19.0" bot.py -t webrtc
+```
 
 - **Keep `LLMContext()` empty**, without instructions or an earlier conversation. Answr refuses them: its behavior is in the
   bundle, and an old "yes" must not book anything.

@@ -25,6 +25,8 @@ cd answr-windows-x64
 
 On Windows, write `.\answr` wherever the documentation has `./answr`, and `$env:NAME = "..."` instead of `export NAME=...`.
 
+`uv run playground.py` is the same everywhere.
+
 ## Talk to an agent by typing
 
 ```sh

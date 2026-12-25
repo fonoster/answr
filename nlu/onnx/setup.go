@@ -60,24 +60,58 @@ var library = map[string]download{
 	},
 }
 
-// Setup downloads what is missing or wrong in the cache, and says on out how it goes. Nothing else downloads.
-func Setup(ctx context.Context, out io.Writer) error {
+// Downloads are the files that the cache lacks, or has wrong.
+type Downloads struct {
+	Dir   string // the cache
+	files []download
+}
+
+// Missing says what there is to download.
+func Missing() (*Downloads, error) {
 	runtime, ok := library[runtime.GOOS+"/"+runtime.GOARCH]
 	if !ok {
-		return errNoBuild
+		return nil, errNoBuild
 	}
 	dir, err := cache()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	runtime.what, runtime.path = "ONNX Runtime 1.32.0", libraryPath
+	missing := &Downloads{Dir: dir}
 	for _, d := range []download{
 		{what: "the matching model", url: modelURL + "model_optimized.onnx", size: 235052644, digest: model.Digest, path: modelPath},
 		{what: "its tokenizer", url: modelURL + "tokenizer.json", size: 17083009, digest: model.Tokenizer, path: tokenizerPath},
 		runtime,
 	} {
-		if err := d.get(ctx, dir, out); err != nil {
-			return fmt.Errorf("%s: %w", d.what, err)
+		if there, err := d.isIn(dir); err != nil {
+			return nil, err
+		} else if !there {
+			missing.files = append(missing.files, d)
+		}
+	}
+	return missing, nil
+}
+
+// String lists them with their sizes, or is "" when there are none.
+func (d *Downloads) String() string {
+	if len(d.files) == 0 {
+		return ""
+	}
+	list, total := "", int64(0)
+	for _, f := range d.files {
+		list += fmt.Sprintf("  %-20s %4d MB\n", f.what, megabytes(f.size))
+		total += f.size
+	}
+	return list + fmt.Sprintf("  %-20s %4d MB\n", "in all", megabytes(total))
+}
+
+func megabytes(size int64) int64 { return (size + 500_000) / 1_000_000 }
+
+// Get downloads them, and says on out how it goes. Nothing else downloads.
+func (d *Downloads) Get(ctx context.Context, out io.Writer) error {
+	for _, f := range d.files {
+		if err := f.get(ctx, d.Dir, out); err != nil {
+			return fmt.Errorf("%s: %w", f.what, err)
 		}
 	}
 	return nil
@@ -85,18 +119,20 @@ func Setup(ctx context.Context, out io.Writer) error {
 
 var errNoBuild = fmt.Errorf("ONNX Runtime 1.32.0 has no build for %s on %s", runtime.GOOS, runtime.GOARCH)
 
-func (d download) get(ctx context.Context, dir string, out io.Writer) error {
-	path := filepath.Join(dir, d.path)
+func (d download) isIn(dir string) (bool, error) {
 	want := d.digest
 	if d.inside != nil {
 		want = d.inside.digest
 	}
-	if got, err := digestOf(path); err == nil && got == want {
-		fmt.Fprintf(out, "%s: already in %s\n", d.what, path)
-		return nil
-	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	got, err := digestOf(filepath.Join(dir, d.path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
 	}
+	return got == want, err
+}
+
+func (d download) get(ctx context.Context, dir string, out io.Writer) error {
+	path := filepath.Join(dir, d.path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -149,7 +185,7 @@ func (d download) fetch(ctx context.Context, f *os.File, out io.Writer) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s: %s", d.url, resp.Status)
 	}
-	fmt.Fprintf(out, "%s, %d MB:", d.what, max(1, d.size/1_000_000))
+	fmt.Fprintf(out, "%s, %d MB:", d.what, max(1, megabytes(d.size)))
 	h := sha256.New()
 	_, err = io.Copy(io.MultiWriter(f, h, &progress{out: out, size: d.size}), io.LimitReader(resp.Body, d.size+1))
 	fmt.Fprintln(out)

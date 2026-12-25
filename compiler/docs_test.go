@@ -14,19 +14,21 @@ func TestCMP021_TheAgentOfTheDocs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, rest, found := strings.Cut(string(page), "```yaml\n# agent.yaml\n")
-	text, _, ends := strings.Cut(rest, "\n```")
-	if !found || !ends {
-		t.Fatal("docs/YOUR-AGENT.md shows no agent.yaml")
+	text, err := os.ReadFile("../examples/my-agent.yaml")
+	if err != nil {
+		t.Fatal(err)
 	}
-	a, err := spec.ParseAgent([]byte(text))
+	if !strings.Contains(string(page), "```yaml\n"+string(text)+"```\n") {
+		t.Error("docs/YOUR-AGENT.md doesn't show examples/my-agent.yaml as it is")
+	}
+	a, err := spec.ParseAgent(text)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := PriceOf(a.Build.LLM); err != nil {
 		t.Error(err)
 	}
-	if !strings.Contains(string(page), "answr compile agent.yaml -o "+a.Name+".answr --paid --max-cost ") {
+	if !strings.Contains(string(page), "answr compile my-agent.yaml -o "+a.Name+".answr --paid --max-cost ") {
 		t.Error("docs/YOUR-AGENT.md doesn't compile it with --paid and --max-cost")
 	}
 }

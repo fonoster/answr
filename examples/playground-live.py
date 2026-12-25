@@ -1,0 +1,104 @@
+# /// script
+# requires-python = ">=3.11,<3.14"
+# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0"]
+# ///
+"""Talk to your own agent in your browser, speech to speech: Answr hears and speaks, and Pipecat only brings the page and the
+microphone. Run it with `uv run playground-live.py`, while `./answr serve <your agent>.answr` runs in another terminal."""
+
+import contextlib
+import json
+import logging
+import os
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+
+os.environ["LOGURU_LEVEL"] = "ERROR"  # before Pipecat starts to log
+
+from loguru import logger
+from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.runner.utils import create_transport
+from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
+from pipecat.workers.runner import WorkerRunner
+
+ANSWR = "http://127.0.0.1:8080/v1"
+PAGE = "http://localhost:7860"
+
+
+def tell(line):
+    print(line, file=sys.__stdout__, flush=True)
+
+
+class Answr(OpenAIRealtimeLLMService):
+    async def _receive_task_handler(self):
+        await super()._receive_task_handler()  # until Answr ends the call
+        self.set_audio_input_paused(True)
+        await self.push_frame(EndWorkerFrame())
+
+
+async def bot(runner_args):
+    logger.remove()
+    logger.add(sys.stderr, level="ERROR")
+    transport = await create_transport(runner_args)
+    answr = Answr(
+        api_key="unused",  # or the apiKey of answr.yaml
+        base_url=ANSWR.replace("http", "ws") + "/realtime",
+        settings=Answr.Settings(model=agent),
+    )
+    user, assistant = LLMContextAggregatorPair(LLMContext())
+    worker = PipelineWorker(
+        Pipeline([transport.input(), user, answr, transport.output(), assistant]),
+        params=PipelineParams(audio_in_sample_rate=24000),  # so Answr decides who speaks, and not Pipecat
+    )
+
+    @worker.rtvi.event_handler("on_client_ready")
+    async def greet(rtvi):
+        await worker.queue_frame(LLMRunFrame())
+
+    @transport.event_handler("on_client_disconnected")
+    async def hang_up(transport, client):
+        await worker.cancel()
+
+    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+    await runner.add_workers(worker)
+    await runner.run()
+
+
+def find_agent():
+    """The first agent that Answr serves."""
+    try:
+        return json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"][0]["id"]
+    except OSError:
+        sys.exit("Answr isn't running. In another terminal: ./answr serve my-agent.answr")
+
+
+def open_page():
+    while True:
+        time.sleep(0.5)
+        try:
+            urllib.request.urlopen(PAGE)
+        except OSError:
+            continue  # not yet
+        if not webbrowser.open(PAGE):
+            tell(f"Open {PAGE} in your browser.")
+        return
+
+
+if __name__ == "__main__":
+    from pipecat.runner.run import main
+
+    agent = find_agent()
+    tell(f"Calling {agent}.")
+    threading.Thread(target=open_page, daemon=True).start()
+    sys.argv += ["-t", "webrtc"]
+    logging.disable(logging.WARNING)
+    logger.disable("pipecat.runner")
+    logger.disable("pipecat.transports")
+    with open(os.devnull, "w") as nowhere, contextlib.redirect_stdout(nowhere):  # Pipecat's own start lines
+        main()
