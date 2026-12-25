@@ -163,6 +163,18 @@ not expressions, so the compiler can prove that each one has a reply; and correc
 **An intent's `confidence` is applied by whoever reads the sentence**, before the state machine: an intent the matcher is
 less sure of becomes `off_map`. The state machine never looks at how sure a reading is.
 
+**A sentence is read with the call around it.** At a `confirm` or an `offer`, a sentence that only asks for the active flow
+is an `affirm`: "cancel it, please". So is one that only says that a value suits: "Friday works". A sentence that asks to
+change what was just said is a `deny`, not another flow: "can we change it to Thursday?". A yes followed by a goodbye is
+both. Each of these is the whole sentence, besides words like "okay" and "please".
+
+Three more follow from the open question:
+
+- "Change it" is never an `affirm`, with a yes in front either. "Move it" is one at a `confirm` to move something.
+- "Okay, see you then" is no `affirm` when the open flow settles no day or time, as at a cancel: the caller is coming.
+- "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
+  value. At an `offer`, so does "make it Thursday".
+
 ### Entities
 
 `choice`, `boolean`, `integer`, `number`, `digits`, `date`, `weekday`, `time`, `phone`, `email`, `person_name`, `text`.
