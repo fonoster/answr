@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/internal/nlutest"
@@ -174,7 +175,7 @@ func unpack(t *testing.T, path string, changes ...jsonpatch.Patch) string {
 	if graph, err = jsonpatch.Apply(graph, changes...); err != nil {
 		t.Fatal(err)
 	}
-	data, err := spec.WriteBundle(map[string][]byte{graphPath: graph, examplesPath: b.Examples, headPath: b.Head}, b.Manifest.NLU.Model)
+	data, err := spec.WriteBundle(map[string][]byte{compiler.GraphPath: graph, compiler.ExamplesPath: b.Examples, "nlu/head.safetensors": b.Head}, b.Manifest.NLU.Model)
 	if err != nil {
 		t.Fatal(err)
 	}

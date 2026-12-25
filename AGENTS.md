@@ -44,6 +44,10 @@ ANSWR_MODEL_TESTS=1 go test -race -v -run TestModelConcurrent ./nlu/
 # The bundle of the dental agent, with the same model. No LLM and no network.
 go run ./cmd/answr retrain examples/dental -o dental.answr
 
+# The same agent from its agent.yaml. The LLM's answers are in examples/dental/recorded, so it is free.
+go run ./cmd/answr compile examples/dental/agent.yaml -o dental.answr
+ANSWR_REKEY=1 go test -run TestCMP001 ./compiler   # after a change to a prompt, keep the recorded answers
+
 # Talk to it. Each line you type is a sentence of the caller. The tools are fake, so nothing real is booked.
 go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 

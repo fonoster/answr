@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
@@ -45,8 +46,8 @@ func source(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(dir, graphPath), graph)
-	write(t, filepath.Join(dir, examplesPath), nlutest.Examples(t))
+	write(t, filepath.Join(dir, compiler.GraphPath), graph)
+	write(t, filepath.Join(dir, compiler.ExamplesPath), nlutest.Examples(t))
 	return dir
 }
 
@@ -119,7 +120,7 @@ func TestRetrain(t *testing.T) {
 		}
 	}
 
-	live := filepath.Join(dir, livePath)
+	live := filepath.Join(dir, compiler.LivePath)
 	write(t, live, []byte(`{"llm": "groq/openai/gpt-oss-20b", "systemPrompt": "Be brief."}`))
 	if got := run(t, open, "retrain", dir, "-o", path); got.code != 0 {
 		t.Fatalf("got %+v", got)
@@ -189,36 +190,36 @@ func TestRetrainFails(t *testing.T) {
 		want   string
 	}{
 		{"no graph", func(t *testing.T, dir string) {
-			if err := os.Remove(filepath.Join(dir, graphPath)); err != nil {
+			if err := os.Remove(filepath.Join(dir, compiler.GraphPath)); err != nil {
 				t.Fatal(err)
 			}
 		}, unused, "graph.json"},
-		{"a graph with a problem", replace(graphPath, `"answr"`, `"answer"`), unused, "graph.json: "},
-		{"bad phrasings", replace(examplesPath, `"train"`, `"trains"`), unused, "nlu/examples.json: "},
-		{"an intent with no phrasings", replace(examplesPath, `"hours"`, `"jokes"`), unused,
+		{"a graph with a problem", replace(compiler.GraphPath, `"answr"`, `"answer"`), unused, "graph.json: "},
+		{"bad phrasings", replace(compiler.ExamplesPath, `"train"`, `"trains"`), unused, "nlu/examples.json: "},
+		{"an intent with no phrasings", replace(compiler.ExamplesPath, `"hours"`, `"jokes"`), unused,
 			`nlu/examples.json: no phrasings for the intent "hours"`},
-		{"phrasings of an intent the graph lacks", replace(examplesPath, `{`,
+		{"phrasings of an intent the graph lacks", replace(compiler.ExamplesPath, `{`,
 			`{"jokes": {"train": ["tell me a joke"], "check": []}, `), unused,
 			`nlu/examples.json: the intent "jokes" isn't in graph.json`},
-		{"a long intent with no phrasings", replace(graphPath, `"intents": {`,
+		{"a long intent with no phrasings", replace(compiler.GraphPath, `"intents": {`,
 			`"intents": {"`+longIntent+`": {"kind": "control", "description": "x"}, `), unused,
 			`nlu/examples.json: no phrasings for the intent "` + longIntent[:80] + `…"`},
-		{"phrasings of a long intent the graph lacks", replace(examplesPath, `{`,
+		{"phrasings of a long intent the graph lacks", replace(compiler.ExamplesPath, `{`,
 			`{"`+longIntent+`": {"train": ["tell me a joke"], "check": []}, `), unused,
 			`nlu/examples.json: the intent "` + longIntent[:80] + `…" isn't in graph.json`},
-		{"a graph over the limit", replace(graphPath, `{`, `{`+strings.Repeat(" ", 4<<20)), unused,
+		{"a graph over the limit", replace(compiler.GraphPath, `{`, `{`+strings.Repeat(" ", 4<<20)), unused,
 			"graph.json is over the limit of 4 MiB"},
-		{"phrasings over the limit", replace(examplesPath, `{`, `{`+strings.Repeat(" ", 4<<20)), unused,
+		{"phrasings over the limit", replace(compiler.ExamplesPath, `{`, `{`+strings.Repeat(" ", 4<<20)), unused,
 			"nlu/examples.json is over the limit of 4 MiB"},
 		{"a bad live.json", func(t *testing.T, dir string) {
-			write(t, filepath.Join(dir, livePath), []byte(`{"llm": "gpt-oss-20b", "systemPrompt": "Be brief."}`))
+			write(t, filepath.Join(dir, compiler.LivePath), []byte(`{"llm": "gpt-oss-20b", "systemPrompt": "Be brief."}`))
 		}, unused, "live.json: /llm"},
 		{"a live.json over the limit", func(t *testing.T, dir string) {
-			write(t, filepath.Join(dir, livePath), bytes.Repeat([]byte(" "), 4<<20+1))
+			write(t, filepath.Join(dir, compiler.LivePath), bytes.Repeat([]byte(" "), 4<<20+1))
 		}, unused, "live.json is over the limit of 4 MiB"},
 		{"no model", nil, func() (cli.Model, error) { return nil, errors.New("the matching model isn't there") },
 			"the matching model isn't there"},
-		{"training fails", replace(examplesPath, "invented phrasing 1 of hours", "are you open late"), works, "are you open late"},
+		{"training fails", replace(compiler.ExamplesPath, "invented phrasing 1 of hours", "are you open late"), works, "are you open late"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := source(t)

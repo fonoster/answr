@@ -102,7 +102,7 @@ These three keys, all required:
 - **It never has a key or an address.** Whoever runs the bundle knows how to reach the provider.
 - A bundle without the file has only its backup lines.
 
-No runtime asks the live LLM yet. Until the compiler writes this file, it is written by hand, and `answr retrain` copies it.
+No runtime asks the live LLM yet. `answr compile` writes this file, and `answr retrain` copies it.
 
 ### The classifier
 

@@ -290,7 +290,17 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 7. Record | TTS | Clips |
 | 8. Pack | | The bundle and its report |
 
-- Every stage is a library function with its result cached by the hash of its input. Changing one answer records one answer.
+**Stages 1 to 4, 6 and 8 are built**, and `answr compile` runs them, without the report. It can't ask a real LLM yet, so the
+spending limit isn't there either. The sentences of stage 4 are repaired like the draft. After 4 repairs the compiler stops, and
+writes no bundle.
+
+- **What the LLM writes is in the prompts**, `compiler/prompts/`: how to behave in a conversation is said there, and never in
+  code. It writes entities, slots, intents, flows and lines. The code adds the tools, the greeting, the goodbye, the intents
+  that steer any call, and the standard `handlers` and `completed`.
+- **The answers of the LLM are recorded** in `recorded/`, next to the agent file, a file for each step with the hash of what was
+  asked. The same question isn't asked again, so a second build is free. With another prompt, agent or model it is, and only
+  with `--paid`. In `examples/`, those files are in the repository, and the tests build every agent from them.
+- Changing one answer records one clip again.
 - The previous graph goes into the next draft, so names and wording stay stable. `answr diff` shows what changed.
 - A spending limit applies to the whole command. The dental agent cost about $3 to compile.
 - Clips: the dental agent is now 1,556 clips and 267 MB as WAV. The bundle will store Opus, at roughly a tenth of that.
