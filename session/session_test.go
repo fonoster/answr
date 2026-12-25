@@ -140,8 +140,8 @@ func TestSession(t *testing.T) {
 	t.Run("a sentence off the map", func(t *testing.T) {
 		_, runner := dentalTools(t, b, 0)
 		s, _ := start(t, load(t, b, embedder, runner), options)
-		if r, err := s.Hear(t.Context(), nlu.Heard{Text: "can I bring my parrot?", Final: true}); err == nil || len(r.Steps) > 0 {
-			t.Errorf("got %q and %v", r.Text(), err)
+		if r, err := s.Hear(t.Context(), nlu.Heard{Text: "can I bring my parrot?", Final: true}); err == nil || len(r.Steps) > 0 || s.Status() != session.Open {
+			t.Errorf("got %q, %v and %s", r.Text(), err, s.Status())
 		}
 		hear(t, s, scenario[0])
 	})
@@ -158,13 +158,20 @@ func TestSession(t *testing.T) {
 			}), `"c99"`},
 			"no rule": {noRules, `tool "check_availability": HTTP 404`},
 		} {
-			s, _ := start(t, load(t, b, embedder, c.tools), options)
+			calls := 0
+			s, _ := start(t, load(t, b, embedder, toolsFunc(func(ctx context.Context, id string, call spec.Call) (spec.ToolResult, error) {
+				calls++
+				return c.tools.Run(ctx, id, call)
+			})), options)
 			r, err := s.Hear(t.Context(), nlu.Heard{Text: scenario[0], Final: true})
 			if err == nil || !strings.Contains(err.Error(), c.want) || len(r.Steps) != 1 {
 				t.Errorf("%s: got %d steps and %v", name, len(r.Steps), err)
 			}
-			if r, again := s.Hear(t.Context(), nlu.Heard{Text: "bye", Final: true}); again != err || len(r.Steps) > 0 {
-				t.Errorf("%s: then got %q and %v", name, r.Text(), again)
+			if s.Status() != session.Failed {
+				t.Errorf("%s: got the status %s", name, s.Status())
+			}
+			if r, again := s.Hear(t.Context(), nlu.Heard{Text: scenario[0], Final: true}); again != err || len(r.Steps) > 0 || calls != 1 {
+				t.Errorf("%s: then got %q, %v and %d calls", name, r.Text(), again, calls)
 			}
 		}
 	})
@@ -181,8 +188,8 @@ func TestSession(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "more than 100 events") || n != 100 || len(r.Steps) != 101 {
 			t.Fatalf("got %d calls, %d steps and %v", n, len(r.Steps), err)
 		}
-		if _, again := s.Hear(t.Context(), nlu.Heard{Text: "go"}); again != err {
-			t.Errorf("then got %v", again)
+		if _, again := s.Hear(t.Context(), nlu.Heard{Text: "go"}); again != err || n != 100 || s.Status() != session.Failed {
+			t.Errorf("then got %v, %d calls and %s", again, n, s.Status())
 		}
 	})
 

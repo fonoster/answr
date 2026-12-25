@@ -150,7 +150,7 @@ func (c command) converse(ctx context.Context, a *session.Agent) error {
 func (c command) hear(ctx context.Context, s *session.Session, text string) error {
 	r, err := s.Hear(ctx, nlu.Heard{Text: text, Final: true})
 	switch {
-	case err != nil && len(r.Steps) > 0:
+	case s.Status() == session.Failed:
 		return err
 	case err != nil:
 		fmt.Fprintf(c.err, "  error: %v\n", err)

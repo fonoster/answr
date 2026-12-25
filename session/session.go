@@ -84,6 +84,7 @@ const (
 	Open    Status = "open"
 	Ended   Status = "ended"
 	Handoff Status = "handoff"
+	Failed  Status = "failed" // an error the session could not survive
 )
 
 // Session is one call.
@@ -93,7 +94,7 @@ type Session struct {
 	watch  func(Step)
 	state  spec.State
 	status Status
-	broken error // why it can't go on
+	failed error // why the status is Failed
 }
 
 // Reply is everything that followed one sentence, in order.
@@ -144,12 +145,12 @@ func (s *Session) Status() Status { return s.status }
 // Hear takes one sentence and returns when the agent has nothing more to say. One at a time. Once the sentence is taken,
 // the turn finishes, also when ctx ends.
 //
-// After an error with no steps in the reply, the session is as before the sentence. After one with steps it can't go on,
-// and every later Hear returns the same error.
+// After an error the session is as before the sentence, unless Status is Failed. Then it can't go on: every later Hear
+// returns the same error and sends nothing.
 func (s *Session) Hear(ctx context.Context, h nlu.Heard) (Reply, error) {
 	switch {
-	case s.broken != nil:
-		return Reply{}, s.broken
+	case s.status == Failed:
+		return Reply{}, s.failed
 	case s.status != Open:
 		return Reply{}, ErrOver
 	}
@@ -171,8 +172,7 @@ func (s *Session) run(ctx context.Context, first spec.Event) (Reply, error) {
 	ctx = context.WithoutCancel(ctx)
 	for results := 0; len(calls) > 0; results++ {
 		if results == maxResults {
-			s.broken = fmt.Errorf("more than %d events after one sentence", maxResults)
-			return r, s.broken
+			return r, s.fail(fmt.Errorf("more than %d events after one sentence", maxResults))
 		}
 		result, toolErr := s.agent.tools.Run(ctx, s.id, calls[0])
 		more, err := s.step(&r, Step{Event: result, Err: toolErr})
@@ -180,8 +180,7 @@ func (s *Session) run(ctx context.Context, first spec.Event) (Reply, error) {
 			if result.Outcome == spec.OutcomeError && toolErr != nil {
 				err = fmt.Errorf("%w: %w", err, toolErr)
 			}
-			s.broken = err
-			return r, err
+			return r, s.fail(err)
 		}
 		calls = append(calls[1:], more...)
 	}
@@ -209,9 +208,13 @@ func (s *Session) step(r *Reply, step Step) (calls []spec.Call, err error) {
 		case spec.Handoff:
 			s.status = Handoff
 		default:
-			s.broken = fmt.Errorf("the effect %T is not supported yet", effect)
-			return nil, s.broken
+			return nil, s.fail(fmt.Errorf("the effect %T is not supported yet", effect))
 		}
 	}
 	return calls, nil
+}
+
+func (s *Session) fail(err error) error {
+	s.status, s.failed = Failed, err
+	return err
 }
