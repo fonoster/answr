@@ -21,10 +21,12 @@ func TestServerErrors(t *testing.T) {
 		agents + "listen: \"127.0.0.1:${EMPTY}\"":    "/listen: the environment variable EMPTY is unset or empty. Set it, or write ${EMPTY:-default} (unset_variable)",
 		agents + "apiKey: hush":                      "/apiKey: " + reference + " (bad_secret)",
 		agents + "secrets: { clinic: Bearer hush }":  "/secrets/clinic: " + reference + " (bad_secret)",
-		agents + "secrets: { clinic: \"\" }":         "/secrets/clinic: " + reference + " (bad_secret)",
+		agents + "secrets: { clinic: \"\" }":         "/secrets/clinic: it's empty: " + reference + " (bad_secret)",
+		agents + "apiKey:":                           "/apiKey: it's empty: " + reference + " (bad_secret)",
 		agents + "apiKey: 12345":                     "/apiKey: " + reference + " (bad_secret)",
 		agents + "apiKey: \"${KEY:-hush}\"":          "/apiKey: a secret can't have a default (bad_secret)",
 		agents + "listen: 8080":                      "/listen: " + address,
+		agents + "listen: localhost:65536":           "/listen: " + address,
 		agents + "listen: :8080":                     "/listen: " + address,
 		agents + "listen: \"${HUSH}\"":               "/listen: " + address,
 
@@ -41,6 +43,14 @@ func TestServerErrors(t *testing.T) {
 			t.Errorf("%s\n got %v\nwant %s", text, err, want)
 		} else if strings.Contains(err.Error(), hidden) {
 			t.Errorf("%s\nthe error has the value: %v", text, err)
+		}
+	}
+}
+
+func TestServerPorts(t *testing.T) {
+	for _, port := range []string{"0", "8080", "59999", "64999", "65499", "65529", "65535"} {
+		if _, err := ParseServer([]byte("agents: { a: a.answr }\nlisten: localhost:"+port), lookup(nil)); err != nil {
+			t.Errorf("%s: %v", port, err)
 		}
 	}
 }

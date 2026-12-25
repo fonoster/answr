@@ -39,6 +39,7 @@ func (Value) MarshalText() ([]byte, error) { return []byte(hidden), nil }
 
 // Resolve reads the secret that a text of answr.yaml refers to: "Bearer ${NAME}", secret://env/NAME or
 // secret://file/<path>, as in Routr and Roomr. One line break at the end of a file is dropped.
+// A variable may hold a secret:// reference too. What a reference gives is never followed, so there are no loops.
 func Resolve(text string) (Value, error) {
 	if err := envref.CheckSecret(text); err != nil {
 		return Value{}, err
@@ -47,7 +48,10 @@ func Resolve(text string) (Value, error) {
 	if len(missing) > 0 {
 		return Value{}, fmt.Errorf("${%s}: unset or empty", missing[0])
 	}
-	if strings.HasPrefix(text, Scheme) {
+	if strings.HasPrefix(out, Scheme) {
+		if !envref.IsSecret(out) {
+			return Value{}, fmt.Errorf("%s: %w", text, envref.ErrNoReference)
+		}
 		kind, target, _ := strings.Cut(strings.TrimPrefix(out, Scheme), "/")
 		switch kind {
 		case "env":
@@ -56,7 +60,7 @@ func Resolve(text string) (Value, error) {
 			data, err := os.ReadFile("/" + target)
 			if err != nil {
 				if e, ok := errors.AsType[*fs.PathError](err); ok {
-					err = e.Err // the reference has the path already
+					err = e.Err // the path may come from a variable
 				}
 				return Value{}, fmt.Errorf("%s: %w", text, err)
 			}

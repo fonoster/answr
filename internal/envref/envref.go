@@ -20,6 +20,9 @@ var (
 // In says that a text has a reference to a variable.
 func In(text string) bool { return variable.MatchString(text) }
 
+// IsSecret says that a text is one whole reference to a secret.
+func IsSecret(text string) bool { return whole.MatchString(text) }
+
 // Expand puts the variables in a text, once: a reference in what comes out stays. Missing has the names of those that are
 // unset or empty and have no default.
 func Expand(text string, lookup func(string) (string, bool)) (out string, missing []string) {

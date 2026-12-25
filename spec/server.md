@@ -21,7 +21,7 @@ secrets:
 
 | Key | Needed | What |
 | :--- | :--- | :--- |
-| `listen` | no | `host:port`. Default `127.0.0.1:8080` |
+| `listen` | no | `host:port`, with a port up to 65535. Default `127.0.0.1:8080` |
 | `apiKey` | no | A secret. What clients send as `Authorization: Bearer` |
 | `agents` | yes | A name and its bundle, one or more. A name has 1 to 64 letters, digits, `.`, `_` or `-`. A relative path starts at the directory of the file |
 | `llm.enabled` | no | Chat Completions. A mode that isn't there is off |
@@ -42,7 +42,8 @@ They are the same as in Routr and Roomr.
 
 - Variables are filled in after the YAML is read, so a value with `:` or `#` can't change the file. Keys aren't filled in.
 - A value that had a reference gets the type of what comes out: `enabled: "${LLM}"` works with `LLM=true`.
-- What comes out isn't filled in again. Any other text with a `$` stays as it is.
+- What comes out isn't filled in again. Only a secret goes one step further: when the whole value comes out as
+  `secret://env/NAME` or `secret://file/<path>`, that reference is read. Any other text with a `$` stays as it is.
 
 ## Secrets
 

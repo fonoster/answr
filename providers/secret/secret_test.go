@@ -87,6 +87,13 @@ func TestResolve(t *testing.T) {
 	t.Setenv("ANSWR_TEST_TWICE", "${ANSWR_TEST_KEY}")
 	dir := t.TempDir()
 	t.Setenv("ANSWR_TEST_DIR", dir)
+	t.Setenv("ANSWR_TEST_TO_ENV", "secret://env/ANSWR_TEST_KEY")
+	t.Setenv("ANSWR_TEST_TO_FILE", "secret://file"+dir+"/none")
+	t.Setenv("ANSWR_TEST_TO_NOWHERE", "secret://file/answr/no/such/file")
+	t.Setenv("ANSWR_TEST_TO_EMPTY", "secret://env/ANSWR_TEST_EMPTY")
+	t.Setenv("ANSWR_TEST_TO_K8S", "secret://k8s/clinic#token")
+	t.Setenv("ANSWR_TEST_TO_BAD", "secret://"+fakeKey)
+	t.Setenv("ANSWR_TEST_LOOP", "secret://env/ANSWR_TEST_LOOP")
 	file := func(name, text string) string {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -103,6 +110,11 @@ func TestResolve(t *testing.T) {
 		file("one", fakeKey+"\n"):                fakeKey,
 		file("windows", fakeKey+"\r\n"):          fakeKey,
 		file("two", fakeKey+"\n\n"):              fakeKey + "\n",
+		"${ANSWR_TEST_TO_ENV}":                   fakeKey,
+		"${ANSWR_TEST_TO_FILE}":                  fakeKey,
+		"Bearer ${ANSWR_TEST_TO_ENV}":            "Bearer secret://env/ANSWR_TEST_KEY", // not the whole value
+		"${ANSWR_TEST_LOOP}":                     "secret://env/ANSWR_TEST_LOOP",       // one step
+		"secret://env/ANSWR_TEST_TO_ENV":         "secret://env/ANSWR_TEST_KEY",
 		"secret://file${ANSWR_TEST_DIR}/none":    "", // the part after secret:// must say file/
 		"secret://file/${ANSWR_TEST_DIR}/none":   fakeKey,
 	} {
@@ -123,6 +135,10 @@ func TestResolve(t *testing.T) {
 		empty:                                empty + ": unset or empty",
 		"secret://k8s/clinic#token":          "secret://k8s/clinic#token: not supported yet",
 		"${ANSWR_TEST_KEY:-" + fakeKey + "}": "a secret can't have a default",
+		"${ANSWR_TEST_TO_NOWHERE}":           "${ANSWR_TEST_TO_NOWHERE}: no such file or directory",
+		"${ANSWR_TEST_TO_EMPTY}":             "${ANSWR_TEST_TO_EMPTY}: unset or empty",
+		"${ANSWR_TEST_TO_K8S}":               "${ANSWR_TEST_TO_K8S}: not supported yet",
+		"${ANSWR_TEST_TO_BAD}":               "${ANSWR_TEST_TO_BAD}: " + use,
 		"env://ANSWR_TEST_KEY":               use,
 		"file:///x":                          use,
 		"k8s://x":                            use,

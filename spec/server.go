@@ -80,7 +80,11 @@ func advise(p *Problem) {
 	case p.Path == "/speechToSpeech":
 		p.Message = speechAdvice
 	case isSecret(jsontext.Pointer(p.Path)):
-		p.Code, p.Message = CodeBadSecret, secretAdvice // empty, or a key of only digits
+		empty := strings.HasPrefix(p.Message, "got null") || strings.HasPrefix(p.Message, "minLength")
+		p.Code, p.Message = CodeBadSecret, secretAdvice // such as a key of only digits
+		if empty {
+			p.Message = "it's empty: " + secretAdvice
+		}
 	}
 }
 
