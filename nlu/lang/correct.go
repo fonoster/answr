@@ -1,6 +1,8 @@
 package lang
 
 import (
+	"cmp"
+	"math"
 	"slices"
 	"strings"
 
@@ -11,10 +13,17 @@ import (
 const alike = 0.5
 
 func (l language) Correct(text string, c Correction) (Value, bool) {
-	n := namer{Names: l.grammar.Names(), grammar: l.grammar}
+	n := namer{Names: l.grammar.Names(), grammar: l.grammar, asked: c.Expected, fixing: c.Before != ""}
 	w := n.spell(n.write(text), c.Expected)
 	before := n.split(c.Before)
-	if name := n.correct(w, c, before); len(name) > 0 {
+	if refused, _ := n.refused(w, before); c.Refused && len(refused) == 0 {
+		return Value{}, false
+	}
+	name, clear := n.correct(w, c, before)
+	if !clear {
+		return Value{Problem: spec.ProblemInvalid}, true
+	}
+	if len(name) > 0 {
 		return Value{Value: join(name)}, true
 	}
 	if refused, _ := n.refused(w, before); len(refused) > 0 || n.wrong(w, c.Expected) {
@@ -23,26 +32,30 @@ func (l language) Correct(text string, c Correction) (Value, bool) {
 	return Value{}, false
 }
 
-func (n namer) correct(w Written, c Correction, before []piece) []piece {
+// correct gives the name after the sentence, or none. Clear is false when the letters they spell fit in two places as well.
+func (n namer) correct(w Written, c Correction, before []piece) (name []piece, clear bool) {
 	refused, at := n.refused(w, before)
 	n.instead = len(refused) > 0
 	if parts := n.labelled(w, c.Expected, before); len(parts) > 0 {
-		name := before
+		name = before
 		for _, p := range parts {
 			if p.open {
-				return nil
+				return nil, true
 			}
 			name = setPart(name, p)
 			w.runs[p.from] = nil
 		}
 		for _, r := range w.runs {
 			if r != nil {
-				if spelled, like := spellInto(name, r); like >= alike {
+				if spelled, like, clear := spellInto(name, r); like >= alike {
+					if !clear {
+						return nil, false
+					}
 					name = spelled
 				}
 			}
 		}
-		return name
+		return name, true
 	}
 
 	rest, spelled := w.rest()
@@ -54,9 +67,6 @@ func (n namer) correct(w Written, c Correction, before []piece) []piece {
 		if g, _ := n.find(rest, true, before); len(g.name) > len(f.name) {
 			f, ok = g, true
 		}
-	}
-	if len(refused) == 0 && len(f.instead) > 0 && sameName(before, f.instead) { // "Safia, no, Sofia"
-		refused = f.instead
 	}
 	ok = ok && !f.open
 	if !ok && len(refused) > 0 {
@@ -70,14 +80,13 @@ func (n namer) correct(w Written, c Correction, before []piece) []piece {
 	}) {
 		ok = false
 	}
-	var name []piece
 	if ok && len(refused) > 0 {
 		name = instead(before, refused, f.name)
 	} else if ok {
 		name = merge(before, f.name, c.Expected || f.strong || spelled)
 	}
 	if !spelled {
-		return name
+		return name, true
 	}
 
 	if len(name) == 0 || fits(before, w.runs) > fits(name, w.runs) {
@@ -89,9 +98,9 @@ func (n namer) correct(w Written, c Correction, before []piece) []piece {
 		if r == nil {
 			continue
 		}
-		next, like := spellInto(name, r)
+		next, like, clear := spellInto(name, r)
 		if r.named && !ok && sameName(before, next) { // "with h, u, g, o" is Hugo and not the Ugo we have
-			next, like = spellInto(name, &run{groups: r.groups, short: r.short})
+			next, like, clear = spellInto(name, &run{groups: r.groups, short: r.short})
 		}
 		if like < alike && !ok {
 			switch {
@@ -104,12 +113,15 @@ func (n namer) correct(w Written, c Correction, before []piece) []piece {
 				next = apart
 			}
 		}
+		if like >= alike && !clear {
+			return nil, false
+		}
 		name, heard = next, true
 	}
 	if !heard {
-		return nil
+		return nil, true
 	}
-	return name
+	return name, true
 }
 
 // spell makes one word of every three letters or more that the caller says one by one. Two are enough after a label, after
@@ -282,6 +294,11 @@ func merge(before, said []piece, sure bool) []piece {
 		return nil
 	}
 	out := slices.Clone(said)
+	if k := len(before); len(said) == k+1 && k > 1 && sameWord(said[0].word, said[k].word, false) { // "Hassan, Adam Hassan"
+		if _, like := closest(before[k-1:], said[k]); like >= alike && sameName(before[:k-1], said[1:k]) {
+			out = out[1:]
+		}
+	}
 	for i, p := range out {
 		if at, like := closest(before, p); like == 1 && sameWord(before[at].word, p.word, false) {
 			out[i].word = before[at].word
@@ -361,7 +378,7 @@ func fits(name []piece, runs []*run) float64 {
 	best := 0.0
 	for _, r := range runs {
 		if r != nil && len(name) > 0 {
-			_, like := spellInto(name, r)
+			_, like, _ := spellInto(name, r)
 			best = max(best, like)
 		}
 	}
@@ -379,112 +396,145 @@ func spellNew(run []string) []piece {
 	return out
 }
 
-// spellInto puts spelled letters where they belong in a name, and says how well they fit there.
-func spellInto(name []piece, r *run) ([]piece, float64) {
+// What it costs to read spelled letters as words of the name we have. Each letter that differs costs 1.
+const (
+	costOdd   = 1.5  // a pause inside a word, "m a r, t i n e z", or the last name first, "o l s e n, e r i k"
+	costHalf  = 0.5  // a letter that lacks at the end when they stop, or a first one they only talk about: "with an o s o f i a"
+	costFar   = 0.15 // with no pause, the square of what differs in a word: not "Sara Hreed" for "Sara Reid", but "Sarah Reed"
+	costClose = 0.5  // two readings that are this near are as good
+)
+
+// reading is a way to put spelled letters into a name.
+type reading struct {
+	name []piece
+	cost float64
+	like float64 // how alike the letters and the words they replace are
+}
+
+// spellInto puts spelled letters where they belong in a name, and says how well they fit there. Clear is false when they
+// belong in two places as well.
+func spellInto(name []piece, r *run) (out []piece, like float64, clear bool) {
 	if len(name) == 0 {
-		return spellNew(r.groups), 0
+		return spellNew(r.groups), 0, true
 	}
-	whole := strings.Trim(strings.Join(r.groups, ""), "'-")
-	out, like := spellWord(name, whole, r.named, r.short)
-	if len(r.groups) < 2 || like == 1 {
-		return out, like
-	}
-	apart, worst := name, 1.0
-	for _, group := range r.groups {
-		size := len([]rune(plain(group)))
-		if size < 2 {
-			return out, like
+	all := readings{best: reading{cost: math.Inf(1)}, next: reading{cost: math.Inf(1)}}
+	all.read(name, r)
+	if len(r.groups) == 2 && len(name) > 1 { // "o l s e n, e r i k"
+		for i := range name[1:] {
+			first, one, like := spelledPiece(name[i], r.groups[1])
+			last, two, alike := spelledPiece(name[i+1], r.groups[0])
+			all.add(reading{replace(name, i, i+2, first, last), costOdd + one + two, min(like, alike)})
 		}
-		next, fit := spellWord(apart, strings.Trim(group, "'-"), false, size == 2)
-		apart, worst = next, min(worst, fit)
 	}
-	one := 0.0
-	for _, p := range name {
-		one = max(one, ratio(plain(whole), plain(p.word)))
-	}
-	// The pause decides when each group is a word of its own, "e r i k, o l s e n", and fits it better than all the letters
-	// fit one word. In "m a r, t i n e z" they fit Martines better than "m a r" and "t i n e z" fit Maria and Martines.
-	if worst >= alike && worst > one && each(apart, r.groups) {
-		return apart, worst
-	}
-	return out, like
+	return all.best.name, all.best.like, all.next.cost-all.best.cost > costClose
 }
 
-// each says that every group is in a word of its own.
-func each(name []piece, groups []string) bool {
-	used := make([]bool, len(name))
-	for _, group := range groups {
-		found := false
-		for i, p := range name {
-			if !used[i] && strings.HasPrefix(plain(p.word), plain(group)) {
-				used[i], found = true, true
-				break
-			}
+// readings are the best way to put spelled letters into a name, and the best one that gives another name.
+type readings struct{ best, next reading }
+
+func (all *readings) add(found reading) {
+	switch same := join(found.name) == join(all.best.name); {
+	case found.cost < all.best.cost:
+		if !same {
+			all.next = all.best
 		}
-		if !found {
-			return false
-		}
+		all.best = found
+	case !same && found.cost < all.next.cost:
+		all.next = found
 	}
-	return true
 }
 
-func spellWord(name []piece, word string, named, short bool) ([]piece, float64) {
-	for _, p := range name { // already right, or cut off before the last letters
-		for _, have := range []string{p.word, p.String()} {
-			extra := signs(word, true)
-			if (strings.HasPrefix(plain(have), plain(word)) && !short || plain(have) == plain(word)) && (extra == "" || strings.HasPrefix(signs(have, true), extra)) {
-				return name, 1
-			}
+// read adds the readings of the letters in the order they come.
+func (all *readings) read(name []piece, r *run) {
+	letters := []rune(strings.Join(r.groups, ""))
+	pauses := map[int]bool{}
+	at := 0
+	for _, group := range r.groups[:len(r.groups)-1] {
+		at += len([]rune(group))
+		pauses[at] = true
+	}
+	for i, p := range slices.Backward(name) {
+		if lacks, ok := cutOff(p, string(letters)); ok && !r.short {
+			all.add(reading{name, costHalf*float64(lacks) + costOdd*float64(len(pauses)), 1})
+		}
+		all.place(name, i, letters, 0, pauses, 0)
+	}
+	if r.named && len(letters) > 3 {
+		cost := costHalf
+		if pauses[1] { // it counts as in the other readings: "con ese, o, efe, i, a"
+			cost += costOdd
+		}
+		for i := range slices.Backward(name) {
+			all.place(name, i, letters, 1, pauses, cost)
 		}
 	}
-	var best []piece
-	like, size := -1.0, 0
-	try := func(r float64, letters []rune, with func() []piece) {
-		if r > like || r == like && len(letters) > size {
-			best, like, size = with(), r, len(letters)
-		}
-	}
-	letters := []rune(word)
-	options := [][]rune{letters}
-	if named && len(letters) > 3 {
-		options = append(options, letters[1:]) // "with an o s o f i a"
-	}
-	for _, o := range options {
-		said := plain(string(o))
-		for i, p := range slices.Backward(name) { // a tie goes to the last name, the one heard worse
-			particles := plain(strings.ReplaceAll(p.particles, " ", ""))
-			if after, ok := strings.CutPrefix(said, particles); ok && particles != "" && len(after) > 1 {
-				try(ratio(after, plain(p.word)), o, func() []piece {
-					return replace(name, i, i+1, piece{particles: p.particles, word: capital(after)})
-				})
-			}
-			try(ratio(said, plain(p.word)), o, func() []piece {
-				return replace(name, i, i+1, spelledPiece(p, string(o)))
-			})
-			if i == 0 {
+}
+
+// place gives the letters from start on to the word at first and those after it, cut in every way.
+func (all *readings) place(name []piece, first int, letters []rune, start int, pauses map[int]bool, cost float64) {
+	said := plain(string(letters[start:]))
+	parts := make([][]reading, len(letters)) // the two best ways to use the letters up to each one: a third is never needed
+	parts[start] = []reading{{cost: cost, like: 1}}
+	for i := first; i < len(name); i++ {
+		whole := strings.ReplaceAll(plain(join(name[first:i+1])), " ", "")
+		next := make([][]reading, len(letters))
+		for from, before := range parts {
+			if len(before) == 0 {
 				continue
 			}
-			first := name[i-1]
-			try(ratio(said, plain(first.word)+plain(p.word)), o, func() []piece {
-				cut, sum := 1, -1.0
-				for c := 1; c < len(o); c++ {
-					r := ratio(plain(string(o[:c])), plain(first.word)) + ratio(plain(string(o[c:])), plain(p.word))
-					if r > sum {
-						cut, sum = c, r
-					}
+			inside := 0.0
+			for to := from + 1; to <= len(letters); to++ {
+				word, differs, like := spelledPiece(name[i], string(letters[from:to]))
+				if len(pauses) == 0 {
+					differs += costFar * differs * differs
+				} else if to < len(letters) && !pauses[to] {
+					differs += costOdd // two words where they don't pause
 				}
-				return replace(name, i-1, i+1, spelledPiece(first, string(o[:cut])), spelledPiece(p, strings.Trim(string(o[cut:]), "'-")))
-			})
+				for _, b := range before {
+					part := reading{append(slices.Clone(b.name), word), b.cost + inside + differs, min(b.like, like)}
+					if to == len(letters) {
+						part.name, part.like = replace(name, first, i+1, part.name...), max(part.like, ratio(said, whole))
+						all.add(part)
+						continue
+					}
+					next[to] = append(next[to], part)
+					slices.SortStableFunc(next[to], func(a, b reading) int { return cmp.Compare(a.cost, b.cost) })
+					next[to] = next[to][:min(2, len(next[to]))]
+				}
+				if pauses[to] {
+					inside += costOdd
+				}
+			}
 		}
+		parts = next
 	}
-	return best, like
 }
 
-func spelledPiece(have piece, word string) piece {
+// cutOff says how many letters lack at the end of what the caller spelled to be the word p.
+func cutOff(p piece, said string) (lacks int, ok bool) {
+	for _, have := range []string{p.word, p.String()} {
+		extra := signs(said, true)
+		word, part := strings.ReplaceAll(plain(have), " ", ""), plain(said)
+		if strings.HasPrefix(word, part) && (extra == "" || strings.HasPrefix(signs(have, true), extra)) {
+			return len([]rune(word)) - len([]rune(part)), true
+		}
+	}
+	return 0, false
+}
+
+// spelledPiece is the piece have with the letters that the caller spells for it, how many differ, and how alike they are.
+func spelledPiece(have piece, word string) (out piece, differs, like float64) {
+	said, old := plain(word), plain(have.word)
+	letters := distance(said, old)
+	if after, ok := strings.CutPrefix(said, plain(strings.ReplaceAll(have.particles, " ", ""))); ok && have.particles != "" && len(after) > 1 {
+		if d := distance(after, old); d < letters {
+			word, said, letters = after, after, d
+		}
+	}
 	if !sameWord(have.word, word, true) {
 		have.word = capital(strings.Trim(word, "'-"))
 	}
-	return have
+	return have, float64(letters), ratio(said, old)
 }
 
 func (n namer) onlySpelling(w Written) bool {
@@ -520,9 +570,18 @@ func (n namer) refused(w Written, before []piece) ([]piece, int) {
 		if start == i+1 && !n.refuses(w, i) {
 			continue // "No Safía Pérez" is an answer
 		}
-		if name, _, _ := n.at(w, start, loneAny); name != nil && sameName(before, name) {
+		name, _, _ := n.at(w, start, loneAny)
+		if name == nil && start < len(w.Sentence) && w.runs[start] == nil && n.ends(w, start+1) { // "it's Nguyen, not When"
+			name = []piece{{word: w.Raw[start]}}
+		}
+		if name != nil && sameName(before, name) {
 			return name, i
 		}
+	}
+	n.instead = false
+	rest, _ := w.rest()
+	if f, _ := n.find(rest, true, before); len(f.instead) > 0 && sameName(before, f.instead) { // "Safia, no, Sofia"
+		return f.instead, f.from
 	}
 	return nil, 0
 }
@@ -566,7 +625,7 @@ func (n namer) wrongPart(w Written, from, to int, expected bool) bool {
 	about, mistake, withheld, bare, pointing := false, false, false, from < to, from < to
 	for i := from; i < to; i++ {
 		text := w.Text(i)
-		name := n.About[text] && !w.After(i+1, n.NotAbout) && !n.OtherName[w.Text(i-1)]
+		name := n.About[text] && !w.After(i+1, n.NotAbout) && !n.OtherName[w.Text(i-1)] && !n.spared(w, i)
 		about = about || name || w.start(i+1, n.Misspelt, true) >= from
 		mistake = mistake || n.Mistake[text]
 		withheld = withheld || n.Withheld[text]
@@ -574,4 +633,28 @@ func (n namer) wrongPart(w Written, from, to int, expected bool) bool {
 		pointing = pointing && (n.Pointing[text] || n.Mistake[text] || n.Filler[text])
 	}
 	return about && (mistake && !withheld || bare) || expected && mistake && pointing
+}
+
+// spared says that the name at i isn't what is wrong, because the caller names something else that is: "the day, not the
+// name". In "that's not the name" and "the day is right, but not the name", it is.
+func (n namer) spared(w Written, i int) bool {
+	from := w.start(i+1, n.Spares, true)
+	if from < 0 || w.Stop(i+1) == 0 || w.Stop(from) == 0 && (n.Pointing[w.Text(from-1)] || n.Breaks[w.Text(from-1)]) ||
+		slices.ContainsFunc(w.Sentence, func(word Word) bool { return n.Fine[word.Text] }) {
+		return false
+	}
+	for j := range w.Sentence { // a clause that is only "the day", "it's the day" or "the day is wrong"
+		if !n.Articles[w.Text(j)] || w.Stop(j+1) != 0 || n.About[w.Text(j+1)] || n.Bare[w.Text(j+1)] ||
+			w.Stop(j) == 0 && !n.Pointing[w.Text(j-1)] && !n.Filler[w.Text(j-1)] {
+			continue
+		}
+		to := j + 2
+		for w.Stop(to) == 0 && to != from && (n.Pointing[w.Text(to)] || n.Mistake[w.Text(to)]) {
+			to++
+		}
+		if to == from || w.Stop(to) != 0 {
+			return true
+		}
+	}
+	return false
 }

@@ -24,6 +24,8 @@ type Language interface {
 
 	// Answer is "yes" or "no" when a sentence opens with one: "no, make it Thursday". Else it is "".
 	Answer(text string) string
+	// Behind is what a sentence says after the yes that opens it.
+	Behind(text string, a About) Behind
 	// Unfinished says that a sentence stops in the middle ("I'd like to"), or thinks aloud ("let me see").
 	Unfinished(text string) bool
 	// Unsure says that a sentence has no answer, and that no more is coming: "I don't know".
@@ -40,6 +42,7 @@ type Language interface {
 type Correction struct {
 	Before   string // the name we have, or had before the caller said it was wrong. Empty when there was none
 	Expected bool   // we just asked for the name
+	Refused  bool   // only a sentence that turns Before down is a correction: "it's Sofia, not Safia"
 }
 
 // Hint is what is known about the call when a sentence is heard.
@@ -100,6 +103,33 @@ type Grammar interface {
 
 // New makes a Language of a Grammar.
 func New(g Grammar) Language { return language{g} }
+
+// About is what a yes answers.
+type About struct {
+	Said     []string // the values in the sentence, as they are spoken
+	Question string   // what it answers. Its words add nothing: "shall I move your visit?", "yes, move my visit"
+	When     bool     // it settles a day or a time, so one that doesn't suit is an objection. Else it is only a reason
+}
+
+// Behind is what comes after a yes.
+type Behind struct {
+	Opens   bool   // the sentence opens with a yes, or with words that agree
+	Text    string // the words behind it. "" when they are only polite, agree too, or repeat values
+	Objects Objection
+	Asks    bool // it is a question
+	Joined  bool // it starts with "and"
+}
+
+// Objection is how the words behind a yes turn it around, by the words alone. They are never a complete list.
+type Objection int
+
+const (
+	NoObjection Objection = iota
+	But                   // something else follows, which can be only a question: "but"
+	Changes               // asks for a change, which can be what the yes is about: "change the date"
+	Objects               // "that's wrong", "another day"
+	TakenBack             // "wait, no"
+)
 
 type language struct{ grammar Grammar }
 

@@ -146,6 +146,9 @@ type Heard struct {
 - A host passes what the caller said with `state.Turn()`, and puts the reading in a `heard` event.
 - **`Final` says that the caller is done**: the text was typed, or the host's own timer ran out. The reading is then always
   complete. Without it, `complete` says whether to wait for more, and `Final` never changes the intents or the values.
+- **At a `confirm` or an `offer`, a yes with more behind it has to earn it**, because a yes that counts can write. The words
+  behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone. That is the only second
+  call of the matcher.
 - `Heard` has only text for now. The prototype's `listener` finds intents straight from audio, and can plug in here later
   without changing the core.
 - The classifier only fits the model it was trained on. `answr retrain <directory> -o <file>` trains it again from

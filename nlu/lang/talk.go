@@ -1,10 +1,14 @@
 package lang
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 )
+
+// blank is a place for a value in the text of a line: "{day}".
+var blank = regexp.MustCompile(`\{[^}]*\}`)
 
 // Talk is what a language says to answer, to think aloud or to talk to someone else. Each language writes its own.
 type Talk struct {
@@ -13,7 +17,21 @@ type Talk struct {
 	Agree    Phrases // a yes only when the sentence has nothing else: "sounds good"
 	Polite   Phrases // can be with those: "please"
 	Neither  Phrases // open like an answer and aren't one: "no problem"
+	Links    Phrases // join two parts of a sentence, so an answer can come after them: "and", "I mean"
+	Joins    Phrases // those that add: "and"
 	Stressed Words   // are another word without their accent, so they need it when a word follows: "sí", "sé"
+
+	Objects    Phrases // object to something, anywhere after a yes: "wrong", "another day"
+	When       Phrases // the same, only when the yes settles a day or a time: "do you have a later time"
+	Reasons    Phrases // why a day or a time doesn't suit. When there is none to settle, a reason to say yes: "I can't make it"
+	Changes    Phrases // ask for a change: "change the date"
+	Turns      Phrases // turn a yes around, unless one of Approves follows: "but"
+	TurnsFirst Phrases // the same, only where a clause starts: "wait"
+	Stays      Phrases // leave a yes as it is, although a part of them is in the lists above or in No: "no need to"
+	Approves   Phrases // a clause that takes back a turn: "but that's fine"
+	Harmless   Phrases // add nothing to a yes: "book it", "I'll be there"
+	Around     Words   // can be next to a value that is said again: "it's for Ana"
+	Asks       Phrases // open a question: "how much"
 
 	Unsure  Phrases // end a sentence: "I don't know"
 	Hanging Words   // end a sentence that isn't over: "the". With an accent it is another word: "él"
@@ -49,21 +67,207 @@ func (l language) Answer(text string) string {
 		return ""
 	}
 	answer, to := t.answer(w, i)
-	for answer != "" {
-		next, end := t.answer(w, to)
-		if next == "" {
-			break
+	if answer == "no" {
+		for i := to; i < len(w.Sentence); i++ {
+			if later, _ := t.answer(w, i); later == "yes" && t.starts(w, i, to) { // "no, wait, yes" is neither
+				return ""
+			}
 		}
-		// "Yeah, no, that won't do" is neither, and "Yes, no changes" is a yes.
-		if next != answer && (w.Stop(to) == 0 || w.Stop(end) != 0) {
-			return ""
-		}
-		if next != answer {
-			break
-		}
-		to = end
 	}
 	return answer
+}
+
+func (l language) Behind(text string, a About) Behind {
+	t, w := l.grammar.Talk(), l.written(text)
+	first := t.opening(w)
+	b := Behind{Opens: first > 0, Asks: asks(text)}
+	approved := false
+	b.Objects, approved = l.objection(w, first, a)
+	i := first
+	for i < len(w.Sentence) {
+		to := t.at(w, i, t.Links)
+		b.Joined = b.Joined || to > i && t.at(w, i, t.Joins) == to
+		if to == i {
+			break
+		}
+		i = to
+	}
+	if !approved && !l.harmless(w, first, a) {
+		b.Text = strings.Join(w.Raw[i:], " ")
+	}
+	for i < len(w.Sentence) {
+		to := max(t.at(w, i, t.Links), t.at(w, i, t.Turns), t.at(w, i, t.TurnsFirst))
+		if to == i && t.Openers[w.Text(i)] {
+			to++
+		}
+		if to == i {
+			break
+		}
+		i = to
+	}
+	b.Asks = b.Asks || t.at(w, i, t.Asks) > i
+	return b
+}
+
+// objection is the strongest one after first. Approved says that the sentence ends by taking it back: "it's late, but fine".
+func (l language) objection(w Written, first int, a About) (found Objection, approved bool) {
+	t := l.grammar.Talk()
+	but := false
+	for i := first; i < len(w.Sentence); i++ {
+		if to := max(t.at(w, i, t.Neither), t.at(w, i, t.Stays), t.at(w, i, t.Harmless)); to > i {
+			i = to - 1
+			continue
+		}
+		reason := t.at(w, i, t.Reasons)
+		if reason > i && !a.When {
+			i = reason - 1
+			continue
+		}
+		start := i+first > 0 && t.starts(w, i, first) // without a yes before it, "actually" opens one
+		if to := t.at(w, i, t.No); start && to > i {
+			if !t.approves(w, to) {
+				return TakenBack, false
+			}
+			i = to - 1
+			continue
+		}
+		if to := t.at(w, i, t.Changes); to > i {
+			found = max(found, Changes)
+			i = to - 1
+			continue
+		}
+		if t.at(w, i, t.Objects) > i || reason > i || a.When && t.at(w, i, t.When) > i {
+			found = Objects
+		}
+		turn := t.at(w, i, t.Turns)
+		if start {
+			turn = max(turn, t.at(w, i, t.TurnsFirst))
+		}
+		if i == first && first > 0 { // "yes, hang on". Later, it can be for someone else
+			turn = max(turn, t.at(w, i, t.Aside))
+		}
+		switch {
+		case turn == i:
+		case !t.approves(w, turn) && (a.When || t.at(w, turn, t.Reasons) == turn):
+			but = true
+		case l.harmless(w, turn, a):
+			return NoObjection, true
+		}
+	}
+	switch {
+	case but && found == NoObjection:
+		return But, false
+	case but:
+		return Objects, false
+	}
+	return found, false
+}
+
+// harmless says that everything from i on is polite, agrees, or repeats a value.
+func (l language) harmless(w Written, i int, a About) bool {
+	t := l.grammar.Talk()
+	said := Words{}
+	for _, text := range a.Said {
+		for _, word := range l.written(text).Sentence {
+			said[word.Text] = true
+		}
+	}
+	asked := Words{}
+	if n := len(w.Sentence); n > 0 && w.Sentence[n-1].Stop != '?' {
+		for _, word := range l.written(blank.ReplaceAllString(a.Question, "")).Sentence {
+			asked[word.Text] = true
+		}
+	}
+	for i < len(w.Sentence) {
+		word := w.Text(i)
+		to := i
+		for _, ps := range []Phrases{t.Yes, t.Harmless, t.Stays, t.Neither, t.Agree, t.Polite, t.Approves, t.Links} {
+			to = max(to, t.at(w, i, ps))
+		}
+		if !a.When {
+			to = max(to, t.at(w, i, t.Reasons))
+		}
+		if to == i && (t.Openers[word] || said[word] || said[strings.TrimSuffix(word, "s")] || asked[word] ||
+			len(said)+len(asked) > 0 && t.Around[word] || len(said) > 0 && strings.Trim(word, "0123456789") == "") {
+			to++
+		}
+		if no := t.at(w, i, t.No); no > to {
+			if !t.approves(w, no) { // "yeah, no, that's fine"
+				return false
+			}
+			to = no
+		}
+		if to == i {
+			return false
+		}
+		i = to
+	}
+	return true
+}
+
+// opening is where the yes that opens a sentence ends, or 0.
+func (t *Talk) opening(w Written) int {
+	end := 0
+	for i := 0; i < len(w.Sentence); {
+		answer, to := t.answer(w, i)
+		if answer != "yes" {
+			to = t.at(w, i, t.Agree)
+		}
+		switch {
+		case answer != "no" && to > i:
+			end = to
+		case end > 0:
+			if to = t.at(w, i, t.Polite); to == i {
+				return end
+			}
+			end = to
+		case t.Openers[w.Text(i)]:
+			to = i + 1
+		default:
+			return 0
+		}
+		i = to
+	}
+	return end
+}
+
+// starts says that a clause starts at i, or that only small words come before i in it: "yes, oh wait, no". First is where an
+// opening answer ends.
+func (t *Talk) starts(w Written, i, first int) bool {
+	for {
+		if i <= first || w.Stop(i) != 0 {
+			return true
+		}
+		before := i
+		for from := i - 1; from >= max(first, i-3) && before == i; from-- {
+			if t.at(w, from, t.Links) == i || t.at(w, from, t.TurnsFirst) == i || t.at(w, from, t.Turns) == i ||
+				from == i-1 && t.Openers[w.Text(from)] {
+				before = from
+			}
+		}
+		if before == i {
+			return false
+		}
+		i = before
+	}
+}
+
+// approves says that what comes at i takes back the turn before it: "but yes", "actually, that's perfect".
+func (t *Talk) approves(w Written, i int) bool {
+	for {
+		if to := t.at(w, i, t.Links); to > i {
+			i = to
+		} else if t.Openers[w.Text(i)] && t.at(w, i, t.Agree) == i {
+			i++
+		} else {
+			break
+		}
+	}
+	if answer, _ := t.answer(w, i); answer != "" {
+		return answer == "yes"
+	}
+	to := max(t.at(w, i, t.Agree), t.at(w, i, t.Approves))
+	return to > i && (w.Stop(to) != 0 || t.at(w, to, t.Polite) > to)
 }
 
 // answer is the yes or no at i, and where it ends.

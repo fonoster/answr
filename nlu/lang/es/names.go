@@ -10,7 +10,13 @@ import (
 var names = lang.Names{
 	Strong: lang.NewPhrases("me llamo", "nombre completo? es", "a nombre de", "se llama", "me dicen", "puede|puedes|pueden|podes llamarme"),
 	Weak:   lang.NewPhrases("habla", "soy", "es", "es para", "para"),
-	Most:   6,
+	Reach:  lang.NewPhrases("me puede|puedes|pueden|podes llamar"),
+	Put:    lang.NewPhrases("me? puede|puedes|pueden|podes poner"),
+	Try: lang.NewPhrases("prueba|pruebe|probar|intenta|intente|intentar con",
+		"cancela|cancele|cancelar|mueve|mueva|mover|cambia|cambie|cambiar|reprograma|reprograme|reprogramar la cita|visita de|del"),
+	Moves:   lang.NewPhrases("mueve|mueva|mover|cambia|cambie|cambiar|pasa|pase|pasar|reprograma|reprograme|reprogramar a"),
+	Towards: lang.NewWords("a al para"),
+	Most:    6,
 
 	Everyday: lang.NewWords(`llamó a al ante bajo con contra desde durante el la lo los las un una unos unas en entre hacia hasta para por segun sin sobre
 		tras y e o u ni que quien quienes cual cuales cuando cuanto cuanta cuantos cuantas donde adonde como porque pues si no sino
@@ -69,17 +75,20 @@ var names = lang.Names{
 		basico completo completa cargo cargos tarifa poliza deducible red idioma lengua oyendo escuchando intentando tratando
 		pensando planeando considerando estando siendo teniendo caminando estacionado confuso agotador atrasado pendiente dicen
 		decimos servirle servirles gusto mande mandeme factura empresa compania negocio parientes vecino vecina jefa secretaria
-		enfermera emergencias acompanante idea serios espacio sentido pasado pasada`),
+		enfermera emergencias acompanante idea serios espacio sentido pasado pasada enseguida porfa anestesia`),
 	Common: lang.NewWords(`dolores enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre bueno buena claro mayor menor
 		izquierdo izquierda derecho derecha norte sur oeste calle ciudad pueblo casa corona grande chico chica pequeno pequena
 		corta larga baja alta nuevo nueva viejo vieja seguro segura casado casada partida santo santa caro cara fuerte frio calor
 		nieto nieta primo prima novio novia amigo jefe maestro triste feliz temprano libre medio gracioso serio grave
 		corazon clase linea placa verdad precio cuenta barato humano`),
-	First:     lang.NewWords("abril julio"),
+	First:     lang.NewWords("abril julio dolores"),
 	Also:      lang.NewWords("domingo casa cuesta"),
+	Last:      lang.NewWords("le"),
+	Inside:    lang.NewWords("el"),
 	Particles: lang.NewWords("de del la las los di da van von der"),
 	Given:     lang.NewWords("van"),
 	Titles:    lang.NewWords("senor senora senorita sr sra srta don dona doctor doctora dr dra licenciado licenciada lic ingeniero ingeniera ing"),
+	Doctors:   lang.NewWords("doctor doctora dr dra"),
 	Short:     lang.NewWords("sr sra srta dr dra lic ing"),
 	Apart:     lang.NewWords("llamó"),
 	Articles:  lang.NewWords("el la mi su"),
@@ -96,6 +105,7 @@ var names = lang.Names{
 	Breaks:    lang.NewWords("y pero sino"),
 	Refuse:    lang.NewWords("no"),
 	Fix:       lang.NewWords("no perdon digo disculpe corrijo sino"),
+	Thanks:    lang.NewPhrases("gracias", "adios|chao|bye", "hasta luego|pronto"),
 	Seeks: lang.NewWords("que cual cuanto cuando donde como quien problema esto eso esta este ese motivo lo hoy no idioma medico llamo tiempo",
 		"todo aqui duda pregunta cosa"),
 	Goes: lang.NewWords("a al con en que por porque para si sobre"),
@@ -112,6 +122,7 @@ var names = lang.Names{
 	Spelling:  lang.NewWords("es con se escribe deletreo le mi el la nombre apellido asi letras letra seria espacio mayuscula y"),
 	Naming:    lang.NewWords("con letra una la"),
 	About:     lang.NewWords("nombre nombres apellido apellidos"),
+	Spares:    lang.NewPhrases("no es? el nombre|apellido"),
 	NotAbout:  lang.NewPhrases("de|del"),
 	Mistake:   lang.NewWords("no mal incorrecto equivocado equivocada equivoco error erroneo errado"),
 	Fine:      lang.NewWords("bien correcto correcta perfecto exacto"),
@@ -170,7 +181,8 @@ func (spanish) Letter(w lang.Written, i int) (string, int) {
 		return "y", i + 2
 	case w.Is(i, "i") && next && w.Is(i+1, "latina"):
 		return "i", i + 2
-	case w.Is(i, "y") && i > 0 && letter(w, i-1) != "" && !w.Is(i-1, "y") && w.Stop(i) != 0 && next && letter(w, i+1) != "": // "i, y a" is an i and an a
+	case w.Is(i, "y") && i > 0 && letter(w, i-1) != "" && !w.Is(i-1, "y") && w.Stop(i) != 0 && next && letter(w, i+1) != "" &&
+		(w.Stop(i+2) != 0 || letter(w, i+2) == ""): // "i, y a" is an i and an a, but "b o, y l e" has a y
 		return "", i + 1
 	}
 	said := letter(w, i)
