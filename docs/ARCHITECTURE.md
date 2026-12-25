@@ -164,7 +164,7 @@ type Heard struct {
 
 ```
 answr compile agent.yaml -o dental.answr --llm anthropic/claude-opus-5-6
-answr eval dental.answr --judge openai/<model>
+answr eval dental.answr agent.yaml --tools fake-tools.json
 ```
 
 | Stage | Uses | Result |
