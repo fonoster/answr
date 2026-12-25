@@ -49,8 +49,9 @@ Agent: Thanks for calling. Have a great day!
 Between the lines, it also prints what it heard and what it asked of the booking system.
 
 The folder `agents/` has every ready-made agent, each with its fake tools in `<agent>-tools.json`. `answr serve` and `answr-fake` serve
-them too. Only the dental agent has recordings,
-which a synthetic voice made: `af_heart` of [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M).
+them too. Only the dental agent has recordings, which a synthetic voice made: `af_heart` of
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). So that every line can be recorded, it doesn't read the caller's name back
+before it books. A real agent should.
 
 ## If something doesn't work
 
