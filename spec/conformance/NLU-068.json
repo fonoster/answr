@@ -1,0 +1,10 @@
+{
+  "id": "NLU-068",
+  "title": "A name that was wrong is spelled",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "rejected": {"name": "Safia Bennett"}}, "text": "s o f i a", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Sofia Bennett"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "rejected": {"name": "Safia Bennett"}}, "text": "s o f i a", "final": true, "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Sofia Bennett"}], "complete": true, "aside": false}}
+  ]
+}

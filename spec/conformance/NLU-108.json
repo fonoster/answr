@@ -1,0 +1,11 @@
+{
+  "id": "NLU-108",
+  "title": "A bare number is a time after asking what to change",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "change", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Diaz"}}, "matches": {"eleven": {"intent": "inform", "confidence": 0.9}}, "text": "eleven", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "time", "value": "11:00"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "change", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Diaz"}}, "matches": {"four would be better": {"intent": "inform", "confidence": 0.6}}, "text": "Four would be better", "reading": {"intents": [{"id": "inform", "confidence": 0.6}], "values": [{"entity": "time", "value": "16:00"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Diaz"}}, "matches": {"eleven": {"intent": "inform", "confidence": 0.9}}, "text": "eleven", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "complete": false, "aside": false}}
+  ]
+}

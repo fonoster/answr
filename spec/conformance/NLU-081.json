@@ -1,0 +1,10 @@
+{
+  "id": "NLU-081",
+  "title": "A yes and a new time, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "turn": {"date": "2026-12-21", "flow": "book", "waiting": "offer", "slots": {"day": "friday", "time": "09:00"}},
+  "matches": {"sí a la una": {"intent": "off_map", "confidence": 0.4}},
+  "text": "Sí, a la una",
+  "reading": {"intents": [{"id": "affirm", "confidence": 1}], "values": [{"entity": "time", "value": "13:00"}], "complete": true, "aside": false}
+}

@@ -1,0 +1,12 @@
+{
+  "id": "NLU-104",
+  "title": "Small words that agree, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Díaz"}}, "matches": {"dale gracias": {"intent": "off_map", "confidence": 0.4}}, "text": "Dale, gracias", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Díaz"}}, "matches": {"está bien": {"intent": "off_map", "confidence": 0.4}}, "text": "Está bien", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Díaz"}}, "matches": {"vale": {"intent": "off_map", "confidence": 0.4}}, "text": "¿Vale?", "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"vale diez minutos entendido": {"intent": "off_map", "confidence": 0.4}}, "text": "Vale, diez minutos, entendido.", "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}}
+  ]
+}

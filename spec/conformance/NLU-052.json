@@ -1,0 +1,10 @@
+{
+  "id": "NLU-052",
+  "title": "A no at the start of the answer, and a new day",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"day": "monday"}},
+  "matches": {"no make it thursday": {"intent": "off_map", "confidence": 0.25}},
+  "text": "no, make it Thursday",
+  "reading": {"intents": [{"id": "deny", "confidence": 1}], "values": [{"entity": "weekday", "value": "thursday"}], "complete": true, "aside": false}
+}

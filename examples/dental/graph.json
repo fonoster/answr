@@ -549,11 +549,13 @@
     },
     "affirm": {
       "kind": "control",
-      "description": "the caller says yes or agrees with what was just asked"
+      "description": "the caller says yes or agrees with what was just asked",
+      "confidence": 0.8
     },
     "deny": {
       "kind": "control",
-      "description": "the caller says no or disagrees with what was just asked"
+      "description": "the caller says no or disagrees with what was just asked",
+      "confidence": 0.8
     },
     "goodbye": {
       "kind": "control",

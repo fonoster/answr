@@ -1,0 +1,10 @@
+{
+  "id": "NLU-084",
+  "title": "Talking to someone else, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"espérame tantito niños silencio": {"intent": "off_map", "confidence": 0.4}}, "text": "Espérame tantito. Niños, silencio.", "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": true}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"me pone en la lista de espera": {"intent": "off_map", "confidence": 0.4}}, "text": "¿Me pone en la lista de espera?", "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}}
+  ]
+}

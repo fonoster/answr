@@ -1,0 +1,10 @@
+{
+  "id": "NLU-073",
+  "title": "The same first name, after asking for the rest, is the name",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "partial": {"name": "Marco"}, "asked": true},
+  "matches": {"marco": {"intent": "inform", "confidence": 0.7326}},
+  "text": "Marco.",
+  "reading": {"intents": [{"id": "inform", "confidence": 0.7326}], "values": [{"entity": "person_name", "value": "Marco"}], "complete": true, "aside": false}
+}

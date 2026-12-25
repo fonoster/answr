@@ -1,0 +1,16 @@
+{
+  "id": "NLU-107",
+  "title": "After a rejected name, the newer part wins",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "rejected": {"name": "Safia Bennett"}}, "text": "Priya", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Priya", "problem": "partial"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "partial": {"name": "Priya"}, "rejected": {"name": "Safia Bennett"}, "asked": true}, "text": "Sharma", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Priya Sharma"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "partial": {"name": "Priya"}, "rejected": {"name": "Safia Bennett"}, "asked": true}, "text": "My last name is Sharma", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Priya Sharma"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "partial": {"name": "Priya"}, "rejected": {"name": "Safia Bennett"}, "asked": true}, "text": "s h a r m a", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Priya Sharma"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "partial": {"name": "Leo"}, "rejected": {"name": "Safia Bennett"}, "asked": true}, "text": "Bennett", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Leo Bennett"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "partial": {"name": "Leo"}, "rejected": {"name": "Safia Bennett"}, "asked": true}, "text": "No, Lena", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Lena", "problem": "partial"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "partial": {"name": "Priya"}, "rejected": {"name": "Safia Bennett"}, "asked": true}, "text": "Leo Sharma", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Leo Sharma"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "rejected": {"name": "Leo Bennett"}}, "text": "Leo", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Leo", "problem": "partial"}], "complete": false, "aside": false}}
+  ]
+}

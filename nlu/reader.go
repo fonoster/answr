@@ -1,0 +1,637 @@
+package nlu
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/fonoster/answr/nlu/lang"
+	"github.com/fonoster/answr/nlu/lang/en"
+	"github.com/fonoster/answr/nlu/lang/es"
+	"github.com/fonoster/answr/spec"
+)
+
+// Understander turns what a caller said into a reading. It must be safe for concurrent use.
+type Understander interface {
+	Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, error)
+}
+
+// Heard is what the caller said.
+type Heard struct {
+	Text  string
+	Final bool // the host knows that the caller is done: typed text, or its own timer. The reading is then always complete
+}
+
+// The intents that the reader treats apart.
+const (
+	affirm   = "affirm"
+	thanks   = "thanks"
+	deny     = "deny"
+	stopTask = "stop_task"
+	goodbye  = "goodbye"
+	repeat   = "repeat"
+	greet    = "greet"
+	inform   = "inform"
+)
+
+// The entity types that a caller can fill.
+const (
+	typeChoice  = "choice"
+	typeWeekday = "weekday"
+	typeTime    = "time"
+	typeName    = "person_name"
+)
+
+// Reader is the Understander that uses a Matcher, and rules for values. It keeps nothing between calls.
+type Reader struct {
+	graph    *spec.Graph
+	matcher  matcher
+	lang     lang.Language
+	entities []entity // those that the caller fills, by id
+	things   []string
+}
+
+type matcher interface {
+	Match(ctx context.Context, text string) (Match, error)
+}
+
+var _ Understander = (*Reader)(nil)
+
+// entity is a type of value with the slots that the caller fills with it.
+type entity struct {
+	spec.Entity
+	id    string
+	slots []string // sorted
+	cues  []cue    // only with two slots or more
+}
+
+type cue struct {
+	slot  string
+	words []string
+}
+
+// NewReader fails when the agent's language has no package, or when it could never hear a slot that the caller fills: its
+// entity isn't a choice, weekday, time or person_name, or is a time without values. It keeps g, which must not change.
+func NewReader(g *spec.Graph, m interface {
+	Match(ctx context.Context, text string) (Match, error)
+}) (*Reader, error) {
+	r := &Reader{graph: g, matcher: m}
+	switch code, _, _ := strings.Cut(g.Agent.Language, "-"); code {
+	case "en":
+		r.lang = en.New()
+	case "es":
+		r.lang = es.New()
+	default:
+		return nil, fmt.Errorf("no package for the language %q", g.Agent.Language)
+	}
+	byID := map[string]*entity{}
+	for _, slot := range slices.Sorted(maps.Keys(g.Slots)) {
+		s := g.Slots[slot]
+		if s.FilledBy != spec.FilledByCaller {
+			continue
+		}
+		e := g.Entities[s.Entity]
+		switch {
+		case !slices.Contains([]string{typeChoice, typeWeekday, typeTime, typeName}, e.Type):
+			return nil, fmt.Errorf("slot %q: can't hear the type %q", slot, e.Type)
+		case e.Type == typeTime && len(e.Values) == 0:
+			return nil, fmt.Errorf("slot %q: can't hear a time without values", slot)
+		}
+		if byID[s.Entity] == nil {
+			byID[s.Entity] = &entity{Entity: e, id: s.Entity}
+		}
+		at := byID[s.Entity]
+		at.slots = append(at.slots, slot)
+		for _, text := range s.Cues {
+			if ws := words(text); len(ws) > 0 {
+				c := cue{slot: slot}
+				for _, w := range ws {
+					c.words = append(c.words, w.text)
+				}
+				at.cues = append(at.cues, c)
+			}
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(byID)) {
+		e := byID[id]
+		if len(e.slots) < 2 {
+			e.cues = nil
+		}
+		r.entities = append(r.entities, *e)
+	}
+	for _, id := range slices.Sorted(maps.Keys(g.Entities)) {
+		if g.Entities[id].Type != typeChoice {
+			continue
+		}
+		for _, key := range slices.Sorted(maps.Keys(g.Entities[id].Values)) {
+			v := g.Entities[id].Values[key]
+			r.things = append(r.things, key)
+			if v.Say != "" {
+				r.things = append(r.things, v.Say)
+			}
+			r.things = append(r.things, v.Synonyms...)
+		}
+	}
+	return r, nil
+}
+
+// Read says what a sentence means, given the call around it.
+func (r *Reader) Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, error) {
+	values, doubted, corrected := r.values(h.Text, t)
+	intents := []spec.IntentReading{{ID: inform, Confidence: 1}}
+	if !corrected {
+		m, err := r.match(ctx, h.Text)
+		if err != nil {
+			return spec.Reading{}, err
+		}
+		if m.Intent != inform && m.Intent != spec.OffMap {
+			values = slices.DeleteFunc(values, func(v spec.ValueReading) bool { return slices.Contains(doubted, v.Entity) })
+		}
+		if intents, err = r.intents(ctx, h.Text, t, m, values); err != nil {
+			return spec.Reading{}, err
+		}
+	}
+	out := spec.Reading{Intents: intents}
+	if len(values) > 0 {
+		out.Values = values
+	}
+	out.Aside = len(values) == 0 && !has(intents, affirm, deny) && !r.asks(intents) && r.lang.Aside(h.Text)
+	out.Complete = h.Final || r.complete(h.Text, t, out)
+	return out, nil
+}
+
+// asks says that a sentence starts a flow or asks for an answer.
+func (r *Reader) asks(intents []spec.IntentReading) bool {
+	return slices.ContainsFunc(intents, func(i spec.IntentReading) bool {
+		kind := r.graph.Intents[i.ID].Kind
+		return kind == spec.KindFlow || kind == spec.KindAnswer
+	})
+}
+
+// has says that one of the intents is one of the ids.
+func has(intents []spec.IntentReading, ids ...string) bool {
+	return slices.ContainsFunc(intents, func(i spec.IntentReading) bool { return slices.Contains(ids, i.ID) })
+}
+
+// only says that no intent is besides the ids.
+func only(intents []spec.IntentReading, ids ...string) bool {
+	return !slices.ContainsFunc(intents, func(i spec.IntentReading) bool { return !slices.Contains(ids, i.ID) })
+}
+
+func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match, values []spec.ValueReading) ([]spec.IntentReading, error) {
+	intents := []spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}
+	drop := func(ids ...string) {
+		intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return slices.Contains(ids, i.ID) })
+	}
+	front := func(id string) { intents = slices.Insert(intents, 0, spec.IntentReading{ID: id, Confidence: 1}) }
+
+	asked := t.Waiting != "" && t.Waiting != spec.WaitingSlot
+	during := t.Waiting == "" && t.Flow != "" // nothing is open, as during a call
+	if asked || during {
+		answer := r.lang.Answer(text)
+		if has(intents, affirm) {
+			answer = "yes"
+		}
+		commits := t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer
+		no := has(intents, deny, stopTask)
+		if no && (answer != "yes" || !commits) {
+			answer = ""
+		}
+		if answer == "yes" && asked {
+			v, err := r.yes(ctx, text, t, m, values)
+			if err != nil {
+				return nil, err
+			}
+			switch {
+			case v == counts && no: // "yes, I don't need it anymore"
+				drop(deny, stopTask)
+			case v != counts && no:
+				answer = ""
+			case v == refused:
+				drop(affirm)
+				answer = "no"
+			case v == unclear:
+				drop(affirm)
+				answer = ""
+			}
+			if v == unclear && only(intents, inform) {
+				intents = []spec.IntentReading{{ID: spec.OffMap, Confidence: m.Confidence}}
+			}
+		}
+		switch {
+		case m.Intent == goodbye:
+			// With only the goodbye, "Yes. Bye." would never be booked.
+			if answer == "yes" && commits {
+				front(affirm)
+			}
+		case answer == "no":
+			drop(spec.OffMap, inform)
+			front(deny)
+		case answer == "yes" && asked && !has(intents, affirm): // during a call, only a no counts
+			drop(spec.OffMap, inform)
+			front(affirm)
+		}
+	}
+	switch {
+	case len(values) == 0:
+	case t.Flow != "":
+		drop(spec.OffMap)
+	case only(intents, spec.OffMap, inform, affirm):
+		if flow := r.onlyFlow(values); flow != "" {
+			return []spec.IntentReading{{ID: flow, Confidence: 1}}, nil
+		}
+	}
+	return intents, nil
+}
+
+// verdict is what a yes comes to with the words behind it.
+type verdict int
+
+const (
+	counts verdict = iota
+	refused
+	unclear
+)
+
+// yes decides if a yes counts. At a confirm or an offer, words behind it have to earn that: a list of objections is never
+// complete, and a yes that counts can write. So they count only when they are harmless by themselves, and the matcher hears
+// them alone, because an opening yes outweighs what follows it.
+func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, values []spec.ValueReading) (verdict, error) {
+	about := lang.About{}
+	for _, s := range r.graph.Flows[t.Flow].Steps {
+		if s.Confirm != "" && t.Waiting == spec.WaitingConfirm {
+			about.Question = r.graph.Lines[s.Confirm].Text
+		}
+		entity := r.graph.Slots[s.Collect].Entity
+		if s.Collect == "" {
+			continue
+		}
+		if e := r.graph.Entities[entity]; e.Type == typeTime || e.Type == typeWeekday {
+			about.When = true
+		}
+		add := func(value any) {
+			if e := r.graph.Entities[entity]; e.Type == typeTime {
+				about.Times = append(about.Times, fmt.Sprint(value))
+			} else {
+				about.Said = append(about.Said, r.lang.Say(e, value))
+			}
+		}
+		if v := t.Slots[s.Collect]; v != nil { // the agent just read it back
+			add(v)
+		}
+		for _, v := range values {
+			if v.Entity == entity && v.Value != nil {
+				add(v.Value)
+			}
+		}
+	}
+	b := r.lang.Behind(text, about)
+	switch {
+	case b.Objects == lang.TakenBack:
+		return refused, nil
+	case t.Waiting == spec.WaitingCompleted: // it agrees to nothing
+		return counts, nil
+	case !b.Opens || t.Waiting == spec.WaitingChange:
+		if b.Objects != lang.NoObjection && !(b.Objects == lang.But && b.Asks && r.answers(m)) {
+			return refused, nil
+		}
+		return counts, nil
+	case b.Text == "":
+		if b.Objects == lang.NoObjection || b.Objects == lang.Changes { // "yes, move my visit" only repeats the question
+			return counts, nil
+		}
+		return refused, nil
+	case b.Objects == lang.Objects, b.Objects == lang.But && !b.Asks:
+		return refused, nil
+	}
+	rest, err := r.match(ctx, b.Text, deny) // less sure of a no is enough: a yes that is a no can write
+	if err != nil {
+		return unclear, err
+	}
+	flow := r.graph.Intents[rest.Intent].Kind == spec.KindFlow
+	least := r.graph.Intents[affirm].Confidence
+	sure := least == nil || rest.Confidence >= *least // in place of a yes, so as sure as a yes has to be
+	harmless := false
+	switch {
+	case r.answers(rest): // "that's too early" can match one too
+		harmless = (b.Asks || b.Joined) && b.Objects != lang.Changes
+	case rest.Intent == t.Flow:
+		harmless = b.Objects != lang.But && !b.Asks || b.Joined && b.Objects == lang.NoObjection
+	case flow:
+		harmless = b.Joined && b.Objects == lang.NoObjection
+	case slices.Contains([]string{affirm, thanks, goodbye}, rest.Intent):
+		harmless = b.Objects == lang.NoObjection && !b.Asks
+	}
+	switch {
+	case sure && harmless:
+		return counts, nil
+	case b.Objects != lang.NoObjection, rest.Intent == deny, flow && rest.Intent != t.Flow:
+		return refused, nil
+	}
+	return unclear, nil
+}
+
+func (r *Reader) answers(m Match) bool { return r.graph.Intents[m.Intent].Kind == spec.KindAnswer }
+
+// match applies the confidence that the graph asks for, except to the intents in without.
+func (r *Reader) match(ctx context.Context, text string, without ...string) (Match, error) {
+	m, err := r.matcher.Match(ctx, text)
+	if err != nil {
+		return Match{}, fmt.Errorf("matching the sentence: %w", err)
+	}
+	least := r.graph.Intents[m.Intent].Confidence
+	if least != nil && m.Confidence < *least && !slices.Contains(without, m.Intent) {
+		m.Intent = spec.OffMap
+	}
+	return m, nil
+}
+
+// onlyFlow is the one flow that collects everything the caller said, or "". A name alone starts nothing.
+func (r *Reader) onlyFlow(values []spec.ValueReading) string {
+	if !slices.ContainsFunc(values, func(v spec.ValueReading) bool { return r.graph.Entities[v.Entity].Type != typeName }) {
+		return ""
+	}
+	only := ""
+	for id, flow := range r.graph.Flows {
+		if slices.ContainsFunc(values, func(v spec.ValueReading) bool {
+			return !slices.ContainsFunc(flow.Steps, func(s spec.Step) bool {
+				return s.Collect != "" && r.graph.Slots[s.Collect].Entity == v.Entity
+			})
+		}) {
+			continue
+		}
+		if only != "" {
+			return ""
+		}
+		only = id
+	}
+	return only
+}
+
+// complete says whether the caller is done, given what we just asked.
+func (r *Reader) complete(text string, t spec.Turn, got spec.Reading) bool {
+	size := len(strings.Fields(Clean(text)))
+	text = strings.TrimSpace(text)
+	cut := slices.ContainsFunc([]string{",", "...", "…", "-", "—"}, func(end string) bool { return strings.HasSuffix(text, end) })
+	slot := t.Waiting == spec.WaitingSlot
+	asked := r.graph.Slots[t.Slot].Entity
+	switch {
+	case size == 0, cut, got.Aside, r.lang.Unfinished(text):
+		return false
+	case r.lang.Unsure(text):
+		return true
+	case r.lang.Spelling(text), slot && r.graph.Entities[asked].Type == typeName && t.Rejected[t.Slot] != nil:
+		return false // nobody knows which letter is the last
+	}
+	if slot {
+		partial := false
+		for _, v := range got.Values {
+			if v.Entity != asked {
+				continue
+			}
+			if v.Problem == nil || *v.Problem != spec.ProblemPartial {
+				return true
+			}
+			partial = true
+		}
+		if partial { // a last name often follows
+			return t.Partial[t.Slot] != nil || r.lang.FirstNameOnly(text)
+		}
+	}
+	switch {
+	case (t.Waiting == "" || t.Waiting == spec.WaitingCompleted) && len(got.Values) == 0 && size < 4 &&
+		only(got.Intents, spec.OffMap, inform, greet, affirm, repeat):
+		return false // "Hello?" opens a request
+	case strings.HasSuffix(text, "?"):
+		return true
+	case slot:
+		return !only(got.Intents, spec.OffMap, inform, affirm, greet, t.Flow)
+	}
+	return len(got.Values) > 0 || !only(got.Intents, spec.OffMap, inform, greet) || size >= 5
+}
+
+// values hears every entity. Doubted are the entities of names that were heard only because we asked for one. Corrected says
+// that the sentence is about the name we have.
+func (r *Reader) values(text string, t spec.Turn) (values []spec.ValueReading, doubted []string, corrected bool) {
+	for _, e := range r.entities {
+		if v, ok := r.correct(e, text, t); ok {
+			values = append(values, e.reading("", v))
+			corrected = true
+			continue
+		}
+		slot := e.asked(r.graph, t)
+		expected := slot != "" || e.Type == typeTime && (t.Waiting == spec.WaitingOffer || t.Waiting == spec.WaitingChange)
+		heard := r.hear(e, text, t, expected)
+		if e.Type == typeName && expected && len(heard) > 0 {
+			if len(r.hear(e, text, t, false)) == 0 && !r.lang.Spelling(text) {
+				doubted = append(doubted, e.id)
+			}
+			for i := range heard {
+				heard[i].Value = r.rest(e, text, heard[i].Value, t)
+			}
+		}
+		for _, h := range heard {
+			values = append(values, e.reading(h.slot, h.Value))
+		}
+	}
+	return values, doubted, corrected
+}
+
+// asked is the slot of this entity that we just asked for, or "".
+func (e entity) asked(g *spec.Graph, t spec.Turn) string {
+	if t.Waiting == spec.WaitingSlot && g.Slots[t.Slot].Entity == e.id {
+		return t.Slot
+	}
+	return ""
+}
+
+func (e entity) reading(slot string, v lang.Value) spec.ValueReading {
+	out := spec.ValueReading{Entity: e.id, Value: v.Value}
+	if slot != "" {
+		out.Slot = &slot
+	}
+	if v.Problem != "" {
+		out.Problem = &v.Problem
+	}
+	return out
+}
+
+type heardValue struct {
+	lang.Value
+	slot string // when a cue names one
+}
+
+// hear finds the values of an entity, at most one for each slot that a cue names and one for no slot.
+func (r *Reader) hear(e entity, text string, t spec.Turn, expected bool) []heardValue {
+	hint := lang.Hint{Expected: expected, Date: t.Date, Things: r.things}
+	var out []heardValue
+	for _, p := range e.pieces(text) {
+		if v, ok := r.lang.Hear(p.text, e.Entity, hint); ok {
+			out = slices.DeleteFunc(out, func(h heardValue) bool { return h.slot == p.slot })
+			out = append(out, heardValue{v, p.slot})
+		}
+	}
+	if slices.ContainsFunc(out, func(h heardValue) bool { return h.slot != "" }) {
+		slices.SortFunc(out, func(a, b heardValue) int { return cmp.Compare(a.slot, b.slot) })
+		return out
+	}
+	if v, ok := r.lang.Hear(text, e.Entity, hint); ok {
+		return []heardValue{{Value: v}}
+	}
+	return nil
+}
+
+type piece struct{ text, slot string }
+
+// pieces cuts a sentence before each cue.
+func (e entity) pieces(text string) []piece {
+	if len(e.cues) == 0 {
+		return nil
+	}
+	var out []piece
+	from, slot := 0, ""
+	ws := words(text)
+	for i := 0; i < len(ws); {
+		var best cue
+		for _, c := range e.cues {
+			if len(c.words) > len(best.words) && c.at(ws[i:]) {
+				best = c
+			}
+		}
+		if len(best.words) == 0 {
+			i++
+			continue
+		}
+		out = append(out, piece{text[from:ws[i].from], slot})
+		from, slot = ws[i].from, best.slot
+		i += len(best.words)
+	}
+	return append(out, piece{text[from:], slot})
+}
+
+func (c cue) at(ws []word) bool {
+	if len(ws) < len(c.words) {
+		return false
+	}
+	for i, text := range c.words {
+		if !strings.EqualFold(text, ws[i].text) {
+			return false
+		}
+	}
+	return true
+}
+
+type word struct {
+	text string
+	from int
+}
+
+func words(text string) []word {
+	var out []word
+	inside := false
+	for i, r := range text {
+		in := unicode.In(r, unicode.L, unicode.M, unicode.N) || r == '\'' || r == '’'
+		switch {
+		case in && inside:
+			out[len(out)-1].text += string(r)
+		case in:
+			out = append(out, word{string(r), i})
+		}
+		inside = in
+	}
+	return out
+}
+
+// correct asks for the name after a correction or a spelling. False: the sentence is heard as any other.
+func (r *Reader) correct(e entity, text string, t spec.Turn) (lang.Value, bool) {
+	if e.Type != typeName {
+		return lang.Value{}, false
+	}
+	before := func(slot string) string {
+		name, ok := t.Rejected[slot].(string)
+		if !ok {
+			name, _ = t.Slots[slot].(string)
+		}
+		return name
+	}
+	slot := e.asked(r.graph, t)
+	asked := slot != ""
+	switch {
+	case asked && (t.Rejected[slot] != nil || r.lang.Spelling(text)):
+	case t.Waiting == spec.WaitingConfirm, t.Waiting == spec.WaitingChange:
+		i := slices.IndexFunc(e.slots, func(s string) bool { return before(s) != "" })
+		if i < 0 {
+			return lang.Value{}, false
+		}
+		slot = e.slots[i]
+	default:
+		return lang.Value{}, false
+	}
+	have := before(slot)
+	if part, ok := t.Partial[slot].(string); ok && asked { // newer than the name that was wrong
+		have = part
+	}
+	v, ok := r.lang.Correct(text, lang.Correction{Before: have, Expected: asked})
+	if ok && asked && v.Value != nil && v.Value == t.Rejected[slot] { // never give it back
+		v, ok = r.lang.Correct(text, lang.Correction{Expected: true})
+	}
+	if !ok || !asked && v.Value == before(slot) {
+		return lang.Value{}, false
+	}
+	if name, ok := v.Value.(string); ok && r.short(e, name) {
+		v.Problem = spec.ProblemPartial
+	}
+	return r.rest(e, text, v, t), true
+}
+
+// short says that a name has fewer words than minWords. Only Hear knows that "de la Cruz" counts as one.
+func (r *Reader) short(e entity, name string) bool {
+	if len(strings.Fields(name)) < e.MinWords {
+		return true
+	}
+	v, ok := r.lang.Hear(name, e.Entity, lang.Hint{Expected: true})
+	return ok && v.Problem == spec.ProblemPartial && v.Value == name
+}
+
+// rest puts a short name after the part we had, when we are waiting for that name.
+func (r *Reader) rest(e entity, text string, v lang.Value, t spec.Turn) lang.Value {
+	part, _ := t.Partial[e.asked(r.graph, t)].(string)
+	name, _ := v.Value.(string)
+	if part == "" || v.Problem != spec.ProblemPartial || !r.short(e, name) {
+		return v
+	}
+	for i := range text { // as the caller said it: "de la Cruz", and not "De la Cruz"
+		if end := i + len(name); end <= len(text) && strings.EqualFold(text[i:end], name) {
+			name = text[i:end]
+			break
+		}
+	}
+	// Hear drops a name that is said twice.
+	whole, ok := r.lang.Hear(part+" "+name, e.Entity, lang.Hint{Expected: true})
+	switch {
+	case strings.EqualFold(part, name), ok && whole.Value == v.Value:
+		if t.Asked {
+			v.Problem = ""
+		}
+		return v
+	case r.lang.Answer(text) == "no", r.refuses(text, part): // "No, Marcos" replaces Marco
+		return v
+	case ok && strings.EqualFold(fmt.Sprint(whole.Value), part+" "+name):
+		return whole
+	}
+	whole = lang.Value{Value: part + " " + fmt.Sprint(v.Value)}
+	if r.short(e, part+" "+fmt.Sprint(v.Value)) {
+		whole.Problem = spec.ProblemPartial
+	}
+	return whole
+}
+
+// refuses says that the caller turns down the name we have: "It's Marcos, not Marco".
+func (r *Reader) refuses(text, name string) bool {
+	_, ok := r.lang.Correct(text, lang.Correction{Before: name, Expected: true, Refused: true})
+	return ok
+}

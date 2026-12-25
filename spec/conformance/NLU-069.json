@@ -1,0 +1,10 @@
+{
+  "id": "NLU-069",
+  "title": "A yes at the confirm is no name",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"name": "Safia Bennett"}},
+  "matches": {"yes please": {"intent": "affirm", "confidence": 0.9927}},
+  "text": "yes, please",
+  "reading": {"intents": [{"id": "affirm", "confidence": 0.9927}], "complete": true, "aside": false}
+}

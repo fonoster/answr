@@ -1,0 +1,19 @@
+{
+  "id": "NLU-089",
+  "title": "Sentences from real calls",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"wow that's a terrible answer": {"intent": "deny", "confidence": 0.6133}}, "text": "Wow. That's a terrible answer.", "reading": {"intents": [{"id": "off_map", "confidence": 0.6133}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"are you there": {"intent": "greet", "confidence": 0.8148}}, "text": "Are you there?", "reading": {"intents": [{"id": "greet", "confidence": 0.8148}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"yeah are you there": {"intent": "greet", "confidence": 0.6572}}, "text": "Yeah. Are you there?", "reading": {"intents": [{"id": "greet", "confidence": 0.6572}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"hello are you still there": {"intent": "greet", "confidence": 0.9876}}, "text": "Hello? Are you still there?", "reading": {"intents": [{"id": "greet", "confidence": 0.9876}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"i think that's everything for today": {"intent": "goodbye", "confidence": 0.7252}}, "text": "I think that's everything for today.", "reading": {"intents": [{"id": "off_map", "confidence": 0.7252}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"no that's it thank you okay guys we're going": {"intent": "affirm", "confidence": 0.4571}}, "text": "No, that's it, thank you... okay guys, we're going.", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"okay ten minutes got it that's all i needed thanks": {"intent": "off_map", "confidence": 0.4997}}, "text": "Okay, ten minutes, got it. That's all I needed, thanks!", "reading": {"intents": [{"id": "off_map", "confidence": 0.4997}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"so you can't confirm blueriver dental plus specifically": {"intent": "off_map", "confidence": 0.41}}, "text": "So you can't confirm BlueRiver Dental Plus specifically?", "reading": {"intents": [{"id": "off_map", "confidence": 0.41}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"okay but do you know if blueriver dental plus specifically is one of them": {"intent": "insurance", "confidence": 0.79}}, "text": "Okay, but do you know if BlueRiver Dental Plus specifically is one of them?", "reading": {"intents": [{"id": "insurance", "confidence": 0.79}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"tell me more about parking": {"intent": "parking", "confidence": 1.0}}, "text": "Tell me more about parking.", "reading": {"intents": [{"id": "parking", "confidence": 1.0}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"can you explain the checkup": {"intent": "price_checkup", "confidence": 0.55}}, "text": "Can you explain the checkup?", "reading": {"intents": [{"id": "price_checkup", "confidence": 0.55}], "values": [{"entity": "service", "value": "checkup"}], "complete": true, "aside": false}}
+  ]
+}

@@ -218,6 +218,37 @@ threshold:
 when it falls to `off_map`, and 3 when it gets any other wrong intent. The lowest cost wins, then the lowest `minConfidence`,
 then the lowest `minSimilarity`.
 
+### Reading cases
+
+A `reading` case is a sentence with the call around it, and the whole reading it must give:
+
+```json
+{
+  "id": "NLU-052",
+  "title": "A no at the start of the answer, and a new day",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": { "date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": { "day": "monday" } },
+  "matches": { "no make it thursday": { "intent": "off_map", "confidence": 0.25 } },
+  "text": "no, make it Thursday",
+  "reading": {
+    "intents": [{ "id": "deny", "confidence": 1 }],
+    "values": [{ "entity": "weekday", "value": "thursday" }],
+    "complete": true, "aside": false
+  }
+}
+```
+
+| Key | What |
+| :--- | :--- |
+| `graph`, `change` | As in the state machine cases |
+| `turn` | What is known about the call, with the keys of `turn` in a state machine case. A key left out is empty |
+| `matches` | What the matcher gives, by clean text, so no case needs a model. A sentence that isn't listed fails the case |
+| `text` | What the caller said |
+| `final` | The host knows that the caller is done. Default false |
+| `reading` | The reading, compared whole. `confidence` must be equal |
+| `items` | For a table, a list instead of the five keys above. Each item has those keys |
+
 ### Families
 
 | Family | Covers |
@@ -235,7 +266,7 @@ go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
 go test -run TestConformance ./core/...            # COR
 go test -run TestConformance ./providers/tools     # ENG
-go test -run TestConformance ./nlu/                # NLU, matching
+go test -run TestConformance ./nlu/                # NLU, matching and reading
 go test -run TestConformance ./nlu/lang/           # NLU, hear, say and correct
 go test -run TestConformance/SPC-011 ./spec/...
 go test -run TestConformance/NLU-043 ./nlu/

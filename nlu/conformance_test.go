@@ -131,7 +131,9 @@ func runCase(ctx context.Context, name string, data []byte) error {
 		return runTrain(ctx, data)
 	case "thresholds":
 		return runThresholds(data)
-	case "hear", "say", "correct", "reading":
+	case "reading":
+		return runReading(ctx, data)
+	case "hear", "say", "correct":
 		return fmt.Errorf("%w: %s", errOtherRunner, h.Format)
 	}
 	return fmt.Errorf("unknown format %q", h.Format)

@@ -1,0 +1,10 @@
+{
+  "id": "NLU-063",
+  "title": "A bare number is a time when a time was asked",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "time"},
+  "matches": {"ten thirty": {"intent": "inform", "confidence": 0.9484}},
+  "text": "ten thirty",
+  "reading": {"intents": [{"id": "inform", "confidence": 0.9484}], "values": [{"entity": "time", "value": "10:30"}], "complete": true, "aside": false}
+}
