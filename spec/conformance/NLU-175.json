@@ -1,0 +1,22 @@
+{
+  "id": "NLU-175",
+  "title": "The same in Spanish",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "change": [
+    {
+      "op": "replace",
+      "path": "/agent/language",
+      "value": "es-MX"
+    }
+  ],
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"o sea": {"intent": "off_map", "confidence": 0.4}}, "text": "O sea.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"tengo una pregunta": {"intent": "off_map", "confidence": 0.4}}, "text": "Tengo una pregunta.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"mi hija": {"intent": "off_map", "confidence": 0.4}}, "text": "Mi hija.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"me preguntaba": {"intent": "off_map", "confidence": 0.4}}, "text": "Me preguntaba.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"usted puede": {"intent": "off_map", "confidence": 0.4}}, "text": "¿Usted puede", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"mi hija tiene seis": {"intent": "off_map", "confidence": 0.4}}, "text": "Mi hija tiene seis.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"creo que sí": {"intent": "off_map", "confidence": 0.4}}, "text": "Creo que sí.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}}
+  ]
+}

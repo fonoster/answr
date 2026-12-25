@@ -1,0 +1,20 @@
+{
+  "id": "NLU-174",
+  "title": "An opening isn't a sentence, also when the recognizer believes that the caller is done",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"can you": {"intent": "off_map", "confidence": 0.4}}, "text": "Can you", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"could you": {"intent": "off_map", "confidence": 0.4}}, "text": "Could you.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"i was wondering": {"intent": "off_map", "confidence": 0.4}}, "text": "I was wondering.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"i think": {"intent": "off_map", "confidence": 0.4}}, "text": "I think.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"you know": {"intent": "off_map", "confidence": 0.4}}, "text": "You know.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"my daughter": {"intent": "off_map", "confidence": 0.4}}, "text": "My daughter.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"so my wife": {"intent": "off_map", "confidence": 0.4}}, "text": "So, my wife.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"i have a question": {"intent": "off_map", "confidence": 0.4}}, "text": "I have a question.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"can you": {"intent": "off_map", "confidence": 0.4}}, "text": "Can you?", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"i think so": {"intent": "off_map", "confidence": 0.4}}, "text": "I think so.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"my daughter is six": {"intent": "off_map", "confidence": 0.4}}, "text": "My daughter is six.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"she is six": {"intent": "off_map", "confidence": 0.4}}, "text": "She is six.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}}
+  ]
+}

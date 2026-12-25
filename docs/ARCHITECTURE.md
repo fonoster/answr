@@ -235,8 +235,12 @@ is the only place that combines end of turn, `complete` and the silence timer. T
 - **The recognizer has to send what it has so far** while the caller speaks. One that only sends whole sentences comes too late to
   keep the turn open.
 - **Words with the same `start` correct each other**, and a different `start` adds to the turn. When a turn is over, a
-  correction of its words is ignored, or one "yes" could answer two questions. Only what the recognizer adds after the same
-  words is new: "yes" and then "yes, wait" is a second turn with "wait".
+  correction of its words is ignored, or one "yes" could answer two questions. Only what the recognizer adds after them is
+  new: "yes" and then "yes, wait" is a second turn with "wait".
+  - Its words can be corrected at the same time: "Four Friday" and then "For Friday at nine" is a second turn with "at nine".
+    So the new words are looked for behind the last word that is the same, or starts with the same two letters.
+  - When no word is like one of before, nothing is new, or "oh sure" for "yes" would be a second yes.
+  - A recognizer that takes words back, and then hears a sentence that starts after them, has to give it another `start`.
 - **A reading only counts for the words it has read.** The note of intent says how many notes there were.
 
 The `TRN` cases in [`spec/conformance`](../spec/README.md#turn-cases) have these rules.
