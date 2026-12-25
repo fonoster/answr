@@ -357,6 +357,15 @@ func TestFailedSentence(t *testing.T) {
 	}
 }
 
+// TestNotComplete keeps what was said while the caller goes on, and the state machine hears nothing.
+func TestNotComplete(t *testing.T) {
+	s, _ := start(t, session.New(graph(t, "testdata/loop.json"), partial{}, toolsFunc(nil)), session.Options{ID: "s1", Date: "2026-12-21"})
+	r, err := s.Hear(t.Context(), notes.Words{Text: "go"})
+	if err != nil || len(r.Steps) != 0 || len(s.Notes()) != 2 {
+		t.Errorf("got %d steps, %v and the notes %+v", len(r.Steps), err, s.Notes())
+	}
+}
+
 // scenario is book-taken-offer-accepted, of examples/dental/agent.yaml.
 var scenario = []string{"I want a checkup on Friday at nine", "yeah that works", "My name is Bob Smith", "yep"}
 
@@ -373,6 +382,13 @@ type reads string
 
 func (r reads) Read(context.Context, notes.Call, spec.Turn) (spec.Reading, error) {
 	return spec.Reading{Intents: []spec.IntentReading{{ID: string(r), Confidence: 1}}, Complete: true}, nil
+}
+
+// partial is an understander that always waits for more words.
+type partial struct{}
+
+func (partial) Read(context.Context, notes.Call, spec.Turn) (spec.Reading, error) {
+	return spec.Reading{Intents: []spec.IntentReading{{ID: "loop", Confidence: 1}}}, nil
 }
 
 type otherModel struct{ nlu.Embedder }
