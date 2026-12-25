@@ -42,6 +42,8 @@ type command struct {
 	// For serve.
 	listen   func(network, address string) (net.Listener, error)
 	patience time.Duration // with the turns that run when it is stopped
+	// addresses are where to reach Deepgram and ElevenLabs, by name. Without one it is their own.
+	addresses map[string]string
 }
 
 // errSaid ends with exit code 1 when the output already says what went wrong.

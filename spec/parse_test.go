@@ -5,6 +5,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -84,6 +85,13 @@ func TestDentalLive(t *testing.T) {
 	}
 	if want := (Live{LLM: agent.Call.LLM, SystemPrompt: agent.SystemPrompt}); *live != want {
 		t.Errorf("live.json isn't what agent.yaml says\n got %+v\nwant %+v", *live, want)
+	}
+	data, err := os.ReadFile("../examples/dental/speech.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if speech, err := ParseSpeech(data); err != nil || *speech != (Speech{agent.Call.STT, agent.Call.Voice}) {
+		t.Errorf("speech.json isn't what agent.yaml says: %+v, %v", speech, err)
 	}
 }
 
@@ -294,5 +302,12 @@ func assertSameJSON(t *testing.T, v any, want []byte) {
 	}
 	if !reflect.DeepEqual(a, b) {
 		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+func TestVoiceAdvice(t *testing.T) {
+	_, err := ParseAgent([]byte("answr: '0.1'\nname: A\nlanguage: en-US\nfirstMessage: Hi\nsystemPrompt: Hi\ncall: { voice: elevenlabs/abc123 }"))
+	if err == nil || !strings.Contains(err.Error(), "elevenlabs/<model>/<voice id>") {
+		t.Errorf("got %v", err)
 	}
 }

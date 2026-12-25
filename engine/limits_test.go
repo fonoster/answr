@@ -207,7 +207,7 @@ func TestIgnoredFields(t *testing.T) {
 	var log bytes.Buffer
 	now := monday.Now()
 	agent := session.New(readGraph(t, dental+"graph.json"), impatient{}, toolsFunc(nil))
-	e, err := New([]Agent{{"front-desk", agent}, {"billing", agent}}, logTo(&log, &now))
+	e, err := New([]Agent{{Name: "front-desk", Agent: agent}, {Name: "billing", Agent: agent}}, logTo(&log, &now))
 	if err != nil {
 		t.Fatal(err)
 	}

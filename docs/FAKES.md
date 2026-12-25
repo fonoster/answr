@@ -87,8 +87,15 @@ curl -X PUT localhost:8080/providers/llm -d '{"script": [
 ```
 
 Each live turn takes the next entry. Without a script, or when it runs out, the LLM fails and the caller gets the backup line.
-`GET /providers/llm/requests` has what it was asked. Nothing asks the voice and the recognizer yet: `PUT /providers/tts` and
-`stt` are accepted and change nothing.
+`GET /providers/llm/requests` has what it was asked.
+
+The voice and the recognizer are for [calls over audio](ARCHITECTURE.md#speech-interface), at
+`ws://localhost:8080/v1/realtime?model=front-desk`. The recognizer hears its script, and not the audio. Its clock is the
+audio that you send, so send silence all the time:
+
+```bash
+curl -X PUT localhost:8080/providers/stt -d '{"script": [{"atMs": 5000, "text": "I want a checkup on Friday at nine"}]}'
+```
 
 ### Read `answr.status`
 

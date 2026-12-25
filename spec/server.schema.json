@@ -62,8 +62,12 @@
         "groq": {
           "$ref": "#/$defs/knownProvider"
         },
-        "deepgram": false,
-        "elevenlabs": false
+        "deepgram": {
+          "$ref": "#/$defs/knownProvider"
+        },
+        "elevenlabs": {
+          "$ref": "#/$defs/knownProvider"
+        }
       },
       "additionalProperties": {
         "description": "A server of your own",

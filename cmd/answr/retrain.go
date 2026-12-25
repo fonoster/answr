@@ -19,8 +19,8 @@ import (
 const retrainUsage = `Usage: answr retrain <directory> -o <file>
 
 Trains the matcher of an agent from its phrasings, and writes a whole bundle. It uses no LLM and no network.
-It reads only graph.json, nlu/examples.json and, if there is one, live.json from the directory. To change a
-bundle, unzip it, edit one of them, and retrain the directory.
+It reads only graph.json, nlu/examples.json and, if they are there, live.json and speech.json from the directory.
+To change a bundle, unzip it, edit one of them, and retrain the directory.
 
 Flags:
   -o <file>   The .answr file to write. One that is already there is replaced
@@ -75,9 +75,9 @@ func (c command) pack(ctx context.Context, s *compiler.Source, path string) erro
 
 func readSource(dir string) (*compiler.Source, error) {
 	files := map[string][]byte{}
-	for _, path := range []string{compiler.GraphPath, compiler.ExamplesPath, compiler.LivePath} {
+	for _, path := range []string{compiler.GraphPath, compiler.ExamplesPath, compiler.LivePath, compiler.SpeechPath} {
 		data, err := readJSON(dir, path)
-		if path == compiler.LivePath && errors.Is(err, fs.ErrNotExist) {
+		if (path == compiler.LivePath || path == compiler.SpeechPath) && errors.Is(err, fs.ErrNotExist) {
 			continue
 		} else if err != nil {
 			return nil, err

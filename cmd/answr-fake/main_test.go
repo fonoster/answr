@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json/v2"
 	"errors"
 	"io"
@@ -13,9 +14,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/coder/websocket"
 
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/nlutest"
@@ -151,6 +155,61 @@ func TestFakeLive(t *testing.T) {
 	call.says(t, parrot, "Sorry, I didn't") // the script ran out
 	if got := f.want(t, 200, http.MethodGet, "/providers/llm/requests", ""); strings.Count(got, "Caller: "+parrot) != 4 {
 		t.Errorf("the requests: %s", got)
+	}
+}
+
+// TestSpeech holds a call over audio on a real connection, with what the recognizer hears set over the control API.
+func TestSpeech(t *testing.T) {
+	embedder := nlutest.Embedder(t)
+	path := filepath.Join(t.TempDir(), "front-desk")
+	writeBundle(t, embedder, dentalFiles(t, embedder), path)
+	f := start(t, func() (cli.Model, error) { return testModel{embedder}, nil }, "--listen", "127.0.0.1:0", path)
+	f.want(t, http.StatusNoContent, http.MethodPut, "/providers/stt", `{"script": [{"atMs": 1000, "text": "bye"}]}`)
+
+	conn, _, err := websocket.Dial(t.Context(), f.url+"/v1/realtime?model=front-desk", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(1 << 20)
+	send := func(event string) {
+		if err := conn.Write(t.Context(), websocket.MessageText, []byte(event)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send(`{"type":"session.update","session":{"type":"realtime"}}`)
+	var said, heard []string
+	for {
+		_, data, err := conn.Read(t.Context())
+		if err != nil {
+			if websocket.CloseStatus(err) != websocket.StatusNormalClosure {
+				t.Error(err)
+			}
+			break
+		}
+		var e struct {
+			Type       string `json:"type"`
+			Transcript string `json:"transcript"`
+			Delta      string `json:"delta"`
+		}
+		if err := json.Unmarshal(data, &e); err != nil {
+			t.Fatal(err)
+		}
+		switch e.Type {
+		case "response.output_audio_transcript.delta":
+			said = append(said, e.Delta)
+		case "conversation.item.input_audio_transcription.completed":
+			heard = append(heard, e.Transcript)
+		case "response.done":
+			if len(heard) == 0 { // that was the greeting
+				second := base64.StdEncoding.EncodeToString(make([]byte, 48000))
+				send(`{"type":"input_audio_buffer.append","audio":"` + second + `"}`)
+			}
+		}
+	}
+	if want := []string{"Thanks for calling Bright Smile Dental. How can I help you?", "Thanks for calling. Have a great day!"}; !slices.Equal(said, want) ||
+		!slices.Equal(heard, []string{"bye"}) {
+		t.Errorf("the agent said %q and heard %q", said, heard)
 	}
 }
 

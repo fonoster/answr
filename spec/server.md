@@ -36,14 +36,13 @@ Any other key is an error. `speechToSpeech` isn't in the file yet, so it is refu
 
 ## Providers
 
-The name is what `call.llm` of an [agent file](agent.md) starts with: `groq/openai/gpt-oss-20b` asks `groq`. It has lowercase
+The name is what `call.llm` of an [agent file](agent.md) starts with: `groq/openai/gpt-oss-20b` asks `groq`. So do `call.stt` and `call.voice`. It has lowercase
 letters, digits and `-`.
 
 | Name | Keys |
 | :--- | :--- |
-| `openai`, `gemini`, `groq` | `apiKey`, required. Answr knows the address, so `baseUrl` is refused |
+| `openai`, `gemini`, `groq`, and `deepgram`, `elevenlabs` for speech | `apiKey`, required. Answr knows the address, so `baseUrl` is refused |
 | One of your own | `type: openai` and `baseUrl`, required: a server that speaks OpenAI's Chat Completions. `apiKey` is optional |
-| `deepgram`, `elevenlabs` | Refused until something uses them |
 
 ## References
 

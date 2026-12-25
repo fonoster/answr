@@ -129,11 +129,12 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | internal/envref |
 | `internal/envref` | The `${NAME}` references of `answr.yaml`, and how a secret may be written | |
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
+| `speech` | One call over audio: the recognizer's words to `session`, and the replies as sound. Knows what the caller had heard | spec, notes, providers, session |
 | `session` | One call: gives the events to `core` in order, and runs the tools and the live LLM. The loop that every host shares | spec, core, notes, nlu, providers, providers/live, providers/tools |
 | `record` | Turns a call into a vCon, from the steps and notes of its session. Nothing stores it yet | spec, core, notes, session |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
 | `evals` | Scenarios, simulated callers, judge | spec, core, notes, nlu, providers, session |
-| `engine` | The server | spec, core, notes, nlu, providers, providers/secret, providers/tools, session |
+| `engine` | The server | spec, core, notes, nlu, providers, providers/secret, providers/tools, session, speech |
 | `cmd/answr`, `cmd/answr-fake` | The commands | all |
 
 The rule that matters: **`core` and `spec` never import a provider, a model or a network**.
@@ -184,7 +185,8 @@ type Words struct {
 ## Listening to a call
 
 **Step 1 of [the order below](#in-what-order) is built:** the notes and the turn, for typed words and today's intent. Of step
-3, the notes, the turn and `session` take spoken words. The rest isn't built. What we learn from a call comes from separate components, each with its own model. They write what they
+3, the engine hears and speaks over the [speech interface](#speech-interface), so far with the fake recognizer and voice. The
+rest isn't built. What we learn from a call comes from separate components, each with its own model. They write what they
 find in the notes of the call and never talk to each other. One part, the turn, reads the notes and decides when the agent
 answers.
 
@@ -449,25 +451,52 @@ level=WARN msg="a tool failed" agent=front-desk session=call-1 call=c3 reason="t
 
 ### Speech interface
 
-`GET /v1/realtime`, WebSocket. The client sends audio and gets audio, with the bundle's clips and the engine's own speech
-providers.
+`GET /v1/realtime?model=<agent>`, WebSocket. The client sends the caller's audio and plays what it gets. The events are a
+subset of OpenAI's Realtime API. Each connection is one call, and needs the same key as Chat Completions. `answr serve` and
+`answr-fake` serve it. An agent that is text only answers 400 `no_speech`.
 
-| Client events | Server events |
+| Client events | What Answr does |
 | :--- | :--- |
-| `session.update` (audio formats, context) | `session.created`, `session.updated` |
-| `input_audio_buffer.append`, `.commit`, `.clear` | `input_audio_buffer.speech_started`, `.speech_stopped`, `.committed` |
-| `conversation.item.create` (text, tool results) | `conversation.item.added`, `.done`, input transcription events |
-| `conversation.item.truncate` (what was really heard) | `response.created`, `response.output_audio.delta`, `.done`, transcript events |
-| `response.create`, `response.cancel` | `response.function_call_arguments.done`, `response.done`, `error` |
+| `session.update` | Sets the audio formats, and `session.answr.context`. Only before the call starts |
+| `input_audio_buffer.append` | Gives the audio to the recognizer at once |
+| `input_audio_buffer.commit` | Asks the recognizer for the words of what it has |
+| `conversation.item.create` | Takes what the caller typed, which the next `response.create` answers, or the outcome of a tool |
+| `conversation.item.truncate` | Learns how much of a reply the client really played |
+| `response.create`, `response.cancel` | Answers what was typed. To what was spoken, the agent answers by itself. Stops a reply |
 
-- Unsupported fields, such as `instructions`, return an error. They are never ignored in silence.
-- Our own events start with `answr.`: `answr.turn` says which intent matched, how sure it was and whether the reply was recorded.
+| Server events | When |
+| :--- | :--- |
+| `session.created`, `session.updated` | The connection opens, and after each update |
+| `input_audio_buffer.speech_started` | The first words of a turn came. **The client stops playing** |
+| `input_audio_buffer.speech_stopped`, `.committed`, `conversation.item.added`, `.done`, `conversation.item.input_audio_transcription.completed` | The caller is done, with what they said |
+| `response.created`, `response.output_item.added`, `response.content_part.added` | A reply begins |
+| `response.output_audio_transcript.delta`, `response.output_audio.delta` | Each sentence, then its sound, faster than it plays |
+| `response.output_audio.done`, `response.output_audio_transcript.done`, `response.content_part.done`, `response.output_item.done`, `response.done` | All the sound was sent, or the caller spoke over it: then `status` is `cancelled`, and the transcript has what had played |
+| `response.function_call_arguments.done` | A tool with no `http`, for the client to run |
+| `conversation.item.truncated` | After a `truncate` |
+| `answr.turn` | Ours, before `response.done`: the `intents` and how sure they are, whether the reply was `recorded`, and the `status` of the call, as in `answr.status` |
+| `error` | Something was refused or failed. The call goes on, unless the connection closes too |
+
+- **The call starts with the client's first event**, and the agent greets. When the agent ends the call or hands it off, the
+  server closes the connection with 1000 after the last sound. Play what you have, then hang up.
+- **Formats:** `audio/pcm` at 8000, 16000, 24000 (the default) or 48000, `audio/pcmu` and `audio/pcma`.
+- **The caller speaks over the agent:** the agent stops, and only what had played counts as heard. The caller has heard a
+  question once all but the last three words of its sentence had played. Before that a yes, a no or a thanks answers nothing, and the
+  question is asked again. Words that the recognizer sends late are judged by when they were said. How much had played comes
+  from the clock, or from the client's `truncate`.
+- **A recording wins over the live voice**, by [its name](../spec/answr.md#speech-index). Bundles can't have recordings yet.
+- **A tool of the client** has 30 seconds to return `{"outcome": "taken", "fields": {}}` as the `output` of a `function_call_output`.
+  Then its outcome is `error`.
+- **A connection that drops ends the call.** A booking that was sent still gets its answer. There is no way back into a call.
+- Unsupported fields, such as `instructions`, return an error. They are never ignored in silence. So does
+  `input_audio_buffer.clear`: the recognizer has the audio already, and there is nothing to clear.
+- A call lasts at most 1 hour, a message has at most 1 MiB, a turn 2,000 characters, and 1,000 calls can be open.
 - WebRTC and SIP are out. Roomr is the media edge.
 
 ### Tools
 
-A tool with `http` is called by the engine. A tool without it will go to the client as a function call, and the client will
-return the outcome. Until then its outcome is `error`. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says what is sent and how the answer is read.
+A tool with `http` is called by the engine. In the speech interface, one without it goes to the client as a function call, and
+the client returns the outcome. In the LLM interface its outcome is `error` for now. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says what is sent and how the answer is read.
 
 **Each call opens its own connection, over HTTP/1.1**, which costs one or two round trips. Don't turn reuse or HTTP/2 on to save
 them. On a connection that it keeps, Go's HTTP client sends a call again by itself when the connection drops. Over HTTP/2 it
@@ -480,6 +509,7 @@ It also prints to the log what a service sends after the end of its answer.
 | :--- | :--- | :--- |
 | Which models an agent wants before the call (`build`) and during it (`call`), voice and recognizer included | `agent.yaml`, as `provider/model` | `deepgram/aura-2-thalia-en` |
 | Which live LLM a bundle wants, and its prompt | `live.json` in the bundle, never with a key | `groq/openai/gpt-oss-20b` |
+| Which recognizer and voice a bundle wants | `speech.json` in the bundle, never with a key | `deepgram/flux-general-en-v1.5` |
 | How to reach each provider | `answr.yaml`, with [secrets as references](../spec/server.md#references): `${NAME}`, `secret://env/NAME` or `secret://file/<path>` | `providers.deepgram.apiKey` |
 | A different one for one run | A flag, instead of `build.judge` or `build.llm` | `--judge`, `--llm` |
 
@@ -510,7 +540,7 @@ The approach that worked for Roomr and Fonoster: the fake is the real thing with
 | `answr-fake` | Everyone who calls Answr, such as Autopilot | The real engine with fake providers and a control API |
 
 [`FAKES.md`](FAKES.md) says how to start the fake providers from a Go test, script them and read what they were asked. The
-LLM and the tools are servers. The voice and the recognizer are fakes inside the process until milestone 5.
+LLM and the tools are servers. The voice and the recognizer are fakes inside the process.
 
 Cases are numbered, language-neutral files in `spec/conformance/`:
 
@@ -561,5 +591,6 @@ The risk we accept: a problem that only real conversation shows is found late, a
 2. **End of turn.** Which model, small enough for a CPU and with both sides of the call. Until then a silence timer decides,
    and the wait times of milestone 6 need a streaming recognizer.
 3. **Kokoro's Spanish** has few voices, and nobody here has listened to them for this yet.
-4. **The caller speaks over the agent.** Who notices it and stops the reply, and how `interrupted` says what was heard.
+4. **The caller speaks over the agent.** The engine stops the reply. The state machine doesn't take `interrupted` yet, so the
+   state doesn't have the words that were heard.
 5. **Caller matching.** What it is for, which earlier calls it compares with, and who keeps the voiceprints.

@@ -14,6 +14,7 @@ import (
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
+	"github.com/fonoster/answr/spec"
 )
 
 func readFile(t *testing.T, path string) []byte {
@@ -25,13 +26,25 @@ func readFile(t *testing.T, path string) []byte {
 	return data
 }
 
-func TestCMP005_Compile(t *testing.T) {
+// compiling is an agent file next to a fake LLM that answers as the recorded one did.
+type compiling struct {
+	llm    *fake.Providers
+	draft  string // the graph
+	open   func() (cli.Model, error)
+	out    string // the bundle
+	config string // the file with the key of the LLM
+	run    func(args ...string) result
+}
+
+func compileAgent(t *testing.T, source []byte) compiling {
+	t.Helper()
 	embedder := nlutest.Embedder(t)
+	open := func() (cli.Model, error) { return testModel{embedder}, nil }
 	p, err := fake.Start()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer p.Close()
+	t.Cleanup(func() { p.Close() })
 	var draft struct {
 		Answer jsontext.Value `json:"answer"`
 	}
@@ -56,19 +69,16 @@ func TestCMP005_Compile(t *testing.T) {
 	for range 8 {
 		script = append(script, fake.Reply{Content: string(phrasings)}) // the compiler takes the intents that it asked for
 	}
-	behaves := func(script ...fake.Reply) {
-		p.LLM.Set(fake.Behavior[fake.Reply]{Script: script})
-	}
-	behaves(script...)
+	p.LLM.Set(fake.Behavior[fake.Reply]{Script: script})
 	t.Setenv("ANSWR_TEST_KEY", serverKey)
 	config := writeConfig(t, "agents: { none: none.answr }\nproviders: { our-llama: { type: openai, baseUrl: \""+p.LLM.URL()+"/v1\", apiKey: \"${ANSWR_TEST_KEY}\" } }\n")
 
 	dir := t.TempDir()
 	agent, out := filepath.Join(dir, "agent.yaml"), filepath.Join(dir, "dental.answr")
-	write(t, agent, readFile(t, dentalAgent))
-	compile := func(args ...string) result {
+	write(t, agent, source)
+	run := func(args ...string) result {
 		var stdout, stderr strings.Builder
-		c := command{out: &stdout, err: &stderr, open: func() (cli.Model, error) { return testModel{embedder}, nil }}
+		c := command{out: &stdout, err: &stderr, open: open}
 		c.llm = func(config, agent, model string) (providers.LLM, error) {
 			return compilerLLM(config, agent, "our-llama/"+model) // the fake, at the price of the model
 		}
@@ -78,11 +88,21 @@ func TestCMP005_Compile(t *testing.T) {
 		}
 		return result{code, stdout.String(), stderr.String()}
 	}
-	const sol, astra = "openai/gpt-6.2-sol", "openai/gpt-6.2-astra"
-	paid := func(llm, limit string) result {
-		return compile("--llm", llm, "--paid", "--max-cost", limit, "--config", config)
-	}
+	return compiling{p, string(draft.Answer), open, out, config, run}
+}
 
+// paid asks the fake LLM as if it was a real one.
+func (c compiling) paid(llm, limit string) result {
+	return c.run("--llm", llm, "--paid", "--max-cost", limit, "--config", c.config)
+}
+
+func TestCMP005_Compile(t *testing.T) {
+	c := compileAgent(t, readFile(t, dentalAgent))
+	p, out, compile, paid, config := c.llm, c.out, c.run, c.paid, c.config
+	const sol, astra = "openai/gpt-6.2-sol", "openai/gpt-6.2-astra"
+	behaves := func(script ...fake.Reply) {
+		p.LLM.Set(fake.Behavior[fake.Reply]{Script: script})
+	}
 	if got := compile(); got.code != 1 || !strings.Contains(got.err, "--paid") || len(p.LLM.Requests()) != 0 {
 		t.Errorf("without --paid: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
@@ -101,8 +121,11 @@ func TestCMP005_Compile(t *testing.T) {
 	if b.Live == nil || b.Live.LLM != "groq/openai/gpt-oss-20b" || !strings.Contains(b.Live.SystemPrompt, "Bright Smile") {
 		t.Errorf("live.json: got %+v", b.Live)
 	}
+	if want := (spec.Speech{STT: "deepgram/flux-general-en-v1.5", Voice: "deepgram/aura-2-thalia-en"}); b.Speech == nil || *b.Speech != want {
+		t.Errorf("speech.json: got %+v", b.Speech)
+	}
 	// A real user would now talk to it: its 21 scripted calls pass.
-	if got := run(t, func() (cli.Model, error) { return testModel{embedder}, nil }, "eval", out, dentalAgent, "--tools", dentalRules); got.code != 0 ||
+	if got := run(t, c.open, "eval", out, dentalAgent, "--tools", dentalRules); got.code != 0 ||
 		!strings.Contains(got.out, "21 of 21 passed") {
 		t.Errorf("got %+v", got)
 	}
@@ -120,7 +143,7 @@ func TestCMP005_Compile(t *testing.T) {
 
 	// An LLM that never answers right leaves the bundle that is there alone, and so does one that fails.
 	before := readFile(t, out)
-	broken := strings.Replace(string(draft.Answer), `"common.give_up"`, `"common.gave_up"`, 1)
+	broken := strings.Replace(c.draft, `"common.give_up"`, `"common.gave_up"`, 1)
 	behaves(slices.Repeat([]fake.Reply{{Content: broken}}, 5)...)
 	got = paid(astra, "50")
 	if got.code != 1 || got.out != "" || !strings.Contains(got.err, `still wrong after 4 repairs`) || !strings.Contains(got.err, `there is no line "common.give_up"`) {

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fonoster/answr/spec/0.1/speech.schema.json",
+  "title": "Answr recognizer and voice (speech.json in a .answr bundle)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["stt", "voice"],
+  "properties": {
+    "stt": { "$ref": "agent.schema.json#/$defs/model" },
+    "voice": { "$ref": "agent.schema.json#/$defs/voice" }
+  }
+}

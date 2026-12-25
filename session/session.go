@@ -94,13 +94,18 @@ func (a *Agent) Today(now time.Time) (string, error) {
 	return now.In(zone).Format(time.DateOnly), nil
 }
 
+// Language is what the agent speaks, as en-US.
+func (a *Agent) Language() string { return a.graph.Agent.Language }
+
 // Options are what a session starts with.
 type Options struct {
 	ID      string // goes into the Idempotency-Key of every call. See tools.ValidSession
 	Date    string // required, a real day as 2026-12-21
 	Seed    int64
 	Context spec.Values
-	Watch   func(Step) // gets each step as soon as it is done, before its tool runs. May be nil
+	// Client runs a tool that has no http, where the client of the engine can. nil leaves its outcome at "error".
+	Client func(context.Context, spec.Call) (spec.ToolResult, error)
+	Watch  func(Step) // gets each step as soon as it is done, before its tool runs. May be nil
 }
 
 // Status says whether a call goes on.
@@ -118,12 +123,14 @@ const (
 type Session struct {
 	agent  *Agent
 	id     string
+	client func(context.Context, spec.Call) (spec.ToolResult, error)
 	watch  func(Step)
 	state  spec.State
 	status Status
 	failed error // why the status is Failed
 	notes  notes.Call
 	talk   []live.Said // what the live LLM gets of the call. The replies aren't notes
+	cut    bool        // the last of talk is what was heard of a reply
 }
 
 // Reply is everything that followed one sentence, in order.
@@ -150,6 +157,15 @@ type Step struct {
 	Moves   []core.Move // how the state machine got to the effects
 }
 
+// IsRetry says that a call failed and was sent again. What the agent says in it, as in "One moment, please.", is no answer.
+func (s Step) IsRetry() bool {
+	result, ok := s.Event.(spec.ToolResult)
+	return ok && slices.ContainsFunc(s.Effects, func(e spec.Effect) bool {
+		call, ok := e.(spec.Call)
+		return ok && call.Call == result.Call
+	})
+}
+
 // Start begins a call. The reply has the greeting.
 func (a *Agent) Start(ctx context.Context, o Options) (*Session, Reply, error) {
 	if !tools.ValidSession(o.ID) {
@@ -161,7 +177,7 @@ func (a *Agent) Start(ctx context.Context, o Options) (*Session, Reply, error) {
 	if a.tools == nil && len(a.graph.Tools) > 0 {
 		return nil, Reply{}, errors.New("the agent has tools, and nothing to run them")
 	}
-	s := &Session{agent: a, id: o.ID, watch: o.Watch, status: Open}
+	s := &Session{agent: a, id: o.ID, client: o.Client, watch: o.Watch, status: Open}
 	r, err := s.run(ctx, spec.Start{Context: o.Context, Date: o.Date, Seed: o.Seed})
 	if err != nil {
 		return nil, r, err
@@ -261,7 +277,7 @@ func (s *Session) read(ctx context.Context, c notes.Call, at int64) (notes.Call,
 // turn runs a sentence, and keeps it and the reply for the live LLM.
 func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
 	before := s.talk
-	if last := len(s.talk) - 1; heard.Unheard && last >= 0 && s.talk[last].Agent {
+	if last := len(s.talk) - 1; heard.Unheard && !s.cut && last >= 0 && s.talk[last].Agent {
 		s.talk = s.talk[:last]
 	}
 	r, err := s.run(ctx, heard)
@@ -269,8 +285,20 @@ func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
 		s.talk = before
 		return r, err
 	}
-	s.talk = said(append(slices.Clip(s.talk), live.Said{Text: heard.Text}), r)
+	s.talk, s.cut = said(append(slices.Clip(s.talk), live.Said{Text: heard.Text}), r), false
 	return r, err
+}
+
+// Interrupted keeps only the words that the caller heard of the last reply, for the live LLM.
+func (s *Session) Interrupted(heard string) {
+	last := len(s.talk) - 1
+	if last < 0 || !s.talk[last].Agent {
+		return
+	}
+	s.talk = slices.Clone(s.talk[:last])
+	if heard != "" {
+		s.talk, s.cut = append(s.talk, live.Said{Agent: true, Text: heard}), true
+	}
 }
 
 // said adds a reply to the talk, and drops what is too old.
@@ -310,6 +338,9 @@ func (s *Session) answer(ctx context.Context, asked spec.Effect) Step {
 		return s.askLive(ctx, asked.(spec.AskLive))
 	}
 	result, err := s.agent.tools.Run(ctx, s.id, call)
+	if errors.Is(err, tools.ErrNoHTTP) && s.client != nil {
+		result, err = s.client(ctx, call)
+	}
 	return Step{Event: result, Err: err}
 }
 

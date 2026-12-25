@@ -14,13 +14,14 @@ A ZIP file. The same files in a plain directory are also valid, for development.
 | `nlu/head.safetensors` | yes | The trained intent classifier: weights, example vectors, thresholds. [Format](#the-classifier) |
 | `nlu/examples.json` | yes | The phrasings it was trained on, so another model can be trained without an LLM. [Format](#the-phrasings) |
 | `live.json` | no | The live LLM and its prompt, for turns the graph can't answer. [Schema](live.schema.json), [format](#the-live-llm) |
+| `speech.json` | no | The recognizer and the voice, for calls over audio. [Schema](speech.schema.json), [format](#the-recognizer-and-the-voice) |
 | `speech/index.json`, `speech/clips/` | later | The recordings, one set per voice |
 | `report.json` | later | What was compiled, what stays live, what it cost |
 
-**Today a 0.1 bundle has the four files marked `yes`, and it may have `live.json`.** Any other is refused. The rest come with
+**Today a 0.1 bundle has the four files marked `yes`, and it may have `live.json` and `speech.json`.** Any other is refused. The rest come with
 the features that need them.
 
-A bundle without `speech/` is a **text** bundle, and no key says it. A runtime says which it supports: `text` or `speech`.
+A bundle without `speech.json` is a **text** bundle, and no key says it. A runtime says which it supports: `text` or `speech`.
 
 ### The file
 
@@ -43,7 +44,7 @@ failure is the error:
    the first 100 are shown. They are the same ones every time, but another runtime can find others first.
    A problem shows at most the first 80 characters of a name or value of the file, then `…`, in its place too.
 6. The intents of `nlu/examples.json` are those of the graph and `off_map`, none missing and none extra.
-7. `live.json` is valid, when there is one.
+7. `live.json` and `speech.json` are valid, when they are there.
 
 To change a bundle by hand, unzip it, edit a file, and run `answr retrain` on the directory.
 
@@ -103,6 +104,20 @@ These three keys, all required:
 - A bundle without the file has only its backup lines.
 
 `answr compile` writes this file, and `answr retrain` copies it.
+
+### The recognizer and the voice
+
+`speech.json` has what hears and speaks in a call over audio:
+
+```json
+{ "stt": "deepgram/flux-general-en-v1.5", "voice": "elevenlabs/eleven_flash_v2_5/<voice id>" }
+```
+
+- Both keys are required. They are `call.stt` and `call.voice` of the [agent file](agent.md).
+- **It never has a key or an address**, as `live.json`.
+- A bundle without the file is text only.
+
+`answr compile` writes this file when the agent file has both, and `answr retrain` copies it.
 
 ### The classifier
 

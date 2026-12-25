@@ -28,6 +28,9 @@
         "live.json": {
           "$ref": "#/$defs/digest"
         },
+        "speech.json": {
+          "$ref": "#/$defs/digest"
+        },
         "nlu/examples.json": {
           "$ref": "#/$defs/digest"
         },
