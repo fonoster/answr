@@ -37,11 +37,14 @@ type Talk struct {
 	Holds      Phrases // ask what a yes would cost: "is there a fee"
 
 	Requests Phrases // ask to do something, without saying to what: "cancel it"
-	NoVerb   Words   // fit there and aren't a yes: "not that one", or "change it", which wants something else
+	NoVerb   Words   // fit there and ask for nothing: "not that one"
+	Alter    Phrases // fit there and ask for something else than what we have: "change it"
 	Wants    Phrases // can open such a request: "I want to". Not a question: "can I cancel it" isn't a yes
 	Offers   Phrases // come before the verb of a question that takes a yes: "shall I"
 	Leads    Phrases // can open a request to change something: "can we"
-	Change   Phrases // what comes after them: "change it"
+	Change   Phrases // come before a new value: "make it"
+	Part     Phrases // say what to change, and not to what: "change the date"
+	Rest     Phrases // can be next to those: "instead", "but keep"
 	Another  Phrases // the same, only as a whole sentence: "a different time"
 	Suits    Phrases // say that the value before them is good: "works for me"
 	Near     Words   // can be next to a value: "at"
@@ -129,6 +132,7 @@ func (l language) Behind(text string, a About) Behind {
 		i = to
 	}
 	b.Asks = b.Asks || t.at(w, i, t.Asks) > i
+	b.Alters, b.To = l.alters(w, first)
 	b.Holds = w.Find(first, len(w.Sentence), t.Holds) >= 0
 	return b
 }
@@ -295,8 +299,7 @@ func (l language) Shape(text string, a About) Shape {
 
 	var s Shape
 	for i := 0; i < end && !s.Changes; {
-		at := max(i, t.at(w, i, t.Leads))
-		s.Changes = whole(i, t.Another) || whole(i, t.Change) || at < end && t.at(w, at, t.Change) > at
+		s.Changes, s.Names = l.changes(w, i, end, a)
 		to := i
 		for _, ps := range []Phrases{t.Yes, t.No, t.Agree, t.Polite, t.Turns, t.TurnsFirst} {
 			to = max(to, t.at(w, i, ps))
@@ -313,7 +316,7 @@ func (l language) Shape(text string, a About) Shape {
 	from := skip(0, t.Openers, t.Yes, t.Polite)
 	after := skip(0, t.Openers, t.Yes, t.Polite, t.Agree)
 	s.Done, s.Fine = whole(from, t.Done) || whole(after, t.Done), whole(from, t.Fine)
-	if verb := skip(after, nil, t.Wants, t.Polite); whole(verb, t.Requests) && !t.NoVerb[w.Text(verb)] && !t.NoVerb[w.Text(end-1)] {
+	if verb := skip(after, nil, t.Wants, t.Polite); whole(verb, t.Requests) && !t.NoVerb[w.Text(verb)] && !whole(verb, t.Alter) {
 		s.Requests = true
 		s.Offered = w.Text(verb) != "" && w.Text(verb) == l.offered(a.Question)
 	}
@@ -336,6 +339,66 @@ func (l language) Shape(text string, a About) Shape {
 		i = to
 	}
 	return s
+}
+
+// changes says that the words from i to end only ask to change something, and if they only name what to change it to.
+func (l language) changes(w Written, i, end int, a About) (changes, names bool) {
+	t, told := l.grammar.Talk(), l.told(w, a)
+	whole := func(i int, ps Phrases) bool { return i < end && w.Whole(Clause{From: i, To: end}, ps) }
+	at := max(i, t.at(w, i, t.Leads))
+	if whole(i, t.Another) || whole(i, t.Alter) || whole(at, t.Alter) {
+		return true, false
+	}
+	to := t.at(w, at, t.Change)
+	names = to > at
+	if to = max(to, t.at(w, at, t.Part)); to == at {
+		return false, false
+	}
+	value := false
+	for to < end {
+		next := told.at(to)
+		value = value || next > to
+		if next == to && (t.Near[w.Text(to)] || t.Openers[w.Text(to)]) {
+			next++
+		}
+		next = max(next, t.at(w, to, t.Polite))
+		if next == to {
+			names = false
+			for _, ps := range []Phrases{t.Rest, t.Links, t.Turns, t.Suits} {
+				next = max(next, t.at(w, to, ps))
+			}
+		}
+		if next == to || next > end {
+			return false, false
+		}
+		to = next
+	}
+	return true, names && value
+}
+
+// alters looks for a clause behind a yes that asks for a change. To is the clause when it says to what.
+func (l language) alters(w Written, first int) (alters bool, to string) {
+	t := l.grammar.Talk()
+	for i := first; i < len(w.Sentence); i++ {
+		if !t.starts(w, i, first) {
+			continue
+		}
+		end := i + 1
+		for end < len(w.Sentence) && w.Stop(end) == 0 {
+			if link := t.at(w, end, t.Links); link > end && t.at(w, link, t.Asks) > link { // not the "y" of "las nueve y media"
+				break
+			}
+			end++
+		}
+		at := t.at(w, i, t.Leads)
+		if w.Whole(Clause{From: i, To: end}, t.Alter) || at < end && w.Whole(Clause{From: at, To: end}, t.Alter) {
+			return true, ""
+		}
+		if change := t.at(w, at, t.Change); change > at && change < end {
+			return false, strings.Join(w.Raw[i:end], " ")
+		}
+	}
+	return false, ""
 }
 
 // offered is the verb of a question that takes a yes: "book", in "Shall I book it?".

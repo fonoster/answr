@@ -119,17 +119,20 @@ type Behind struct {
 	Opens   bool   // the sentence opens with a yes, or with words that agree
 	Text    string // the words behind it. "" when they are only polite, agree too, or repeat values
 	Objects Objection
-	Asks    bool // it is a question
-	Joined  bool // it starts with "and"
-	Adds    bool // the same, or "and" comes after more of the yes: "yes, that's right, and where are you?"
-	Holds   bool // it asks what a yes would cost, so they may not want it after the answer: "and is there a fee for that?"
+	Asks    bool   // it is a question
+	Alters  bool   // one of its clauses asks to change what we have, and not to what: "change it"
+	To      string // the clause that asks for a new value: "make it eleven"
+	Joined  bool   // it starts with "and"
+	Adds    bool   // the same, or "and" comes after more of the yes: "yes, that's right, and where are you?"
+	Holds   bool   // it asks what a yes would cost, so they may not want it after the answer: "and is there a fee for that?"
 }
 
-// Shape is what a whole sentence does as an answer to a question. A question or a negation is none of them, except in Changes.
+// Shape is what a whole sentence does as an answer to a question. A question or a negation is none of them, but for Changes.
 type Shape struct {
 	Requests bool // asks to do something to it, in words that don't say what: "cancel it"
 	Offered  bool // the same, with the verb of the question: "book it", after "shall I book it?"
-	Changes  bool // opens by asking to change what was just said: "can we change it to Thursday?"
+	Changes  bool // only asks to change what was just said: "can we change it to Thursday?"
+	Names    bool // the same, and only says to what: "make it ten thirty", which can be what we have
 	Suits    bool // only says that a value is good: "Friday works"
 	Leaves   bool // agrees, and says goodbye: "okay, bye"
 	Done     bool // needs nothing else, after "anything else?": "that's it"

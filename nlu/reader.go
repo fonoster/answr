@@ -152,14 +152,11 @@ func (r *Reader) Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, 
 		if m.Intent != inform && m.Intent != spec.OffMap {
 			values = slices.DeleteFunc(values, func(v spec.ValueReading) bool { return slices.Contains(doubted, v.Entity) })
 		}
-		if intents, err = r.intents(ctx, h.Text, t, m, values); err != nil {
+		if intents, values, err = r.intents(ctx, h.Text, t, m, values); err != nil {
 			return spec.Reading{}, err
 		}
 		intents = r.ordinary(h.Text, t, m, values, intents)
-		// The state machine ignores a value without a clear slot, and next to a yes that would write the old one.
-		if commits(t) && slices.ContainsFunc(values, func(v spec.ValueReading) bool { return r.unplaced(t, v) }) {
-			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == affirm })
-		}
+		intents = r.placed(t, values, intents)
 	}
 	out := spec.Reading{Intents: intents}
 	if len(values) > 0 {
@@ -193,7 +190,7 @@ func only(intents []spec.IntentReading, ids ...string) bool {
 	return !slices.ContainsFunc(intents, func(i spec.IntentReading) bool { return !slices.Contains(ids, i.ID) })
 }
 
-func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match, values []spec.ValueReading) ([]spec.IntentReading, error) {
+func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match, values []spec.ValueReading) ([]spec.IntentReading, []spec.ValueReading, error) {
 	intents := []spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}
 	drop := func(ids ...string) {
 		intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return slices.Contains(ids, i.ID) })
@@ -214,10 +211,12 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 		if answer == "yes" && asked {
 			v, err := r.yes(ctx, text, t, m, values)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
-			if v == unclear && commits(t) && r.asks(intents) && r.fresh(t, values) {
-				v = refused // "yes, but make it eleven. And when do you open?" is never a yes to nine
+			if b := r.lang.Behind(text, r.about(t, values)); commits(t) && b.Alters {
+				v = refused
+			} else if to, _, _ := r.values(b.To, t); commits(t) && r.fresh(t, to) {
+				v, values = refused, to // "yes, but make it eleven, and do you close at four?"
 			}
 			switch {
 			case v == counts && no: // "yes, I don't need it anymore"
@@ -255,10 +254,10 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 		drop(spec.OffMap)
 	case only(intents, spec.OffMap, inform, affirm):
 		if flow := r.onlyFlow(values); flow != "" {
-			return []spec.IntentReading{{ID: flow, Confidence: 1}}, nil
+			return []spec.IntentReading{{ID: flow, Confidence: 1}}, values, nil
 		}
 	}
-	return intents, nil
+	return intents, values, nil
 }
 
 // verdict is what a yes comes to with the words behind it.
@@ -379,7 +378,6 @@ func (r *Reader) ordinary(text string, t spec.Turn, m Match, values []spec.Value
 		}
 		return out
 	}
-	answers := slices.DeleteFunc(slices.Clone(intents), func(i spec.IntentReading) bool { return r.graph.Intents[i.ID].Kind != spec.KindAnswer })
 	about := r.about(t, values)
 	s := r.lang.Shape(text, about)
 	open := !has(intents, affirm, deny, stopTask) // a yes or a no was read already
@@ -394,15 +392,18 @@ func (r *Reader) ordinary(text string, t spec.Turn, m Match, values []spec.Value
 			if r.graph.Intents[m.Intent].Kind == spec.KindFlow && !r.changes(m.Intent, t.Flow) {
 				return intents // "yes, but can we move it to Friday?", at a cancel
 			}
-			if len(values) > 0 && !r.fresh(t, values) { // "make it ten thirty", when that is what we offered or have
+			if s.Names && !r.fresh(t, values) { // "make it ten thirty", when that is what we offered or have
 				if has(intents, deny) || only(intents, inform, t.Flow) {
 					return intents
 				}
 				return is(inform)
 			}
-			return append(is(deny), answers...)
+			if t.Waiting == spec.WaitingChange && !r.fresh(t, values) { // "change the time", after "what would you like to change?"
+				return []spec.IntentReading{{ID: spec.OffMap, Confidence: m.Confidence}}
+			}
+			return is(deny)
 		case t.Waiting == spec.WaitingSlot && len(values) > 0 && r.changes(m.Intent, t.Flow):
-			return append(is(inform), answers...)
+			return is(inform)
 		}
 	case commits(t) && open && about.When && s.Suits:
 		return is(affirm)
@@ -421,6 +422,21 @@ func (r *Reader) fresh(t spec.Turn, values []spec.ValueReading) bool {
 	return slices.ContainsFunc(values, func(v spec.ValueReading) bool {
 		return len(r.collected(t, v)) > 0 && !r.known(t, v)
 	})
+}
+
+// placed makes a sentence a no when it accepts something, and has a new value that the open flow can't place: "yes,
+// Chicago", for a trip from Austin to Boston. The state machine ignores such a value, and would go on with the old one.
+func (r *Reader) placed(t spec.Turn, values []spec.ValueReading, intents []spec.IntentReading) []spec.IntentReading {
+	unplaced := func(v spec.ValueReading) bool { return r.unplaced(t, v) }
+	known := func(v spec.ValueReading) bool { return r.known(t, v) }
+	accepts := has(intents, affirm) || t.Waiting == spec.WaitingOffer && slices.ContainsFunc(values, known) && only(intents, inform, spec.OffMap, t.Flow)
+	if !commits(t) || !accepts || has(intents, deny) || !slices.ContainsFunc(values, unplaced) {
+		return intents
+	}
+	intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool {
+		return slices.Contains([]string{affirm, inform, spec.OffMap, t.Flow}, i.ID)
+	})
+	return slices.Insert(intents, 0, spec.IntentReading{ID: deny, Confidence: 1})
 }
 
 // unplaced says that the open flow can't tell which of its slots a new value is for.

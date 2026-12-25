@@ -166,13 +166,14 @@ less sure of becomes `off_map`. The state machine never looks at how sure a read
 **A sentence is read with the call around it.** At a `confirm` or an `offer`, a sentence that only asks for the active flow
 is an `affirm`: "cancel it, please". So is one that only says that a value suits: "Friday works". A sentence that asks to
 change what was just said is a `deny`, not another flow: "can we change it to Thursday?". A yes followed by a goodbye is
-both. Where two of these fit, the open question decides:
+both. Each of these is the whole sentence, besides words like "okay" and "please".
 
-- "Change it" is a `deny` at any `confirm`, and "move it" is an `affirm` when the open flow moves something.
-- "Okay, see you then" is an `affirm` only when the flow settles a day or a time. At a cancel, the caller says they are coming.
-- "Make it ten thirty" is neither a yes nor a no when ten thirty is what was offered, or what the flow already has: it only
-  gives the value. That accepts the offer, and asks the `confirm` again.
-- A new value is never next to an `affirm` when the flow can't tell which of its slots it is for.
+Three more follow from the open question:
+
+- "Change it" is never an `affirm`, with a yes in front either. "Move it" is one when the flow moves something.
+- "Okay, see you then" is no `affirm` when the open flow settles no day or time, as at a cancel: the caller is coming.
+- "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
+  value.
 
 ### Entities
 
