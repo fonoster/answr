@@ -202,10 +202,12 @@ These rules keep the parts separate:
 
 1. **Only words and intent can hold up a reply.** End of turn can make it faster, never slower than the silence timer.
    Whatever isn't ready is left out.
-2. **A component knows the notes and the audio, and never another component.** Intent also gets the state. So each one can be replaced,
-   turned off or tested alone. None depends on the events of one vendor, such as a recognizer's own turn detection.
-3. **A note is a hint, never consent.** It can help to understand a sentence. It can't answer a `confirm` or an `offer`, and it
-   can't prove who somebody is.
+2. **A component knows the notes and the audio, and never another component.** Intent also gets the state. So each one can be
+   replaced, turned off or tested alone. None depends on the events of one vendor, such as a recognizer's own turn
+   detection.
+3. **Only the caller's words can agree to something.** Intent reads a yes from the sentence that has it, and earlier turns
+   can't turn another sentence into one. What end of turn and caller matching find never answers a `confirm` or an `offer`,
+   and it never proves who somebody is.
 4. **A call can be replayed from its notes**, without audio and without the models. The same notes and times give the same
    turns. So a new model is compared on the calls we already have.
 5. **When a component fails**, its notes stop and the call goes on as if it weren't there. Without speech to text, a spoken
