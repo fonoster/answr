@@ -2449,31 +2449,19 @@
       "text": "So that's a {service} on {day} at {time}. The name is {name}. Shall I book it?"
     },
     "book_visit.confirm.again": {
-      "text": "Shall I book it?",
+      "text": "Shall I book the {service} on {day} at {time}?",
       "ways": [
         {
-          "text": "So, shall I go ahead and book it?",
+          "text": "So, shall I book the {service} on {day} at {time}?",
           "weight": 42
         },
         {
-          "text": "So, shall I go ahead and book that visit?",
+          "text": "Shall I go ahead and book the {service} on {day} at {time}?",
           "weight": 35
         },
         {
-          "text": "Shall I go ahead and book it?",
+          "text": "So, would you like me to book the {service} on {day} at {time}?",
           "weight": 35
-        },
-        {
-          "text": "So, would you like me to book that for you?",
-          "weight": 35
-        },
-        {
-          "text": "So, would you like me to book it?",
-          "weight": 30
-        },
-        {
-          "text": "So, shall I book that visit for you?",
-          "weight": 28
         }
       ]
     },
@@ -3088,31 +3076,19 @@
       "text": "The visit of {name} is on {current_day} at {current_time}. Shall I cancel it?"
     },
     "cancel_visit.confirm.again": {
-      "text": "Shall I cancel it?",
+      "text": "Shall I cancel the visit of {name} on {current_day} at {current_time}?",
       "ways": [
         {
-          "text": "So, would you like me to cancel that visit?",
+          "text": "So, shall I cancel the visit of {name} on {current_day} at {current_time}?",
           "weight": 38
         },
         {
-          "text": "So, would you like me to go ahead and cancel that visit?",
-          "weight": 35
-        },
-        {
-          "text": "So, shall I cancel that visit?",
-          "weight": 35
-        },
-        {
-          "text": "So, shall I go ahead and cancel your visit?",
+          "text": "Shall I go ahead and cancel the visit of {name} on {current_day} at {current_time}?",
           "weight": 32
         },
         {
-          "text": "So, shall I cancel that visit for you?",
-          "weight": 28
-        },
-        {
-          "text": "Now, about your visit, would you like me to cancel it?",
-          "weight": 18
+          "text": "So, would you like me to cancel the visit of {name} on {current_day} at {current_time}?",
+          "weight": 32
         }
       ]
     },

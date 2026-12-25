@@ -47,7 +47,7 @@ go run ./cmd/answr retrain examples/dental -o dental.answr
 # Talk to it. Each line you type is a sentence of the caller. The tools are fake, so nothing real is booked.
 go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 
-# Its 19 scripted calls. The exit code is 1 when one fails.
+# Its 21 scripted calls. The exit code is 1 when one fails.
 go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
 
 # Serve it over HTTP on 127.0.0.1:8080, to test an app against. docs/FAKES.md says how to script its tools.
