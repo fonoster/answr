@@ -181,7 +181,7 @@ type Words struct {
 - **At a `confirm` or an `offer`, a yes with more behind it has to earn it**, because a yes that counts can write. The words
   behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone.
 - **A question only about what we just answered** also gets `off_map`, so that the live LLM can say more than the same line. It
-  ends in "?", has more than 3 words and doesn't ask to hear it again. So an echo, such as "closed on weekends, I see",
+  ends in "?", has more than 3 words, isn't the question of before once more, and doesn't ask to hear it again. So an echo, such as "closed on weekends, I see",
   isn't one.
 - **A sentence with a value is also matched in pieces**, cut at its signs and at "and" or "but". A piece that is
   surely a question about its value doesn't give it: "make it Monday, and how much is a whitening?" is Monday, and no service.
@@ -339,9 +339,9 @@ bundle. The next `--paid` run asks for that step from the start, and one without
   `--max-cost`, and the prices of voices are in `compiler/record.go`. A voice without one is refused.
 - **What is recorded:** each line with everything that its values can be, unless one can be anything, such as a name, or there
   are more than 1,000 ways to fill it. The lines with the fewest go first, and it stops before 256 MiB. For the dental agent that is
-  808 clips with 48,283 characters: $1.45 with Aura-2 and $1.93 with Flash v2.5. At about 15 characters per second, they are
-  54 minutes and about 77 MB. The other wordings of the lines without values come last,
-  about 260 clips and 15,000 characters more. Those of a line with values are spoken live.
+  808 clips with 46,494 characters. The other wordings of the lines without values come last, and are 260 clips and 14,739
+  characters more. In all that is $1.84 with Aura-2 and $2.45 with Flash v2.5. At about 15 characters per second, they are
+  68 minutes and about 98 MB. The other wordings of a line with values are spoken live.
 - Some voices of ElevenLabs' library may cost more than the price of their model. The limit doesn't know that.
 - Clips are G.711 µ-law at 24,000 samples per second, half the size of PCM. Opus would be about a fifth of that, and
   needs a library and a listening test over a phone line first.

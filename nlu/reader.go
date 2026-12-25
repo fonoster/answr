@@ -177,7 +177,7 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 			intents = slices.Insert(intents, 0, spec.IntentReading{ID: deny, Confidence: 1})
 		}
 	}
-	if r.asksMore(h.Text, t, intents) {
+	if r.asksMore(h.Text, c.Before(), t, intents) {
 		intents = append(intents, spec.IntentReading{ID: spec.OffMap, Confidence: 1})
 	}
 	out := spec.Reading{Intents: intents}
@@ -189,14 +189,23 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 	return out, nil
 }
 
+// short is how many words a sentence can have and still be an echo: "on weekends?".
+const short = 3
+
 // asksMore says that a sentence is a question only about what we just answered: "but do you take Delta Dental specifically?"
-// after the line about insurance. Shorter ones are mostly an echo, as "on weekends?".
-func (r *Reader) asksMore(text string, t spec.Turn, intents []spec.IntentReading) bool {
-	const short = 3
+// after the line about insurance. The same question once more isn't one: they didn't hear the answer.
+func (r *Reader) asksMore(text, before string, t spec.Turn, intents []spec.IntentReading) bool {
 	topics := slices.DeleteFunc(slices.Clone(intents), func(i spec.IntentReading) bool { return !r.asks([]spec.IntentReading{i}) })
 	return len(topics) > 0 && strings.HasSuffix(strings.TrimSpace(text), "?") && len(words(text)) > short &&
-		!has(intents, affirm, deny, stopTask, goodbye, repeat) && !r.lang.WantsAgain(text) &&
+		!has(intents, affirm, deny, stopTask, goodbye, repeat) && !r.lang.WantsAgain(text) && !endsLike(text, before) &&
 		!slices.ContainsFunc(topics, func(i spec.IntentReading) bool { return !slices.Contains(t.Answered, i.ID) })
+}
+
+// endsLike says that one text is the other, with at most something before it: "hi, do you take insurance?"
+func endsLike(a, b string) bool {
+	x, y := strings.Fields(Clean(a)), strings.Fields(Clean(b))
+	n := min(len(x), len(y))
+	return n > short && slices.Equal(x[len(x)-n:], y[len(y)-n:])
 }
 
 // isName says that a sentence is only a name, after we asked for one. "Linda Park" isn't about parking.

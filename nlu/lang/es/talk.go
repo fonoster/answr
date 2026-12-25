@@ -97,7 +97,9 @@ var talk = lang.Talk{
 	// "Lista de espera" is for us.
 	AsideAlone: lang.NewPhrases("espere|espera"),
 	FirstName:  lang.NewPhrases("primer nombre", "nombre de pila"),
-	Again:      lang.NewPhrases("otra vez", "de nuevo", "una vez mas", "repetir|repetirme|repite|repita|repites|repetis|repiteme|repitame"),
+	Again: lang.NewPhrases("otra vez", "de nuevo", "una vez mas", "repetir|repetirme|repite|repita|repites|repetis|repiteme|repitame", "que me? dijo|dijiste|dijeron",
+		"no lo|la|le|te? escuche|oi|entendi|escucho|oigo|entiendo", "no alcance a oir|escuchar|entender"),
+	Pardon: lang.NewPhrases("perdon", "perdone|perdona", "disculpe|disculpa"),
 }
 
 // attached are the pronouns at the end of a verb: "cancélela", "resérvenosla".

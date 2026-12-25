@@ -83,6 +83,7 @@ type Talk struct {
 	AsideAlone Phrases // the same, with nothing else in the clause
 	FirstName  Phrases // "first name"
 	Again      Phrases // want to hear it once more: "again"
+	Pardon     Phrases // the same, only at the start and without a "but" after them: "sorry"
 }
 
 func (l language) Answer(text string) string {
@@ -744,8 +745,9 @@ func (l language) FirstNameOnly(text string) bool {
 }
 
 func (l language) WantsAgain(text string) bool {
-	w := l.written(text)
-	return w.Find(0, len(w.Sentence), l.grammar.Talk().Again) >= 0
+	t, w := l.grammar.Talk(), l.written(text)
+	pardon := t.at(w, 0, t.Pardon)
+	return w.Find(0, len(w.Sentence), t.Again) >= 0 || pardon > 0 && !slices.Contains(t.Cuts, w.Text(pardon))
 }
 
 // written keeps the accents, which tell "sí" from "si".
