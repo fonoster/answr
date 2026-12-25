@@ -1,0 +1,220 @@
+// Package session runs calls: it gives the events of each one to the state machine, in order, and runs the tools that it
+// asks for. Every host shares this loop.
+package session
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/fonoster/answr/core"
+	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/providers/tools"
+	"github.com/fonoster/answr/spec"
+)
+
+// maxResults is how many tool results can follow one sentence. Two calls whose fields change each other's `with` would
+// never stop otherwise.
+const maxResults = 100
+
+// ErrOver says that the agent ended the call or handed it off.
+var ErrOver = errors.New("the call is over")
+
+// Tools runs the tools of an agent. *tools.Runner is one.
+type Tools interface {
+	Run(ctx context.Context, session string, c spec.Call) (spec.ToolResult, error)
+}
+
+// Agent is a bundle, ready for calls. Many sessions can run at once.
+type Agent struct {
+	graph *spec.Graph
+	nlu   nlu.Understander
+	tools Tools
+}
+
+// Load prepares a bundle. The error is nlu.ErrOtherModel when the classifier or the manifest names another model than e.
+// t can be nil for an agent without tools.
+func Load(b *spec.Bundle, e nlu.Embedder, t Tools) (*Agent, error) {
+	if named, given := b.Manifest.NLU.Model, e.Model(); named != given {
+		return nil, fmt.Errorf("%w: the manifest names %+v, and this is %+v", nlu.ErrOtherModel, named, given)
+	}
+	head, err := nlu.ReadHead(b.Head)
+	if err != nil {
+		return nil, fmt.Errorf("reading the classifier: %w", err)
+	}
+	m, err := nlu.NewMatcher(head, e)
+	if err != nil {
+		return nil, err
+	}
+	r, err := nlu.NewReader(b.Graph, m)
+	if err != nil {
+		return nil, err
+	}
+	return New(b.Graph, r, t), nil
+}
+
+// New makes an agent from its parts. It keeps g, which must not change.
+func New(g *spec.Graph, u nlu.Understander, t Tools) *Agent { return &Agent{g, u, t} }
+
+// Today is the date in the agent's time zone, or in UTC when it has none.
+func (a *Agent) Today(now time.Time) (string, error) {
+	zone, err := time.LoadLocation(a.graph.Agent.Timezone) // "" is UTC
+	if err != nil {
+		return "", fmt.Errorf("the time zone of the agent: %w", err)
+	}
+	return now.In(zone).Format(time.DateOnly), nil
+}
+
+// Options are what a session starts with.
+type Options struct {
+	ID      string // goes into the Idempotency-Key of every call. See tools.ValidSession
+	Date    string // required, a real day as 2026-12-21
+	Seed    int64
+	Context spec.Values
+	Watch   func(Step) // gets each step as soon as it is done, before its tool runs. May be nil
+}
+
+// Status says whether a call goes on.
+type Status string
+
+// Every Status.
+const (
+	Open    Status = "open"
+	Ended   Status = "ended"
+	Handoff Status = "handoff"
+	Failed  Status = "failed" // an error the session could not survive
+)
+
+// Session is one call.
+type Session struct {
+	agent  *Agent
+	id     string
+	watch  func(Step)
+	state  spec.State
+	status Status
+	failed error // why the status is Failed
+}
+
+// Reply is everything that followed one sentence, in order.
+type Reply struct{ Steps []Step }
+
+// Text is every `say`, joined with a space.
+func (r Reply) Text() string {
+	var said []string
+	for _, step := range r.Steps {
+		for _, effect := range step.Effects {
+			if say, ok := effect.(spec.Say); ok {
+				said = append(said, say.Text)
+			}
+		}
+	}
+	return strings.Join(said, " ")
+}
+
+// Step is one event and what the state machine did with it.
+type Step struct {
+	Event   spec.Event
+	Effects []spec.Effect
+	Err     error // why the outcome of a tool_result is "error"
+}
+
+// Start begins a call. The reply has the greeting.
+func (a *Agent) Start(ctx context.Context, o Options) (*Session, Reply, error) {
+	if !tools.ValidSession(o.ID) {
+		return nil, Reply{}, errors.New("the session id must be printable ASCII without quotes or backslashes, and not empty")
+	}
+	if _, err := time.Parse(time.DateOnly, o.Date); err != nil {
+		return nil, Reply{}, fmt.Errorf("the date of the call must be a real day as 2026-12-21, not %q", o.Date)
+	}
+	if a.tools == nil && len(a.graph.Tools) > 0 {
+		return nil, Reply{}, errors.New("the agent has tools, and nothing to run them")
+	}
+	s := &Session{agent: a, id: o.ID, watch: o.Watch, status: Open}
+	r, err := s.run(ctx, spec.Start{Context: o.Context, Date: o.Date, Seed: o.Seed})
+	if err != nil {
+		return nil, r, err
+	}
+	return s, r, nil
+}
+
+// Status says whether the call goes on.
+func (s *Session) Status() Status { return s.status }
+
+// Hear takes one sentence and returns when the agent has nothing more to say. One at a time. Once the sentence is taken,
+// the turn finishes, also when ctx ends.
+//
+// After an error the session is as before the sentence, unless Status is Failed. Then it can't go on: every later Hear
+// returns the same error and sends nothing.
+func (s *Session) Hear(ctx context.Context, h nlu.Heard) (Reply, error) {
+	switch {
+	case s.status == Failed:
+		return Reply{}, s.failed
+	case s.status != Open:
+		return Reply{}, ErrOver
+	}
+	reading, err := s.agent.nlu.Read(ctx, h, s.state.Turn())
+	if err != nil {
+		return Reply{}, err
+	}
+	return s.run(ctx, spec.Heard{Text: h.Text, Reading: reading})
+}
+
+// run gives an event to the state machine, and then the result of each call that follows from it.
+func (s *Session) run(ctx context.Context, first spec.Event) (Reply, error) {
+	var r Reply
+	calls, err := s.step(&r, Step{Event: first})
+	if err != nil {
+		return r, err
+	}
+	// A booking that went out must reach the state. Each tool has its own time limit.
+	ctx = context.WithoutCancel(ctx)
+	for results := 0; len(calls) > 0; results++ {
+		if results == maxResults {
+			return r, s.fail(fmt.Errorf("more than %d events after one sentence", maxResults))
+		}
+		result, toolErr := s.agent.tools.Run(ctx, s.id, calls[0])
+		more, err := s.step(&r, Step{Event: result, Err: toolErr})
+		if err != nil {
+			if result.Outcome == spec.OutcomeError && toolErr != nil {
+				err = fmt.Errorf("%w: %w", err, toolErr)
+			}
+			return r, s.fail(err)
+		}
+		calls = append(calls[1:], more...)
+	}
+	return r, nil
+}
+
+// step gives one event to the state machine. It adds the step to the reply, and gives the calls to make.
+func (s *Session) step(r *Reply, step Step) (calls []spec.Call, err error) {
+	next, effects, err := core.Step(s.agent.graph, s.state, step.Event)
+	if err != nil {
+		return nil, err
+	}
+	s.state, step.Effects = next, effects
+	r.Steps = append(r.Steps, step)
+	if s.watch != nil {
+		s.watch(step)
+	}
+	for _, effect := range effects {
+		switch e := effect.(type) {
+		case spec.Say:
+		case spec.Call:
+			calls = append(calls, e)
+		case spec.End:
+			s.status = Ended
+		case spec.Handoff:
+			s.status = Handoff
+		default:
+			return nil, s.fail(fmt.Errorf("the effect %T is not supported yet", effect))
+		}
+	}
+	return calls, nil
+}
+
+func (s *Session) fail(err error) error {
+	s.status, s.failed = Failed, err
+	return err
+}
