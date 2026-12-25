@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/fonoster/answr/nlu/lang"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -58,7 +59,7 @@ func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, v
 			}
 		}
 	}
-	r.markQuestions(clauses, t)
+	r.markQuestions(text, clauses, t)
 	if !slices.ContainsFunc(clauses, func(c clause) bool { return c.question }) {
 		return said{}, false, nil
 	}
@@ -200,7 +201,7 @@ func (r *Reader) together(clauses []clause, m Match) []spec.IntentReading {
 	return out
 }
 
-func (r *Reader) markQuestions(clauses []clause, t spec.Turn) {
+func (r *Reader) markQuestions(text string, clauses []clause, t spec.Turn) {
 	about := map[string]bool{} // the entities of the last question
 	var last []clause          // the last question with a value, or with a thing in it
 	doubt := !slices.ContainsFunc(clauses, func(c clause) bool { return slices.Contains([]string{deny, stopTask, goodbye}, c.match.Intent) })
@@ -223,7 +224,7 @@ func (r *Reader) markQuestions(clauses []clause, t spec.Turn) {
 		}
 		// "How much is a checkup and a cleaning?"
 		c.question = i > 0 && clauses[i-1].question && !strings.ContainsAny(clauses[i-1].text[len(clauses[i-1].text)-1:], ".?!;") &&
-			len(words(c.text)) <= fewWords &&
+			r.adds(text[clauses[i-1].to:c.to], r.about(t, c.values)) &&
 			!slices.ContainsFunc(c.values, func(v spec.ValueReading) bool { return !about[v.Entity] })
 		if c.question {
 			last = append(last, *c)
@@ -231,6 +232,14 @@ func (r *Reader) markQuestions(clauses []clause, t spec.Turn) {
 			doubt = false
 		}
 	}
+}
+
+// adds says that a text only adds something to the question before it: "and a cleaning". Not "a cleaning, please", or "and
+// Friday works".
+func (r *Reader) adds(text string, about lang.About) bool {
+	first, rest, _ := strings.Cut(strings.TrimSpace(text), " ")
+	return slices.Contains(r.lang.Joins(), strings.ToLower(first)) && len(words(rest)) < fewWords &&
+		!r.lang.Shape(rest, about).Suits
 }
 
 // asksAbout says that a clause surely asks something about its value. In doubt it doesn't: "I'd like a cleaning if it

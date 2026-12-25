@@ -182,8 +182,9 @@ no key says so: "yes, and how much is a whitening?" has no `service`. In doubt a
   something, such as "how much", "do you close" or "are you open". Each language has its list. A piece with a thing in it, such
   as a service, drops it only for a price, a duration or the like: "what's the soonest I could get a cleaning?" is a cleaning.
   "Do you have anything on Friday?" and "is Monday at nine open?" ask for the value, so they give it.
-- A piece of up to 3 words behind such a question, with no `.`, `?`, `!` or `;` between them, belongs to it, whatever the matcher
-  hears: "how much is a checkup, and a cleaning?" gives nothing.
+- One or two words behind such a question and a joining word, such as "and", belong to it: "how much is a checkup, and a
+  cleaning?" gives nothing. Without the joining word they are a request: "how much is a checkup, a cleaning please" is a
+  cleaning. So is saying that a value suits, as in "do you open on Monday, and Friday works".
 - The value of any other piece stays: "how much is a whitening, I'll take a cleaning" is a cleaning.
 - A piece that chooses and points back takes the thing, such as a service, of the last question with one: "how much is a
   cleaning? I'd like to book one for Friday" is a cleaning on Friday. It never takes a day or a time. It takes nothing when it
