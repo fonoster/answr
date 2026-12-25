@@ -128,7 +128,7 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `session` | One call: gives the events to `core` in order, and runs the tools. The loop that every host shares | spec, core, notes, nlu, providers/tools |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
 | `evals` | Scenarios, simulated callers, judge | spec, core, notes, nlu, providers, session |
-| `engine` | The server | spec, core, notes, nlu, providers, providers/tools, session |
+| `engine` | The server | spec, core, notes, nlu, providers, providers/secret, providers/tools, session |
 | `cmd/answr`, `cmd/answr-fake` | The commands | all |
 
 The rule that matters: **`core` and `spec` never import a provider, a model or a network**.
@@ -315,6 +315,9 @@ Answr-Session: call-1
 ```
 
 - **`model`** is the name of the agent.
+- **The key.** With `Options.Key`, every request needs it as `Authorization: Bearer <key>`, `GET /v1/models` too. It is
+  checked before the body is read, and it is never logged. Without it the engine asks for none and ignores one that is sent, as
+  in `answr-fake`.
 - **The session.** Chat Completions is stateless and Answr is not. Running the history again would repeat tool calls, and the
   history changes when a caller interrupts. So a request **must say which call it is**, in the `Answr-Session` header or in
   `metadata.answr_session`. A new key starts a call.
@@ -387,12 +390,13 @@ A field that is `null` counts as not there. A `content` is a string or a list of
 
 | Status | `code` | When |
 | :--- | :--- | :--- |
+| 401 | `invalid_api_key` | The key is missing or wrong. The answer has the header `WWW-Authenticate: Bearer` |
 | 400 | `missing_session` | No session key |
 | 400 | `bad_session` | It is empty, has more than 200 characters, isn't printable ASCII, has `"` or `\`, or the header and `metadata` differ |
 | 400 | `session_ended` | The call is over, and the caller said something new |
 | 400 | `other_model` | The session started with another agent |
 | 400 | `unsupported_parameter` | See the fields above. `param` names it: `n`, `messages[2].content[0]` |
-| 400 | `bad_request` | Not JSON, over 1 MiB, no `model` or `messages`, an unknown `role`, a wrong type in a field we use, a sentence with no text or with more than 2,000 characters |
+| 400 | `bad_request` | Not JSON, over 1 MiB, no `model` or `messages`, an unknown `role`, a wrong type in a field we use, a sentence with no text or with more than 2,000 characters. Without a `model`, the message lists the agents |
 | 404 | `model_not_found` | No agent has that name. The message lists those there are |
 | 500 | `engine_error` | The turn failed. The reason goes to the log, without what the caller said |
 | 503 | `too_many_sessions` | 10,000 calls are open, and this one is new |
@@ -425,8 +429,8 @@ providers.
 
 ### Tools
 
-A tool with `http` is called by the engine. A tool without it is sent to the client as a function call, and the client
-returns the outcome. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says what is sent and how the answer is read.
+A tool with `http` is called by the engine. A tool without it will go to the client as a function call, and the client will
+return the outcome. Until then its outcome is `error`. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says what is sent and how the answer is read.
 
 **Each call opens its own connection, over HTTP/1.1**, which costs one or two round trips. Don't turn reuse or HTTP/2 on to save
 them. On a connection that it keeps, Go's HTTP client sends a call again by itself when the connection drops. Over HTTP/2 it

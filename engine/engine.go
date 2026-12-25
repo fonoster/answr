@@ -4,6 +4,7 @@ package engine
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/notes"
+	"github.com/fonoster/answr/providers/secret"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -41,8 +43,9 @@ type Options struct {
 	Now  func() time.Time // the day of each call and `created`. nil is time.Now
 	Seed int64            // of every session
 	Log  *slog.Logger     // nil logs nothing
-	// CallID gives the id that a new session sends to its tools, from the key of the client. nil uses the key itself.
+	// CallID gives the id that a new session sends to its tools, from the key of its session. nil uses the key itself.
 	CallID func(key string) string
+	Key    secret.Value // what clients must send. The zero Value asks for none
 }
 
 // Engine is an http.Handler with POST /v1/chat/completions and GET /v1/models.
@@ -99,7 +102,26 @@ func New(agents []Agent, o Options) (*Engine, error) {
 	return e, nil
 }
 
-func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) { e.mux.ServeHTTP(w, r) }
+func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !e.allows(r.Header.Get("Authorization")) {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		writeFailure(w, &failure{http.StatusUnauthorized, "invalid_api_key", "",
+			"the key is missing or wrong. Send it as Authorization: Bearer <key>"})
+		return
+	}
+	e.mux.ServeHTTP(w, r)
+}
+
+// allows compares digests, so that the time it takes doesn't show the length of the key either.
+func (e *Engine) allows(authorization string) bool {
+	key := e.Key.Reveal()
+	if key == "" {
+		return true
+	}
+	scheme, sent, _ := strings.Cut(authorization, " ")
+	want, got := sha256.Sum256([]byte(key)), sha256.Sum256([]byte(sent))
+	return strings.EqualFold(scheme, "Bearer") && subtle.ConstantTimeCompare(want[:], got[:]) == 1
+}
 
 // Reset forgets every session, once the turns that are running end.
 func (e *Engine) Reset() {
@@ -124,19 +146,19 @@ func (e *Engine) chat(w http.ResponseWriter, r *http.Request) {
 		writeFailure(w, badRequest("the body can't be read, or has more than 1 MiB"))
 		return
 	}
-	req, failed := parse(r.Header, body)
+	names := make([]string, len(e.agents))
+	for i, a := range e.agents {
+		names[i] = a.Name
+	}
+	there := "There are: " + strings.Join(names, ", ")
+	req, failed := parse(r.Header, body, there)
 	if failed != nil {
 		writeFailure(w, failed)
 		return
 	}
-	i := slices.IndexFunc(e.agents, func(a Agent) bool { return a.Name == req.model })
+	i := slices.Index(names, req.model)
 	if i < 0 {
-		names := make([]string, len(e.agents))
-		for i, a := range e.agents {
-			names[i] = a.Name
-		}
-		writeFailure(w, &failure{http.StatusNotFound, "model_not_found", "model",
-			"no agent has that name. There are: " + strings.Join(names, ", ")})
+		writeFailure(w, &failure{http.StatusNotFound, "model_not_found", "model", "no agent has that name. " + there})
 		return
 	}
 	e.logIgnored(req)

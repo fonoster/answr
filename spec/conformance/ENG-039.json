@@ -1,0 +1,30 @@
+{
+  "id": "ENG-039",
+  "title": "With a key, every request needs it, before anything else is read",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "key": "not-a-real-key",
+  "matches": {},
+  "tools": [],
+  "steps": [
+    { "session": "s1", "body": { "model": "agent", "messages": [] }, "status": 401, "error": { "code": "invalid_api_key" } },
+    { "session": "s1", "authorization": "Bearer not-a-real-kez", "body": { "model": "agent", "messages": [] }, "status": 401, "error": { "code": "invalid_api_key" } },
+    { "session": "s1", "authorization": "Bearer not-a-real-key-", "body": { "model": "agent", "messages": [] }, "status": 401, "error": { "code": "invalid_api_key" } },
+    { "session": "s1", "authorization": "Bearer ", "body": { "model": "agent", "messages": [] }, "status": 401, "error": { "code": "invalid_api_key" } },
+    { "session": "s1", "authorization": "not-a-real-key", "body": { "model": "agent", "messages": [] }, "status": 401, "error": { "code": "invalid_api_key" } },
+    { "session": "s1", "authorization": "Basic not-a-real-key", "body": { "model": "agent", "messages": [] }, "status": 401, "error": { "code": "invalid_api_key" } },
+    { "session": "s1", "authorization": "Bearer wrong", "body": "not JSON", "status": 401, "error": { "code": "invalid_api_key" } },
+    { "session": "s1", "authorization": "Bearer not-a-real-key", "body": "not JSON", "status": 400, "error": { "code": "bad_request" } },
+    {
+      "session": "s1", "authorization": "Bearer not-a-real-key", "body": { "model": "agent", "messages": [] },
+      "status": 200, "content": "Thanks for calling Bright Smile Dental. How can I help you?", "answr": { "status": "open" }
+    },
+    {
+      "session": "s2", "authorization": "bearer not-a-real-key", "body": { "model": "agent", "messages": [] },
+      "status": 200, "content": "Thanks for calling Bright Smile Dental. How can I help you?", "answr": { "status": "open" }
+    },
+    { "request": "GET /v1/models", "status": 401, "error": { "code": "invalid_api_key" } },
+    { "request": "GET /v1/models", "authorization": "Bearer wrong", "status": 401, "error": { "code": "invalid_api_key" } }
+  ]
+}

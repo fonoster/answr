@@ -75,6 +75,9 @@ func Resolve(text string) (Value, error) {
 	return Value{func() string { return out }}, nil
 }
 
+// ErrNoName is why a secret://name can't be read.
+var ErrNoName = errors.New("no secret has this name")
+
 // Names is what each secret://name points to, such as {"clinic": "Bearer ${CLINIC_TOKEN}"}.
 type Names map[string]string
 
@@ -86,7 +89,7 @@ func (n Names) Resolve(ref string) (Value, error) {
 	}
 	target, ok := n[name]
 	if !ok {
-		return Value{}, fmt.Errorf("secret %q: no secret has this name", name)
+		return Value{}, fmt.Errorf("secret %q: %w", name, ErrNoName)
 	}
 	v, err := Resolve(target)
 	if err != nil {

@@ -222,6 +222,11 @@
         "full": {
           "description": "Nothing is open that day."
         }
+      },
+      "http": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8099/check_availability",
+        "timeoutMs": 5000
       }
     },
     "first_opening": {
@@ -255,6 +260,11 @@
         "full": {
           "description": "Nothing is open that day."
         }
+      },
+      "http": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8099/first_opening",
+        "timeoutMs": 5000
       }
     },
     "book_visit": {
@@ -318,6 +328,11 @@
         "booked": {
           "description": "The visit is booked."
         }
+      },
+      "http": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8099/book_visit",
+        "timeoutMs": 5000
       }
     },
     "find_visit": {
@@ -347,6 +362,11 @@
         "not_found": {
           "description": "There is no visit under that name."
         }
+      },
+      "http": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8099/find_visit",
+        "timeoutMs": 5000
       }
     },
     "move_visit": {
@@ -401,6 +421,11 @@
         "moved": {
           "description": "The visit was moved."
         }
+      },
+      "http": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8099/move_visit",
+        "timeoutMs": 5000
       }
     },
     "cancel_visit": {
@@ -422,6 +447,11 @@
         "canceled": {
           "description": "The visit was canceled."
         }
+      },
+      "http": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8099/cancel_visit",
+        "timeoutMs": 5000
       }
     }
   },

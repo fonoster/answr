@@ -35,14 +35,19 @@ type Runner struct {
 }
 
 type tool struct {
-	method   string
-	url      *url.URL
-	headers  map[string]func() string // functions, so that printing a Runner shows no secret
-	timeout  time.Duration
-	outcomes spec.Ordered[spec.Outcome]
+	uncallable error // why it can't be called. The rest is then empty
+	method     string
+	url        *url.URL
+	headers    map[string]func() string // functions, so that printing a Runner shows no secret
+	timeout    time.Duration
+	outcomes   spec.Ordered[spec.Outcome]
 }
 
-// New resolves every secret, so a missing one is found before the first call. It skips the tools with no http.
+// ErrNoHTTP is why a tool without http can't be called.
+var ErrNoHTTP = errors.New("it has no http")
+
+// New resolves every secret, so a mistake is found before the first call. A tool that Uncallable lists is no mistake here:
+// whoever runs the agent decides what to do about it.
 func New(g *spec.Graph, s secret.Names) (*Runner, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	// On a connection that it keeps, net/http sends a call again by itself when the connection drops, so a visit could be
@@ -63,19 +68,38 @@ func New(g *spec.Graph, s secret.Names) (*Runner, error) {
 	for _, name := range slices.Sorted(maps.Keys(g.Tools)) {
 		h := g.Tools[name].HTTP
 		if h == nil {
+			r.tools[name] = tool{uncallable: ErrNoHTTP}
 			continue
 		}
 		u, err := parseURL(h.URL)
 		if err != nil {
 			return nil, fmt.Errorf("tool %q: %w", name, err)
 		}
-		headers, err := resolveHeaders(h.Headers, s)
+		headers, missing, err := resolveHeaders(h.Headers, s)
 		if err != nil {
 			return nil, fmt.Errorf("tool %q: %w", name, err)
 		}
-		r.tools[name] = tool{h.Method, u, headers, time.Duration(h.TimeoutMs) * time.Millisecond, g.Tools[name].Outcomes}
+		if missing != nil {
+			r.tools[name] = tool{uncallable: missing}
+			continue
+		}
+		r.tools[name] = tool{
+			method: h.Method, url: u, headers: headers,
+			timeout: time.Duration(h.TimeoutMs) * time.Millisecond, outcomes: g.Tools[name].Outcomes,
+		}
 	}
 	return r, nil
+}
+
+// Uncallable is why some tools can't be called, by name: they have no http, or no secret has the name they ask for.
+func (r *Runner) Uncallable() map[string]error {
+	out := map[string]error{}
+	for name, t := range r.tools {
+		if t.uncallable != nil {
+			out[name] = t.uncallable
+		}
+	}
+	return out
 }
 
 // parseURL has errors that don't repeat the URL, which may hold a key.
@@ -93,31 +117,38 @@ func parseURL(text string) (*url.URL, error) {
 	return u, nil
 }
 
-func resolveHeaders(headers map[string]string, s secret.Names) (map[string]func() string, error) {
-	out := map[string]func() string{}
+// resolveHeaders goes on after a secret that nobody defined, which is missing, because a later header can be a mistake.
+func resolveHeaders(headers map[string]string, s secret.Names) (out map[string]func() string, missing, err error) {
+	out = map[string]func() string{}
 	for _, name := range slices.Sorted(maps.Keys(headers)) {
 		if strings.EqualFold(name, keyHeader) || strings.EqualFold(name, typeHeader) {
-			return nil, fmt.Errorf("the header %s is set by Answr", name)
+			return nil, nil, fmt.Errorf("the header %s is set by Answr", name)
 		}
 		value := headers[name]
 		reference, isSecret := strings.CutPrefix(value, secret.Scheme)
 		if strings.Contains(reference, secret.Scheme) || isSecret && strings.ContainsAny(reference, " \t") {
-			return nil, fmt.Errorf("the header %s must be one whole secret://name, or have no secret", name)
+			return nil, nil, fmt.Errorf("the header %s must be one whole secret://name, or have no secret", name)
 		}
 		if !isSecret {
 			out[name] = func() string { return value }
 			continue
 		}
 		v, err := s.Resolve(value)
+		if errors.Is(err, secret.ErrNoName) {
+			if missing == nil {
+				missing = fmt.Errorf("the header %s: %w", name, err)
+			}
+			continue
+		}
 		if err != nil {
-			return nil, fmt.Errorf("the header %s: %w", name, err)
+			return nil, nil, fmt.Errorf("the header %s: %w", name, err)
 		}
 		if strings.ContainsAny(v.Reveal(), "\r\n") {
-			return nil, fmt.Errorf("the header %s: the secret has a line break inside", name)
+			return nil, nil, fmt.Errorf("the header %s: the secret has a line break inside", name)
 		}
 		out[name] = v.Reveal
 	}
-	return out, nil
+	return out, missing, nil
 }
 
 // Run makes one request. The result always fits spec.ToolResult; err says why it is "error", for the trace.
@@ -133,7 +164,10 @@ func (r *Runner) Run(ctx context.Context, session string, c spec.Call) (spec.Too
 func (r *Runner) run(ctx context.Context, session string, c spec.Call) (string, map[string]any, error) {
 	t, ok := r.tools[c.Tool]
 	if !ok {
-		return "", nil, errors.New("the graph has no such tool with http")
+		return "", nil, errors.New("the graph has no such tool")
+	}
+	if t.uncallable != nil {
+		return "", nil, t.uncallable
 	}
 	if !ValidSession(session) {
 		return "", nil, errors.New("the session id must be printable ASCII without quotes or backslashes, and not empty")

@@ -1,0 +1,21 @@
+{
+  "id": "ENG-040",
+  "title": "The models are the agents, and a request with no agent says which there are",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "key": "not-a-real-key",
+  "matches": {},
+  "tools": [],
+  "steps": [
+    { "request": "GET /v1/models", "authorization": "Bearer not-a-real-key", "status": 200, "models": ["agent", "other"] },
+    {
+      "session": "s1", "authorization": "Bearer not-a-real-key", "body": { "model": "gpt-6", "messages": [] },
+      "status": 404, "error": { "code": "model_not_found", "param": "model", "names": ["agent", "other"] }
+    },
+    {
+      "session": "s1", "authorization": "Bearer not-a-real-key", "body": { "messages": [] },
+      "status": 400, "error": { "code": "bad_request", "param": "model", "names": ["agent", "other"] }
+    }
+  ]
+}

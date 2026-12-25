@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"io"
 	"log"
 	"maps"
@@ -83,7 +84,7 @@ func TestNew(t *testing.T) {
 		{"its own content type", url, map[string]string{"CONTENT-TYPE": "hidden"}, "CONTENT-TYPE", "hidden"},
 		{"a secret after other text", url, map[string]string{"Authorization": "Bearer secret://clinic"}, "whole", "Bearer"},
 		{"a secret before other text", url, map[string]string{"Authorization": "secret://clinic hidden"}, "whole", "hidden"},
-		{"an unknown secret", url, map[string]string{"Authorization": "secret://other"}, `"other"`, fakeKey},
+		{"a mistake after an unknown secret", url, map[string]string{"Authorization": "secret://other", "Idempotency-Key": "hidden"}, "Idempotency-Key", "hidden"},
 		{"a secret that isn't set", url, map[string]string{"Authorization": "secret://unset"}, "ANSWR_TEST_UNSET", fakeKey},
 		{"a line break in a secret", url, map[string]string{"Authorization": "secret://broken"}, "line break", fakeKey},
 	} {
@@ -96,6 +97,30 @@ func TestNew(t *testing.T) {
 				t.Errorf("got %q, want the tool and %q, without %q", text, c.want, c.value)
 			}
 		})
+	}
+}
+
+func TestUncallable(t *testing.T) {
+	p := start(t)
+	keyed := p.Tools.HTTP("keyed")
+	keyed.Headers = map[string]string{"Authorization": "secret://bank"}
+	r := newRunner(t, map[string]spec.Tool{"check": anyStatus(p.Tools.HTTP("check")), "keyed": anyStatus(keyed), "client": {}}, nil)
+	uncallable := r.Uncallable()
+	if len(uncallable) != 2 || uncallable["client"] != ErrNoHTTP || !errors.Is(uncallable["keyed"], secret.ErrNoName) {
+		t.Errorf("got %v", uncallable)
+	}
+	for name, want := range map[string]string{
+		"client": `tool "client": it has no http`,
+		"keyed":  `tool "keyed": the header Authorization: secret "bank": no secret has this name`,
+	} {
+		got, err := r.Run(t.Context(), "s1", spec.Call{Call: "c1", Tool: name})
+		if (!reflect.DeepEqual(got, spec.ToolResult{Call: "c1", Outcome: "error"})) || err == nil || err.Error() != want ||
+			!errors.Is(err, uncallable[name]) {
+			t.Errorf("%s: got %v (%v)", name, got, err)
+		}
+	}
+	if n := len(p.Tools.Requests()); n != 0 {
+		t.Errorf("got %d requests", n)
 	}
 }
 
