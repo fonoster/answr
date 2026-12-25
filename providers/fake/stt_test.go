@@ -1,6 +1,7 @@
 package fake
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/fonoster/answr/providers"
@@ -10,7 +11,7 @@ func TestRecognizer(t *testing.T) {
 	p := start(t)
 	p.STT.Set(Behavior[Heard]{Script: []Heard{
 		{AtMs: 100, Text: "Friday", Final: new(false)},
-		{AtMs: 200, Text: "Friday at nine"},
+		{AtMs: 200, Text: "Friday at nine", Words: []Word{{Text: "Friday", EndMs: 90}, {Text: "at nine", Confidence: 0.5, StartMs: 120, EndMs: 200}}},
 		{AtMs: 300, Text: "por favor", Language: "es-ES", OnFinalize: true},
 		{AtMs: 600, Text: "thanks"},
 	}})
@@ -43,7 +44,7 @@ func TestRecognizer(t *testing.T) {
 	}
 	hears := func(want providers.Transcript) {
 		t.Helper()
-		if got := <-s.Transcripts(); got != want {
+		if got := <-s.Transcripts(); !reflect.DeepEqual(got, want) {
 			t.Errorf("got  %+v\nwant %+v", got, want)
 		}
 	}
@@ -54,7 +55,9 @@ func TestRecognizer(t *testing.T) {
 	write(1)
 	hears(providers.Transcript{Text: "Friday", Language: "en-US", Confidence: 0.9, EndMs: 100})
 	write(199)
-	hears(providers.Transcript{Text: "Friday at nine", Final: true, Language: "en-US", Confidence: 0.9, EndMs: 200})
+	hears(providers.Transcript{Text: "Friday at nine", Final: true, Language: "en-US", Confidence: 0.9, EndMs: 200, Words: []providers.Word{
+		{Text: "Friday", Confidence: 0.9, EndMs: 90}, {Text: "at nine", Confidence: 0.5, StartMs: 120, EndMs: 200},
+	}})
 	finalize() // at 299 ms, too early
 	left(2)
 	write(201) // enough audio, but nobody asked

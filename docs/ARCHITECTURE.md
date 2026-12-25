@@ -122,7 +122,7 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
 | `providers/openai` | Asks an LLM over Chat Completions: OpenAI, Gemini, Groq or a server of one's own | providers, providers/secret |
 | `providers/live` | Asks the live LLM for one turn: an `ask_live` effect in, a `live_done` out | spec, providers |
-| `providers/deepgram` | Speaks with Deepgram's voices | providers, providers/secret, providers/internal/speech |
+| `providers/deepgram` | Speaks with Deepgram's voices, and hears with its Flux models | providers, providers/secret, providers/internal/speech |
 | `providers/elevenlabs` | Speaks with ElevenLabs' voices | providers, providers/secret, providers/internal/speech |
 | `providers/internal/speech` | The request and the audio that the voice clients share | providers, providers/secret |
 | `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |

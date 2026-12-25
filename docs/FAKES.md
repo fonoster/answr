@@ -213,7 +213,7 @@ The same four keys for each fake, in Go and in the control API. Every one is opt
 | :--- | :--- | :--- |
 | `llm` | In order: `content`, `tool_calls` or both. `"stop": "length"` or `"refusal"` ends it that way | `Echo: <last user message>`. In `answr-fake`, 404 `no_script` |
 | `tools` | Rules, never used up: `tool`, `arguments`, then `outcome` and `fields`, or `status` with `body` or `text`, and `headers` | 404 `no_rule` |
-| `stt` | `atMs`, `text`, `final` (default true), `language` (default the one asked for), `onFinalize` (only on a `Finalize()` after `atMs`) | Nothing more is heard |
+| `stt` | `atMs`, `text`, `final` (default true), `language` (default the one asked for), `onFinalize` (only on a `Finalize()` after `atMs`), `words` (each with `text`, `confidence`, `startMs` and `endMs`; default none) | Nothing more is heard |
 
 | Failure | LLM and tools | Voice and recognizer |
 | :--- | :--- | :--- |

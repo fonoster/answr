@@ -1,4 +1,4 @@
-// Package deepgram speaks with Deepgram's Aura voices.
+// Package deepgram speaks with Deepgram's Aura voices, and hears with its Flux models.
 package deepgram
 
 import (

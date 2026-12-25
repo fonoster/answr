@@ -49,6 +49,14 @@ type Transcript struct {
 	Confidence float64
 	StartMs    int
 	EndMs      int
+	Words      []Word // nil when the recognizer gives none
+}
+
+// Word is a word of a transcript. Both times are 0 when the recognizer gives none.
+type Word struct {
+	Text           string
+	Confidence     float64
+	StartMs, EndMs int
 }
 
 // LLM writes what comes next in a conversation, or asks for tools.
