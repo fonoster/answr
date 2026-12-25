@@ -1,0 +1,29 @@
+{
+  "id": "COR-172",
+  "title": "A lookup that fails doesn't drop the booking that waits, also when nothing confirms it",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "remove", "path": "/flows/book/steps/4"}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "what's your first opening on Friday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "heard", "text": "book Monday at eleven", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}, {"entity": "time", "value": "11:00"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "error"},
+      "effects": [
+        {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
+        {"type": "call", "call": "c2", "tool": "check", "arguments": {"day": "monday", "time": "11:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.name", "text": "What's your full name?"}
+      ] }
+  ]
+}

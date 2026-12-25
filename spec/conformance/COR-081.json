@@ -24,7 +24,6 @@
     { "event": {"type": "tool_result", "call": "c1", "outcome": "error"},
       "effects": [
         {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
-        {"type": "say", "line": "common.anything_else", "text": "Anything else?"},
         {"type": "say", "line": "answer.hours", "text": "We open at nine."},
         {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
       ] },

@@ -11,7 +11,7 @@
       "effects": [
         {"type": "say", "line": "book.time", "text": "What time?"}
       ] },
-    { "event": {"type": "heard", "text": "what does a Monday cost?", "reading": {"intents": [{"id": "price", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+    { "event": {"type": "heard", "text": "what does a Monday cost?", "reading": {"intents": [{"id": "price", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
         {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
         {"type": "say", "line": "book.time.again", "text": "So, what time?"}

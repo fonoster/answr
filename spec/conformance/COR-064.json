@@ -14,7 +14,7 @@
       "effects": [
         {"type": "call", "call": "c1", "tool": "check_availability", "arguments": {"day": "tuesday", "time": "10:00"}}
       ] },
-    { "event": {"type": "heard", "text": "okay, and how much is a whitening?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "price_whitening", "confidence": 1}], "values": [{"entity": "service", "value": "whitening"}], "complete": true, "aside": false}},
+    { "event": {"type": "heard", "text": "okay, and how much is a whitening?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "price_whitening", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [

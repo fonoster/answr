@@ -1,0 +1,30 @@
+{
+  "id": "COR-142",
+  "title": "The last day said for a request that waits is the one it starts with",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "cancel my visit, Ana Diaz", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "cancel.confirm", "values": {"name": "Ana Diaz"}, "text": "Cancel the visit of Ana Diaz?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "cancel", "arguments": {"name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "heard", "text": "no, Monday", "reading": {"intents": [{"id": "deny", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "heard", "text": "Tuesday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "canceled"},
+      "effects": [
+        {"type": "say", "line": "cancel.canceled", "text": "It's canceled."},
+        {"type": "call", "call": "c2", "tool": "check", "arguments": {"day": "tuesday", "time": "09:00"}}
+      ] }
+  ]
+}

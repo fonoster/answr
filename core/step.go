@@ -26,7 +26,14 @@ type turn struct {
 	graph   *spec.Graph
 	state   spec.State
 	effects []spec.Effect
-	puzzled bool // we just said that we didn't understand, so no write goes out in this event
+	puzzled bool   // we just said that we didn't understand, so no write goes out in this event
+	at      int    // the number of the sentence that runs
+	replied int    // the sentence at the open question that the live model just read. A request in it replaces the question
+	stopped bool   // a stop just took back a request, with no task open
+	freed   string // the flow whose call, or live turn, just got its answer
+
+	owed     func()     // asks the open question, which comes once nothing waits
+	afterYes *spec.Kept // what the caller asked for next to a yes, which runs once the yes has sent its call
 }
 
 var errNoLive = errors.New("nobody asked the live model")
@@ -69,7 +76,7 @@ func (t *turn) start(e spec.Start) {
 	t.say(spec.LineGreeting)
 }
 
-// result takes the answer of a tool, and then the sentences that waited for it.
+// result takes the answer of a tool, and then what waited for it.
 func (t *turn) result(e spec.ToolResult) error {
 	if i := slices.Index(t.state.Late, e.Call); i >= 0 {
 		t.state.Late = slices.Delete(t.state.Late, i, i+1)
@@ -78,6 +85,7 @@ func (t *turn) result(e spec.ToolResult) error {
 	if t.state.Pending == nil || t.state.Pending.ID != e.Call {
 		return fmt.Errorf("no call %q is waiting for a result", e.Call)
 	}
+	t.freed = t.state.Task.Flow
 	call := *t.state.Pending
 	step := t.step(call.Step)
 	t.state.Pending = nil
@@ -98,22 +106,52 @@ func (t *turn) result(e spec.ToolResult) error {
 	return t.goAhead()
 }
 
-// goAhead takes the sentences that waited, and goes on to a write they held back.
+// goAhead takes what waits, as far as it goes: the sentences, then the first request once no task is open, and then the flow
+// they held back. The open question comes last, when none of them asked one.
 func (t *turn) goAhead() error {
-	for {
-		if err := t.runKept(); err != nil || !t.isHeld() {
-			return err
-		}
-		if err := t.walk(); err != nil {
-			return err
-		}
-		if t.isHeld() && t.puzzled {
-			if len(t.effects) == 0 {
-				t.say(spec.LineHowHelp) // the handler has no line, and nobody may be left in silence
+	for t.state.Pending == nil && t.state.Live == nil && !t.state.Ended {
+		var err error
+		next, request := slices.IndexFunc(t.state.Kept, t.canRun), t.nextRequest()
+		switch {
+		case next >= 0:
+			err = t.runKept(next)
+		case request >= 0:
+			err = t.startRequest(request, reading{kept: true, at: t.state.Requests[request].At})
+		case t.isHeld():
+			if err = t.walk(); err == nil && t.isHeld() && t.puzzled {
+				if len(t.effects) == 0 {
+					t.say(spec.LineHowHelp) // the handler has no line, and nobody may be left in silence
+				}
+				return nil
+			}
+		default:
+			if t.owed != nil {
+				t.backToQuestion()
 			}
 			return nil
 		}
+		if err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// moreToDo says that something the caller said can run now, so nothing is asked before it.
+func (t *turn) moreToDo() bool {
+	return t.afterYes != nil || slices.ContainsFunc(t.state.Kept, t.canRun) || t.nextRequest() >= 0
+}
+
+// comesFirst says that what the caller said runs before a step. What they asked for next to a yes lets the call go first. The
+// call of a lookup waits for nothing, or the next sentence would find a flow that has started and did nothing yet.
+func (t *turn) comesFirst(step spec.Step) bool {
+	if step.Call != "" && t.isLookup(t.state.Task.Flow) {
+		return false
+	}
+	if t.afterYes != nil && step.Call != "" {
+		return slices.ContainsFunc(t.state.Kept, t.canRun)
+	}
+	return t.moreToDo()
 }
 
 // hasFields says that an answer has every field of its outcome, each of the right type.
@@ -185,6 +223,7 @@ func (t *turn) forgetCall() {
 // endSession closes the session with an End or a Handoff.
 func (t *turn) endSession(last spec.Effect) {
 	t.forgetCall()
+	t.state.Requests = nil
 	t.state.Ended = true
 	t.state.Task.Waiting = spec.Waiting{}
 	t.effects = append(t.effects, last)

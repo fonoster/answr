@@ -70,9 +70,11 @@ func (t *turn) failedFinish() error {
 	done := t.state.Task
 	t.markOver(done.Flow)
 	if t.state.Aside != nil {
-		return t.goOn(t.goBack(t.lasting(done.Slots), false))
+		return t.goOn(t.goBack(t.lasting(done.Slots), 0))
 	}
-	t.forgetUnconfirmed()
+	if !t.isLookup(done.Flow) {
+		t.forgetUnconfirmed(0)
+	}
 	t.drop()
 	t.completed()
 	return nil
@@ -83,17 +85,16 @@ func (t *turn) noteNo(r reading) {
 	if !r.has(deny) {
 		return
 	}
-	if t.isHeld() {
-		t.state.Task.Refused = true
+	if flow := t.state.Task.Flow; flow != "" && !t.isLookup(flow) {
+		t.state.Task.Refused = max(t.state.Task.Refused, r.at)
 	}
 	if aside := t.state.Aside; r.kept && aside != nil {
-		aside.Refused = true
+		aside.Refused = max(aside.Refused, r.at)
 	}
 }
 
 // refuse runs the `no` handler in place of a write.
 func (t *turn) refuse(step spec.Step) error {
-	t.state.Task.Refused = false
 	b := t.noHandler(step)
 	if b.Then == spec.ThenFinish && b.Say != "" {
 		return t.branch(b, step)
@@ -104,12 +105,6 @@ func (t *turn) refuse(step spec.Step) error {
 func (t *turn) noHandler(step spec.Step) spec.Branch {
 	list, n := t.count(refusal, step.Handlers.No, t.graph.Handlers.No)
 	return list[min(n, len(list))-1]
-}
-
-// valuesChanged notes that the active flow has another value than before.
-func (t *turn) valuesChanged() {
-	t.startOver(refusal)
-	t.state.Task.Refused = false
 }
 
 // isUnsure finds a write with the same tool and arguments that ended in an error.
