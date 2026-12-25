@@ -132,8 +132,9 @@ func (e *Engine) drop(c *realtime) {
 	delete(e.realtimes, c)
 }
 
-// hangUp ends every call over audio, and waits for the turns that run.
-func (e *Engine) hangUp() {
+// HangUp ends every call over audio, and waits for the turns that run until ctx is done. It gives how many calls it ended, and
+// in how many a turn still runs.
+func (e *Engine) HangUp(ctx context.Context) (ended, running int) {
 	e.mu.Lock()
 	var all []*realtime
 	for c := range e.realtimes {
@@ -144,8 +145,18 @@ func (e *Engine) hangUp() {
 		c.cancel()
 	}
 	for _, c := range all {
-		<-c.done
+		select {
+		case <-c.done:
+			continue
+		default:
+		}
+		select {
+		case <-c.done:
+		case <-ctx.Done():
+			running++
+		}
 	}
+	return len(all), running
 }
 
 // ping finds a client that is gone without a word.

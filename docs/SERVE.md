@@ -3,8 +3,8 @@
 `answr serve` answers calls over HTTP, as OpenAI's Chat Completions, and calls the real services of its agents. To test an app
 without any service, use [`answr-fake`](FAKES.md#run-it-as-a-server).
 
-A sentence that the agent has no answer for goes to [a live LLM](#a-live-llm). There is no speech yet: your app brings
-the voice.
+A sentence that the agent has no answer for goes to [a live LLM](#a-live-llm). Your app brings the voice, or
+sends [audio](#calls-over-audio).
 
 ## Book a visit
 
@@ -36,6 +36,7 @@ answr listening on 127.0.0.1:8080, this machine only and without a key
 agents: front-desk
 LLM mode: on, POST /v1/chat/completions
 off the map: backup lines only. front-desk wants groq/openai/gpt-oss-20b: set GROQ_API_KEY to use it
+speech: text only. front-desk wants deepgram/flux-general-en-v1.5 and deepgram/aura-2-thalia-en: set DEEPGRAM_API_KEY to use it
 ```
 
 Call it from a third one. An app picks a new `Answr-Session` for each call, and sends **the whole conversation** each time:
@@ -110,7 +111,7 @@ level=WARN msg="a tool failed" agent=front-desk session=call-3 call=c1 reason="t
 ## Write a file
 
 A file has more than one agent, the key that clients need, the live LLMs, and the secrets of the services. The dental agent
-asks for a model at [Groq](https://console.groq.com/keys), so this one needs a key from there. Stop the server, and write
+asks for a model at [Groq](https://console.groq.com/keys), and for a recognizer and a voice at [Deepgram](https://console.deepgram.com), so this one needs a key from each. Stop the server, and write
 `answr.yaml` next to the bundle:
 
 ```yaml
@@ -126,9 +127,11 @@ llm:
 
 providers:
   groq: { apiKey: "${GROQ_API_KEY}" }
+  deepgram: { apiKey: "${DEEPGRAM_API_KEY}" }
 ```
 ```bash
 export GROQ_API_KEY=...
+export DEEPGRAM_API_KEY=...
 export ANSWR_API_KEY=$(openssl rand -hex 32)
 echo "$ANSWR_API_KEY"
 go run ./cmd/answr serve
@@ -138,9 +141,10 @@ answr listening on 127.0.0.1:8080, clients need the key
 agents: front-desk
 LLM mode: on, POST /v1/chat/completions
 off the map: front-desk asks groq/openai/gpt-oss-20b
+speech: on, GET /v1/realtime. front-desk hears with deepgram/flux-general-en-v1.5 and speaks with deepgram/aura-2-thalia-en
 ```
 
-The third command prints the key, for the clients. In another terminal, set `ANSWR_API_KEY` to it:
+The fourth command prints the key, for the clients. In another terminal, set `ANSWR_API_KEY` to it:
 
 ```bash
 curl localhost:8080/v1/chat/completions \
@@ -178,6 +182,24 @@ providers:
 - For backup lines only, leave out `call.llm`. `retrain` doesn't read `agent.yaml` yet, so take `live.json` out of the
   directory of the agent.
 
+### Calls over audio
+
+An app can send the caller's audio and play the agent's, over a WebSocket at `/v1/realtime?model=front-desk`, with the same key. The
+[events](ARCHITECTURE.md#speech-interface) are those of OpenAI's Realtime API. The agent picks `call.stt` and `call.voice`,
+which go in the bundle as [`speech.json`](../spec/answr.md#the-recognizer-and-the-voice). `providers` has the keys:
+
+```yaml
+providers:
+  deepgram: { apiKey: "${DEEPGRAM_API_KEY}" }
+  elevenlabs: { apiKey: "${ELEVENLABS_API_KEY}" }   # only for a voice of ElevenLabs
+```
+
+- **Answr hears with a Flux model of Deepgram**, and speaks with a voice of Deepgram or ElevenLabs. So far both are only tested
+  against a fake.
+- A provider that isn't in the file, or a key that is missing, stops the server, as for the live LLM. **The audio of the caller goes to
+  Deepgram**, and what the agent says goes to the one with the voice.
+- For text only, take `speech.json` out of the directory of the agent, or leave out `call.stt`.
+
 ### A service with a key
 
 The agent file names a secret, and `answr.yaml` says what it is. A header is one whole secret, `Bearer` included:
@@ -201,7 +223,8 @@ secrets:
 
 `answr serve <bundle>` serves one agent on `127.0.0.1:8080`, without a key. Its name is the last part of its path, without
 `.answr`. An `answr.yaml` there isn't read, so a tool that needs a secret can't be called. The key of the live LLM comes from
-`OPENAI_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY`. Without it the server starts anyway, with backup lines only.
+`OPENAI_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY`, and those of speech from `DEEPGRAM_API_KEY` and `ELEVENLABS_API_KEY`. Without
+them the server starts anyway, with backup lines or text only.
 
 ### A tool that can't be called
 
@@ -244,7 +267,7 @@ answr.example.com {
 ## Stop it
 
 Ctrl-C or SIGTERM. The server takes no new connection, and the turns that are running end first, so a booking isn't cut
-halfway. After 20 seconds it stops anyway, says how many turns it cut, and exits with 1. A second Ctrl-C stops it at once.
+halfway. Calls over audio end at once, and a booking that was sent still gets its answer. After 20 seconds it stops anyway, says how many turns it cut, and exits with 1. A second Ctrl-C stops it at once.
 
 **A restart forgets the calls that are open.** Their next sentence starts from the beginning, and nothing is booked without a new
 yes. The last line of the log says how many there were:

@@ -35,12 +35,7 @@
       "properties": {
         "llm": { "$ref": "#/$defs/model", "description": "Answers the turns off the map. Leave out for backup lines only" },
         "stt": { "$ref": "#/$defs/model" },
-        "voice": {
-          "$ref": "#/$defs/model",
-          "description": "Also records the replies. ElevenLabs needs its model too: elevenlabs/<model>/<voice id>",
-          "if": { "type": "string", "pattern": "^elevenlabs/" },
-          "then": { "pattern": "^elevenlabs/[^/]+/[A-Za-z0-9_-]+$" }
-        }
+        "voice": { "$ref": "#/$defs/voice", "description": "Also records the replies" }
       }
     },
     "policy": { "$ref": "answr.schema.json#/$defs/policy" },
@@ -63,6 +58,12 @@
       "description": "provider/model. The provider ends at the first /. Never a credential",
       "type": "string",
       "pattern": "^[a-z0-9-]+/.+$"
+    },
+    "voice": {
+      "description": "ElevenLabs needs its model too: elevenlabs/<model>/<voice id>",
+      "$ref": "#/$defs/model",
+      "if": { "type": "string", "pattern": "^elevenlabs/" },
+      "then": { "pattern": "^elevenlabs/[^/]+/[A-Za-z0-9_-]+$" }
     },
     "value": { "type": "object", "description": "A JSON Schema for one value", "required": ["type"] },
     "tool": {

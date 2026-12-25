@@ -1,10 +1,10 @@
 {
   "id": "SPC-075",
-  "title": "A provider that nothing uses, an unknown key and an address in the wrong place are refused",
+  "title": "A provider without its key, an unknown key and an address in the wrong place are refused",
   "format": "server",
   "rows": [
-    {"text": "agents: { a: a.answr }\nproviders: { deepgram: { apiKey: \"${KEY}\" } }\n", "problems": [{"code": "schema", "path": "/providers/deepgram"}]},
-    {"text": "agents: { a: a.answr }\nproviders: { elevenlabs: { apiKey: \"${KEY}\" } }\n", "problems": [{"code": "schema", "path": "/providers/elevenlabs"}]},
+    {"text": "agents: { a: a.answr }\nproviders: { deepgram: {} }\n", "problems": [{"code": "schema", "path": "/providers/deepgram"}]},
+    {"text": "agents: { a: a.answr }\nproviders: { elevenlabs: { apiKey: \"${KEY}\", baseUrl: \"http://10.0.0.5\" } }\n", "problems": [{"code": "schema", "path": "/providers/elevenlabs"}]},
     {"text": "agents: { a: a.answr }\nproviders: { groq: { apiKey: \"${KEY}\", model: x } }\n", "problems": [{"code": "schema", "path": "/providers/groq"}]},
     {"text": "agents: { a: a.answr }\nproviders: { groq: {} }\n", "problems": [{"code": "schema", "path": "/providers/groq"}]},
     {"text": "agents: { a: a.answr }\nproviders: { groq: { apiKey: \"${KEY}\", baseUrl: \"http://10.0.0.5/v1\" } }\n", "problems": [{"code": "schema", "path": "/providers/groq"}]},

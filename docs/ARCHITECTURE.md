@@ -448,8 +448,8 @@ level=WARN msg="a tool failed" agent=front-desk session=call-1 call=c3 reason="t
 ### Speech interface
 
 `GET /v1/realtime?model=<agent>`, WebSocket. The client sends the caller's audio and plays what it gets. The events are a
-subset of OpenAI's Realtime API. Each connection is one call, and needs the same key as Chat Completions. `answr-fake` serves
-it. `answr serve` will once `answr.yaml` can name a recognizer and a voice, and until then it answers 400 `no_speech`.
+subset of OpenAI's Realtime API. Each connection is one call, and needs the same key as Chat Completions. `answr serve` and
+`answr-fake` serve it. An agent that is text only answers 400 `no_speech`.
 
 | Client events | What Answr does |
 | :--- | :--- |
@@ -505,6 +505,7 @@ It also prints to the log what a service sends after the end of its answer.
 | :--- | :--- | :--- |
 | Which models an agent wants before the call (`build`) and during it (`call`), voice and recognizer included | `agent.yaml`, as `provider/model` | `deepgram/aura-2-thalia-en` |
 | Which live LLM a bundle wants, and its prompt | `live.json` in the bundle, never with a key | `groq/openai/gpt-oss-20b` |
+| Which recognizer and voice a bundle wants | `speech.json` in the bundle, never with a key | `deepgram/flux-general-en-v1.5` |
 | How to reach each provider | `answr.yaml`, with [secrets as references](../spec/server.md#references): `${NAME}`, `secret://env/NAME` or `secret://file/<path>` | `providers.deepgram.apiKey` |
 | A different one for one run | A flag, instead of `build.judge` or `build.llm` | `--judge`, `--llm` |
 

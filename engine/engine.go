@@ -131,7 +131,7 @@ func (e *Engine) allows(authorization string) bool {
 
 // Reset forgets every session, once the turns that are running end. It hangs up the calls over audio.
 func (e *Engine) Reset() {
-	e.hangUp()
+	e.HangUp(context.Background())
 	e.turns.Lock()
 	defer e.turns.Unlock()
 	e.mu.Lock()

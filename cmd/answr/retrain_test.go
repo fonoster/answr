@@ -131,6 +131,17 @@ func TestRetrain(t *testing.T) {
 	if err := os.Remove(live); err != nil {
 		t.Fatal(err)
 	}
+	speech := filepath.Join(dir, compiler.SpeechPath)
+	write(t, speech, []byte(`{"stt": "deepgram/flux-general-en-v1.5", "voice": "deepgram/aura-2-thalia-en"}`))
+	if got := run(t, open, "retrain", dir, "-o", path); got.code != 0 {
+		t.Fatalf("got %+v", got)
+	}
+	if _, b := readBundle(t, path); b.Speech == nil || b.Speech.Voice != "deepgram/aura-2-thalia-en" {
+		t.Errorf("got %+v", b.Speech)
+	}
+	if err := os.Remove(speech); err != nil {
+		t.Fatal(err)
+	}
 	if got := run(t, open, "retrain", dir, "-o", path); got.code != 0 {
 		t.Fatalf("got %+v", got)
 	}

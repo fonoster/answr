@@ -23,10 +23,17 @@ func ParseAgent(data []byte) (*Agent, error) {
 		return nil, syntaxProblem(err)
 	}
 	a, err := parse[Agent](data, agentSchema)
-	if problems, ok := errors.AsType[Problems](err); ok && problems[0].Path == "/call/voice" {
-		problems[0].Message = voiceAdvice
-	}
+	adviseVoice(err, "/call/voice")
 	return a, err
+}
+
+func adviseVoice(err error, path string) {
+	problems, _ := errors.AsType[Problems](err)
+	for i := range problems {
+		if problems[i].Path == path {
+			problems[i].Message = voiceAdvice
+		}
+	}
 }
 
 const voiceAdvice = "write provider/voice, such as deepgram/aura-2-thalia-en. ElevenLabs needs its model too: " +

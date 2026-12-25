@@ -60,6 +60,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 			"agents: front-desk, billing",
 			"LLM mode: on, POST /v1/chat/completions",
 			"off the map: backup lines only",
+			"speech: text only",
 		}; !slices.Equal(s.lines, want) {
 			t.Errorf("got %q\nwant %q", s.lines, want)
 		}
@@ -119,6 +120,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 			"agents: front-desk",
 			"LLM mode: on, POST /v1/chat/completions",
 			"off the map: backup lines only",
+			"speech: text only",
 		}; !slices.Equal(s.lines, want) || !slices.Equal(asked, []string{localAddress, localAddress}) {
 			t.Errorf("got %q, on %q", s.lines, asked)
 		}
@@ -518,10 +520,10 @@ func startServe(t *testing.T, c command, args ...string) *server {
 		return code
 	}
 	t.Cleanup(func() { s.stop() })
-	for lines := bufio.NewScanner(out); len(s.lines) < 4 && lines.Scan(); {
+	for lines := bufio.NewScanner(out); len(s.lines) < 5 && lines.Scan(); {
 		s.lines = append(s.lines, lines.Text())
 	}
-	if len(s.lines) < 4 {
+	if len(s.lines) < 5 {
 		t.Fatalf("got %q: %s", s.lines, s.log)
 	}
 	address, _, _ := strings.Cut(strings.TrimPrefix(s.lines[0], "answr listening on "), ",")

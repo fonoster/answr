@@ -86,6 +86,13 @@ func TestDentalLive(t *testing.T) {
 	if want := (Live{LLM: agent.Call.LLM, SystemPrompt: agent.SystemPrompt}); *live != want {
 		t.Errorf("live.json isn't what agent.yaml says\n got %+v\nwant %+v", *live, want)
 	}
+	data, err := os.ReadFile("../examples/dental/speech.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if speech, err := ParseSpeech(data); err != nil || *speech != (Speech{agent.Call.STT, agent.Call.Voice}) {
+		t.Errorf("speech.json isn't what agent.yaml says: %+v, %v", speech, err)
+	}
 }
 
 func TestParseGraphKeepsEveryKey(t *testing.T) {

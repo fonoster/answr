@@ -46,7 +46,6 @@ const defaultListen = "127.0.0.1:8080"
 const (
 	listenAdvice = "write host:port, such as " + defaultListen
 	speechAdvice = "Answr has no speech-to-speech yet. Leave this section out"
-	unusedAdvice = "nothing uses this provider yet. Leave it out"
 	ownAdvice    = "a provider of your own needs type: openai and a baseUrl"
 	secretAdvice = "write a reference, such as ${NAME}, secret://env/NAME or secret://file/<path>, and not the secret itself"
 )
@@ -90,8 +89,6 @@ func advise(p *Problem) {
 		p.Message = listenAdvice
 	case p.Path == "/speechToSpeech":
 		p.Message = speechAdvice
-	case p.Path == "/providers/deepgram", p.Path == "/providers/elevenlabs":
-		p.Message = unusedAdvice
 	case slices.Contains(knownProviders, p.Path):
 		if strings.Contains(p.Message, "baseUrl") {
 			p.Message = strings.TrimPrefix(p.Path, "/providers/") + " has its own address. Give a server of yours another name"
@@ -107,7 +104,7 @@ func advise(p *Problem) {
 	}
 }
 
-var knownProviders = []string{"/providers/openai", "/providers/gemini", "/providers/groq"}
+var knownProviders = []string{"/providers/openai", "/providers/gemini", "/providers/groq", "/providers/deepgram", "/providers/elevenlabs"}
 
 func isSecret(place jsontext.Pointer) bool {
 	if parts := strings.Split(string(place), "/"); len(parts) >= 4 && parts[1] == "providers" && parts[3] == "apiKey" {

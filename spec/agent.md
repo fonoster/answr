@@ -57,7 +57,8 @@ evals:
   [`live.json`](answr.md#the-live-llm). The live LLM gets the prompt, the day, the task, the values so far, the open question
   and the last 40 things said. It answers the caller, or hands the turn back with an intent or values.
 - **`call.voice`** is `deepgram/<voice>`, or `elevenlabs/<model>/<voice id>`, such as `elevenlabs/eleven_flash_v2_5/<voice id>`:
-  any voice of ElevenLabs can speak with any of its models. Without the model it is an error.
+  any voice of ElevenLabs can speak with any of its models. Without the model it is an error. With `call.stt`, it goes in the bundle as [`speech.json`](answr.md#the-recognizer-and-the-voice). An
+  agent that lacks one of the two is text only.
 - **`outcomes`**: everything a tool can answer. The compiler writes a reply for each one before any call happens, so an
   outcome that isn't listed can't be answered from the graph. `error` is always implied: a timeout, a failed request, or
   an answer that matches no outcome.
