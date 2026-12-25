@@ -159,3 +159,30 @@ func TestREC013_ACallOverAudioHasWhatWasHeard(t *testing.T) {
 		})
 	}
 }
+
+func TestREC014_AGreetingThatWasNeverSaidIsNotInTheRecord(t *testing.T) {
+	for name, c := range map[string]struct {
+		says []fake.Heard
+		want []string
+	}{
+		"the caller speaks first": {[]fake.Heard{{AtMs: 1000, Text: "bye"}}, []string{"ended", "", "bye", goodbye}},
+		"nobody speaks":           {nil, []string{"open", ""}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, fakes := listeningAgent(t)
+			bundle := dentalBundle(t)
+			fakes.STT.Set(fake.Behavior[fake.Heard]{Script: c.says})
+			synctest.Test(t, func(t *testing.T) {
+				records := new(kept)
+				e := serveSpeech(t, agent, fakes, nil, nil)
+				e.agents[0].Bundle, e.Record = bundle, records.add
+				p := connect(t, e).dial(t)
+				p.silence(t)
+				time.Sleep(11 * time.Second)
+				p.conn.CloseNow()
+				time.Sleep(time.Minute)
+				records.want(t, c.want)
+			})
+		})
+	}
+}

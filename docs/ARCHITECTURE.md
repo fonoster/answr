@@ -467,12 +467,13 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
 
 | Client events | What Answr does |
 | :--- | :--- |
-| `session.update` | Sets the audio formats, and `session.answr.context`. Only before the call starts |
+| `session.update` | Sets the audio formats, and `session.answr.context`. Only before the first audio or `response.create` |
 | `input_audio_buffer.append` | Gives the audio to the recognizer at once |
 | `input_audio_buffer.commit` | Asks the recognizer for the words of what it has |
 | `conversation.item.create` | Takes what the caller typed, which the next `response.create` answers, or the outcome of a tool |
 | `conversation.item.truncate` | Learns how much of a reply the client really played |
-| `response.create`, `response.cancel` | Answers what was typed. To what was spoken, the agent answers by itself. Stops a reply |
+| `response.create` | The first one makes the agent greet. Later ones answer what was typed. To what was spoken, the agent answers by itself |
+| `response.cancel` | Stops a reply |
 
 | Server events | When |
 | :--- | :--- |
@@ -487,7 +488,11 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
 | `answr.turn` | Ours, before `response.done`: the `intents` and how sure they are, whether the reply was `recorded`, and the `status` of the call, as in `answr.status` |
 | `error` | Something was refused or failed. The call goes on, unless the connection closes too |
 
-- **The call starts with the client's first event**, and the agent greets. When the agent ends the call or hands it off, the
+- **The agent greets after the first `response.create`**, as in OpenAI's API, so send it once you can play the sound. The agent
+  hears from the first audio on. A caller who speaks before the greeting gets an answer, and no greeting.
+- **Nothing from before the call is the caller's.** A message that comes before the first `response.create` is an earlier
+  conversation, and gets the error `history_not_supported`: a "yes" in it could book something.
+- When the agent ends the call or hands it off, the
   server closes the connection with 1000 after the last sound. Play what you have, then hang up.
 - **Formats:** `audio/pcm` at 8000, 16000, 24000 (the default) or 48000, `audio/pcmu` and `audio/pcma`.
 - **The caller speaks over the agent:** the agent stops, and only what had played counts as heard. The caller has heard a
@@ -500,6 +505,8 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
 - **A connection that drops ends the call.** A booking that was sent still gets its answer. There is no way back into a call.
 - Unsupported fields, such as `instructions`, return an error. They are never ignored in silence. So does
   `input_audio_buffer.clear`: the recognizer has the audio already, and there is nothing to clear.
+- A field that asks for what Answr does anyway is fine: the agent's name as `session.model`, `tools: []`, and
+  `output_modalities: ["audio"]`.
 - A call lasts at most 1 hour, a message has at most 1 MiB, a turn 2,000 characters, and 1,000 calls can be open.
 - WebRTC and SIP are out. Roomr is the media edge.
 

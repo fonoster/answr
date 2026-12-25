@@ -1,0 +1,15 @@
+{
+  "id": "ENG-050",
+  "title": "A caller who speaks first is answered, and the agent doesn't greet any more",
+  "format": "realtime",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {"i'd like to book a cleaning": {"intent": "book_visit", "confidence": 0.99}},
+  "tools": [],
+  "hears": [{"atMs": 1000, "text": "I'd like to book a cleaning"}],
+  "steps": [
+    {"send": {"event_id": "08ddb0ff", "type": "session.update", "session": {"type": "realtime", "model": "front-desk"}}},
+    {"audio_ms": 3000, "says": "What day works for you?"},
+    {"send": {"event_id": "829d87d1", "type": "response.create", "response": {"output_modalities": ["audio"]}}}
+  ]
+}

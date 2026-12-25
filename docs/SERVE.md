@@ -185,7 +185,8 @@ providers:
 ### Calls over audio
 
 An app can send the caller's audio and play the agent's, over a WebSocket at `/v1/realtime?model=front-desk`, with the same key. The
-[events](ARCHITECTURE.md#speech-interface) are those of OpenAI's Realtime API. The agent picks `call.stt` and `call.voice`,
+[events](ARCHITECTURE.md#speech-interface) are those of OpenAI's Realtime API: send `response.create` when you can play sound, and
+the agent greets. The agent picks `call.stt` and `call.voice`,
 which go in the bundle as [`speech.json`](../spec/answr.md#the-recognizer-and-the-voice). `providers` has the keys:
 
 ```yaml

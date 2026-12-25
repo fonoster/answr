@@ -1,0 +1,16 @@
+{
+  "id": "ENG-046",
+  "title": "The messages with which Pipecat starts a call are taken, and the agent greets only after response.create",
+  "format": "realtime",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {},
+  "tools": [],
+  "steps": [
+    {"send": {"event_id": "08ddb0ff", "type": "session.update", "session": {"type": "realtime", "model": "front-desk"}}},
+    {"audio_ms": 200},
+    {"send": {"event_id": "ad72036c", "type": "session.update", "session": {"type": "realtime", "model": "front-desk", "tools": []}}},
+    {"send": {"event_id": "829d87d1", "type": "response.create", "response": {"output_modalities": ["audio"]}}, "says": "Thanks for calling Bright Smile Dental. How can I help you?"},
+    {"send": {"event_id": "829d87d1", "type": "response.create", "response": {"output_modalities": ["audio"]}}}
+  ]
+}

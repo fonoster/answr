@@ -95,11 +95,15 @@ func TestConformance(t *testing.T) {
 		if err := json.Unmarshal(data, &header); err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
-		if header.Format == "tool_http" { // for providers/tools
+		id := strings.TrimSuffix(filepath.Base(file), ".json")
+		switch header.Format {
+		case "tool_http": // for providers/tools
+			continue
+		case "realtime":
+			t.Run(id, func(t *testing.T) { runRealtimeCase(t, id, data) })
 			continue
 		}
 		ran++
-		id := strings.TrimSuffix(filepath.Base(file), ".json")
 		t.Run(id, func(t *testing.T) { runCase(t, id, data) })
 	}
 	if ran == 0 {

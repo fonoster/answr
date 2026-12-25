@@ -60,7 +60,7 @@ func TestConformance(t *testing.T) {
 		if err := json.Unmarshal(data, &header); err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
-		if header.Format == "chat" { // for engine
+		if header.Format == "chat" || header.Format == "realtime" { // for engine
 			continue
 		}
 		t.Run(strings.TrimSuffix(filepath.Base(file), ".json"), func(t *testing.T) { runCase(t, file, data) })
