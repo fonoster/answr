@@ -15,10 +15,10 @@ A ZIP file. The same files in a plain directory are also valid, for development.
 | `nlu/examples.json` | yes | The phrasings it was trained on, so another model can be trained without an LLM. [Format](#the-phrasings) |
 | `live.json` | no | The live LLM and its prompt, for turns the graph can't answer. [Schema](live.schema.json), [format](#the-live-llm) |
 | `speech.json` | no | The recognizer and the voice, for calls over audio. [Schema](speech.schema.json), [format](#the-recognizer-and-the-voice) |
-| `speech/index.json`, `speech/clips/` | later | The recordings, one set per voice |
+| `speech/index.json`, `speech/clips/` | no | The recordings, of one voice. [Schema](recordings.schema.json), [format](#speech-index) |
 | `report.json` | later | What was compiled, what stays live, what it cost |
 
-**Today a 0.1 bundle has the four files marked `yes`, and it may have `live.json` and `speech.json`.** Any other is refused. The rest come with
+**Today a 0.1 bundle has the four files marked `yes`, and it may have `live.json`, `speech.json` and recordings.** Any other is refused. The rest comes with
 the features that need them.
 
 A bundle without `speech.json` is a **text** bundle, and no key says it. A runtime says which it supports: `text` or `speech`.
@@ -37,14 +37,16 @@ failure is the error:
 1. There is a `manifest.json`, and it is valid.
 2. Every file in `files` is there, and every file there is in `files`. A path with any part that starts with a dot, such as
    `.DS_Store` or `__MACOSX/._graph.json`, is ignored, and so are directory entries. A name twice in a ZIP is an error.
-3. No `.json` file is over **4 MiB** once unpacked, `manifest.json` included, and no other file is over **64 MiB**, whatever
-   size its header says. Reading stops at the limit, before anything is decoded.
+3. No `.json` file is over **4 MiB** once unpacked, `manifest.json` included, no recording is over **4 MiB**, all of them together
+   aren't over **256 MiB**, and no other file is over **64 MiB**, whatever size its header says. Reading stops at the limit, before anything is decoded.
 4. Every digest is right.
 5. `graph.json` is valid. At most **100 problems** are reported. With more, checking stops there and the error says that only
    the first 100 are shown. They are the same ones every time, but another runtime can find others first.
    A problem shows at most the first 80 characters of a name or value of the file, then `…`, in its place too.
 6. The intents of `nlu/examples.json` are those of the graph and `off_map`, none missing and none extra.
 7. `live.json` and `speech.json` are valid, when they are there.
+8. The recordings are those of `speech/index.json`, none missing and none extra. Each has the right name and is a whole file.
+   Their voice is the one of `speech.json`.
 
 To change a bundle by hand, unzip it, edit a file, and run `answr retrain` on the directory.
 
@@ -170,6 +172,19 @@ thresholds:
 A clip is found by what it says: `sha256(voice + "\n" + text)`, with every value filled in. So the runtime first writes
 the sentence and then looks for a recording. If there is none, that sentence is spoken live, in the same voice.
 Unchanged sentences keep their clip between compiles.
+
+- **A sentence here is the whole text of a `say`**, so that a line never changes from a recording to the live voice halfway. A
+  line with a value that can be anything, such as a name, is always spoken live.
+- `voice` is the `call.voice` of the agent file, whole. The name is the hash in hex.
+- `speech/index.json` says what each clip has:
+
+  ```json
+  { "voice": "deepgram/aura-2-thalia-en", "clips": { "<name>": "Thanks for calling. Have a great day!" } }
+  ```
+
+- `speech/clips/<name>.wav` is a WAV file with G.711 µ-law, mono, at 24,000 samples per second: a header of 58 bytes, with
+  the chunks `fmt ` (18 bytes), `fact` and `data` in that order, and then an even number of samples. No other WAV file is taken.
+- `answr compile --paid` records, and `answr retrain` keeps what is there. A bundle without recordings speaks live.
 
 ## Concepts
 

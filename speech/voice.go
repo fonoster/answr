@@ -5,24 +5,30 @@ package speech
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"io"
 
+	"github.com/fonoster/answr/internal/audio"
 	"github.com/fonoster/answr/providers"
+	"github.com/fonoster/answr/spec"
 )
 
 // Clips are the recordings of a bundle. The audio is PCM, 16-bit little-endian mono.
 type Clips interface {
-	// Clip gives a recording by its ClipID, in samples per second. It says no when there is none at that rate.
+	// Clip gives a recording by its spec.ClipID, in samples per second. It says no when there is none at that rate.
 	Clip(id string, rate int) (pcm []byte, ok bool)
 }
 
-// ClipID is what a recording of a text has as its name. See "Speech index" in spec/answr.md.
-func ClipID(voice, text string) string {
-	sum := sha256.Sum256([]byte(voice + "\n" + text))
-	return hex.EncodeToString(sum[:])
+// Recordings are the Clips of a spec.Bundle.
+type Recordings map[string][]byte
+
+// Clip decodes a recording, at any rate.
+func (r Recordings) Clip(id string, rate int) ([]byte, bool) {
+	clip, ok := r[id]
+	if !ok {
+		return nil, false
+	}
+	return audio.DecodeClip(clip, rate), true
 }
 
 // Voice says what the agent says: with a recording when there is one, else live.
@@ -83,7 +89,7 @@ func (v Voice) say(ctx context.Context, texts []string, out chan<- piece) {
 
 func (v Voice) open(ctx context.Context, text string) (pcm io.ReadCloser, recorded bool, err error) {
 	if v.Clips != nil {
-		if clip, ok := v.Clips.Clip(ClipID(v.Name, text), v.Rate); ok {
+		if clip, ok := v.Clips.Clip(spec.ClipID(v.Name, text), v.Rate); ok {
 			return io.NopCloser(bytes.NewReader(clip)), true, nil
 		}
 	}

@@ -20,6 +20,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/fonoster/answr/internal/audio"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/providers"
@@ -221,7 +222,7 @@ func TestRealtimeEvents(t *testing.T) {
 	}
 	agent := session.New(reader.graph, reader, runner)
 	warmUp(t, fakes)
-	clips := recordings{speech.ClipID("fake/anna", greeting): make([]byte, 2*24000)}
+	clips := recordings{spec.ClipID("fake/anna", greeting): make([]byte, 2*24000)}
 	synctest.Test(t, func(t *testing.T) {
 		p := connect(t, serveSpeech(t, agent, fakes, clips, nil)).dial(t)
 		for _, c := range []struct{ event, code, param string }{
@@ -399,26 +400,26 @@ func TestRealtimeRefused(t *testing.T) {
 // TestG711 has the values of ITU-T G.711, and every code through both ways.
 func TestG711(t *testing.T) {
 	for b, want := range map[byte]int16{0x00: -32124, 0x80: 32124, 0xff: 0, 0xf0: 120} {
-		if got := fromPCMU(b); got != want {
+		if got := audio.FromPCMU(b); got != want {
 			t.Errorf("mu-law %#x is %d, want %d", b, got, want)
 		}
 	}
 	for b, want := range map[byte]int16{0x2a: -32256, 0xaa: 32256, 0xd5: 8, 0x55: -8} {
-		if got := fromPCMA(b); got != want {
+		if got := audio.FromPCMA(b); got != want {
 			t.Errorf("A-law %#x is %d, want %d", b, got, want)
 		}
 	}
 	for i := range 256 {
 		b := byte(i)
-		if got := toPCMU(fromPCMU(b)); got != b && b != 0x7f { // the second zero
+		if got := audio.ToPCMU(audio.FromPCMU(b)); got != b && b != 0x7f { // the second zero
 			t.Errorf("mu-law %#x came back as %#x", b, got)
 		}
-		if got := toPCMA(fromPCMA(b)); got != b {
+		if got := audio.ToPCMA(audio.FromPCMA(b)); got != b {
 			t.Errorf("A-law %#x came back as %#x", b, got)
 		}
 	}
 	for sample := math.MinInt16; sample <= math.MaxInt16; sample++ {
-		for name, got := range map[string]int16{"mu-law": fromPCMU(toPCMU(int16(sample))), "A-law": fromPCMA(toPCMA(int16(sample)))} {
+		for name, got := range map[string]int16{"mu-law": audio.FromPCMU(audio.ToPCMU(int16(sample))), "A-law": audio.FromPCMA(audio.ToPCMA(int16(sample)))} {
 			if off := math.Abs(float64(int(got) - sample)); off > 16+math.Abs(float64(sample))/16 {
 				t.Fatalf("%s: %d came back as %d", name, sample, got)
 			}

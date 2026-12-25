@@ -133,7 +133,8 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `speech` | One call over audio: the recognizer's words to `session`, and the replies as sound. Knows what the caller had heard | spec, notes, providers, session |
 | `session` | One call: gives the events to `core` in order, and runs the tools and the live LLM. The loop that every host shares | spec, core, notes, nlu, providers, providers/live, providers/tools |
 | `record` | Turns a call into a vCon, from the steps and notes of its session, and sends it | spec, core, notes, providers/secret, session |
-| `compiler` | Source in, bundle out | spec, nlu, providers |
+| `internal/audio` | G.711, and the WAV files of the recordings | |
+| `compiler` | Source in, bundle out | spec, core, nlu, providers, internal/audio |
 | `evals` | Scenarios, simulated callers, judge | spec, core, notes, nlu, providers, session |
 | `engine` | The server | spec, core, notes, nlu, providers, providers/secret, providers/tools, record, session, speech |
 | `cmd/answr`, `cmd/answr-fake` | The commands | all |
@@ -299,7 +300,7 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 7. Record | TTS | Clips |
 | 8. Pack | | The bundle and its report |
 
-**Stages 1 to 4, 6 and 8 are built**, and `answr compile` runs them, without the report. The sentences
+**Stages 1 to 4 and 6 to 8 are built**, and `answr compile` runs them, without the report. The sentences
 of stage 4 are repaired like the draft. After 4 repairs the compiler stops, and writes no bundle.
 
 - **What the LLM writes is in the prompts**, `compiler/prompts/`: how to behave in a conversation is said there, and never in
@@ -315,8 +316,16 @@ of stage 4 are repaired like the draft. After 4 repairs the compiler stops, and 
   says what it spent. The prices are in `compiler/price.go`, for the provider's standard tier, and a model without one is
   refused. The dental agent cost about $3 to compile.
 - The keys are those of `answr serve`: the `providers` of `answr.yaml`, or the variables.
-- Clips: the dental agent is now 1,556 clips and 267 MB as WAV. The bundle will store Opus, at roughly a tenth of that.
-  That needs a listening test over a phone line first.
+- **Recordings are kept in `recorded/clips/`**, under the name of their voice and text. So only a new text or another voice is
+  recorded again. Without `--paid`, the bundle gets those that are there, and the rest is spoken live. They count for the same
+  `--max-cost`, and the prices of voices are in `compiler/record.go`. A voice without one is refused.
+- **What is recorded:** each line with everything that its values can be, unless one can be anything, such as a name, or there
+  are more than 1,000 ways to fill it. The lines with the fewest go first, and it stops before 256 MiB. For the dental agent that is
+  808 clips with 46,443 characters: $1.40 with Aura-2 and $1.86 with Flash v2.5. At about 15 characters per second, they are
+  50 minutes and about 75 MB. Other wordings of a line aren't recorded, since the runtime doesn't say them yet.
+- Some voices of ElevenLabs' library may cost more than the price of their model. The limit doesn't know that.
+- Clips are G.711 µ-law at 24,000 samples per second, half the size of PCM. Opus would be about a fifth of that, and
+  needs a library and a listening test over a phone line first.
 
 ## Engine
 
@@ -485,7 +494,7 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
   question once all but the last three words of its sentence had played. Before that a yes, a no or a thanks answers nothing, and the
   question is asked again. Words that the recognizer sends late are judged by when they were said. How much had played comes
   from the clock, or from the client's `truncate`.
-- **A recording wins over the live voice**, by [its name](../spec/answr.md#speech-index). Bundles can't have recordings yet.
+- **A recording wins over the live voice**, by [its name](../spec/answr.md#speech-index).
 - **A tool of the client** has 30 seconds to return `{"outcome": "taken", "fields": {}}` as the `output` of a `function_call_output`.
   Then its outcome is `error`.
 - **A connection that drops ends the call.** A booking that was sent still gets its answer. There is no way back into a call.

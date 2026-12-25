@@ -49,7 +49,7 @@ func socket(t *testing.T, rest func(ctx context.Context, c *websocket.Conn), say
 		hello := `{"type":"Connected","request_id":"r1","sequence_id":0,"model_info":[{"uuid":"u","name":"flux-general-en-v1.5"}]}`
 		for _, text := range append([]string{hello}, says...) {
 			if c.Write(r.Context(), websocket.MessageText, []byte(text)) != nil {
-				return // the client may leave early
+				break // the client may leave early
 			}
 		}
 		rest(r.Context(), c)

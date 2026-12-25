@@ -31,7 +31,9 @@ type compiling struct {
 	draft  string // the graph
 	open   func() (cli.Model, error)
 	out    string // the bundle
-	config string // the file with the key of the LLM
+	config string // the file with the keys
+	voices *fakeVoices
+	clips  string // the directory with the recordings
 	run    func(args ...string) result
 }
 
@@ -70,13 +72,19 @@ func compileAgent(t *testing.T, source []byte) compiling {
 	}
 	p.LLM.Set(fake.Behavior[fake.Reply]{Script: script})
 	t.Setenv("ANSWR_TEST_KEY", serverKey)
+	t.Setenv("ANSWR_TEST_DEEPGRAM", deepgramKey)
+	t.Setenv("ANSWR_TEST_ELEVENLABS", elevenLabsKey)
 	config := writeConfig(t, `agents: { none: none.answr }
 providers:
   anthropic: { apiKey: "${ANSWR_TEST_KEY}" }
   openai: { apiKey: "${ANSWR_TEST_KEY}" }
   groq: { apiKey: "${ANSWR_TEST_KEY}" }
+  deepgram: { apiKey: "${ANSWR_TEST_DEEPGRAM}" }
+  elevenlabs: { apiKey: "${ANSWR_TEST_ELEVENLABS}" }
 `)
-	addresses := map[string]string{"anthropic": p.LLM.URL(), "openai": p.LLM.URL() + "/v1", "groq": p.LLM.URL() + "/v1"}
+	voices := startVoices(t)
+	addresses := map[string]string{"anthropic": p.LLM.URL(), "openai": p.LLM.URL() + "/v1", "groq": p.LLM.URL() + "/v1",
+		"deepgram": voices.url, "elevenlabs": voices.url}
 
 	dir := t.TempDir()
 	agent, out := filepath.Join(dir, "agent.yaml"), filepath.Join(dir, "dental.answr")
@@ -85,12 +93,14 @@ providers:
 		var stdout, stderr strings.Builder
 		c := command{out: &stdout, err: &stderr, open: open, addresses: addresses}
 		code := c.run(t.Context(), append([]string{"compile", agent, "-o", out}, args...))
-		if strings.Contains(stdout.String()+stderr.String(), serverKey) {
-			t.Errorf("%q: the key is in the output:\n%s%s", args, stdout.String(), stderr.String())
+		for _, key := range []string{serverKey, deepgramKey, elevenLabsKey} {
+			if strings.Contains(stdout.String()+stderr.String(), key) {
+				t.Errorf("%q: the key is in the output:\n%s%s", args, stdout.String(), stderr.String())
+			}
 		}
 		return result{code, stdout.String(), stderr.String()}
 	}
-	return compiling{p, string(draft.Answer), open, out, config, run}
+	return compiling{p, string(draft.Answer), open, out, config, voices, filepath.Join(dir, "recorded", "clips"), run}
 }
 
 // paid asks the fake LLM as if it was a real one.
@@ -115,7 +125,7 @@ func TestCMP005_Compile(t *testing.T) {
 	if got := paid(opus, "1.28"); got.code != 1 || got.out != "" || len(p.LLM.Requests()) != 0 || !strings.Contains(got.err, "draft could cost up to $1.") {
 		t.Errorf("the first request could go over the limit: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
-	got := compile("--paid", "--max-cost", "2", "--config", c.config)
+	got := compile("--paid", "--max-cost", "5", "--config", c.config)
 	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 9 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+": 34 intents, 170 phrasings, ") {
 		t.Fatalf("got %+v", got)
 	}

@@ -1,11 +1,12 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json/v2"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -130,43 +132,104 @@ func fakeDeepgram(t *testing.T, says <-chan string) string {
 	return server.URL
 }
 
-// fakeElevenLabs says everything in 40 ms. When broken is set it refuses the key, and repeats it.
-func fakeElevenLabs(t *testing.T, broken *atomic.Bool) string {
+// fakeVoices are Deepgram and ElevenLabs. They say everything in 40 ms.
+type fakeVoices struct {
+	url    string
+	broken atomic.Bool // it refuses the key, and repeats it
+
+	mu    sync.Mutex
+	texts []string
+}
+
+func startVoices(t *testing.T) *fakeVoices {
+	f := &fakeVoices{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		if r.URL.Path != "/v1/text-to-speech/abc123/stream" || r.Header.Get("xi-api-key") != elevenLabsKey || !strings.Contains(string(body), `"eleven_flash_v2_5"`) {
-			t.Errorf("ElevenLabs got %s with %s", r.URL, body)
+		var body struct {
+			Text  string `json:"text"`
+			Model string `json:"model_id"`
 		}
-		if broken.Load() {
+		if err := json.UnmarshalRead(r.Body, &body); err != nil {
+			t.Error(err)
+		}
+		kind := "audio/pcm"
+		switch {
+		case r.URL.Path == "/v1/speak" && r.URL.Query().Get("model") == "aura-2-thalia-en" && r.Header.Get("Authorization") == "Token "+deepgramKey:
+			kind = "audio/l16;rate=24000"
+		case r.URL.Path == "/v1/text-to-speech/abc123/stream" && r.Header.Get("xi-api-key") == elevenLabsKey && body.Model == "eleven_flash_v2_5":
+		default:
+			t.Errorf("the voice got %s", r.URL)
+		}
+		f.mu.Lock()
+		f.texts = append(f.texts, body.Text)
+		f.mu.Unlock()
+		if f.broken.Load() {
 			w.WriteHeader(http.StatusUnauthorized)
-			fmt.Fprintf(w, `{"detail": {"message": "the key %s can't say %q"}}`, elevenLabsKey, body)
+			fmt.Fprintf(w, `{"detail": {"message": "the key %s can't say %q"}}`, elevenLabsKey, body.Text)
 			return
 		}
-		w.Header().Set("Content-Type", "audio/pcm")
+		w.Header().Set("Content-Type", kind)
 		w.Write(make([]byte, 40*48))
 	}))
 	t.Cleanup(server.Close)
-	return server.URL
+	f.url = server.URL
+	return f
 }
 
-// TestCompiledCall goes from the agent file to a booking over audio: compile, serve, and a call with a voice of ElevenLabs.
-func TestCompiledCall(t *testing.T) {
+// asked gives the texts since the last time.
+func (f *fakeVoices) asked() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	texts := f.texts
+	f.texts = nil
+	return texts
+}
+
+// TestCMP016_CompiledCall goes from the agent file to a booking over audio: compile with a limit that is too low and then with
+// enough, serve, and call. Only the one sentence with the caller's name asks the voice.
+func TestCMP016_CompiledCall(t *testing.T) {
 	clinic := clinicTools(t)
 	source := strings.NewReplacer("http://127.0.0.1:8099/book_visit", clinic.Tools.HTTP("book_visit").URL,
 		"http://127.0.0.1:8099/check_availability", clinic.Tools.HTTP("check_availability").URL,
 		"voice: deepgram/aura-2-thalia-en", "voice: "+flash).Replace(string(readFile(t, dentalAgent)))
 	agent := compileAgent(t, []byte(source))
-	if got := agent.paid("openai/gpt-6.2-sol", "1"); got.code != 0 {
-		t.Fatalf("got %+v", got)
+	const sol, texts = "openai/gpt-6.2-sol", 808
+
+	got := agent.paid(sol, "1")
+	first := agent.voices.asked()
+	if got.code != 1 || got.out != "" || !strings.Contains(got.err, "stopped at the spending limit") || len(first) == 0 || len(first) >= texts {
+		t.Fatalf("a limit that is too low: got %+v after %d recordings", got, len(first))
+	}
+	if _, err := os.Stat(agent.out); err == nil {
+		t.Error("it wrote a bundle")
+	}
+	if files, _ := filepath.Glob(filepath.Join(agent.clips, "*.wav")); len(files) != len(first) {
+		t.Errorf("it kept %d of %d recordings", len(files), len(first))
+	}
+	got = agent.paid(sol, "5")
+	if rest := agent.voices.asked(); got.code != 0 || len(first)+len(rest) != texts || !strings.Contains(got.out, "recordings: 808 of 808 texts. 5 lines") {
+		t.Fatalf("the rest: got %+v after %d and %d recordings", got, len(first), len(rest))
+	}
+	bundle := readFile(t, agent.out)
+	if again := agent.run("--llm", sol); again.code != 0 || len(agent.voices.asked()) != 0 || !bytes.Equal(bundle, readFile(t, agent.out)) {
+		t.Errorf("without --paid: got %+v", again)
 	}
 
-	t.Setenv("ANSWR_TEST_DEEPGRAM", deepgramKey)
-	t.Setenv("ANSWR_TEST_ELEVENLABS", elevenLabsKey)
-	t.Setenv("ANSWR_TEST_KEY", serverKey)
+	// An unpacked bundle keeps its recordings when it is trained again.
+	unpacked, retrained := t.TempDir(), filepath.Join(t.TempDir(), "again.answr")
+	archive, err := zip.NewReader(bytes.NewReader(bundle), int64(len(bundle)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(unpacked, archive); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(t, agent.open, "retrain", unpacked, "-o", retrained); got.code != 0 || !bytes.Equal(bundle, readFile(t, retrained)) {
+		t.Errorf("retrain: got %+v", got)
+	}
+
 	says := make(chan string)
-	var broken atomic.Bool
 	command := serveCommand(agent.open)
-	command.addresses = map[string]string{"deepgram": fakeDeepgram(t, says), "elevenlabs": fakeElevenLabs(t, &broken)}
+	command.addresses = map[string]string{"deepgram": fakeDeepgram(t, says), "elevenlabs": agent.voices.url}
 	records := receiveRecords(t)
 	s := startServe(t, command, "--config", writeConfig(t, anyPort+modeOn+records.config()+"agents: { front-desk: "+agent.out+` }
 providers:
@@ -186,6 +249,9 @@ providers:
 			t.Errorf("reply %d is %q, want %q", i, said[i], want[i])
 		}
 	}
+	if live := agent.voices.asked(); !slices.Equal(live, []string{strings.TrimSpace(said[3])}) {
+		t.Errorf("the voice was asked for %q", live)
+	}
 	booked := 0
 	for _, r := range clinic.Tools.Requests() {
 		if r.Path == "/tools/book_visit" {
@@ -199,11 +265,14 @@ providers:
 		t.Errorf("booked %d times", booked)
 	}
 
-	broken.Store(true)
-	talk(t, s, says, nil)
+	// Without the voice, the recordings still play.
+	agent.voices.broken.Store(true)
+	if got := talk(t, s, says, caller[:2]); !slices.Equal(got, said[:3]) {
+		t.Errorf("without the voice the agent said %q", got)
+	}
+	talk(t, s, says, caller[:3])
 
 	// A call that is open when the server stops ends with it.
-	broken.Store(false)
 	conn := dialSpeech(t, s)
 	for {
 		_, data, err := conn.Read(t.Context())
@@ -220,21 +289,45 @@ providers:
 	if _, _, err := conn.Read(t.Context()); err == nil {
 		t.Error("the call went on")
 	}
-	got := records.byStatus(t)
-	if len(got["ended"]) != 1 || len(got["open"]) != 2 || len(got) != 2 {
-		t.Fatalf("got the records %v", got)
+	kept := records.byStatus(t)
+	if len(kept["ended"]) != 1 || len(kept["open"]) != 3 || len(kept) != 2 {
+		t.Fatalf("got the records %v", kept)
 	}
-	if dialog := got["ended"][0]; len(dialog) != len(caller)+len(want) || dialog[1] != caller[0] || !strings.Contains(dialog[len(dialog)-1], "Thanks for calling.") {
+	if dialog := kept["ended"][0]; len(dialog) != len(caller)+len(want) || dialog[1] != caller[0] || !strings.Contains(dialog[len(dialog)-1], "Thanks for calling.") {
 		t.Errorf("the record of the call has %q", dialog)
 	}
 	log := s.log.String()
-	if !strings.Contains(log, "stopped with 1 open call") || !strings.Contains(log, "elevenlabs") {
+	if !strings.Contains(log, "stopped with 1 open call") || !strings.Contains(log, "elevenlabs: auth") {
 		t.Errorf("got the log %s", log)
 	}
 	for _, secret := range append(slices.Clone(caller[:3]), deepgramKey, elevenLabsKey, serverKey, "Bright Smile") {
 		if strings.Contains(log, secret) {
 			t.Errorf("the log has %q: %s", secret, log)
 		}
+	}
+}
+
+// Without a price or a key for the voice, nothing is asked. With only half of the speech, there is none.
+func TestCMP015_NoRecordings(t *testing.T) {
+	source := string(readFile(t, dentalAgent))
+	const sol, voice = "openai/gpt-6.2-sol", "voice: deepgram/aura-2-thalia-en"
+	for _, c := range []struct{ old, new, unset, want string }{
+		{voice, "voice: deepgram/another", "", "there is no price for deepgram/another"},
+		{voice, voice, "ANSWR_TEST_DEEPGRAM", "/providers/deepgram/apiKey"},
+	} {
+		agent := compileAgent(t, []byte(strings.Replace(source, c.old, c.new, 1)))
+		if c.unset != "" {
+			t.Setenv(c.unset, "")
+		}
+		if got := agent.paid(sol, "5"); got.code != 1 || !strings.Contains(got.err, c.want) || len(agent.llm.LLM.Requests())+len(agent.voices.asked()) != 0 {
+			t.Errorf("%s: got %+v", c.want, got)
+		}
+	}
+	agent := compileAgent(t, []byte(strings.Replace(source, "  "+voice+"\n", "", 1)))
+	got := agent.paid(sol, "5")
+	if _, b := readBundle(t, agent.out); got.code != 0 || !strings.Contains(got.err, "agent.yaml has only one of call.stt and call.voice, so the agent is text only") ||
+		b.Speech != nil || b.Clips != nil || len(agent.voices.asked()) != 0 {
+		t.Errorf("only call.stt: got %+v", got)
 	}
 }
 
@@ -252,7 +345,8 @@ func dialSpeech(t *testing.T, s *server) *websocket.Conn {
 	return conn
 }
 
-// talk holds a call: the caller says the next thing once each reply has played. It gives the replies.
+// talk holds a call: the caller says the next thing once each reply has played, and hangs up after the reply to the last one. It
+// gives the replies.
 func talk(t *testing.T, s *server, says chan<- string, caller []string) []string {
 	t.Helper()
 	conn := dialSpeech(t, s)
@@ -287,11 +381,8 @@ func talk(t *testing.T, s *server, says chan<- string, caller []string) []string
 		case "response.done":
 			replies, reply = append(replies, reply), ""
 			if len(caller) == 0 {
-				if len(replies) == 1 { // a call that only listens
-					conn.Close(websocket.StatusNormalClosure, "")
-					return replies
-				}
-				continue
+				conn.Close(websocket.StatusNormalClosure, "")
+				return replies
 			}
 			time.Sleep(200 * time.Millisecond) // it plays
 			says <- caller[0]

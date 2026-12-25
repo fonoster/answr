@@ -23,10 +23,11 @@ type Bundle struct {
 	Manifest Manifest
 	Digest   string // "sha256:..." of manifest.json, so it covers every file
 	Graph    *Graph
-	Examples []byte  // nlu/examples.json, for nlu.ReadExamples
-	Head     []byte  // nlu/head.safetensors, for nlu.ReadHead
-	Live     *Live   // nil for backup lines only
-	Speech   *Speech // nil for text only
+	Examples []byte            // nlu/examples.json, for nlu.ReadExamples
+	Head     []byte            // nlu/head.safetensors, for nlu.ReadHead
+	Live     *Live             // nil for backup lines only
+	Speech   *Speech           // nil for text only
+	Clips    map[string][]byte // the recordings, by ClipID: G.711 µ-law at 24000 samples per second
 }
 
 // Live is live.json: what a live LLM needs to answer the turns off the map.
@@ -125,9 +126,15 @@ func readBundle(found map[string][]opener) (*Bundle, error) {
 	}
 
 	files := map[string][]byte{}
+	clips := 0
 	for _, path := range paths {
 		if files[path], err = readFile(found, path); err != nil {
 			return nil, err
+		}
+		if isClip(path) {
+			if clips += len(files[path]); clips > limit.ClipsSize {
+				return nil, fmt.Errorf("the recordings are over the limit of %d MiB", limit.ClipsSize>>20)
+			}
 		}
 	}
 	for _, path := range paths {
@@ -153,6 +160,9 @@ func readBundle(found map[string][]opener) (*Bundle, error) {
 			return nil, fmt.Errorf("%s: %w", speechPath, err)
 		}
 	}
+	if b.Clips, err = readClips(files, b.Speech); err != nil {
+		return nil, err
+	}
 	return b, nil
 }
 
@@ -174,6 +184,9 @@ func readFile(found map[string][]opener, path string) ([]byte, error) {
 	defer f.Close()
 	if strings.HasSuffix(path, ".json") {
 		return limit.Read(f, path, limit.JSONSize)
+	}
+	if isClip(path) {
+		return limit.Read(f, path, limit.ClipSize)
 	}
 	return limit.Read(f, path, limit.FileSize)
 }
