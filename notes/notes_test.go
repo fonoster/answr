@@ -31,7 +31,7 @@ func TestNext(t *testing.T) {
 	aside := spec.Reading{Complete: true, Aside: true}
 	unheard := notes.Note{By: notes.Typed, Words: &notes.Words{Text: "Friday", Final: true, Unheard: true}}
 
-	afterTurn, first := notes.Next(call(words("a checkup"), reading(aside)))
+	afterTurn, first, _ := notes.Next(call(words("a checkup"), reading(aside)), 0)
 	if first == nil {
 		t.Fatal("the first turn never came")
 	}
@@ -56,7 +56,7 @@ func TestNext(t *testing.T) {
 			afterTurn.With(words("Friday")).With(reading(friday)), &spec.Heard{Text: "Friday", Reading: friday},
 		},
 	} {
-		after, got := notes.Next(c.call)
+		after, got, _ := notes.Next(c.call, 0)
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %+v, want %+v", name, got, c.want)
 		}

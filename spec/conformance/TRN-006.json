@@ -1,0 +1,12 @@
+{
+  "id": "TRN-006",
+  "title": "The same words again don't delay the turn",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "a checkup"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 1400, "words": {"text": "a checkup"}}},
+    {"now": 1499, "again": 1500},
+    {"now": 1500, "heard": {"text": "a checkup", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

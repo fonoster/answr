@@ -1,0 +1,13 @@
+{
+  "id": "TRN-007",
+  "title": "A reading of older words is no reading of these",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "yes"}}},
+    {"note": {"by": "speech", "at": 1100, "words": {"text": "yes wait no"}}},
+    {"note": {"by": "intent", "at": 1110, "about": 1, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 5000},
+    {"note": {"by": "intent", "at": 5000, "about": 2, "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 5000, "heard": {"text": "yes wait no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

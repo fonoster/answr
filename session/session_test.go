@@ -320,7 +320,7 @@ func TestReplay(t *testing.T) {
 		var c notes.Call
 		for _, note := range read {
 			var h *spec.Heard
-			if c, h = notes.Next(c.With(note)); h != nil {
+			if c, h, _ = notes.Next(c.With(note), note.At); h != nil {
 				got = append(got, *h)
 			}
 		}
@@ -330,7 +330,7 @@ func TestReplay(t *testing.T) {
 	}
 
 	for _, unknown := range []string{
-		`[{"by":"typed","at":1,"words":{"text":"yes"}}]`,
+		`[{"by":"typed","when":1,"words":{"text":"yes"}}]`,
 		`[{"by":"typed","words":{"text":"yes","sure":true}}]`,
 		`[{"by":"intent","reading":{"intents":[],"complete":true,"aside":false,"sure":true}}]`,
 	} {
@@ -352,7 +352,7 @@ func TestFailedSentence(t *testing.T) {
 	}
 	hear(t, s, scenario[0])
 	got := s.Notes()
-	if len(got) != 2 || got[0].By != notes.Typed || got[0].Words.Text != scenario[0] || got[1].By != notes.Intent {
+	if len(got) != 2 || got[0].By != notes.Typed || got[0].Words.Text != scenario[0] || got[1].By != notes.Intent || got[1].About != 1 {
 		t.Errorf("got the notes %+v", got)
 	}
 }

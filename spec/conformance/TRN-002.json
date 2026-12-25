@@ -1,0 +1,11 @@
+{
+  "id": "TRN-002",
+  "title": "Silence ends a turn that isn't complete, and completes it",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "I want a"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": false, "aside": false}}},
+    {"now": 2499, "again": 2500},
+    {"now": 2500, "heard": {"text": "I want a", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

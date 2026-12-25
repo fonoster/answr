@@ -4,27 +4,39 @@ package notes
 import (
 	"log/slog"
 	"slices"
+	"strings"
+	"unicode"
 
 	"github.com/fonoster/answr/spec"
 )
 
 // Note is what one component found in a call. It has one of Words and Reading.
 type Note struct {
-	By      string        `json:"by"` // the component that wrote it: Typed or Intent
+	By      string        `json:"by"`          // the component that wrote it: Typed, Speech or Intent
+	At      int64         `json:"at,omitzero"` // when it came, in ms on the clock of the host
 	Words   *Words        `json:"words,omitzero"`
-	Reading *spec.Reading `json:"reading,omitzero"` // what the words before it mean
+	Reading *spec.Reading `json:"reading,omitzero"`
+	About   int           `json:"about,omitzero"` // how many notes a reading has read. 0 is all before it
 }
 
 // The components.
 const (
 	Typed  = "typed"
+	Speech = "speech" // speech to text
 	Intent = "intent"
+)
+
+// How long the caller is quiet before a spoken turn ends, in ms since the last new word came.
+const (
+	Pause   = 500  // when the reading is complete
+	Silence = 1500 // when it isn't
 )
 
 // Words are what the caller said.
 type Words struct {
 	Text    string `json:"text"`
-	Final   bool   `json:"final,omitzero"`   // the host knows that the caller is done: typed text, or its own timer. The reading is then always complete
+	Start   int64  `json:"start,omitzero"`   // of Speech: where its audio starts. Later words with the same start correct these
+	Final   bool   `json:"final,omitzero"`   // the host knows that the caller is done, as with typed text. The reading is then always complete
 	Unheard bool   `json:"unheard,omitzero"` // the host knows that the last reply never reached the caller. It changes nothing in the reading
 }
 
@@ -32,7 +44,8 @@ type Words struct {
 // Its methods change nothing: With gives another Call.
 type Call struct {
 	notes []Note
-	open  int // where the open turn starts
+	open  int    // where the open turn starts
+	heard *Words // the last spoken words that a turn took
 }
 
 // With gives a call that also has n.
@@ -41,11 +54,25 @@ func (c Call) With(n Note) Call {
 	return c
 }
 
-// Words are what the caller has said in the open turn. Later words replace earlier ones, since a host sends the sentence
-// again as it grows.
-func (c Call) Words() Words {
-	w, _ := c.turn()
-	return w
+// Words are what the caller has said in the open turn. Typed words replace all that came before them, since a host sends
+// the sentence again as it grows. Spoken words replace only those they correct.
+func (c Call) Words() Words { return c.turn().words }
+
+// Len is how many notes there are.
+func (c Call) Len() int { return len(c.notes) }
+
+// Unread says that the open turn has words that no reading is about.
+func (c Call) Unread() bool {
+	t := c.turn()
+	return t.any && t.reading == nil
+}
+
+// Last is when the last note came, or 0.
+func (c Call) Last() int64 {
+	if len(c.notes) == 0 {
+		return 0
+	}
+	return c.notes[len(c.notes)-1].At
 }
 
 // Notes gives a copy of the notes.
@@ -60,29 +87,115 @@ func (c Call) Notes() []Note {
 // LogValue keeps what the caller said out of logs.
 func (c Call) LogValue() slog.Value { return slog.GroupValue(slog.Int("notes", len(c.notes))) }
 
-// Next is the turn. When the caller is done it gives what they said, and a Call whose next words open a new turn.
-// It gives nil to wait.
-func Next(c Call) (Call, *spec.Heard) {
-	w, r := c.turn()
-	if r == nil || !r.Complete {
-		return c, nil
+// Next is the turn. When the caller is done it gives what they said, and a Call whose next words open a new turn. It gives
+// nil to wait, and then again says when to ask next if no other note comes. 0 is never.
+func Next(c Call, now int64) (next Call, h *spec.Heard, again int64) {
+	t := c.turn()
+	if t.reading == nil {
+		return c, nil, 0
 	}
-	c.open = len(c.notes)
-	return c, &spec.Heard{Text: w.Text, Unheard: w.Unheard, Reading: *r}
-}
-
-// turn gives the last words of the open turn and their reading, or nil when they have none yet.
-func (c Call) turn() (w Words, r *spec.Reading) {
-	for _, n := range c.notes[c.open:] {
-		switch {
-		case n.Words != nil:
-			w, r = *n.Words, nil
-		case n.Reading != nil:
-			r = n.Reading
+	wait := int64(Silence)
+	if t.reading.Complete {
+		wait = 0
+		if t.spoken {
+			wait = Pause
 		}
 	}
-	return w, r
+	if done := t.at + wait; now < done {
+		return c, nil, done
+	}
+	c.open = len(c.notes)
+	if t.last != nil {
+		c.heard = t.last
+	}
+	h = &spec.Heard{Text: t.words.Text, Unheard: t.words.Unheard, Reading: *t.reading}
+	h.Reading.Complete = true
+	return c, h, 0
 }
+
+// turn is the open turn.
+type turn struct {
+	words   Words
+	any     bool // there are words, which typed ones are even without a text
+	spoken  bool
+	at      int64         // when the words last changed
+	reading *spec.Reading // nil when none is about these words
+	last    *Words        // the last spoken words, as they came
+}
+
+func (c Call) turn() turn {
+	var t turn
+	var parts []Words
+	changed := 0 // the note with the last change
+	for i, n := range c.notes[c.open:] {
+		switch {
+		case n.Words != nil && n.By == Speech:
+			w := *n.Words
+			if c.heard != nil && w.Start <= c.heard.Start {
+				if w.Start < c.heard.Start {
+					continue
+				}
+				w.Text = rest(w.Text, c.heard.Text)
+			}
+			if t.last == nil || n.Words.Start >= t.last.Start {
+				t.last = n.Words
+			}
+			if j := slices.IndexFunc(parts, func(p Words) bool { return p.Start == w.Start }); j >= 0 {
+				parts[j] = w
+			} else {
+				parts = append(parts, w)
+			}
+			said := joined(parts)
+			if said.Text != t.words.Text {
+				t.at, t.reading, changed = n.At, nil, c.open+i+1
+			}
+			t.words, t.spoken = said, true
+		case n.Words != nil:
+			parts = nil
+			t.words, t.spoken, t.at, t.reading, changed = *n.Words, false, n.At, nil, c.open+i+1
+		case n.Reading != nil && changed > 0 && (n.About == 0 || n.About >= changed):
+			t.reading = n.Reading
+		}
+	}
+	t.any = changed > 0 && !(t.spoken && t.words.Text == "") // a recognizer can take back what it heard
+	if !t.any {
+		t.reading = nil
+	}
+	return t
+}
+
+func joined(parts []Words) Words {
+	var out Words
+	var texts []string
+	for _, p := range parts {
+		if text := strings.TrimSpace(p.Text); text != "" {
+			texts = append(texts, text)
+			out.Unheard = out.Unheard || p.Unheard
+		}
+	}
+	out.Text = strings.Join(texts, " ")
+	return out
+}
+
+// rest is what a recognizer added after words that a turn took already. It is "" for a mere correction: those words had
+// their answer, and a "yes" can't count twice.
+func rest(text, taken string) string {
+	for _, word := range strings.Fields(taken) {
+		text = strings.TrimSpace(text)
+		end := strings.IndexFunc(text, unicode.IsSpace)
+		if end < 0 {
+			end = len(text)
+		}
+		if !strings.EqualFold(bare(text[:end]), bare(word)) {
+			return ""
+		}
+		text = text[end:]
+	}
+	return strings.TrimSpace(text)
+}
+
+// bare is a word without its punctuation, which recognizers add late.
+func bare(word string) string { return strings.TrimFunc(word, unicode.IsPunct) }
 
 func clone(n Note) Note {
 	n.Words, n.Reading = copied(n.Words), copied(n.Reading)

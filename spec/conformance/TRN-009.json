@@ -1,0 +1,13 @@
+{
+  "id": "TRN-009",
+  "title": "What a recognizer adds to a turn that is over is a new turn",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "yes"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1500, "heard": {"text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 1700, "words": {"text": "Yes, wait, no.", "unheard": true}}},
+    {"note": {"by": "intent", "at": 1700, "about": 4, "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 2200, "heard": {"text": "wait, no.", "unheard": true, "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}
