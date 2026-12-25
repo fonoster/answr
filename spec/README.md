@@ -3,7 +3,7 @@
 | File | What it is | Written by |
 | :--- | :--- | :--- |
 | [`agent.md`](agent.md), [`agent.schema.json`](agent.schema.json) | The source: a prompt, tools and evals in YAML or JSON | A person |
-| [`answr.md`](answr.md), [`answr.schema.json`](answr.schema.json), [`manifest.schema.json`](manifest.schema.json), [`live.schema.json`](live.schema.json), [`speech.schema.json`](speech.schema.json) | The `.answr` bundle: the state machine and everything needed to run it | The compiler |
+| [`answr.md`](answr.md), [`answr.schema.json`](answr.schema.json), [`manifest.schema.json`](manifest.schema.json), [`live.schema.json`](live.schema.json), [`speech.schema.json`](speech.schema.json), [`recordings.schema.json`](recordings.schema.json) | The `.answr` bundle: the state machine and everything needed to run it | The compiler |
 | [`server.md`](server.md), [`server.schema.json`](server.schema.json) | `answr.yaml`, the configuration of `answr serve` | An operator |
 
 [`examples/dental`](../examples/dental) holds one agent in both forms. It was converted from the AoTVoiceAI prototype.
@@ -25,7 +25,7 @@
 
 | Key | What |
 | :--- | :--- |
-| `format` | `agent`, `graph`, `manifest`, `live`, `speech`, `bundle` or `server` |
+| `format` | `agent`, `graph`, `manifest`, `live`, `speech`, `recordings`, `bundle` or `server` |
 | `base` | The document to start from, relative to the case file |
 | `change` | JSON Patch operations on it. Only `add`, `remove` and `replace` |
 | `text` | Instead of `base` and `change`, when the case is about raw text, such as a repeated YAML key |

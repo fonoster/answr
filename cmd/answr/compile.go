@@ -29,10 +29,13 @@ With --paid it asks the LLM for the answers that aren't recorded. Each one is re
 for it twice. The key of the LLM comes from the same place as in answr serve: the providers of answr.yaml in the current
 directory, or without that file ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY.
 
+An agent with call.stt and call.voice also gets recordings of what it says, in recorded/clips/. --paid makes the ones that
+aren't there, with the key of the voice: the same file, or DEEPGRAM_API_KEY or ELEVENLABS_API_KEY.
+
 Flags:
   -o <file>                The .answr file to write. One that is already there is replaced
   --llm <provider/model>   The LLM to ask, instead of build.llm in the agent file
-  --paid                   Ask the LLM for the answers that aren't recorded. It costs money, and needs --max-cost
+  --paid                   Ask for the answers and the recordings that aren't there. It costs money, and needs --max-cost
   --max-cost <dollars>     The most that this run may spend, such as 5. It stops before a request that could go over it
   --config <file>          The file with the providers, instead of answr.yaml in the current directory
 `
@@ -100,6 +103,10 @@ func (c command) compile(ctx context.Context, args []string) error {
 		}
 		llm.MaxCost = *maxCost
 	}
+	voice, err := c.recorder(agent, paths[0], *config, *paid)
+	if err != nil {
+		return err
+	}
 
 	asking, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) // so that it still says what it spent
 	source, err := compiler.Write(asking, agent, &llm)
@@ -116,5 +123,13 @@ func (c command) compile(ctx context.Context, args []string) error {
 	} else if err != nil {
 		return err
 	}
-	return c.pack(ctx, source, *out)
+	if err := c.record(ctx, voice, source, llm.MaxCost-llm.Spent); err != nil {
+		return err
+	}
+	if err := c.pack(ctx, source, *out); err != nil || voice == nil {
+		return err
+	}
+	fmt.Fprintf(c.out, "recordings: %d of %d texts. %d lines have a value that can be anything, or too many of them, and are always spoken live\n",
+		voice.Recorded, voice.Texts, voice.Live)
+	return nil
 }

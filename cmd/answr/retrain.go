@@ -19,7 +19,7 @@ import (
 const retrainUsage = `Usage: answr retrain <directory> -o <file>
 
 Trains the matcher of an agent from its phrasings, and writes a whole bundle. It uses no LLM and no network.
-It reads only graph.json, nlu/examples.json and, if they are there, live.json and speech.json from the directory.
+It reads only graph.json, nlu/examples.json and, if they are there, live.json, speech.json and speech/ from the directory.
 To change a bundle, unzip it, edit one of them, and retrain the directory.
 
 Flags:
@@ -84,17 +84,43 @@ func readSource(dir string) (*compiler.Source, error) {
 		}
 		files[path] = data
 	}
+	if err := readClips(dir, files); err != nil {
+		return nil, err
+	}
 	return compiler.Read(files)
 }
 
+// readClips adds the recordings that speech/index.json names, when there is one.
+func readClips(dir string, files map[string][]byte) error {
+	index, err := readJSON(dir, compiler.ClipsPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	r, err := spec.ParseRecordings(index)
+	if err != nil {
+		return fmt.Errorf("%s: %w", compiler.ClipsPath, err)
+	}
+	files[compiler.ClipsPath] = index
+	for id := range r.Clips {
+		if files[spec.ClipPath(id)], err = readPart(dir, spec.ClipPath(id), limit.ClipSize); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // readJSON reads a file with the limit it has in a bundle.
-func readJSON(dir, path string) ([]byte, error) {
+func readJSON(dir, path string) ([]byte, error) { return readPart(dir, path, limit.JSONSize) }
+
+func readPart(dir, path string, most int) ([]byte, error) {
 	f, err := os.Open(filepath.Join(dir, path))
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	return limit.Read(f, path, limit.JSONSize)
+	return limit.Read(f, path, most)
 }
 
 // replaceFile writes a file under another name and then renames it, so nobody ever sees half of it.

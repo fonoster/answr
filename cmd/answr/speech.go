@@ -2,7 +2,9 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/fonoster/answr/engine"
@@ -23,45 +25,65 @@ func (s *serving) connectSpeech(a *served) error {
 		return fmt.Errorf("agent %q: %s", a.name, why)
 	}
 	hears, model, _ := strings.Cut(want.STT, "/")
-	speaks, speaker, _ := strings.Cut(want.Voice, "/")
-	switch {
-	case hears != "deepgram" || !strings.HasPrefix(model, "flux-"):
+	if hears != "deepgram" || !strings.HasPrefix(model, "flux-") {
 		return refuse("Answr can't hear with " + want.STT + ", only with a Flux model of Deepgram, such as deepgram/flux-general-en-v1.5")
-	case speaks != "deepgram" && speaks != "elevenlabs":
-		return refuse("Answr can't speak with " + want.Voice + ", only with a voice of deepgram or elevenlabs")
+	}
+	if !canSpeak(want.Voice) {
+		return refuse(errVoice(want.Voice).Error())
 	}
 	ears, noEars, err := s.find(a, want.STT)
 	if err != nil {
 		return err
 	}
-	mouth, noMouth, err := s.find(a, want.Voice)
+	voice, noVoice, err := s.voice(a, want.Voice)
 	if err != nil {
 		return err
 	}
-	if a.mute = cmp.Or(noEars, noMouth); a.mute != "" {
-		if noEars != "" && noMouth != "" && hears != speaks {
+	if a.mute = cmp.Or(noEars, noVoice); a.mute != "" {
+		if speaks := providerOf(want.Voice); noEars != "" && noVoice != "" && hears != speaks {
 			a.mute = "set " + keyNames[hears] + " and " + keyNames[speaks] + " to use them"
 		}
 		return nil
 	}
-
 	stt, err := deepgram.NewSTT(deepgram.Config{BaseURL: s.addresses[hears], Key: ears.key})
 	if err != nil {
 		return s.wrong(hears, err)
 	}
+	voice.Clips = speech.Recordings(a.bundle.Clips)
+	a.speech = &engine.Speech{STT: stt, Model: model, Voice: voice}
+	return nil
+}
+
+func canSpeak(voice string) bool {
+	return slices.Contains([]string{"deepgram", "elevenlabs"}, providerOf(voice))
+}
+
+func errVoice(voice string) error {
+	return errors.New("Answr can't speak with " + voice + ", only with a voice of deepgram or elevenlabs")
+}
+
+// voice connects a call.voice, without its recordings. missing is as in find.
+func (s *serving) voice(a *served, name string) (_ speech.Voice, missing string, err error) {
+	if !canSpeak(name) {
+		return speech.Voice{}, "", errVoice(name)
+	}
+	p, missing, err := s.find(a, name)
+	if err != nil || missing != "" {
+		return speech.Voice{}, missing, err
+	}
+	speaks, speaker, _ := strings.Cut(name, "/")
 	var tts providers.TTS
 	if speaks == "deepgram" {
-		tts, err = deepgram.NewTTS(deepgram.Config{BaseURL: s.addresses[speaks], Key: mouth.key})
+		tts, err = deepgram.NewTTS(deepgram.Config{BaseURL: s.addresses[speaks], Key: p.key})
 	} else {
-		var with string
-		with, speaker, _ = strings.Cut(speaker, "/")
-		tts, err = elevenlabs.NewTTS(elevenlabs.Config{Model: with, BaseURL: s.addresses[speaks], Key: mouth.key})
+		var model string
+		model, speaker, _ = strings.Cut(speaker, "/")
+		tts, err = elevenlabs.NewTTS(elevenlabs.Config{Model: model, BaseURL: s.addresses[speaks], Key: p.key})
 	}
 	if err != nil {
-		return s.wrong(speaks, err)
+		return speech.Voice{}, "", s.wrong(speaks, err)
 	}
-	a.speech = &engine.Speech{STT: stt, Model: model, Voice: speech.Voice{Name: want.Voice, TTS: tts, Speaker: speaker}}
-	return nil
+	return speech.Voice{Name: name, TTS: tts, Speaker: speaker}, "", nil
 }
 
 // overAudio says which agents take calls over audio.

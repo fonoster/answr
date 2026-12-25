@@ -10,6 +10,9 @@ import (
 const (
 	JSONSize = 4 << 20 // decoded, JSON can take 50 times its size
 	FileSize = 64 << 20
+
+	ClipSize  = 4 << 20   // a recording, of almost 3 minutes
+	ClipsSize = 256 << 20 // all of them
 )
 
 // Read reads a file of at most size bytes, and stops there. It never asks for the size, which can be a lie.

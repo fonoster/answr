@@ -198,6 +198,7 @@ providers:
   against a fake.
 - A provider that isn't in the file, or a key that is missing, stops the server, as for the live LLM. **The audio of the caller goes to
   Deepgram**, and what the agent says goes to the one with the voice.
+- **What was recorded by `answr compile --paid` plays from the bundle**, and doesn't ask the voice. The rest is spoken live.
 - For text only, take `speech.json` out of the directory of the agent, or leave out `call.stt`.
 
 ### A service with a key
