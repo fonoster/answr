@@ -16,9 +16,10 @@ const (
 	formatMinor = 1
 )
 
-// The files a bundle has besides its manifest.
+// The files a bundle has besides its manifest. Only live.json can be left out.
 const (
 	graphPath    = "graph.json"
+	livePath     = "live.json"
 	examplesPath = "nlu/examples.json"
 	headPath     = "nlu/head.safetensors"
 )

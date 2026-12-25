@@ -301,13 +301,13 @@ tools:
   outcomes:
     canceled:
       description: The visit was canceled.
-models:
-  compile: anthropic/claude-opus-5-6
+build:
+  llm: anthropic/claude-opus-5-6
   judge: anthropic/claude-opus-5-6
-  live: anthropic/claude-haiku-5-5
-speech:
-  voice: deepgram/aura-2-thalia-en
+call:
+  llm: groq/openai/gpt-oss-20b
   stt: deepgram/flux-general-en-v1.5
+  voice: deepgram/aura-2-thalia-en
 policy:
   variety: 0.7
 evals:
@@ -693,3 +693,56 @@ evals:
     - userInput: Wow. That's a terrible answer.
       expected:
         offMap: true
+  - ref: another-opening-at-confirm
+    conversation:
+    - userInput: cleaning tuesday at nine
+      expected: {}
+    - userInput: Leo Marsh
+      expected:
+        text:
+          type: CONTAINS
+          response: cleaning on Tuesday at nine
+    - userInput: No, when is the first opening?
+      expected:
+        text:
+          type: CONTAINS
+          response: day
+    - userInput: On Friday
+      expected:
+        text:
+          type: CONTAINS
+          response: book the cleaning on Tuesday at nine?
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: cleaning
+            day: tuesday
+            time: 09:00
+            name: Leo Marsh
+  - ref: price-at-confirm
+    conversation:
+    - userInput: cleaning tuesday at nine
+      expected: {}
+    - userInput: Leo Marsh
+      expected: {}
+    - userInput: How much is a whitening?
+      expected:
+        text:
+          type: CONTAINS
+          response: book the cleaning on Tuesday at nine?
+    - userInput: I'll take the whitening, how much is it?
+      expected:
+        text:
+          type: CONTAINS
+          response: whitening on Tuesday at nine
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: whitening
+            day: tuesday
+            time: 09:00
+            name: Leo Marsh

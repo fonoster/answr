@@ -19,25 +19,23 @@
       "additionalProperties": { "$ref": "#/$defs/value" }
     },
     "tools": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/tool" } },
-    "models": {
-      "description": "Catalog ids, provider/model. Never credentials. The CLI can override each one",
+    "build": {
+      "description": "What works before the call, once",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "compile": { "$ref": "#/$defs/catalogId" },
-        "judge": { "$ref": "#/$defs/catalogId" },
-        "caller": { "$ref": "#/$defs/catalogId" },
-        "live": { "$ref": "#/$defs/catalogId" }
+        "llm": { "$ref": "#/$defs/model", "description": "Compiles the agent" },
+        "judge": { "$ref": "#/$defs/model", "description": "Judges its evals" }
       }
     },
-    "speech": {
-      "description": "Leave out for a text-only bundle",
+    "call": {
+      "description": "What works during the call",
       "type": "object",
       "additionalProperties": false,
-      "required": ["voice"],
       "properties": {
-        "voice": { "$ref": "#/$defs/catalogId" },
-        "stt": { "$ref": "#/$defs/catalogId" }
+        "llm": { "$ref": "#/$defs/model", "description": "Answers the turns off the map. Leave out for backup lines only" },
+        "stt": { "$ref": "#/$defs/model" },
+        "voice": { "$ref": "#/$defs/model", "description": "Also records the replies" }
       }
     },
     "policy": { "$ref": "answr.schema.json#/$defs/policy" },
@@ -56,7 +54,11 @@
     }
   },
   "$defs": {
-    "catalogId": { "type": "string", "pattern": "^[a-z0-9-]+/.+$" },
+    "model": {
+      "description": "provider/model. The provider ends at the first /. Never a credential",
+      "type": "string",
+      "pattern": "^[a-z0-9-]+/.+$"
+    },
     "value": { "type": "object", "description": "A JSON Schema for one value", "required": ["type"] },
     "tool": {
       "type": "object",

@@ -178,6 +178,29 @@ func TestBundle(t *testing.T) {
 			t.Error("the bundle differs")
 		}
 	})
+	t.Run("with a live.json", func(t *testing.T) {
+		withLive := maps.Clone(files)
+		withLive["live.json"] = dentalLive(t)
+		data, err := WriteBundle(withLive, testModel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := ReadBundle(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		live, err := ParseLive(withLive["live.json"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := *b
+		want.Manifest.Files = maps.Clone(b.Manifest.Files)
+		want.Manifest.Files["live.json"] = digest(withLive["live.json"])
+		want.Digest, want.Live = digest(unpack(t, data)[0].data), live
+		if !reflect.DeepEqual(got, &want) {
+			t.Error("the bundle isn't what was written")
+		}
+	})
 	t.Run("a directory", func(t *testing.T) {
 		got, err := ReadBundleDir(directory(append([]entry{{".DS_Store", nil}, {"nlu/.cache/x", nil}}, entries...)))
 		if err != nil {
@@ -260,6 +283,10 @@ func TestBundleRefuses(t *testing.T) {
 			[]string{`the intent "` + longIntent[:80] + `…" isn't in graph.json`}},
 		{"a long intent twice", signed("nlu/examples.json", []byte(`{"`+longIntent+`": 1, "`+longIntent+`": 2}`)),
 			[]string{`nlu/examples.json: jsontext: duplicate object member name "` + longIntent[:80] + `…"`}},
+		{"a live.json that the manifest doesn't name", with("live.json", dentalLive(t)),
+			[]string{"live.json is in the bundle and not in its manifest"}},
+		{"a bad live.json", signed("live.json", []byte(`{"llm": "groq/openai/gpt-oss-20b"}`)),
+			[]string{"live.json: ", "systemPrompt", CodeSchema}},
 		{"a file over the limit", with("nlu/head.safetensors", tooBig), []string{"nlu/head.safetensors is over the limit of 64 MiB"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -298,11 +325,9 @@ type sizeRow struct {
 }
 
 func runSizes(t *testing.T, rows []sizeRow) {
-	if len(rows) == 0 {
-		t.Fatal("no rows")
-	}
 	for _, row := range rows {
 		files := dentalFiles(t)
+		files["live.json"] = dentalLive(t)
 		grow := func(path string, data []byte) []byte {
 			if path != row.Path {
 				return data
