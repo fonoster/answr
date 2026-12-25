@@ -82,6 +82,7 @@ type Talk struct {
 	Aside      Phrases // may be for someone else: "hang on"
 	AsideAlone Phrases // the same, with nothing else in the clause
 	FirstName  Phrases // "first name"
+	Again      Phrases // want to hear it once more: "again"
 }
 
 func (l language) Answer(text string) string {
@@ -740,6 +741,11 @@ func (l language) Spelling(text string) bool {
 func (l language) FirstNameOnly(text string) bool {
 	w := l.written(text)
 	return w.Find(0, len(w.Sentence), l.grammar.Talk().FirstName) >= 0
+}
+
+func (l language) WantsAgain(text string) bool {
+	w := l.written(text)
+	return w.Find(0, len(w.Sentence), l.grammar.Talk().Again) >= 0
 }
 
 // written keeps the accents, which tell "sí" from "si".

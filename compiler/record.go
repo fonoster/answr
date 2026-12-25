@@ -111,6 +111,9 @@ func (v *Voice) texts(g *spec.Graph) []string {
 		}
 	}
 	slices.SortStableFunc(lines, func(a, b []string) int { return cmp.Compare(len(a), len(b)) })
+	for _, id := range slices.Sorted(maps.Keys(g.Lines)) {
+		lines = append(lines, core.OtherTexts(g, id)) // the last, since most calls never say them
+	}
 	var all []string
 	seen := map[string]bool{}
 	for _, text := range slices.Concat(lines...) {

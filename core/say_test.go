@@ -28,3 +28,27 @@ func TestRenderText(t *testing.T) {
 		}
 	}
 }
+
+// TestWordings has the lines whose values matter: a yes can't agree to something that wasn't said.
+func TestWordings(t *testing.T) {
+	tr := &turn{graph: &spec.Graph{
+		Policy: spec.Policy{Variety: 0.7},
+		Slots:  map[string]spec.Slot{"day": {}, "name": {}},
+		Lines: map[string]spec.Line{"confirm": {Text: "{day} for {name}?", Ways: []spec.Way{
+			{Text: "Shall I book it?", Weight: 90}, {Text: "{day}?", Weight: 80}, {Text: "for {name}, {day}?", Weight: 10},
+		}}},
+	}}
+	said := func(day string) string {
+		tr.fill("day", day)
+		tr.fill("name", "Ana")
+		tr.say("confirm")
+		return tr.effects[len(tr.effects)-1].(spec.Say).Text
+	}
+	for i, c := range [][2]string{
+		{"Friday", "Friday for Ana?"}, {"Monday", "Monday for Ana?"}, {"Friday", "For Ana, Friday?"}, {"Friday", "Friday for Ana?"},
+	} {
+		if got := said(c[0]); got != c[1] {
+			t.Errorf("%d: got %q, want %q", i, got, c[1])
+		}
+	}
+}

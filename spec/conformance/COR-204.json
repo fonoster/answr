@@ -1,0 +1,39 @@
+{
+  "id": "COR-204",
+  "title": "With variety 0 a line is always said in its first wording",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "add", "path": "/lines/common.anything_else/ways", "value": [{"text": "Anything else?", "weight": 80}, {"text": "What else?", "weight": 10}, {"text": "Can I do more for you?", "weight": 30}]}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "how much is a visit?", "reading": {"intents": [{"id": "price", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "sorry?", "reading": {"intents": [{"id": "repeat", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "how much is a visit?", "reading": {"intents": [{"id": "price", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

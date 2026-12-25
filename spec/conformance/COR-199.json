@@ -1,0 +1,38 @@
+{
+  "id": "COR-199",
+  "title": "A question about what we just answered goes to the live model, and the answer's own line is said when that fails",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "but do you open at nine on holidays too?", "reading": {"intents": [{"id": "hours", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "but do you open at nine on holidays too?", "question": "common.anything_else"}
+      ] },
+    { "event": {"type": "live_done", "text": "I'm not sure about holidays."},
+      "effects": [
+        {"type": "say", "text": "I'm not sure about holidays."}
+      ] },
+    { "event": {"type": "heard", "text": "thanks, so do you open at nine tomorrow?", "reading": {"intents": [{"id": "thanks", "confidence": 1}, {"id": "hours", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "thanks, so do you open at nine tomorrow?", "question": "common.anything_else"}
+      ] },
+    { "event": {"type": "live_done", "failed": true},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "sorry?", "reading": {"intents": [{"id": "repeat", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

@@ -177,6 +177,9 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 			intents = slices.Insert(intents, 0, spec.IntentReading{ID: deny, Confidence: 1})
 		}
 	}
+	if r.asksMore(h.Text, t, intents) {
+		intents = append(intents, spec.IntentReading{ID: spec.OffMap, Confidence: 1})
+	}
 	out := spec.Reading{Intents: intents}
 	if len(values) > 0 {
 		out.Values = values
@@ -184,6 +187,16 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 	out.Aside = len(values) == 0 && !has(intents, affirm, deny) && !r.asks(intents) && r.lang.Aside(h.Text)
 	out.Complete = h.Final || r.complete(h.Text, t, out, h.Ended)
 	return out, nil
+}
+
+// asksMore says that a sentence is a question only about what we just answered: "but do you take Delta Dental specifically?"
+// after the line about insurance. Shorter ones are mostly an echo, as "on weekends?".
+func (r *Reader) asksMore(text string, t spec.Turn, intents []spec.IntentReading) bool {
+	const short = 3
+	topics := slices.DeleteFunc(slices.Clone(intents), func(i spec.IntentReading) bool { return !r.asks([]spec.IntentReading{i}) })
+	return len(topics) > 0 && strings.HasSuffix(strings.TrimSpace(text), "?") && len(words(text)) > short &&
+		!has(intents, affirm, deny, stopTask, goodbye, repeat) && !r.lang.WantsAgain(text) &&
+		!slices.ContainsFunc(topics, func(i spec.IntentReading) bool { return !slices.Contains(t.Answered, i.ID) })
 }
 
 // isName says that a sentence is only a name, after we asked for one. "Linda Park" isn't about parking.

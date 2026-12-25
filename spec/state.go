@@ -34,8 +34,10 @@ type State struct {
 	Unsure  []PendingCall  `json:"unsure,omitzero"`  // writes that ended in an error, so nobody knows if they were done
 
 	Reply    []Say    `json:"reply,omitzero"`    // everything said since the last sentence we heard
-	Answered []string `json:"answered,omitzero"` // answer intents in Reply
+	Answered []string `json:"answered,omitzero"` // answer intents that Reply is about
 	Helped   bool     `json:"helped,omitzero"`   // something was answered or done
+
+	Said map[string]int `json:"said,omitzero"` // by text: how often we said it, of the lines with more than one wording
 }
 
 // Task is a flow and what is known in it. Without a flow, it holds the values that outlive one.
@@ -120,6 +122,7 @@ type LiveTurn struct {
 	Backup string `json:"backup,omitzero"` // the line to say when the model fails
 	Waited bool   `json:"waited,omitzero"` // the sentence was said during a call or another live turn
 	Denied bool   `json:"denied,omitzero"` // the caller said no since
+	More   bool   `json:"more,omitzero"`   // a question about what we just answered, whose line is what to say when the model fails
 }
 
 // Clone copies everything that a step of the state machine changes in place.
@@ -148,6 +151,7 @@ func (s State) Clone() State {
 	}
 	s.Reply = slices.Clone(s.Reply)
 	s.Answered = slices.Clone(s.Answered)
+	s.Said = maps.Clone(s.Said)
 	return s
 }
 

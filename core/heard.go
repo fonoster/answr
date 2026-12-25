@@ -108,6 +108,9 @@ func (t *turn) heard(h spec.Heard) error {
 	t.state.Heard++
 	r.at = t.state.Heard
 	meanwhile := t.state.Pending != nil || t.state.Live != nil
+	if (meanwhile || h.Unheard) && t.asksMore(r) {
+		r = justAnswer(r) // nobody has heard the answer, or it comes too late to say more about it
+	}
 	if !meanwhile && !h.Unheard {
 		t.over, t.state.Over = t.state.Over, nil
 	}
@@ -152,6 +155,13 @@ func (t *turn) reply(r reading) error {
 	}
 	if t.isHeld() && r.only(greet, repeat, inform) && (r.has(greet) || r.has(repeat)) && len(r.Values) == 0 {
 		t.puzzled = true // they haven't heard us yet
+	}
+	if t.asksMore(r) {
+		if t.hasLive() {
+			t.askMore(r)
+			return nil
+		}
+		r = justAnswer(r)
 	}
 	if r.has(offMap) || len(r.Intents) == 0 && len(r.Values) == 0 { // row 2
 		return t.offMap(r)
@@ -293,7 +303,7 @@ func (t *turn) repeat(last []spec.Say, answered []string) {
 		return
 	}
 	for _, line := range last {
-		t.speak(line)
+		t.speakAsIs(line)
 	}
 	t.state.Answered = answered
 }

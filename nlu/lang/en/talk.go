@@ -110,6 +110,7 @@ var talk = lang.Talk{
 
 	Aside:     lang.NewPhrases("hold|hang on", "one|just sec|second|moment|minute", "just|gimme a sec|second|moment|minute", "give me a sec|second|moment|minute"),
 	FirstName: lang.NewPhrases("first name"),
+	Again:     lang.NewPhrases("again", "one more time", "once more", "repeat", "say that"),
 }
 
 func (english) Talk() *lang.Talk { return &talk }
