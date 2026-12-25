@@ -163,15 +163,15 @@ func pack(t *testing.T, open func() (cli.Model, error)) string {
 	return path
 }
 
-// unpack is a directory with the files of a bundle, whose graph has a change.
-func unpack(t *testing.T, path string, change jsonpatch.Patch) string {
+// unpack is a directory with the files of a bundle, whose graph has some changes.
+func unpack(t *testing.T, path string, changes ...jsonpatch.Patch) string {
 	t.Helper()
 	_, b := readBundle(t, path)
-	graph, err := os.ReadFile("../../examples/dental/graph.json")
+	graph, err := os.ReadFile(filepath.Join(repo, "examples/dental/graph.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if graph, err = jsonpatch.Apply(graph, change); err != nil {
+	if graph, err = jsonpatch.Apply(graph, changes...); err != nil {
 		t.Fatal(err)
 	}
 	data, err := spec.WriteBundle(map[string][]byte{graphPath: graph, examplesPath: b.Examples, headPath: b.Head}, b.Manifest.NLU.Model)

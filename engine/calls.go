@@ -45,8 +45,7 @@ func (c *call) isOver() bool {
 // enter gives the call of an id, a new one when there is none. It gives nil when there are too many. Whoever gets a call
 // has to leave it.
 func (cs *calls) enter(id string, now time.Time) *call {
-	cs.forget(&cs.open, now.Add(-forgetOpen))
-	cs.forget(&cs.over, now.Add(-forgetOver))
+	cs.forgetOld(now)
 	c, ok := cs.byID[id]
 	if !ok {
 		if len(cs.byID) >= maxCalls {
@@ -77,6 +76,18 @@ func (cs *calls) leave(c *call, now time.Time) {
 		c.in = &cs.open
 	}
 	c.used, c.idle = now, c.in.PushBack(c)
+}
+
+// count counts a call with a turn as open too: only its turn knows whether it is over.
+func (cs *calls) count(now time.Time) (open, running int) {
+	cs.forgetOld(now)
+	running = len(cs.byID) - cs.open.Len() - cs.over.Len()
+	return cs.open.Len() + running, running
+}
+
+func (cs *calls) forgetOld(now time.Time) {
+	cs.forget(&cs.open, now.Add(-forgetOpen))
+	cs.forget(&cs.over, now.Add(-forgetOver))
 }
 
 func (cs *calls) forget(idle *list.List, until time.Time) {

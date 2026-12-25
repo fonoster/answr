@@ -12,11 +12,9 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/fonoster/answr/engine"
 	"github.com/fonoster/answr/internal/cli"
@@ -135,11 +133,10 @@ func namesOf(paths []string) ([]string, error) {
 	}
 	var names []string
 	for _, path := range paths {
-		whole, err := filepath.Abs(path) // "." has no name
+		name, err := cli.AgentName(path)
 		if err != nil {
 			return nil, err
 		}
-		name := strings.TrimSuffix(filepath.Base(whole), ".answr")
 		if slices.Contains(names, name) {
 			return nil, cli.Misuse(fmt.Errorf("two agents have the name %q", name), usage)
 		}
@@ -148,7 +145,7 @@ func namesOf(paths []string) ([]string, error) {
 	return names, nil
 }
 
-// prepare reads a bundle and checks all of it but one thing: that it was made for the model that will load.
+// prepare reads a bundle and checks it.
 func prepare(path string, t *fake.Tools) (source, error) {
 	b, err := cli.OpenBundle(path)
 	if err != nil {
@@ -158,23 +155,10 @@ func prepare(path string, t *fake.Tools) (source, error) {
 	if err != nil {
 		return source{}, fmt.Errorf("%s: %w", path, err)
 	}
-	agent, err := session.Load(b, claimed(b.Manifest.NLU.Model), runner)
-	if err == nil {
-		_, err = agent.Today(time.Now())
-	}
-	if err != nil {
+	if err := cli.Check(b, runner); err != nil {
 		return source{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return source{bundle: b, tools: runner}, nil
-}
-
-// claimed stands in for the model that a bundle names.
-type claimed spec.MatchModel
-
-func (c claimed) Model() spec.MatchModel { return spec.MatchModel(c) }
-
-func (claimed) Embed(context.Context, string) ([]float32, error) {
-	return nil, errors.New("the matching model isn't loaded")
 }
 
 // handler serves the engine and the control API on one address.

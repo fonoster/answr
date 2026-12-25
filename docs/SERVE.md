@@ -1,0 +1,233 @@
+# Serve an agent
+
+`answr serve` answers calls over HTTP, as OpenAI's Chat Completions, and calls the real services of its agents. To test an app
+without any service, use [`answr-fake`](FAKES.md#run-it-as-a-server).
+
+There is no live LLM and no speech yet. A sentence that the agent has no answer for gets its backup line, and your app brings
+the voice.
+
+## Book a visit
+
+The dental agent of this repository comes with a small booking service, the clinic, that keeps its visits in memory. You need
+Go, a C compiler, `curl` and `jq`. The last command downloads the matching model, 252 MB, once:
+
+```bash
+git clone https://github.com/fonoster/answr && cd answr
+.scripts/fetch-model.sh
+```
+
+Start the clinic in one terminal, and leave it there:
+
+```bash
+go run ./examples/dental/clinic
+```
+```console
+the clinic listens on 127.0.0.1:8099
+```
+
+Make the bundle and serve it in a second one, also in the `answr` folder:
+
+```bash
+go run ./cmd/answr retrain examples/dental -o front-desk.answr
+go run ./cmd/answr serve front-desk.answr
+```
+```console
+answr listening on 127.0.0.1:8080, this machine only and without a key
+agents: front-desk
+LLM mode: on, POST /v1/chat/completions
+off the map: backup lines
+```
+
+Call it from a third one. An app picks a new `Answr-Session` for each call, and sends **the whole conversation** each time:
+
+```bash
+call() { session=$1; talk='[]'; }
+say() {
+  talk=$(jq -c --arg text "$1" '. + [{role: "user", content: $text}]' <<< "$talk")
+  answer=$(jq '{model: "front-desk", messages: .}' <<< "$talk" |
+    curl -s localhost:8080/v1/chat/completions -H "Content-Type: application/json" \
+      -H "Authorization: Bearer $ANSWR_API_KEY" -H "Answr-Session: $session" -d @-)
+  talk=$(jq -c --argjson answer "$answer" '. + [$answer.choices[0].message | {role, content}]' <<< "$talk")
+  jq -r '"\(.answr.status): \(.choices[0].message.content)"' <<< "$answer"
+}
+call call-1
+say "I want a checkup on Friday at nine"
+say "yes please"
+say "Ana Perez"
+say "yes"
+say "no that's all, thanks"
+```
+```text
+open: Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?
+open: What's your first and last name?
+open: So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?
+open: You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?
+ended: Thanks for calling. Have a great day!
+```
+
+The words can change a little from one start of the server to the next. The clinic has the visit:
+
+```console
+booked: checkup, friday at 10:30, Ana Perez
+```
+
+A second call finds it and cancels it:
+
+```bash
+call call-2
+say "Can I cancel my appointment? It's under Ana Perez"
+say "yes please"
+say "bye"
+```
+```text
+open: I found your checkup. The visit of Ana Perez is on Friday at ten thirty. Shall I cancel it?
+open: Okay, your visit is canceled. Is there anything else I can help you with?
+ended: Thanks for calling. Have a great day!
+```
+```console
+canceled: checkup, friday at 10:30, Ana Perez
+```
+
+### When a service is down
+
+Stop the clinic with Ctrl-C, and call again:
+
+```bash
+call call-3
+say "I want a checkup on Friday at nine"
+```
+```text
+open: One moment, please. Sorry, I can't reach our system right now. Is there anything else I can help you with?
+```
+
+The agent tries twice, says that it can't, and goes on. The log of the server has the reason for each try, without what the
+caller said:
+
+```text
+level=WARN msg="a tool failed" agent=front-desk session=call-3 call=c1 reason="tool \"check_availability\": dial tcp 127.0.0.1:8099: connect: connection refused"
+```
+
+## Write a file
+
+A file has more than one agent, the key that clients need, and the secrets of the services. Stop the server, and write
+`answr.yaml` next to the bundle:
+
+```yaml
+# answr.yaml
+listen: 127.0.0.1:8080
+apiKey: "${ANSWR_API_KEY}"
+
+agents:
+  front-desk: ./front-desk.answr
+
+llm:
+  enabled: true
+```
+```bash
+export ANSWR_API_KEY=$(openssl rand -hex 32)
+echo "$ANSWR_API_KEY"
+go run ./cmd/answr serve
+```
+```console
+answr listening on 127.0.0.1:8080, clients need the key
+agents: front-desk
+LLM mode: on, POST /v1/chat/completions
+off the map: backup lines
+```
+
+The second command prints the key, for the clients. In another terminal, set `ANSWR_API_KEY` to it:
+
+```bash
+curl localhost:8080/v1/chat/completions \
+  -H "Authorization: Bearer $ANSWR_API_KEY" -H "Content-Type: application/json" -H "Answr-Session: call-4" \
+  -d '{"model": "front-desk", "messages": [{"role": "user", "content": "How much is a checkup?"}]}'
+```
+
+[`spec/server.md`](../spec/server.md) has every key of the file. `--config <file>` reads another one. Every mistake is
+found at the start, before the model loads, and stops the server.
+
+### A service with a key
+
+The agent file names a secret, and `answr.yaml` says what it is. A header is one whole secret, `Bearer` included:
+
+```yaml
+# agent.yaml, in a tool
+http:
+  method: POST
+  url: https://clinic.example/book_visit
+  headers: { Authorization: secret://clinic }
+```
+```yaml
+# answr.yaml
+secrets:
+  clinic: "Bearer ${CLINIC_TOKEN}"
+```
+
+`retrain` doesn't read `agent.yaml` yet, so write the same `http` in `graph.json`.
+
+### Without a file
+
+`answr serve <bundle>` serves one agent on `127.0.0.1:8080`, without a key. Its name is the last part of its path, without
+`.answr`. An `answr.yaml` there isn't read, so a tool that needs a secret can't be called.
+
+### A tool that can't be called
+
+A tool without `http`, or without its secret when there is no file, doesn't stop the server. The log says so at the start.
+When a call needs it, nothing is sent and the agent says its error line:
+
+```text
+level=WARN msg="a tool can't be called" agent=front-desk reason="tool \"book_visit\": it has no http"
+```
+
+## Who can call it
+
+| | With `apiKey` | Without it |
+| :--- | :--- | :--- |
+| Listens on | Any address | This machine only. Any other address is an error, and the server doesn't start |
+| A request needs | `Authorization: Bearer <key>`, for every path. Otherwise a 401 `invalid_api_key` | Nothing |
+| A web page of another site | Needs the key | A 403 `forbidden_origin`, so that no page you open can book through your own machine |
+
+**Whoever has the key can use every agent.** Keep it on your server, and never in a web page or a mobile app.
+
+**There is no TLS.** On a network, put a proxy that has it in front, such as Caddy, and let the server listen on
+`127.0.0.1`. Keep the `apiKey`: the proxy makes every request look local.
+
+```text
+answr.example.com {
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+## What an app has to do
+
+- **Send back the words that it got**, in the `assistant` messages. It is how Answr knows
+  [which answers the caller heard](ARCHITECTURE.md#llm-interface). An app that changes them hears each question again.
+- **Keep its own fillers generic**, such as "One moment, please.". One with the agent's words counts as proof that the caller
+  heard the answer.
+- **Use a new `Answr-Session` for each call**, and read [`answr.status`](FAKES.md#read-answrstatus) to know when to hang up.
+
+[Pipecat](FAKES.md#pipecat) connects as it does to `answr-fake`, with the key as `api_key`.
+
+## Stop it
+
+Ctrl-C or SIGTERM. The server takes no new connection, and the turns that are running end first, so a booking isn't cut
+halfway. After 20 seconds it stops anyway, says how many turns it cut, and exits with 1. A second Ctrl-C stops it at once.
+
+**A restart forgets the calls that are open.** Their next sentence starts from the beginning, and nothing is booked without a new
+yes. The last line of the log says how many there were:
+
+```text
+level=INFO msg="stopped with 2 open calls"
+```
+
+| Exit code | |
+| :--- | :--- |
+| 0 | It was stopped |
+| 1 | An error, or turns that were cut |
+| 2 | A mistake in the arguments |
+
+## What is logged
+
+The log goes to stderr: tools that can't be called or that failed, turns that failed, fields that were ignored, and the
+`Answr-Session` of each. It never has a key, a secret, or what a caller said. So don't put a caller's name or number in
+`Answr-Session`.

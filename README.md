@@ -59,17 +59,30 @@ Closing that gap is the main job here. We will publish the results for
 ## How it will look
 
 > [!NOTE]
-> **Only `answr retrain`, `answr run`, `answr eval` and `answr-fake` work so far.** `retrain` turns a finished graph and its
-> example phrasings into a bundle, with no LLM. `run` talks to it in your terminal. `eval` runs the scripted calls of the agent
-> file. [`answr-fake`](docs/FAKES.md#run-it-as-a-server) serves it over HTTP with fake tools, to test your app against. The
-> other commands below show where we are going. To talk to the dental agent, with Go and a C compiler:
+> **Only `answr retrain`, `answr run`, `answr eval`, `answr serve` and `answr-fake` work so far.** `retrain` turns a finished
+> graph and its example phrasings into a bundle, with no LLM. `run` talks to it in your terminal. `eval` runs the scripted
+> calls of the agent file. [`answr-fake`](docs/FAKES.md#run-it-as-a-server) serves it over HTTP with fake tools, to test your
+> app against. [`serve`](docs/SERVE.md) does the same with the real services of the agent, without a live LLM or speech yet.
+> The other commands below show where we are going. To talk to the dental agent, with Go and a C compiler
+> (the first command downloads the matching model, 252 MB, once):
 >
 > ```sh
-> .scripts/fetch-model.sh   # the matching model: 252 MB, once
+> .scripts/fetch-model.sh
 > go run ./cmd/answr retrain examples/dental -o dental.answr
 > go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 > go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
-> go run ./cmd/answr-fake dental.answr   # Chat Completions on localhost:8080
+> ```
+>
+> Then serve it as Chat Completions on `localhost:8080`, with fake tools:
+>
+> ```sh
+> go run ./cmd/answr-fake dental.answr
+> ```
+>
+> Or with its real tools, as [`docs/SERVE.md`](docs/SERVE.md) says:
+>
+> ```sh
+> go run ./cmd/answr serve dental.answr
 > ```
 
 You write an agent file:
@@ -99,13 +112,14 @@ tools:
       full: { description: Nothing is open that day. }
 ```
 
-You compile it, test it and serve it:
+You compile it, which is when the LLM and the voice work. Then you run its scripted calls and talk to it in your terminal, both
+with fake tools, and serve it to your app:
 
 ```sh
-answr compile agent.yaml -o front-desk.answr                # the LLM and the voice work here, once
-answr eval front-desk.answr agent.yaml --tools rules.json   # its scripted calls, with fake tools
-answr run front-desk.answr --tools rules.json               # talk to it in your terminal, with fake tools
-answr serve                                                 # OpenAI-style APIs for your app
+answr compile agent.yaml -o front-desk.answr
+answr eval front-desk.answr agent.yaml --tools rules.json
+answr run front-desk.answr --tools rules.json
+answr serve
 ```
 
 Your app calls it like any OpenAI-style API:
@@ -123,6 +137,7 @@ curl localhost:8080/v1/chat/completions \
 | [Architecture](docs/ARCHITECTURE.md) | The pieces, the decisions and the milestones |
 | [The agent file](spec/agent.md) | What you write |
 | [The `.answr` format](spec/answr.md) | What the compiler makes, and how a runtime runs it |
+| [Serve an agent](docs/SERVE.md) | Run `answr serve`, from a first booking to a server with a key |
 | [The fakes](docs/FAKES.md) | Test your app against `answr-fake` |
 | [An example](examples/dental) | One agent in both forms |
 
