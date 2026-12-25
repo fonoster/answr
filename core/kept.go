@@ -6,9 +6,12 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// heardDuringCall keeps a sentence until the result comes. Only goodbye doesn't wait, and stop_task when the call can be
-// left behind: a write can't be taken back.
-func (t *turn) heardDuringCall(r reading) error {
+// heardMeanwhile keeps a sentence until the pending call or the live model answers. Only goodbye doesn't wait, and stop_task
+// when the call can be left behind: a write can't be taken back.
+func (t *turn) heardMeanwhile(r reading) error {
+	if t.state.Pending != nil && (r.has(deny) || r.has(stopTask)) {
+		t.state.Pending.Objected = true
+	}
 	switch {
 	case r.has(goodbye):
 		t.beginReply(r)
@@ -18,64 +21,113 @@ func (t *turn) heardDuringCall(r reading) error {
 		stop.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool {
 			return i.ID != stopTask && i.ID != r.flow && !slices.Contains(r.answers, i.ID)
 		})
-		t.state.Kept = []spec.Heard{{Reading: stop}}
+		t.state.Kept = []spec.Kept{{Heard: spec.Heard{Text: r.text, Reading: stop}}}
 	case r.has(stopTask):
 		t.forgetCall()
+		t.startOver(offMap)
 		t.beginReply(r)
-		if r.flow != "" {
+		switch {
+		case r.flow != "":
 			return t.enter(r)
+		case t.state.Task.Flow != "":
+			t.stop()
+		default:
+			t.backToQuestion()
 		}
-		t.stop()
 	default:
 		t.keepForLater(r)
 	}
 	return nil
 }
 
-func (t *turn) writePending() bool { return t.isWrite(t.step(t.state.Pending.Step)) }
+func (t *turn) writePending() bool {
+	return t.state.Pending != nil && t.isWrite(t.step(t.state.Pending.Step))
+}
 
-// keepForLater keeps what a sentence has besides a yes, a no or a thank-you. Those can't be a reply to a question the
-// caller hasn't heard, and "yes, book it" has nothing else.
+// changesCall says that the pending call would go out differently with the values of a sentence.
+func (t *turn) changesCall(r reading) bool {
+	r.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return r.flow != "" && t.canUse(r.flow, v) })
+	return slices.ContainsFunc(t.fit(r), t.isNew)
+}
+
+// meaningless are the intents that can't be a reply to a question the caller hasn't heard, besides deny.
+var meaningless = []string{affirm, thanks, repeat, greet}
+
+// keepForLater keeps what a sentence has besides a yes or a thank-you: "yes, book it" has nothing else. A no is kept, in case
+// a write comes next.
 func (t *turn) keepForLater(r reading) {
-	left := without(r.Intents, affirm, deny, thanks)
+	if t.state.Live != nil && r.has(deny) {
+		t.state.Live.Denied = true
+	}
+	left := without(r.Intents, append(meaningless, deny)...)
 	if len(left) < len(r.Intents) && saysNothing(spec.Reading{Intents: left, Values: r.Values}, t.state.Task.Flow) {
+		if !r.has(deny) {
+			return
+		}
+		r.Intents = []spec.IntentReading{{ID: deny, Confidence: 1}}
+	}
+	if t.joinRequest(r) {
 		return
 	}
-	if !t.joinRequest(r) {
-		t.state.Kept = append(t.state.Kept, spec.Heard{Reading: r.Reading})
+	if t.state.Pending != nil && t.changesCall(r) {
+		t.state.Pending.Objected = true
 	}
+	if r.flow != "" { // the active flow's own intent says nothing next to it, and would once another flow is active
+		r.Intents = without(r.Intents, t.state.Task.Flow)
+	}
+	t.state.Kept = append(t.state.Kept, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}})
 }
 
 // joinRequest gives the values of a sentence to the last waiting request that collects them all: after "cancel my other
 // visit", "it's for Leo Marsh" is about that one. "No, it's for Leo Marsh" corrects the active flow.
 func (t *turn) joinRequest(r reading) bool {
-	if len(r.Values) == 0 || !r.only(inform, affirm, thanks) {
+	if len(r.Values) == 0 || !r.only(append(meaningless, inform)...) {
 		return false
 	}
-	for i, h := range slices.Backward(t.state.Kept) {
-		flow := t.read(h.Reading).flow
-		if t.canRun(h) || slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool { return !t.canUse(flow, v) }) {
+	for i, k := range slices.Backward(t.state.Kept) {
+		flow := t.read(k.Heard).flow
+		if t.canRun(k) || slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool { return !t.canUse(flow, v) }) {
 			continue
 		}
-		t.state.Kept[i].Reading.Values = slices.Concat(h.Reading.Values, r.Values)
+		t.state.Kept[i].Heard.Reading.Values = slices.Concat(k.Heard.Reading.Values, r.Values)
 		return true
 	}
 	return false
 }
 
-// runKept takes the sentences that waited, until one of them starts another call.
+// keepInPlace lets a request wait that only came out of the live model now. It goes where its sentence was said, so the
+// values said after that can still join it.
+func (t *turn) keepInPlace(k spec.Kept, place int) {
+	k.Heard.Reading.Intents = without(k.Heard.Reading.Intents, t.state.Task.Flow)
+	place = min(place, len(t.state.Kept))
+	later := slices.Clone(t.state.Kept[place:])
+	t.state.Kept = append(t.state.Kept[:place], k)
+	for _, l := range later {
+		if !t.joinRequest(t.read(l.Heard)) {
+			t.state.Kept = append(t.state.Kept, l)
+		}
+	}
+}
+
+// runKept takes the sentences that waited, until one of them starts another call or goes to the live model.
 func (t *turn) runKept() error {
-	for t.state.Pending == nil {
+	for t.state.Pending == nil && t.state.Live == nil {
 		i := slices.IndexFunc(t.state.Kept, t.canRun)
 		if i < 0 {
 			return nil
 		}
-		r := t.read(t.state.Kept[i].Reading)
+		k := t.state.Kept[i]
+		r := t.read(k.Heard)
 		t.state.Kept = slices.Delete(t.state.Kept, i, i+1)
-		r.kept, r.corrects = true, r.has(deny)
-		r.Intents = without(r.Intents, affirm, deny, thanks)
-		if err := t.reply(r); err != nil {
-			return err
+		r.kept, r.corrects, r.over, r.place = true, r.has(deny), k.Over, i
+		t.noteNo(r)
+		left := without(r.Intents, append(meaningless, deny)...)
+		stripped := len(left) < len(r.Intents)
+		r.Intents = left
+		if !stripped || !saysNothing(r.Reading) {
+			if err := t.reply(r); err != nil {
+				return err
+			}
 		}
 		if t.isHeld() {
 			if err := t.walk(); err != nil {
@@ -88,8 +140,8 @@ func (t *turn) runKept() error {
 
 // canRun says that a kept sentence doesn't have to wait for the active flow. "Cancel my other visit" does, and "no, cancel
 // my visit instead" doesn't. A lookup has nothing to lose, unless it interrupted another task.
-func (t *turn) canRun(h spec.Heard) bool {
-	r := t.read(h.Reading)
+func (t *turn) canRun(k spec.Kept) bool {
+	r := t.read(k.Heard)
 	active, aside := t.state.Task.Flow, t.state.Aside
 	freeLookup := t.isLookup(active) && (aside == nil || aside.Flow == r.flow)
 	return active == "" || freeLookup || r.flow == "" || t.isLookup(r.flow) || r.has(deny) || r.has(stopTask)
@@ -99,32 +151,66 @@ func (t *turn) canRun(h spec.Heard) bool {
 func (t *turn) hold() { t.wait(spec.Waiting{}) }
 
 func (t *turn) isHeld() bool {
-	return t.state.Task.Flow != "" && t.state.Task.Waiting.For == "" && t.state.Pending == nil && !t.state.Ended
+	return t.state.Task.Flow != "" && t.state.Task.Waiting.For == "" && t.state.Pending == nil && t.state.Live == nil && !t.state.Ended
 }
 
-// forgetRequests takes a finished flow out of the sentences that still wait: asking for it again, or to stop it, was about
-// what was just done.
+// forgetRequests takes a flow out of the sentences that still wait, once it finished or was asked for again: asking for it,
+// or to stop it, was about that.
 func (t *turn) forgetRequests(flow string) {
-	var kept []spec.Heard
-	for _, h := range t.state.Kept {
-		before := h.Reading.Intents
-		h.Reading.Intents = without(before, flow, stopTask)
-		if len(h.Reading.Intents) < len(before) && t.read(h.Reading).flow == "" {
-			h.Reading.Values = nil
-		}
-		if !saysNothing(h.Reading, affirm, deny, thanks) {
-			kept = append(kept, h)
+	var kept []spec.Kept
+	for _, k := range t.state.Kept {
+		before := len(k.Heard.Reading.Intents)
+		k.Heard.Reading = t.withoutOver(k.Heard, flow)
+		if len(k.Heard.Reading.Intents) == before || !saysNothing(k.Heard.Reading, meaningless...) {
+			kept = append(kept, k)
 		}
 	}
 	t.state.Kept = kept
 }
 
+// markOver notes in the sentences that still wait that a flow finished, or failed, after they were said.
+func (t *turn) markOver(flow string) {
+	t.forgetRequests(flow)
+	for i, k := range t.state.Kept {
+		t.state.Kept[i].Over = append(slices.Clone(k.Over), flow)
+	}
+}
+
+// withoutOver takes flows that are over out of a sentence that was said before that, with the values for them.
+func (t *turn) withoutOver(h spec.Heard, over ...string) spec.Reading {
+	r := h.Reading
+	r.Intents = without(r.Intents, append(over, stopTask)...)
+	if len(r.Intents) < len(h.Reading.Intents) && t.read(spec.Heard{Reading: r}).flow == "" {
+		r.Values = nil
+	}
+	return r
+}
+
+// forgetUnconfirmed drops the requests that wait and have no confirm before their write. The caller said "no" or "forget
+// it", or something failed, and a write must not follow that by itself.
+func (t *turn) forgetUnconfirmed() {
+	if live := t.state.Live; live != nil {
+		live.Place = len(slices.DeleteFunc(slices.Clone(t.state.Kept[:live.Place]), t.isUnconfirmed))
+		if t.isUnconfirmed(live.Rest) {
+			rest := &live.Rest.Heard
+			rest.Reading.Intents = without(rest.Reading.Intents, t.read(*rest).flow)
+			rest.Reading.Values = nil
+		}
+	}
+	t.state.Kept = slices.DeleteFunc(t.state.Kept, t.isUnconfirmed)
+}
+
+func (t *turn) isUnconfirmed(k spec.Kept) bool {
+	steps := t.graph.Flows[t.read(k.Heard).flow].Steps
+	return slices.ContainsFunc(steps, func(s spec.Step) bool { return t.isWrite(s) && closestConfirm(steps, s) == "" })
+}
+
 // takeRequest ends the wait of a request that is made again, and returns the values it had.
 func (t *turn) takeRequest(flow string) []spec.ValueReading {
 	var values []spec.ValueReading
-	for _, h := range t.state.Kept {
-		if t.read(h.Reading).flow == flow {
-			values = append(values, h.Reading.Values...)
+	for _, k := range t.state.Kept {
+		if t.read(k.Heard).flow == flow {
+			values = append(values, k.Heard.Reading.Values...)
 		}
 	}
 	t.forgetRequests(flow)
@@ -133,7 +219,7 @@ func (t *turn) takeRequest(flow string) []spec.ValueReading {
 
 // stopWaits says that the caller asked to stop while a write was pending.
 func (t *turn) stopWaits() bool {
-	return len(t.state.Kept) > 0 && reading{Reading: t.state.Kept[0].Reading}.has(stopTask)
+	return len(t.state.Kept) > 0 && reading{Reading: t.state.Kept[0].Heard.Reading}.has(stopTask)
 }
 
 func without(intents []spec.IntentReading, ids ...string) []spec.IntentReading {

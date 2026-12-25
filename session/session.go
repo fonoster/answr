@@ -15,7 +15,7 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// maxResults is how many tool results can follow one sentence. Two calls whose fields change each other's `with` would
+// maxResults is how many results can follow one sentence. Two calls whose fields change each other's `with` would
 // never stop otherwise.
 const maxResults = 100
 
@@ -161,36 +161,46 @@ func (s *Session) Hear(ctx context.Context, h nlu.Heard) (Reply, error) {
 	return s.run(ctx, spec.Heard{Text: h.Text, Reading: reading})
 }
 
-// run gives an event to the state machine, and then the result of each call that follows from it.
+// run gives an event to the state machine, and then the answer to each call and each ask_live that follows from it.
 func (s *Session) run(ctx context.Context, first spec.Event) (Reply, error) {
 	var r Reply
-	calls, err := s.step(&r, Step{Event: first})
+	asked, err := s.step(&r, Step{Event: first})
 	if err != nil {
 		return r, err
 	}
 	// A booking that went out must reach the state. Each tool has its own time limit.
 	ctx = context.WithoutCancel(ctx)
-	for results := 0; len(calls) > 0; results++ {
+	for results := 0; len(asked) > 0; results++ {
 		if results == maxResults {
 			return r, s.fail(fmt.Errorf("more than %d events after one sentence", maxResults))
 		}
-		result, toolErr := s.agent.tools.Run(ctx, s.id, calls[0])
-		more, err := s.step(&r, Step{Event: result, Err: toolErr})
+		more, err := s.step(&r, s.answer(ctx, asked[0]))
 		if err != nil {
-			if result.Outcome == spec.OutcomeError && toolErr != nil {
-				err = fmt.Errorf("%w: %w", err, toolErr)
-			}
 			return r, s.fail(err)
 		}
-		calls = append(calls[1:], more...)
+		asked = append(asked[1:], more...)
 	}
 	return r, nil
 }
 
-// step gives one event to the state machine. It adds the step to the reply, and gives the calls to make.
-func (s *Session) step(r *Reply, step Step) (calls []spec.Call, err error) {
+// answer runs a tool, or answers an ask_live. There is no live model yet, so that one always failed.
+func (s *Session) answer(ctx context.Context, asked spec.Effect) Step {
+	call, ok := asked.(spec.Call)
+	if !ok {
+		failed := true
+		return Step{Event: spec.LiveDone{Failed: &failed}}
+	}
+	result, err := s.agent.tools.Run(ctx, s.id, call)
+	return Step{Event: result, Err: err}
+}
+
+// step gives one event to the state machine. It adds the step to the reply, and gives the effects that wait for an answer.
+func (s *Session) step(r *Reply, step Step) (asked []spec.Effect, err error) {
 	next, effects, err := core.Step(s.agent.graph, s.state, step.Event)
 	if err != nil {
+		if step.Err != nil {
+			err = fmt.Errorf("%w: %w", err, step.Err)
+		}
 		return nil, err
 	}
 	s.state, step.Effects = next, effects
@@ -201,8 +211,8 @@ func (s *Session) step(r *Reply, step Step) (calls []spec.Call, err error) {
 	for _, effect := range effects {
 		switch e := effect.(type) {
 		case spec.Say:
-		case spec.Call:
-			calls = append(calls, e)
+		case spec.Call, spec.AskLive:
+			asked = append(asked, e)
 		case spec.End:
 			s.status = Ended
 		case spec.Handoff:
@@ -211,7 +221,7 @@ func (s *Session) step(r *Reply, step Step) (calls []spec.Call, err error) {
 			return nil, s.fail(fmt.Errorf("the effect %T is not supported yet", effect))
 		}
 	}
-	return calls, nil
+	return asked, nil
 }
 
 func (s *Session) fail(err error) error {

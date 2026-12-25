@@ -140,15 +140,29 @@ func TestSession(t *testing.T) {
 	t.Run("a sentence off the map", func(t *testing.T) {
 		_, runner := dentalTools(t, b, 0)
 		s, _ := start(t, load(t, b, embedder, runner), options)
-		if r, err := s.Hear(t.Context(), nlu.Heard{Text: "can I bring my parrot?", Final: true}); err == nil || len(r.Steps) > 0 || s.Status() != session.Open {
-			t.Errorf("got %q, %v and %s", r.Text(), err, s.Status())
+		r, failed := hear(t, s, "can I bring my parrot?"), true
+		if len(r.Steps) != 2 || !reflect.DeepEqual(r.Steps[1].Event, spec.LiveDone{Failed: &failed}) || !strings.HasPrefix(r.Text(), "Sorry, I didn't catch that.") {
+			t.Errorf("got %q in %d steps", r.Text(), len(r.Steps))
 		}
-		hear(t, s, scenario[0])
+		if got := hear(t, s, scenario[0]).Text(); !strings.HasPrefix(got, "Sorry, that time is taken.") {
+			t.Errorf("then got %q", got)
+		}
+	})
+
+	t.Run("a tool that fails", func(t *testing.T) {
+		fakes, noRules := dentalTools(t, b, 0)
+		fakes.Tools.Set(fake.Behavior[fake.Rule]{})
+		s, _ := start(t, load(t, b, embedder, noRules), options)
+		r := hear(t, s, scenario[0])
+		if !strings.Contains(r.Text(), "I can't reach our system right now.") || s.Status() != session.Open {
+			t.Errorf("got %q and %s", r.Text(), s.Status())
+		}
+		if err := r.Steps[1].Err; err == nil || !strings.Contains(err.Error(), "HTTP 404") {
+			t.Errorf("got the error %v", err)
+		}
 	})
 
 	t.Run("a result that the state machine refuses", func(t *testing.T) {
-		fakes, noRules := dentalTools(t, b, 0)
-		fakes.Tools.Set(fake.Behavior[fake.Rule]{})
 		for name, c := range map[string]struct {
 			tools session.Tools
 			want  string
@@ -156,7 +170,6 @@ func TestSession(t *testing.T) {
 			"another call id": {toolsFunc(func(context.Context, string, spec.Call) (spec.ToolResult, error) {
 				return spec.ToolResult{Call: "c99", Outcome: "open"}, nil
 			}), `"c99"`},
-			"no rule": {noRules, `tool "check_availability": HTTP 404`},
 		} {
 			calls := 0
 			s, _ := start(t, load(t, b, embedder, toolsFunc(func(ctx context.Context, id string, call spec.Call) (spec.ToolResult, error) {
