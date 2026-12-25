@@ -1,6 +1,7 @@
-// Package lang hears and says values: days, times and choices. Its subpackages hold one language each.
+// Package lang hears and says values: days, times, choices and names. Its subpackages hold one language each.
 //
 // Values are canonical, the same in every language: "monday", "09:30", and a choice is its key in the entity's values.
+// A name is as it is written, each word with a capital except particles: "María del Carmen López".
 package lang
 
 import (
@@ -18,6 +19,14 @@ type Language interface {
 	Hear(text string, e spec.Entity, h Hint) (Value, bool)
 	// Say writes a value as it is spoken.
 	Say(e spec.Entity, value any) string
+	// Correct gives a person_name after a correction or a spelling. False: the sentence is not about the name.
+	Correct(text string, c Correction) (Value, bool)
+}
+
+// Correction is what is known when a caller may correct their name.
+type Correction struct {
+	Before   string // the name we have, or had before the caller said it was wrong. Empty when there was none
+	Expected bool   // we just asked for the name
 }
 
 // Hint is what is known about the call when a sentence is heard.
@@ -38,6 +47,7 @@ const (
 	typeChoice  = "choice"
 	typeWeekday = "weekday"
 	typeTime    = "time"
+	typeName    = "person_name"
 )
 
 // Grammar is what a language package supplies. New makes a Language of it.
@@ -66,6 +76,11 @@ type Grammar interface {
 	SayDay(day string) string
 	// SayTime writes a time of the 24-hour clock.
 	SayTime(hour, minute int) string
+	// Names is what the language says around a name. It isn't changed.
+	Names() *Names
+	// Letter reads a letter that the caller spells at i: "s", "f as in Frank" or "double t". When there is none, to is 0.
+	// A word that only joins letters gives none of them, with its to.
+	Letter(w Written, i int) (letters string, to int)
 }
 
 // New makes a Language of a Grammar.
@@ -74,6 +89,9 @@ func New(g Grammar) Language { return language{g} }
 type language struct{ grammar Grammar }
 
 func (l language) Hear(text string, e spec.Entity, h Hint) (Value, bool) {
+	if e.Type == typeName {
+		return l.hearName(text, e, h)
+	}
 	s := Parse(text)
 	switch e.Type {
 	case typeChoice:

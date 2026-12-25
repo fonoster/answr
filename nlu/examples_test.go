@@ -94,16 +94,17 @@ func TestCleanMatchesTheReference(t *testing.T) {
 	}
 }
 
-func TestThresholdsMatchTheReference(t *testing.T) {
+// referenceChecks are the phrasings that set the thresholds, with the numbers of the reference.
+func referenceChecks(t *testing.T) []checked {
+	t.Helper()
 	want := map[string]string{}
 	for intent, p := range dentalExamples(t) {
 		for _, text := range p.Check {
 			want[Clean(text)] = intent
 		}
 	}
-	r := readReference(t)
 	var rows []checked
-	for _, row := range r.Rows {
+	for _, row := range readReference(t).Rows {
 		if intent, ok := want[row.Clean]; ok {
 			rows = append(rows, checked{intent, best{row.Intent, row.Confidence, row.Similarity}})
 		}
@@ -111,6 +112,11 @@ func TestThresholdsMatchTheReference(t *testing.T) {
 	if len(rows) != 460 {
 		t.Fatalf("the reference has %d check phrasings", len(rows))
 	}
+	return rows
+}
+
+func TestThresholdsMatchTheReference(t *testing.T) {
+	r, rows := readReference(t), referenceChecks(t)
 	confidence, similarity := thresholds(rows)
 	if confidence != 0.45 || similarity != 0.55 || confidence != r.MinConfidence || similarity != r.MinSimilarity {
 		t.Errorf("got %v and %v", confidence, similarity)

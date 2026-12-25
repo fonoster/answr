@@ -55,8 +55,9 @@ header (little-endian), a JSON header, then the data. With L intents, D dimensio
 | `vectors` | F32 [N, D] | The training phrasings |
 | `owner` | I32 [N] | The intent of each vector, by position in `intents` |
 
-The tensors come in this order with no gaps, and the header is padded with spaces to a multiple of 8, so the same classifier
-always has the same bytes. A header over 1 MB is refused.
+Answr writes the tensors in this order with no gaps, and pads the header with spaces to a multiple of 8, so the same
+classifier always has the same bytes. It reads them in any order, as long as there are no gaps or overlaps, because other
+safetensors writers choose their own. A header over 1 MB is refused.
 
 In `__metadata__` safetensors allows only strings. All five keys are required:
 
@@ -121,6 +122,7 @@ not expressions, so the compiler can prove that each one has a reply; and correc
 - **Canonical values are the same in every language.** A weekday is `monday` to `sunday`, a time is `HH:MM` on the 24-hour
   clock, and a choice is its key in `values`. "El lunes a las nueve" is `monday` and `09:00`, for the graph and for the
   tools. Only what the agent hears and says changes with the language.
+- A `person_name` is as it is written, each word with a capital except particles: "María del Carmen López".
 - An entity with `values` is **closed**, so every sentence that uses it can be recorded. Any other is **open**, and the
   sentence that contains it is spoken live.
 - When a flow has two slots of one entity, a value goes to the slot whose `cues` are next to it ("**from** Boston"). Without
@@ -299,8 +301,9 @@ of [`wire.go`](wire.go).
      and "make it Monday" still changes the booking. A request made again keeps the values it had while it waited.
    - Only a `deny` makes a value next to a question a correction. "Okay, and how much is a whitening?" changes nothing.
    - Asking again for a flow that has finished by then is dropped, with its values: it was about what was just done.
-   - A request that waits and has no `confirm` before its `write` is dropped after a `deny`, a `stop_task` or a failed finish,
-     so that no `write` follows one by itself. With a `confirm` it goes on waiting, since it asks first.
+   - A request that waits, also in a sentence the live model has, is dropped after a `deny`, a `stop_task` or a failed finish
+     when no `confirm` comes before its `write`, so that no `write` follows one by itself. With a `confirm` it goes on
+     waiting, since it asks first.
 6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
    - `goodbye` and `stop_task` are taken at once, and discard what waits. The answer that still comes is ignored, also after
      `end`.
@@ -313,9 +316,9 @@ of [`wire.go`](wire.go).
    - After a backup line, or any other line of `off_map`, it doesn't go out in that event. The agent has just said that it
      didn't understand, so the caller's next sentence comes first.
    - **A no stops it**: a `deny` said during a call or a live turn, while the `write` is held, in a sentence off the map, or
-     handed back. When the walk gets to the next `write`, the `no` handler runs in its place, and there `stay` and `finish`
-     work as on a tool error. The no stops counting once a question is asked, a value of the flow changes, or the flow is
-     over.
+     handed back. When the walk gets to the next `write`, the `no` handler runs in its place. There `stay` works as on
+     a tool error, and a branch with no line and nothing to clear is a failed finish. The no stops counting once a question is
+     asked, a value of the flow changes, or the flow is over.
 
 ### The order of one turn
 

@@ -552,6 +552,14 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 			return
 		}
 		if hasIntent(e.Reading, deny) || hasIntent(e.Reading, stopTask) {
+			if before.Live != nil {
+				for _, intent := range before.Live.Rest.Reading.Intents {
+					active := intent.ID == before.Task.Flow || before.Aside != nil && intent.ID == before.Aside.Flow
+					if !active && g.Intents[intent.ID].Kind == spec.KindFlow {
+						c.waits = append(c.waits, intent.ID)
+					}
+				}
+			}
 			c.dropUnconfirmed(g)
 		}
 		c.answer(g, before.Task.Flow, e.Reading)
@@ -572,7 +580,10 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 		}
 	case spec.ToolResult:
 		if p := before.Pending; p != nil && p.ID == e.Call {
-			stopped := slices.ContainsFunc(before.Kept, func(h spec.Heard) bool { return hasIntent(h.Reading, stopTask) })
+			// "Forget it" or "no, cancel my visit", said during the call, can end the flow too.
+			stopped := slices.ContainsFunc(before.Kept, func(h spec.Heard) bool {
+				return hasIntent(h.Reading, stopTask) || hasIntent(h.Reading, deny)
+			})
 			if !worked(g, p.Tool, e) && !stopped && before.Aside == nil && after.Aside == nil && after.Task.Flow != before.Task.Flow {
 				delete(c.asked, before.Task.Flow)
 				c.dropUnconfirmed(g)

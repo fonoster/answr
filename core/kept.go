@@ -69,6 +69,9 @@ func (t *turn) keepForLater(r reading) {
 		}
 		r.Intents = []spec.IntentReading{{ID: deny, Confidence: 1}}
 	}
+	if r.flow != "" { // the active flow's own intent says nothing next to it, and would once another flow is active
+		r.Intents = without(r.Intents, t.state.Task.Flow)
+	}
 	if !t.joinRequest(r) {
 		t.state.Kept = append(t.state.Kept, spec.Heard{Text: r.text, Reading: r.Reading})
 	}
@@ -156,10 +159,16 @@ func (t *turn) forgetRequests(flow string) {
 // forgetUnconfirmed drops the requests that wait and have no confirm before their write. The caller said "no" or "forget
 // it", or something failed, and a write must not follow that by itself.
 func (t *turn) forgetUnconfirmed() {
-	t.state.Kept = slices.DeleteFunc(t.state.Kept, func(h spec.Heard) bool {
-		steps := t.graph.Flows[t.read(h).flow].Steps
-		return slices.ContainsFunc(steps, func(s spec.Step) bool { return t.isWrite(s) && closestConfirm(steps, s) == "" })
-	})
+	t.state.Kept = slices.DeleteFunc(t.state.Kept, t.isUnconfirmed)
+	if live := t.state.Live; live != nil && t.isUnconfirmed(live.Rest) {
+		live.Rest.Reading.Intents = without(live.Rest.Reading.Intents, t.read(live.Rest).flow)
+		live.Rest.Reading.Values = nil
+	}
+}
+
+func (t *turn) isUnconfirmed(h spec.Heard) bool {
+	steps := t.graph.Flows[t.read(h).flow].Steps
+	return slices.ContainsFunc(steps, func(s spec.Step) bool { return t.isWrite(s) && closestConfirm(steps, s) == "" })
 }
 
 // takeRequest ends the wait of a request that is made again, and returns the values it had.

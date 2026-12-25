@@ -172,6 +172,7 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 		h.Reading.Intents = slices.Concat([]spec.IntentReading{{ID: *e.Intent, Confidence: 1}}, h.Reading.Intents)
 	}
 	if live.Waited && t.read(h).flow != "" && !t.canRun(h) {
+		h.Reading.Intents = without(h.Reading.Intents, t.state.Task.Flow)
 		t.state.Kept = append(t.state.Kept, h)
 		t.startOver(offMap)
 		t.backToQuestion()

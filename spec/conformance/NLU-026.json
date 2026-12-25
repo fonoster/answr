@@ -1,0 +1,28 @@
+{
+  "id": "NLU-026",
+  "title": "Fewer words than the entity needs is partial",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "name",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "My name is Ana", "value": "Ana", "problem": "partial" },
+      { "text": "my name is ana", "value": "Ana", "problem": "partial" },
+      { "text": "Frank.", "expected": true, "value": "Frank", "problem": "partial" },
+      { "text": "First name, Pedro.", "expected": true, "value": "Pedro", "problem": "partial" },
+      { "text": "My last name is Perez", "value": "Perez", "problem": "partial" },
+      { "text": "Mrs. Bennett", "expected": true, "value": "Bennett", "problem": "partial" },
+      { "text": "Ana, thanks", "expected": true, "value": "Ana", "problem": "partial" }
+    ],
+    "es": [
+      { "text": "Me llamo Ana", "value": "Ana", "problem": "partial" },
+      { "text": "me llamo ana", "value": "Ana", "problem": "partial" },
+      { "text": "Francisco.", "expected": true, "value": "Francisco", "problem": "partial" },
+      { "text": "El nombre, Pedro.", "expected": true, "value": "Pedro", "problem": "partial" },
+      { "text": "Señora Pérez", "expected": true, "value": "Pérez", "problem": "partial" },
+      { "text": "de la Cruz", "expected": true, "value": "De la Cruz", "problem": "partial" },
+      { "text": "Ana, gracias", "expected": true, "value": "Ana", "problem": "partial" }
+    ]
+  }
+}
