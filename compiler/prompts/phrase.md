@@ -9,6 +9,8 @@ JSON object and nothing else: `{ "intent": ["a sentence", "another"] }`, with ex
 - Name days, times and choices that the agent knows, and also leave them out.
 - For a task that can take what the agent has just found or said, include sentences that only point at it: "I'll take that one",
   "okay, can I book it", "yes, book that for a cleaning".
+- Some callers only name what they want. For each task, include at least eight sentences of one to three words, with the bare noun
+  and the bare verb: "booking", "appointment", "to book", "cancel", in Spanish "cita".
 - Callers change their mind in the middle of something. For each task, include sentences that switch to it from another one
   ("actually, let's just change it"), that ask for it once more or for somebody else ("and one for my brother"), and that give all
   its details at once, without a verb or with one.

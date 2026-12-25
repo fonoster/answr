@@ -114,7 +114,11 @@
       "can you undo my order",
       "quiet you two, sorry, yes hello, I want to cancel an order",
       "I can't afford it right now, please cancel my order",
-      "nope I don't want to wait that long, cancel the order"
+      "nope I don't want to wait that long, cancel the order",
+      "to cancel",
+      "cancellation",
+      "canceling",
+      "cancel please"
     ],
     "check": [
       "cancel the order for maria lopez",
@@ -128,7 +132,8 @@
       "kill the order please",
       "void my order please",
       "actually let's cancel it instead",
-      "please cancel everything I ordered"
+      "please cancel everything I ordered",
+      "cancel order"
     ]
   },
   "cancel_policy": {
@@ -246,7 +251,11 @@
       "please update my delivery date",
       "oh no, wednesday's no good for that delivery, can you change it",
       "will you be able to bring mine on monday instead",
-      "put my delivery off until the end of the week"
+      "put my delivery off until the end of the week",
+      "change delivery",
+      "delivery change",
+      "to reschedule",
+      "another delivery day"
     ],
     "check": [
       "push my delivery back a couple of days please",
@@ -260,7 +269,8 @@
       "do you have any other day open for my delivery",
       "I gotta work a double on friday so is monday open for my delivery",
       "I'm having a party saturday and need the dishes before then, can you bring my delivery up to friday",
-      "I'd like to pick a new day for my order to come"
+      "I'd like to pick a new day for my order to come",
+      "move my delivery"
     ]
   },
   "delivery_hours": {
@@ -708,7 +718,11 @@
       "do you do sales over the phone",
       "can I start a brand new order with you",
       "I need a gift fast can I order it on this call",
-      "I've got the catalog page open here and I'd like to order three things"
+      "I've got the catalog page open here and I'd like to order three things",
+      "new order",
+      "a new order",
+      "to order something",
+      "to buy something"
     ],
     "check": [
       "do you take orders by phone",
@@ -722,7 +736,8 @@
       "can I order for my mother she wants a reading lamp",
       "just want to buy a lamp that's all",
       "okay so my old lamp died and I need to buy another one from you",
-      "actually never mind the delivery can I buy something else from you"
+      "actually never mind the delivery can I buy something else from you",
+      "place an order"
     ]
   },
   "off_map": {
@@ -1129,7 +1144,12 @@
       "okay and where is that one now",
       "just checking when I should expect my order",
       "I was gonna change the day but first when is it arriving",
-      "did you guys send my kitchen stuff yet"
+      "did you guys send my kitchen stuff yet",
+      "order status",
+      "tracking",
+      "delivery status",
+      "where is it",
+      "my order"
     ],
     "check": [
       "what day does my rug arrive",
@@ -1143,7 +1163,8 @@
       "my order what day is it due",
       "tell me the arrival day for the order under Maria Lopez",
       "how far along is my order",
-      "whereabouts is my delivery at the moment"
+      "whereabouts is my delivery at the moment",
+      "track an order"
     ]
   },
   "products": {
@@ -1855,7 +1876,11 @@
       "what do I do if my order came damaged",
       "I have a return, it's Emily Novak, she got the wrong lamp",
       "it's not the one I picked on the website, you mixed it up",
-      "I want to give this thing back, I've got no use for it"
+      "I want to give this thing back, I've got no use for it",
+      "return",
+      "a return",
+      "returns",
+      "to return something"
     ],
     "check": [
       "you sent me the wrong rug",
@@ -1869,7 +1894,8 @@
       "damaged order for Marcus Bell, need to return it",
       "the shade on my lamp is torn",
       "now I need a return for my mother's order as well, hers came broken",
-      "the handle fell off the first time I used the pot so I'm sending it back"
+      "the handle fell off the first time I used the pot so I'm sending it back",
+      "return please"
     ]
   },
   "stop_task": {
