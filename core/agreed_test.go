@@ -6,6 +6,7 @@ import (
 	"maps"
 	"math/rand/v2"
 	"os"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -240,6 +241,9 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			if next.Task.Flow == said.owed {
 				said.owed = ""
 			}
+		}
+		if aside := s.Aside; aside != nil && aside.Flow == said.no && next.Task.Flow == said.no && !reflect.DeepEqual(aside.Slots, next.Task.Slots) {
+			said.no = "" // the lookup gave it another value
 		}
 		if s = next; s.Ended {
 			return writes
@@ -534,6 +538,13 @@ func (c *caller) giveTo(g *spec.Graph, s spec.State, flow string, sure bool) {
 	}
 }
 
+// requestTakes says that one of the sentences that wait asks for a write that collects all of these values.
+func requestTakes(g *spec.Graph, kept []spec.Kept, values []spec.ValueReading) bool {
+	return slices.ContainsFunc(kept, func(k spec.Kept) bool {
+		return slices.ContainsFunc(k.Heard.Reading.Intents, func(i spec.IntentReading) bool { return writesIn(g, i.ID) && collects(g, i.ID, values) })
+	})
+}
+
 func errorHandlers(g *spec.Graph, step spec.Step) []spec.Branch {
 	if len(step.Handlers.ToolError) > 0 {
 		return step.Handlers.ToolError
@@ -594,9 +605,13 @@ func (c *caller) live(g *spec.Graph, s spec.State, done spec.LiveDone) {
 	for slot := range s.Task.Waiting.Offer {
 		delete(c.given, slot) // they may have accepted it
 	}
+	said := c.saidAt[s.Live.Rest.Heard.Text]
+	if s.Aside != nil && !s.Live.Waited {
+		s.Live = nil // "no, Friday" answers the question of the lookup
+	}
 	c.answer(g, s, r)
 	for _, m := range c.later {
-		if m.at > c.saidAt[s.Live.Rest.Heard.Text] && len(m.r.Values) > 0 {
+		if m.at > said && len(m.r.Values) > 0 {
 			c.no = "" // a value said after the no can answer it
 		}
 	}
@@ -609,6 +624,9 @@ func (c *caller) answer(g *spec.Graph, s spec.State, r spec.Reading) {
 	held := s.Task.Waiting.For == ""
 	if no && writesIn(g, active) && (busy(s) || held || hasIntent(r, offMap)) {
 		c.no = active
+	}
+	if aside := s.Aside; no && busy(s) && aside != nil && writesIn(g, aside.Flow) {
+		c.no = aside.Flow // said during a lookup, it can be about the flow it interrupted
 	}
 	request := slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool {
 		lookup = lookup || i.ID != active && g.Intents[i.ID].Kind == spec.KindFlow && !writesIn(g, i.ID)
@@ -730,7 +748,7 @@ func (c *caller) owe(g *spec.Graph, before, after spec.State, e spec.Event, conf
 		}
 	}
 	noWaits := slices.ContainsFunc(after.Kept, func(k spec.Kept) bool { return hasIntent(k.Heard.Reading, deny) })
-	if !confirms && c.no != after.Task.Flow && !noWaits && after.Pending != nil && (before.Pending == nil || after.Pending.ID != before.Pending.ID) && hasEveryValue(g, after) {
+	if !confirms && !c.objected && !noWaits && after.Pending != nil && (before.Pending == nil || after.Pending.ID != before.Pending.ID) && hasEveryValue(g, after) {
 		c.owed = after.Task.Flow
 	}
 }
@@ -788,9 +806,17 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 				delete(known, slot)
 			}
 			c.later = append(c.later, meanwhile{c.now, before.Task.Flow, e.Reading, known})
-			c.mayObject = c.mayObject || hasIntent(e.Reading, deny) || hasIntent(e.Reading, stopTask) || len(e.Reading.Values) > 0 && !joins
+			c.mayObject = c.mayObject || hasIntent(e.Reading, deny) || hasIntent(e.Reading, stopTask) || len(e.Reading.Values) > 0 && !(joins && requestTakes(g, before.Kept, e.Reading.Values))
 		}
-		if hasIntent(e.Reading, offMap) || before.Pending != nil && hasIntent(e.Reading, stopTask) || before.Live != nil && (joins || len(e.Reading.Intents) > 0 && !onlyInforms(e.Reading)) {
+		lookupWaits := slices.ContainsFunc(before.Kept, func(k spec.Kept) bool { // it can lose a value it has no slot for
+			return slices.ContainsFunc(k.Heard.Reading.Intents, func(i spec.IntentReading) bool {
+				return g.Intents[i.ID].Kind == spec.KindFlow && !writesIn(g, i.ID)
+			})
+		})
+		if busy(before) && hasIntent(e.Reading, stopTask) {
+			c.given = spec.Values{} // it discards what waits
+		}
+		if hasIntent(e.Reading, offMap) || busy(before) && lookupWaits || before.Pending != nil && hasIntent(e.Reading, stopTask) || before.Live != nil && (joins || len(e.Reading.Intents) > 0 && !onlyInforms(e.Reading)) {
 			c.forget(g, before, e.Reading.Values) // it isn't certain when these run, and for which flow
 		} else if !joins {
 			c.hear(g, before, after, e.Reading)
