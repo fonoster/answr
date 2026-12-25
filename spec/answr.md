@@ -21,7 +21,7 @@ A ZIP file. The same files in a plain directory are also valid, for development.
 **Today a 0.1 bundle has the four files marked `yes`, and it may have `live.json` and `speech.json`.** Any other is refused. The rest come with
 the features that need them.
 
-A bundle without `speech/` is a **text** bundle, and no key says it. A runtime says which it supports: `text` or `speech`.
+A bundle without `speech.json` is a **text** bundle, and no key says it. A runtime says which it supports: `text` or `speech`.
 
 ### The file
 
