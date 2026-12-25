@@ -9,9 +9,11 @@ import contextlib
 import json
 import logging
 import os
+import socket
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import webbrowser
 
@@ -70,11 +72,27 @@ async def bot(runner_args):
     await runner.run()
 
 
+def check_port():
+    try:
+        socket.create_connection(("localhost", int(PAGE.rpartition(":")[2])), timeout=1).close()
+    except OSError:
+        return  # free
+    sys.exit(f"Another program uses {PAGE}, which this needs. Stop it first.")
+
+
+def check_speech():
+    try:
+        urllib.request.urlopen(f"{ANSWR}/realtime?model={agent}")
+    except urllib.error.HTTPError as err:  # always, because this isn't a WebSocket
+        if b"no_speech" in err.read():
+            sys.exit(f"{agent} can't hear or speak yet. Stop Answr, set DEEPGRAM_API_KEY, and start it again.")
+
+
 def find_agent():
     """The first agent that Answr serves."""
     try:
         return json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"][0]["id"]
-    except OSError:
+    except (OSError, ValueError):
         sys.exit("Answr isn't running. In another terminal: ./answr serve my-agent.answr")
 
 
@@ -93,7 +111,9 @@ def open_page():
 if __name__ == "__main__":
     from pipecat.runner.run import main
 
+    check_port()
     agent = find_agent()
+    check_speech()
     tell(f"Calling {agent}.")
     threading.Thread(target=open_page, daemon=True).start()
     sys.argv += ["-t", "webrtc"]

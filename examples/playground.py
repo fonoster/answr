@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import pathlib
+import socket
 import sys
 import threading
 import time
@@ -64,6 +65,11 @@ Which Whisper should I download, to hear you?
   2  small.en   486 MB  hears better, and is slower without an NVIDIA graphics card
   3  medium.en  1.5 GB  hears best, and is much slower without one
 [1], or q to quit: """
+REVISIONS = {
+    "base.en": "3d3d5dee26484f91867d81cb899cfcf72b96be6c",
+    "small.en": "d1d751a5f8271d482d14ca55d9e2deeebbae577f",
+    "medium.en": "a29b04bd15381511a9af671baec01072039215e3",
+}
 
 
 def get_whisper():
@@ -72,11 +78,14 @@ def get_whisper():
     if not sys.stdin.isatty():
         sys.exit("Whisper isn't here yet, and nobody can say which one to download. Run this once in a terminal.")
     names = {"": "base.en", "1": "base.en", "2": "small.en", "3": "medium.en"}
+    no_token = logging.getLogger("huggingface_hub.utils._http")
+    no_token.addFilter(lambda warning: "HF_TOKEN" not in warning.getMessage())  # it needs none
     while (answer := input(QUESTION).strip().lower()) not in names:
         if answer == "q":
             sys.exit("Nothing was downloaded.")
     part = WHISPER.with_suffix(".part")  # so that half a download isn't taken for a whole one
-    snapshot_download(f"Systran/faster-whisper-{names[answer]}", local_dir=part)
+    name = names[answer]
+    snapshot_download(f"Systran/faster-whisper-{name}", revision=REVISIONS[name], local_dir=part)
     part.rename(WHISPER)
     tell(f"To choose another one, delete {WHISPER}")
 
@@ -188,11 +197,21 @@ async def bot(runner_args):
     await runner.run()
 
 
+def check_port():
+    try:
+        socket.create_connection(("localhost", int(PAGE.rpartition(":")[2])), timeout=1).close()
+    except OSError:
+        return  # free
+    sys.exit(f"Another program uses {PAGE}, which this needs. Stop it first.")
+
+
 def check_answr():
     try:
-        urllib.request.urlopen(f"{ANSWR}/models")
-    except OSError:
+        agents = [agent["id"] for agent in json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"]]
+    except (OSError, ValueError):
         sys.exit("Answr isn't running. In another terminal: ./answr serve agents/dental.answr")
+    if AGENT.stem not in agents:
+        sys.exit(f"Answr serves {', '.join(agents)}. This calls dental: stop it, and run ./answr serve agents/dental.answr")
 
 
 def open_page():
@@ -211,6 +230,7 @@ if __name__ == "__main__":
     from pipecat.runner.run import main
 
     tell("English only.")
+    check_port()
     check_answr()
     get_whisper()
     whisper = WhisperModel(str(WHISPER), compute_type="int8")
