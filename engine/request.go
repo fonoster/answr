@@ -66,7 +66,8 @@ func (r *request) digest() [sha256.Size]byte {
 type object = map[string]jsontext.Value
 
 // parse reads a request. No error repeats a value of it, since a value can be what the caller said.
-func parse(header http.Header, body []byte) (*request, *failure) {
+// there says which agents there are, for a request that names none.
+func parse(header http.Header, body []byte, there string) (*request, *failure) {
 	var fields object
 	if json.Unmarshal(body, &fields) != nil {
 		return nil, badRequest("the body must be one JSON object")
@@ -95,7 +96,7 @@ func parse(header http.Header, body []byte) (*request, *failure) {
 		}
 	}
 	if r.model == "" {
-		return nil, badField("model", "must be the name of an agent")
+		return nil, badField("model", "must be the name of an agent. "+there)
 	}
 	if _, ok := fields["messages"]; !ok {
 		return nil, badField("messages", "is missing")

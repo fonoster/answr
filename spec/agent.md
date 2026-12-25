@@ -64,7 +64,8 @@ evals:
   service that needs more returns `{"outcome": "taken", "fields": {...}}` itself, which needs no `when`. See
   [the answer](#the-answer).
 - **`http`**: the request that runs the tool. See [a tool over HTTP](#a-tool-over-http).
-- **No `http`**: the engine hands the call to the connected client, as an OpenAI function call.
+- **No `http`**: the engine will hand the call to the connected client, as an OpenAI function call. It doesn't yet, so the
+  outcome is `error`: nothing is sent, the agent says its error line, and the log has the reason.
 - **Errors, a no, silence and turns off the map** have standard behavior. To change it, say so in the prompt: "if the
   calendar is down, offer to call back". Without `call.llm`, or when it fails, turns off the map get a
   recorded reply: the backup line of the `live` branch. The prompt can change that line too.

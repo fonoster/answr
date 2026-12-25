@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/providers/fake"
+	"github.com/fonoster/answr/providers/secret"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
@@ -32,24 +35,29 @@ type conformanceCase struct {
 	Graph   string            `json:"graph"`
 	Change  []jsonpatch.Patch `json:"change"`
 	Date    string            `json:"date"`
+	Key     string            `json:"key"`
 	Matches matches           `json:"matches"`
 	Tools   jsontext.Value    `json:"tools"`
 	Steps   []caseStep        `json:"steps"`
 }
 
 type caseStep struct {
-	Session *string        `json:"session"` // the header
-	Body    jsontext.Value `json:"body"`    // a string is sent as it is
+	Request string         `json:"request"`       // "" is POST /v1/chat/completions
+	Key     *string        `json:"authorization"` // the header
+	Session *string        `json:"session"`       // the header
+	Body    jsontext.Value `json:"body"`          // a string is sent as it is
 	Status  int            `json:"status"`
 	Content *string        `json:"content"`
 	Answr   *callStatus    `json:"answr"`
+	Models  []string       `json:"models"`
 	Error   *caseError     `json:"error"`
 	Calls   *int           `json:"calls"` // requests to the tools in this step
 }
 
 type caseError struct {
-	Code  string `json:"code"`
-	Param string `json:"param"`
+	Code  string   `json:"code"`
+	Param string   `json:"param"`
+	Names []string `json:"names"` // that the message has
 }
 
 // matches are what the matcher gives, by clean text.
@@ -121,7 +129,14 @@ func runCase(t *testing.T, id string, data []byte) {
 	}
 	agent := session.New(g, reader, runner)
 	// Noon in UTC is the same day in every time zone of the graphs.
-	e, err := New([]Agent{{"agent", agent}, {"other", agent}}, Options{Now: func() time.Time { return day.Add(12 * time.Hour) }})
+	options := Options{Now: func() time.Time { return day.Add(12 * time.Hour) }}
+	if c.Key != "" {
+		t.Setenv("ANSWR_TEST_KEY", c.Key)
+		if options.Key, err = secret.Resolve("${ANSWR_TEST_KEY}"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e, err := New([]Agent{{"agent", agent}, {"other", agent}}, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,8 +146,8 @@ func runCase(t *testing.T, id string, data []byte) {
 }
 
 func (s caseStep) run(t *testing.T, e *Engine, fakes *fake.Providers) {
-	if (s.Error == nil) != (s.Content != nil && s.Answr != nil) {
-		t.Fatal("a step has either content and answr, or error")
+	if (s.Error == nil) != (s.Content != nil && s.Answr != nil || s.Models != nil) {
+		t.Fatal("a step has either content and answr, or models, or error")
 	}
 	body := []byte(s.Body)
 	if s.Body.Kind() == '"' {
@@ -143,12 +158,33 @@ func (s caseStep) run(t *testing.T, e *Engine, fakes *fake.Providers) {
 		body = []byte(text)
 	}
 	before := len(fakes.Tools.Requests())
-	w := post(t, e, s.Session, body)
+	method, path, _ := strings.Cut(cmp.Or(s.Request, "POST /v1/chat/completions"), " ")
+	r := httptest.NewRequestWithContext(t.Context(), method, path, bytes.NewReader(body))
+	if s.Session != nil {
+		r.Header.Set("Answr-Session", *s.Session)
+	}
+	if s.Key != nil {
+		r.Header.Set("Authorization", *s.Key)
+	}
+	w := httptest.NewRecorder()
+	e.ServeHTTP(w, r)
 	if w.Code != s.Status {
 		t.Fatalf("got the status %d, want %d: %s", w.Code, s.Status, w.Body)
 	}
 	if s.Error != nil {
 		wantFailure(t, w, *s.Error)
+	} else if s.Models != nil {
+		var list modelList
+		if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, m := range list.Data {
+			got = append(got, m.ID)
+		}
+		if !slices.Equal(got, s.Models) {
+			t.Errorf("got the models %v, want %v", got, s.Models)
+		}
 	} else {
 		var asked struct {
 			Stream  bool `json:"stream"`
@@ -204,6 +240,14 @@ func wantFailure(t *testing.T, w *httptest.ResponseRecorder, want caseError) {
 	}
 	if got.Error.Code != want.Code || param != want.Param || got.Error.Message == "" {
 		t.Errorf("got %s, want %+v", w.Body, want)
+	}
+	for _, name := range want.Names {
+		if !strings.Contains(got.Error.Message, name) {
+			t.Errorf("%q isn't in %q", name, got.Error.Message)
+		}
+	}
+	if (w.Header().Get("WWW-Authenticate") == "Bearer") != (w.Code == http.StatusUnauthorized) {
+		t.Errorf("got the headers %v", w.Header())
 	}
 	kind := "invalid_request_error"
 	if w.Code >= 500 {

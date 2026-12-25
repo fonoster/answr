@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../spec/agent.schema.json
-# The dental clinic from AoTVoiceAI. No tool has `http`, so the client runs them.
+# The dental clinic from AoTVoiceAI. Its tools are in clinic/: go run ./examples/dental/clinic
 answr: '0.1'
 name: Bright Smile Dental
 language: en-US
@@ -103,6 +103,9 @@ tools:
           - '16:30'
     full:
       description: Nothing is open that day.
+  http:
+    method: POST
+    url: http://127.0.0.1:8099/check_availability
 - name: first_opening
   description: Find the first open time on a day.
   effect: read
@@ -144,6 +147,9 @@ tools:
           - '16:30'
     full:
       description: Nothing is open that day.
+  http:
+    method: POST
+    url: http://127.0.0.1:8099/first_opening
 - name: book_visit
   description: Book a visit.
   effect: write
@@ -194,6 +200,9 @@ tools:
   outcomes:
     booked:
       description: The visit is booked.
+  http:
+    method: POST
+    url: http://127.0.0.1:8099/book_visit
 - name: find_visit
   description: Find the caller's visit by name.
   effect: read
@@ -244,6 +253,9 @@ tools:
           - '16:30'
     not_found:
       description: There is no visit under that name.
+  http:
+    method: POST
+    url: http://127.0.0.1:8099/find_visit
 - name: move_visit
   description: Move the caller's visit to a new day and time.
   effect: write
@@ -287,6 +299,9 @@ tools:
   outcomes:
     moved:
       description: The visit was moved.
+  http:
+    method: POST
+    url: http://127.0.0.1:8099/move_visit
 - name: cancel_visit
   description: Cancel the caller's visit.
   effect: write
@@ -301,6 +316,9 @@ tools:
   outcomes:
     canceled:
       description: The visit was canceled.
+  http:
+    method: POST
+    url: http://127.0.0.1:8099/cancel_visit
 build:
   llm: anthropic/claude-opus-5-6
   judge: anthropic/claude-opus-5-6

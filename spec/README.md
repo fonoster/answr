@@ -173,6 +173,7 @@ A case with the format `chat` is one or more requests to the engine, in order, a
 | :--- | :--- |
 | `graph`, `change` | As in the state machine cases. The runner sets `policy.variety` to 0 |
 | `date` | The day of every call |
+| `key` | Optional: the key that the engine asks for |
 | `matches` | As in a `reading` case |
 | `tools` | What the tools answer: the rules of [`FAKES.md`](../docs/FAKES.md#tools) |
 | `steps` | The requests |
@@ -181,11 +182,13 @@ The engine serves the same graph twice, as `agent` and as `other`. The keys of a
 
 | Key | What |
 | :--- | :--- |
-| `session` | The `Answr-Session` header. Without the key, there is no header |
+| `request` | The method and the path. Without it, `POST /v1/chat/completions` |
+| `session`, `authorization` | The headers `Answr-Session` and `Authorization`. Without the key, there is no header |
 | `body` | Any JSON, or a string that is sent as it is |
 | `status` | The HTTP status |
 | `content`, `answr` | The whole text of the answer, and its `answr` object. When the body has `"stream": true` the runner joins the chunks, and checks that the stream is as in [`ARCHITECTURE.md`](../docs/ARCHITECTURE.md#llm-interface) |
-| `error` | Instead of those two: the `code` of the error and, unless it is null, its `param` |
+| `models` | Instead of those two, for `GET /v1/models`: the ids, in order |
+| `error` | Instead of those: the `code` of the error, its `param` unless it is null, and optionally `names`, which its message must have |
 | `calls` | Optional: how many requests the tools got in this step |
 
 ### Hearing and saying values
