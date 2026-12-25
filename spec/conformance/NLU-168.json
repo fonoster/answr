@@ -1,0 +1,19 @@
+{
+  "id": "NLU-168",
+  "title": "The same goodbye in Spanish",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "change": [{"op": "replace", "path": "/agent/language", "value": "es-MX"},
+    {"op": "replace", "path": "/lines/cancel_visit.confirm/text", "value": "¿Quiere que cancele su cita?"},
+    {"op": "replace", "path": "/lines/book_visit.confirm/text", "value": "Una {service} el {day} {time}. ¿Hago la reservación?"}],
+  "items": [
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"gracias hasta luego":{"confidence":0.4,"intent":"off_map"}}, "text": "Gracias, hasta luego", "reading": {"intents":[{"id":"goodbye","confidence":1}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"muchas gracias hasta luego":{"confidence":0.4,"intent":"off_map"}}, "text": "Muchas gracias, hasta luego", "reading": {"intents":[{"id":"goodbye","confidence":1}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"gracias muy amable hasta luego":{"confidence":0.4,"intent":"off_map"}}, "text": "Gracias, muy amable, hasta luego", "reading": {"intents":[{"id":"goodbye","confidence":1}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"gracias que tenga buen día":{"confidence":0.4,"intent":"off_map"}}, "text": "Gracias, que tenga buen día", "reading": {"intents":[{"id":"goodbye","confidence":1}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"gracias":{"confidence":0.9,"intent":"thanks"}}, "text": "Gracias", "reading": {"intents":[{"id":"thanks","confidence":0.9}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"hasta luego quiero hacer otra cita":{"confidence":0.9,"intent":"book_visit"}}, "text": "Hasta luego, quiero hacer otra cita", "reading": {"intents":[{"id":"book_visit","confidence":0.9}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Ana Diaz"}}, "matches": {"gracias hasta luego":{"confidence":0.4,"intent":"off_map"}}, "text": "Gracias, hasta luego", "reading": {"intents":[{"id":"off_map","confidence":0.4}],"complete":false,"aside":false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Ana Diaz"}}, "matches": {"hasta luego":{"confidence":0.9,"intent":"affirm"},"sí gracias hasta luego":{"confidence":0.9,"intent":"affirm"}}, "text": "Sí, gracias, hasta luego", "reading": {"intents":[{"id":"affirm","confidence":0.9}],"complete":true,"aside":false}}
+  ]
+}

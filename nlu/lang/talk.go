@@ -70,6 +70,10 @@ type Talk struct {
 	Done     Phrases // "that's it", after "anything else?"
 	Fine     Phrases // "all good", after a question that takes a yes
 
+	// What a word can be a form of, where a verb changes with who does it: "cancelo", "cancélela". Nil where it doesn't.
+	Verb func(word string) []string
+	Does Words // verbs that say it with the word after them: "hago la reservación"
+
 	Unsure  Phrases // end a sentence: "I don't know"
 	Hanging Words   // end a sentence that isn't over: "the". With an accent it is another word: "él"
 	Stalls  Phrases // the same, for more than one word: "let me see"
@@ -228,7 +232,14 @@ func (l language) alone(text string, s Sentence, times []Mention) bool {
 func (l language) objection(w Written, first int, a About) (found Objection, approved bool) {
 	t := l.grammar.Talk()
 	but := false
+	var verbs []string
+	if t.Verb != nil {
+		verbs = l.offered(a.Question)
+	}
 	for i := first; i < len(w.Sentence); i++ {
+		if t.does(w.Text(i), verbs) { // "sí, resérvela", at "¿la reservo?"
+			continue
+		}
 		coming := max(t.at(w, i, t.Coming), t.at(w, i, t.Meet))
 		if to := max(t.at(w, i, t.Neither), t.at(w, i, t.Stays), t.at(w, i, t.Harmless)); to > i && (a.When || to >= coming) {
 			i = to - 1
@@ -284,7 +295,11 @@ func (l language) harmless(w Written, i int, a About) bool {
 	t := l.grammar.Talk()
 	told := l.told(w, a)
 	asked := Words{}
+	var verbs []string
 	if n := len(w.Sentence); n > 0 && w.Sentence[n-1].Stop != '?' {
+		if t.Verb != nil {
+			verbs = l.offered(a.Question)
+		}
 		for _, word := range l.written(blank.ReplaceAllString(a.Question, "")).Sentence {
 			asked[word.Text] = true
 		}
@@ -302,7 +317,7 @@ func (l language) harmless(w Written, i int, a About) bool {
 			to = max(to, t.at(w, i, t.Reasons))
 		}
 		if to == i && (t.Openers[word] || asked[word] ||
-			known && t.Around[word]) {
+			known && t.Around[word] || t.does(word, verbs)) {
 			to++
 		}
 		if no := t.at(w, i, t.No); no > to {
@@ -413,9 +428,11 @@ func (l language) Shape(text string, a About) Shape {
 	s.Keeps = whole(verb, t.Keeps)
 	if whole(verb, t.Requests) && !s.Keeps && !t.NoVerb[w.Text(verb)] && !whole(verb, t.Alter) {
 		s.Requests = true
-		s.Offered = w.Text(verb) != "" && w.Text(verb) == l.offered(a.Question)
+		s.Offered = w.Text(verb) != "" && t.does(w.Text(verb), l.offered(a.Question))
 	}
 	s.Suits = l.suits(w, from, end, a)
+	bye := skip(0, t.Openers, t.Polite, t.Agree)
+	s.Bye = whole(bye, t.Farewell) || whole(bye, t.Meet)
 
 	agrees := false
 	for i := 0; i < end; {
@@ -506,15 +523,47 @@ func (l language) alters(w Written, first int) (alters bool, to string) {
 	return false, ""
 }
 
-// offered is the verb of a question that takes a yes: "book", in "Shall I book it?".
-func (l language) offered(question string) string {
-	t, w := l.grammar.Talk(), l.written(blank.ReplaceAllString(question, ""))
-	for i := range w.Sentence {
-		if to := t.at(w, i, t.Offers); to > i {
-			return w.Text(to)
+// offered is the verb of a question that takes a yes: "book", in "Shall I book it?". There are more when it has more forms, or
+// when it says it with a noun, "hago la reservación".
+func (l language) offered(question string) []string {
+	t := l.grammar.Talk()
+	question = blank.ReplaceAllString(question, "")
+	opened := strings.LastIndex(question, "¿")
+	if t.Verb != nil && opened < 0 { // nothing says where the question starts
+		return nil
+	}
+	w := l.written(question[max(opened, 0):])
+	at := 0
+	for ; at < len(w.Sentence); at++ {
+		if to := t.at(w, at, t.Offers); to > at {
+			at = to
+			break
+		}
+		if opened >= 0 { // it can start with the verb: "¿Cancelo la visita?"
+			break
 		}
 	}
-	return ""
+	if w.Text(at) == "" {
+		return nil
+	}
+	if t.Verb == nil {
+		return []string{w.Text(at)}
+	}
+	verbs := t.Verb(w.Text(at))
+	if slices.ContainsFunc(verbs, func(v string) bool { return t.Does[v] }) {
+		for at++; t.Near[w.Text(at)]; at++ {
+		}
+		verbs = append(verbs, t.Verb(w.Text(at))...)
+	}
+	return verbs
+}
+
+// does says that a word is a form of one of the verbs.
+func (t *Talk) does(word string, verbs []string) bool {
+	if t.Verb == nil {
+		return slices.Contains(verbs, word)
+	}
+	return slices.ContainsFunc(t.Verb(word), func(v string) bool { return slices.Contains(verbs, v) })
 }
 
 // suits says that a clause is one or more values and then words that they are good.

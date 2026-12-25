@@ -25,7 +25,7 @@ func TestExamples(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := check(a.Evals); err != nil {
+			if err := Check(a.Evals); err != nil {
 				t.Fatal(err)
 			}
 			rules, err := fake.LoadRules(read(t, filepath.Join(dir, "fake-tools.json")))
@@ -57,6 +57,12 @@ func TestExamples(t *testing.T) {
 				for _, turn := range s.Conversation {
 					for _, call := range turn.Expected.Tools {
 						fits(t, s.Ref+" "+call.Tool, tools[call.Tool].Parameters, call.Parameters)
+						if call.Result == nil {
+							continue
+						}
+						if _, ok := tools[call.Tool].Outcomes.Get(call.Result.Outcome); !ok {
+							t.Errorf("%s: %s doesn't declare %s", s.Ref, call.Tool, call.Result.Outcome)
+						}
 					}
 				}
 			}

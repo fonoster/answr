@@ -66,7 +66,7 @@ var (
 		"bien|perfecto|mejor|ideal|excelente|genial|libre|libres|disponible|disponibles|posible|conveniente",
 		"hay|habra|habria|tienen|tiene|tendran|tendra|tendria|tendrian",
 		"ser|seria|sea|fuera|digamos|digo|dije|decia|creo|supongo|pienso",
-		"que tal", "esperaba|pensaba|buscaba|busco", "tomo|quedo|elijo|escojo", "apunt*",
+		"me|nos despiert*", "que tal", "esperaba|pensaba|buscaba|busco", "tomo|quedo|elijo|escojo", "apunt*",
 		"si|claro|dale|vale|ok|okay|bueno",
 		"me|nos dijo|dijeron que viniera|volviera|fuera", "gusta|gustan|molesta|importa", "quise|quiero decir",
 		"por favor", "solo|solamente|unicamente", "siempre",

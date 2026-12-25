@@ -175,6 +175,10 @@ func TestScenarios(t *testing.T) {
 			&Failure{"I want a checkup on Friday at nine", `tools check_availability {"day":"friday"}`, "tools " + check}},
 		{"a call that wasn't made", friday("{tools: [{tool: check_availability}, {tool: book_visit}]}"),
 			&Failure{"I want a checkup on Friday at nine", "tools check_availability, book_visit", "tools " + check}},
+		{"a call with a result of its own", friday("{text: {type: CONTAINS, response: 'Friday at two'}, tools: [{tool: check_availability, " +
+			"result: {outcome: taken, fields: {offer_day: friday, offer_time: '14:00'}}}]}"), nil},
+		{"a result for other arguments", friday("{tools: [{tool: check_availability, parameters: {day: monday}, result: {outcome: open}}]}"),
+			&Failure{"I want a checkup on Friday at nine", `tools check_availability {"day":"monday"}`, "tools " + check}},
 		{"a write that isn't listed", yep("{tools: []}"), &Failure{"yep", "tools no write", "tools " + book}},
 		{"a write in a turn with no tools", yep("{}"), &Failure{"yep", "tools no write", "tools " + book}},
 		{"a read in a turn with no tools", friday("{}"), nil},
@@ -262,8 +266,7 @@ func TestScenarios(t *testing.T) {
 		for want, evals := range map[string]string{
 			"no evals.scenarios": "evals: {simulations: [{ref: hurried, caller: A student, goal: Book a cleaning}]}",
 			"evals.toolResults":  "evals: {toolResults: {book_visit: {outcome: booked}}, scenarios: [{ref: one, conversation: [{userInput: bye, expected: {}}]}]}",
-			`the scenario "one", turn 2: SIMILAR needs a judge`:               scenario("{text: {type: SIMILAR, response: taken}}"),
-			`the scenario "one", turn 2: the result of the tool "book_visit"`: scenario("{tools: [{tool: book_visit, result: {outcome: booked}}]}"),
+			`the scenario "one", turn 2: SIMILAR needs a judge`: scenario("{text: {type: SIMILAR, response: taken}}"),
 		} {
 			got, err := Scenarios(t.Context(), d.bundle, d.embedder, never, agentFile(t, small+evals), monday)
 			if err == nil || !strings.Contains(err.Error(), want) || got != nil {

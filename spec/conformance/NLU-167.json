@@ -1,0 +1,16 @@
+{
+  "id": "NLU-167",
+  "title": "A goodbye with a thank-you in front is a goodbye, and no yes",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"thanks bye":{"confidence":0.4,"intent":"off_map"}}, "text": "Thanks, bye", "reading": {"intents":[{"id":"goodbye","confidence":1}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"thank you so much goodbye":{"confidence":0.4,"intent":"off_map"}}, "text": "Thank you so much, goodbye", "reading": {"intents":[{"id":"goodbye","confidence":1}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"great thanks see you later":{"confidence":0.4,"intent":"off_map"}}, "text": "Great, thanks, see you later", "reading": {"intents":[{"id":"goodbye","confidence":1}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"thanks have a good day":{"confidence":0.4,"intent":"off_map"}}, "text": "Thanks, have a good day", "reading": {"intents":[{"id":"goodbye","confidence":1}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"thanks":{"confidence":0.9,"intent":"thanks"}}, "text": "Thanks", "reading": {"intents":[{"id":"thanks","confidence":0.9}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"thanks see you thursday":{"confidence":0.9,"intent":"thanks"}}, "text": "Thanks, see you Thursday", "reading": {"intents":[{"id":"thanks","confidence":0.9}],"complete":true,"aside":false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Ana Diaz"}}, "matches": {"thanks bye":{"confidence":0.4,"intent":"off_map"}}, "text": "Thanks, bye", "reading": {"intents":[{"id":"off_map","confidence":0.4}],"complete":false,"aside":false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Ana Diaz"}}, "matches": {"bye":{"confidence":0.9,"intent":"affirm"},"yes thanks bye":{"confidence":0.9,"intent":"affirm"}}, "text": "Yes, thanks, bye", "reading": {"intents":[{"id":"affirm","confidence":0.9}],"complete":true,"aside":false}}
+  ]
+}

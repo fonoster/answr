@@ -157,6 +157,7 @@ type Shape struct {
 	Leads    bool   // opens with a request: "can you"
 	Leaves   bool   // agrees, and says goodbye: "okay, bye"
 	Meets    string // what comes after "see you" when we don't know it, such as another day: "great, see you Thursday"
+	Bye      bool   // only says goodbye, with a thank-you or without: "thanks, bye"
 	Done     bool   // needs nothing else, after "anything else?": "that's it"
 	Over     bool   // the same, after a no: "no, that's all"
 	Fine     bool   // agrees, after a question that takes a yes: "all good"

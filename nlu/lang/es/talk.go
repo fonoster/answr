@@ -1,6 +1,11 @@
 package es
 
-import "github.com/fonoster/answr/nlu/lang"
+import (
+	"regexp"
+	"strings"
+
+	"github.com/fonoster/answr/nlu/lang"
+)
 
 var talk = lang.Talk{
 	Cuts:    []string{"y", "pero"},
@@ -17,7 +22,7 @@ var talk = lang.Talk{
 	No:      lang.NewPhrases("no", "claro que no", "por supuesto que no"),
 	Agree: lang.NewPhrases("okay|ok", "vale", "dale", "de acuerdo", "esta bien", "perfecto", "adelante",
 		"por mi esta? bien|perfecto", "esta? bien|perfecto por|para mi", "me parece bien|perfecto", "me? suena bien|perfecto"),
-	Polite: lang.NewPhrases("por favor", "muchas? gracias"),
+	Polite: lang.NewPhrases("por favor", "muchas? gracias", "muy amable"),
 	// "No" also goes before a verb, where it answers nothing: "no le escucho".
 	Neither: lang.NewPhrases("no hay problema|prisa|cuidado", "no se|te preocupe|preocupes", "no pasa nada", "no importa", "no lo? se",
 		"no me|te|le|lo|la|los? oigo|oi|escucho|escuche|entiendo|entendi", "no me? recuerdo|acuerdo", "no estoy seguro|segura", "no tengo idea"),
@@ -37,20 +42,26 @@ var talk = lang.Talk{
 		"no hay|tengo ningun|ninguna|mas? preguntas|pregunta|dudas|duda|cambios|cambio|problema|problemas|inconveniente", "sin cambios|problema|problemas",
 		"no necesito|quiero|falta nada mas?", "no necesito|quiero cambiar nada", "no me molesta|importa"),
 	Approves: lang.NewPhrases("asi? esta|es? todo? muy? bien|mejor|perfecto|correcto|excelente", "asi", "me parece bien|perfecto"),
-	Harmless: lang.NewPhrases("una cita", "me? quedo con esa|ese|eso", "la|lo tomo", "tomemos esa|ese|eso", "me suena bien|perfecto", "puede|puedes reservarla|reservarlo|agendarla|agendarlo|apartarla|apartarlo", "todo|eso|asi? me? esta|es|son|parece|suena todo? muy|mucho? bien|mejor|perfecto|correcto|excelente", "todo|asi queda todo? muy|mucho? bien|mejor|perfecto|correcto|excelente", "eso|es es? lo que yo? quiero|queria|necesito", "eso es todo?",
-		"reservela|reservemela|agendela|agendemela|apartela|confirmela|hagalo|reservelo|agendelo|confirmelo|reserve|agende",
+	Harmless: lang.NewPhrases("una cita", "me? quedo con esa|ese|eso", "la|lo tomo", "tomemos esa|ese|eso", "me suena bien|perfecto", "todo|eso|asi? me? esta|es|son|parece|suena todo? muy|mucho? bien|mejor|perfecto|correcto|excelente", "todo|asi queda todo? muy|mucho? bien|mejor|perfecto|correcto|excelente", "eso|es es? lo que yo? quiero|queria|necesito", "eso es todo?",
+		"confirmela|hagalo|confirmelo",
 		"para mi", "muy amable", "muchas? gracias", "gracias por todo|su|la ayuda?", "senorita|senor|senora", "eso es todo", "no se preocupe", "claro", "nada mas", "adelante"),
-	Coming: lang.NewPhrases("apunteme|anoteme", "cuente conmigo", "ahi estare|estaremos", "eso|esa? me? queda|viene|va|funciona|sirve muy? bien|perfecto|excelente?", "puedo ir|asistir|llegar? ese|a? dia|hora|esa?"),
+	Coming: lang.NewPhrases("reservela|reservemela|agendela|agendemela|apartela|reservelo|agendelo|reserve|agende",
+		"puede|puedes reservarla|reservarlo|agendarla|agendarlo|apartarla|apartarlo", "apunteme|anoteme", "cuente conmigo", "ahi estare|estaremos", "eso|esa? me? queda|viene|va|funciona|sirve muy? bien|perfecto|excelente?", "puedo ir|asistir|llegar? ese|a? dia|hora|esa?"),
 	Around: lang.NewWords("es son para el la los las a de con en por mi nombre y cita quiero quisiera bien perfecto"),
 	Asks:   lang.NewPhrases("que", "cual|cuales|cuanto|cuanta|cuantos|cuantas|donde|cuando|como|quien", "a que hora", "hay|tienen|aceptan|puedo|se puede"),
 	Holds:  lang.NewPhrases("algun|un|una? costo|cargo|multa|penalizacion|deposito", "me|nos cobran|cobraran|cobrarian|cuesta", "tengo que pagar", "pierdo el|mi|la"),
 
 	// The pronoun is part of the verb: "cancelela". Or it comes before: "la puede cancelar".
-	Requests: lang.NewPhrases("*ala|*ela|*alo|*elo|*arla|*arlo|*erla|*erlo|*irla|*irlo", "la|lo quiero|quisiera|puede|puedes *ar|*er|*ir"),
-	Alter:    lang.NewPhrases("cambi*|modific*|corrig*|corregi*|ajust*", "me? la|lo? quiero|quisiera|puede|puedes? cambi*|modific*|corrig*|corregi*|ajust*"),
-	Keeps:    lang.NewPhrases("dej*|manten*|conserv*", "la|lo quiero|quisiera|puede|puedes? dej*|manten*|conserv*"),
-	Wants:    lang.NewPhrases("quiero|quisiera", "me gustaria", "puede|puedes"),
-	Leads:    lang.NewPhrases("quiero|quisiera|necesito|puede|puedes|podemos|podria|podrias|podriamos|prefiero", "me? la|lo? puede|puedes|podemos|podria|podrias|podriamos|quiero", "me gustaria", "vamos a"),
+	Requests: lang.NewPhrases("*ala|*ela|*alo|*elo|*arla|*arlo|*erla|*erlo|*irla|*irlo|*alas|*elas|*alos|*elos|*anla|*anlo|*enla|*enlo|*osla|*oslo|hazla|hazlo|ponla|ponlo",
+		"la|lo quiero|quisiera|puede|puedes *ar|*er|*ir"),
+	Alter: lang.NewPhrases("cambi*|modific*|corrig*|corregi*|ajust*", "me? la|lo? quiero|quisiera|puede|puedes? cambi*|modific*|corrig*|corregi*|ajust*"),
+	Keeps: lang.NewPhrases("dej*|manten*|conserv*", "la|lo quiero|quisiera|puede|puedes? dej*|manten*|conserv*"),
+	Wants: lang.NewPhrases("quiero|quisiera", "me gustaria", "puede|puedes"),
+	Offers: lang.NewPhrases("y|entonces? me|te|se|le|les|nos? la|lo|las|los?",
+		"y|entonces? quiere|quieres|desea|deseas|le|te? gustaria? que? me|te|se|le|les|nos? la|lo|las|los?",
+		"esta bien si me|te|se|le|les|nos? la|lo|las|los?", "le|te parece bien? si me|te|se|le|les|nos? la|lo|las|los?", "puedo|procedo a?"),
+	Verb: verbs, Does: lang.NewWords("hag"),
+	Leads: lang.NewPhrases("quiero|quisiera|necesito|puede|puedes|podemos|podria|podrias|podriamos|prefiero", "me? la|lo? puede|puedes|podemos|podria|podrias|podriamos|quiero", "me gustaria", "vamos a"),
 	Change: lang.NewPhrases("cambi*|muev*|mov*|pas*|pong* al", "cambi*|muev*|mov*|pas*|pong* a|para",
 		"muevelo|muevela|muevalo|muevala|moverlo|moverla|pasalo|pasala|paselo|pasela|pasarlo|pasarla|ponlo|ponla|pongalo|pongala|ponerlo|ponerla",
 		"mejor el|la|las"),
@@ -86,6 +97,41 @@ var talk = lang.Talk{
 	// "Lista de espera" is for us.
 	AsideAlone: lang.NewPhrases("espere|espera"),
 	FirstName:  lang.NewPhrases("primer nombre", "nombre de pila"),
+}
+
+// attached are the pronouns at the end of a verb: "cancélela", "resérvenosla".
+var attached = regexp.MustCompile(`^(.+[aeiournz])(?:me|te|se|no|nos)?(?:la|lo|las|los)$`)
+
+// verbs are the stems that a word can have, as a verb or as the noun of one, with and without its pronouns: "cancel" for
+// "cancelo", "cancélela" and "cancelación".
+func verbs(word string) []string {
+	forms := []string{word}
+	for m := attached.FindStringSubmatch(word); m != nil; m = attached.FindStringSubmatch(m[1]) {
+		forms = append(forms, m[1], strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(m[1], "me"), "se"), "no"))
+	}
+	var out []string
+	for _, form := range forms {
+		stem := form
+		if form == "haz" {
+			stem = "hag"
+		}
+		for _, ending := range []string{"aciones", "acion", "ar", "er", "ir", "an", "en", "as", "es", "a", "e", "o"} {
+			if cut, ok := strings.CutSuffix(form, ending); ok {
+				stem = cut
+				break
+			}
+		}
+		// The spelling changes with the vowel, and some verbs change theirs: "busco" and "busque", "muevo" and "mover".
+		for _, change := range [][2]string{{"qu", "c"}, {"gu", "g"}, {"hac", "hag"}, {"muev", "mov"}, {"pong", "pon"}, {"pid", "ped"}} {
+			if cut, ok := strings.CutSuffix(stem, change[0]); ok {
+				stem = cut + change[1]
+			}
+		}
+		if len(stem) > 2 {
+			out = append(out, stem)
+		}
+	}
+	return out
 }
 
 func (spanish) Talk() *lang.Talk { return &talk }

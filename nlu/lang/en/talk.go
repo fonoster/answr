@@ -17,7 +17,7 @@ var talk = lang.Talk{
 	No:      lang.NewPhrases("no", "nope", "nah", "of course not", "absolutely|definitely not"),
 	Agree: lang.NewPhrases("okay|ok|alright", "all right", "sounds good|great", "go ahead", "great", "perfect", "good", "fine", "uh huh", "uhhuh",
 		"works for me", "do it", "lets do it", "fine|okay|ok|alright by|with|for me|us", "all right by|with|for me|us", "good|great|perfect with|for me|us", "sounds good|great|fine to me|us"),
-	Polite: lang.NewPhrases("please", "thanks", "thank you"),
+	Polite: lang.NewPhrases("please", "thanks", "thank you", "thank you so|very much", "thanks so|very much"),
 	Neither: lang.NewPhrases("no problem|problems|worries|rush|hurry|trouble|doubt|matter|one", "no later|earlier|more|less than", "no more? questions|changes",
 		"correct the|my|that|it",
 		"no need to", "no other|further|more? issues|mistakes|errors|complaints|objections|corrections"),

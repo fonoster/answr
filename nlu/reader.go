@@ -545,6 +545,8 @@ func (r *Reader) ordinary(text string, t spec.Turn, m Match, values []spec.Value
 		return is(goodbye)
 	case commits(t) && open && s.Fine:
 		return is(affirm)
+	case !commits(t) && len(values) == 0 && s.Bye && !r.asks(intents) && !has(intents, goodbye): // "thanks, bye"
+		return is(goodbye)
 	}
 	return intents
 }
@@ -962,6 +964,8 @@ func (r *Reader) correct(e entity, text string, t spec.Turn) (lang.Value, bool) 
 	asked := slot != ""
 	switch {
 	case asked && (t.Rejected[slot] != nil || r.lang.Spelling(text)):
+	case t.Waiting == spec.WaitingConfirm && r.lang.Shape(text, r.about(t, nil)).Offered: // "sí, resérvela"
+		return lang.Value{}, false
 	case t.Waiting == spec.WaitingConfirm, t.Waiting == spec.WaitingChange:
 		i := slices.IndexFunc(e.slots, func(s string) bool { return before(s) != "" })
 		if i < 0 {

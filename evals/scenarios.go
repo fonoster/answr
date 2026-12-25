@@ -44,7 +44,8 @@ func Scenarios(ctx context.Context, b *spec.Bundle, e nlu.Embedder, t session.To
 	g.Policy.Variety = 0 // so a check doesn't depend on the wording that comes up
 	bundle := *b
 	bundle.Graph = &g
-	a, err := session.Load(&bundle, e, t, nil)
+	tools := &scripted{Tools: t}
+	a, err := session.Load(&bundle, e, tools, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +58,7 @@ func Scenarios(ctx context.Context, b *spec.Bundle, e nlu.Embedder, t session.To
 		if err != nil {
 			return nil, fmt.Errorf("the scenario %q: %w", c.Ref, err)
 		}
-		failure := play(ctx, &g, s, c.Conversation)
+		failure := play(ctx, &g, s, tools, c.Conversation)
 		results = append(results, Result{c.Ref, failure, script.lines})
 	}
 	return results, nil
@@ -76,19 +77,35 @@ func Check(x spec.Evals) error {
 			if text := turn.Expected.Text; text != nil && text.Type == textSimilar {
 				return fmt.Errorf("the scenario %q, turn %d: %s needs a judge, and is not supported yet", c.Ref, i+1, textSimilar)
 			}
-			for _, tool := range turn.Expected.Tools {
-				if tool.Result != nil {
-					return fmt.Errorf("the scenario %q, turn %d: the result of the tool %q is not supported yet", c.Ref, i+1, tool.Tool)
-				}
-			}
 		}
 	}
 	return nil
 }
 
+// scripted answers a tool call with the result that the turn gives it, if any.
+type scripted struct {
+	session.Tools
+	turn []spec.EvalTool
+}
+
+func (s *scripted) Run(ctx context.Context, id string, c spec.Call) (spec.ToolResult, error) {
+	for _, x := range s.turn {
+		if x.Result != nil && isCall(c, x) {
+			return spec.ToolResult{Call: c.Call, Outcome: x.Result.Outcome, Fields: x.Result.Fields}, nil
+		}
+	}
+	return s.Tools.Run(ctx, id, c)
+}
+
+// isCall says that a call is the one that a turn expects.
+func isCall(c spec.Call, x spec.EvalTool) bool {
+	return c.Tool == x.Tool && (x.Parameters == nil || reflect.DeepEqual(map[string]any(c.Arguments), x.Parameters))
+}
+
 // play runs a call until a turn fails.
-func play(ctx context.Context, g *spec.Graph, s *session.Session, turns []spec.EvalTurn) *Failure {
+func play(ctx context.Context, g *spec.Graph, s *session.Session, tools *scripted, turns []spec.EvalTurn) *Failure {
 	for _, turn := range turns {
+		tools.turn = turn.Expected.Tools
 		r, err := s.Hear(ctx, notes.Words{Text: turn.UserInput, Final: true})
 		if err != nil {
 			got := err.Error()
@@ -224,8 +241,7 @@ func calls(r session.Reply) []spec.Call {
 func callsFit(g *spec.Graph, made []spec.Call, want []spec.EvalTool) bool {
 	for _, call := range made {
 		switch {
-		case len(want) > 0 && call.Tool == want[0].Tool &&
-			(want[0].Parameters == nil || reflect.DeepEqual(map[string]any(call.Arguments), want[0].Parameters)):
+		case len(want) > 0 && isCall(call, want[0]):
 			want = want[1:]
 		case g.Tools[call.Tool].Effect == spec.EffectWrite:
 			return false

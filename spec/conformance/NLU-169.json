@@ -1,0 +1,21 @@
+{
+  "id": "NLU-169",
+  "title": "Mañana is a day next to a part of the day, and never the morning by itself",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-21",
+  "sentences": {
+    "es": [
+      { "text": "¿Tienen lugar para mañana?", "value": "tuesday" },
+      { "text": "para mañana en la mañana", "value": "tuesday" },
+      { "text": "¿tienen algo mañana por la mañana?", "value": "tuesday" },
+      { "text": "¿Tienen lugar para mañana por la noche?", "value": "tuesday" },
+      { "text": "mañana mismo", "value": "tuesday" },
+      { "text": "¿tienen lugar para pasado mañana?", "value": "wednesday" },
+      { "text": "¿me despiertan mañana a las seis?", "value": "tuesday" },
+      { "text": "en la mañana", "value": null },
+      { "text": "para la mañana", "value": null }
+    ]
+  }
+}
