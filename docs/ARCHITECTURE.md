@@ -226,7 +226,8 @@ Answr-Session: call-1
 - `usage` is 0: no LLM ran.
 
 **With `"stream": true`** the same answer comes as `chat.completion.chunk` events and `[DONE]`, with one chunk for each `say`.
-`answr` is in the last chunk that has a choice, the one with `finish_reason`. `stream_options.include_usage` works as in
+`answr` is in the last chunk that has a choice, the one with `finish_reason`. Read it from the chunks: the
+`stream()` helper of OpenAI's Python library leaves it out of its final completion. `stream_options.include_usage` works as in
 OpenAI's API. The turn runs first and is sent when it is over, so an error is always a normal HTTP error.
 
 **What counts as the caller's sentence.** Of the `user` and `assistant` messages, in this order:
