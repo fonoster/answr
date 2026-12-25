@@ -574,8 +574,13 @@ func errorHandlers(g *spec.Graph, step spec.Step) []spec.Branch {
 
 // asksOnError says that the next entry for an error of the pending call is a question, so the flow goes on.
 func asksOnError(g *spec.Graph, s spec.State) bool {
-	list := errorHandlers(g, stepOf(g, s))
-	next := list[min(s.Handled[toolError], len(list)-1)]
+	step := stepOf(g, s)
+	list := errorHandlers(g, step)
+	i := min(s.Handled[toolError], len(list)-1)
+	for s.Pending.Objected && g.Tools[step.Call].Effect == spec.EffectWrite && i < len(list)-1 && list[i].Then == spec.ThenRetry {
+		i++ // a write they objected to isn't retried
+	}
+	next := list[i]
 	return next.Then == spec.ThenAsk && next.Say != ""
 }
 

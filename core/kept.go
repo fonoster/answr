@@ -50,26 +50,23 @@ func (t *turn) unheard(r reading) error {
 		t.repeat(last, answered)
 		return t.goAhead()
 	}
-	waiting := t.state.Task.Waiting
-	finished := waiting.For == spec.WaitingCompleted
-	switch {
-	case finished:
+	short := t.state.Task.Waiting.Again
+	t.askInFull()
+	finished := t.state.Task.Waiting.For == spec.WaitingCompleted
+	if finished {
 		for _, line := range last {
 			t.effects = append(t.effects, line)
 		}
-	case waiting.Line != "":
-		full := t.render(waiting.Line)
-		if n := len(last); n > 0 && last[n-1].Line == waiting.Again.Line {
-			last = append(slices.Clone(last[:n-1]), full)
-		}
-		t.state.Task.Waiting.Again = full
+	} else if n := len(last); n > 0 && last[n-1].Line == short.Line {
+		last = append(slices.Clone(last[:n-1]), t.state.Task.Waiting.Again)
 	}
 	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished. With a no, the
 	// one starts now and the other does nothing. "Yes, and cancel the other one" waits: the yes needs the question first.
-	if r.flow != "" && !r.has(affirm) || finished && r.has(stopTask) {
-		if r.flow != "" {
-			r.Values = slices.Concat(t.takeRequest(r.flow), r.Values)
-		}
+	starts := r.flow != "" && !r.has(affirm)
+	if starts {
+		r.Values = slices.Concat(t.takeRequest(r.flow), r.Values)
+	}
+	if starts && !t.canRun(spec.Kept{Heard: spec.Heard{Reading: r.Reading}}) || finished && r.has(stopTask) {
 		r.Intents = append(without(r.Intents, stopTask), spec.IntentReading{ID: deny, Confidence: 1})
 	}
 	if err := t.heardMeanwhile(r); err != nil {
@@ -85,6 +82,24 @@ func (t *turn) unheard(r reading) error {
 		t.repeat(last, answered)
 	}
 	return nil
+}
+
+// askInFull makes the open question, and that of a task set aside, come back as it was first asked. One that can't be said
+// like that any more, since a value of it was cleared, keeps its `again`.
+func (t *turn) askInFull() {
+	inFull := func() {
+		if waiting := &t.state.Task.Waiting; waiting.Line != "" {
+			if full := t.render(waiting.Line); full.Text == waiting.Text {
+				waiting.Again = full
+			}
+		}
+	}
+	inFull()
+	if aside := t.state.Aside; aside != nil {
+		t.state.Task, *aside = *aside, t.state.Task
+		inFull()
+		t.state.Task, *aside = *aside, t.state.Task
+	}
 }
 
 func (t *turn) writePending() bool {

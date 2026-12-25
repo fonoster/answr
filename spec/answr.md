@@ -371,8 +371,10 @@ of [`wire.go`](wire.go).
      waiting, since it asks first.
    - **With `unheard`, a sentence is taken in the same way when no call is pending**, since it can't answer a question that
      nobody heard either. What differs:
-     - When nothing else is left of it, the last reply is said again, word for word. In any other case the open question comes
-       back in full, not as its `again`.
+     - The open question comes back in full, not as its `again`, also when a lookup comes first. The question of a task that is
+       set aside does too. Only one that said a value that was cleared since comes back as its `again`.
+     - When nothing else is left of it, the last reply is said again, with its question in full. If a sentence that had waited
+       ran in that reply, only what was said from there on comes again.
      - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn). With an `affirm` it waits.
      - When the last reply ended with `completed.say`, that reply is said again before anything else, so the caller learns what
        was done. A `stop_task` is then dropped.
