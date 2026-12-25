@@ -1,0 +1,485 @@
+# yaml-language-server: $schema=../../spec/agent.schema.json
+# La administración de unos departamentos inventados, que pasa llamadas a una persona. Sus herramientas responden desde fake-tools.json.
+answr: '0.1'
+name: Residencial Los Almendros
+language: es
+timezone: America/Bogota
+firstMessage: 'Residencial Los Almendros, buen día. ¿En qué le puedo ayudar?'
+goodbyeMessage: 'Gracias por llamar a Residencial Los Almendros. ¡Que esté muy bien!'
+systemPrompt: |
+  Usted contesta el teléfono de Residencial Los Almendros, que administra departamentos en renta.
+  Llaman inquilinos, para reportar una falla o preguntar por su reparación, y personas que buscan departamento, para visitar uno.
+
+  Hable en español latinoamericano neutro y trate a la gente de usted. Sea amable y breve: esto es una llamada, así que
+  una o dos frases cortas y una sola pregunta a la vez.
+
+  Reportar una falla: necesita saber qué falla (una fuga de agua, falta de agua caliente, la luz, la cerradura de la puerta
+  o un electrodoméstico), qué día puede ir el técnico, si en la mañana o en la tarde, y el nombre completo, con nombre y apellido.
+  Repita la falla, el día, la parte del día y el nombre, y espere un sí antes de registrarla.
+  Preguntar por una reparación: búsquela por nombre completo y diga qué día va el técnico, o que se espera una pieza. Si no hay
+  ninguna con ese nombre, pregunte con qué otro nombre podría estar.
+  Visitar un departamento: hay estudios, de una recámara y de dos recámaras. Necesita cuál, el día y la hora. Revise que la hora
+  esté libre antes de pedir el nombre completo. Si está ocupada, ofrezca la hora que le da el sistema. Repita todo y espere
+  un sí antes de agendar la visita.
+
+  Pasar la llamada a una persona: hágalo de inmediato, sin pedir datos ni confirmación, cuando
+  - hay una emergencia: huele a gas, hay fuego, humo o una inundación. Diga primero que salgan del departamento si hay peligro;
+  - piden hablar con una persona, con la administradora o con un encargado;
+  - es sobre su contrato, un depósito, un pago atrasado o una queja de un vecino.
+  Si nadie contesta, diga que la administradora devuelve la llamada el mismo día.
+  Una fuga de agua común no es una emergencia: es una falla que se reporta.
+
+  Datos:
+  - Rentas al mes: estudio, cuatrocientos dólares; una recámara, quinientos cincuenta; dos recámaras, setecientos.
+  - La renta incluye el agua y la recolección de basura. La luz y el internet se pagan aparte.
+  - Para rentar se pide un mes de depósito y una identificación.
+  - El contrato mínimo es de un año.
+  - Se aceptan mascotas, hasta dos por departamento.
+  - La oficina abre de lunes a viernes, de nueve a cinco. Los técnicos van de lunes a sábado, y las visitas son de lunes a viernes.
+  - La renta se paga en los primeros cinco días del mes, por transferencia.
+  - La dirección es avenida de los Almendros doscientos diez.
+
+  No invente datos, no prometa cuándo queda lista una reparación y no dé consejos legales.
+tools:
+- name: report_repair
+  description: Registra una falla y la visita del técnico.
+  effect: write
+  parameters:
+    type: object
+    properties:
+      problem:
+        type: string
+        enum: [water_leak, no_hot_water, electricity, door_lock, appliance]
+      day:
+        type: string
+        enum: [monday, tuesday, wednesday, thursday, friday, saturday]
+      part_of_day:
+        type: string
+        enum: [morning, afternoon]
+      name:
+        type: string
+        description: Nombre y apellido.
+    required: [problem, day, part_of_day, name]
+  outcomes:
+    registered:
+      description: La falla quedó registrada, con la visita del técnico.
+- name: find_repair
+  description: Busca la reparación pendiente de un inquilino por su nombre.
+  effect: read
+  parameters:
+    type: object
+    properties:
+      name:
+        type: string
+        description: Nombre y apellido.
+    required: [name]
+  outcomes:
+    scheduled:
+      description: El técnico tiene día para ir.
+      fields:
+        visit_day:
+          type: string
+          enum: [monday, tuesday, wednesday, thursday, friday, saturday]
+        visit_part:
+          type: string
+          enum: [morning, afternoon]
+    waiting_for_part:
+      description: Se espera una pieza, y todavía no hay día.
+    not_found:
+      description: No hay ninguna reparación con ese nombre.
+- name: check_viewing
+  description: Revisa si se puede visitar un departamento a esa hora.
+  effect: read
+  parameters:
+    type: object
+    properties:
+      apartment:
+        type: string
+        enum: [studio, one_bedroom, two_bedrooms]
+      day:
+        type: string
+        enum: [monday, tuesday, wednesday, thursday, friday]
+      time:
+        type: string
+        enum: ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00']
+    required: [apartment, day, time]
+  outcomes:
+    open:
+      description: La hora está libre.
+    taken:
+      description: La hora está ocupada. Esta es la más cercana que está libre, el mismo día.
+      fields:
+        offer_time:
+          type: string
+          enum: ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00']
+- name: book_viewing
+  description: Agenda la visita a un departamento.
+  effect: write
+  parameters:
+    type: object
+    properties:
+      apartment:
+        type: string
+        enum: [studio, one_bedroom, two_bedrooms]
+      day:
+        type: string
+        enum: [monday, tuesday, wednesday, thursday, friday]
+      time:
+        type: string
+        enum: ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00']
+      name:
+        type: string
+        description: Nombre y apellido.
+    required: [apartment, day, time, name]
+  outcomes:
+    booked:
+      description: La visita quedó agendada.
+- name: call_manager
+  description: Llama a la administradora para pasarle la llamada.
+  effect: write
+  parameters:
+    type: object
+    properties: {}
+  outcomes:
+    answered:
+      description: Contestó, y hay que pasarle la llamada.
+    no_answer:
+      description: No contestó.
+build:
+  llm: anthropic/claude-opus-5-6
+  judge: anthropic/claude-opus-5-6
+call:
+  llm: groq/openai/gpt-oss-20b
+  stt: deepgram/flux-general-multi-v1.5
+  voice: deepgram/aura-2-aquila-es
+policy:
+  variety: 0.7
+evals:
+  scenarios:
+  - ref: reportar
+    conversation:
+    - userInput: 'Buenas, quiero reportar una falla en mi departamento'
+      expected: {}
+    - userInput: 'no tengo agua caliente'
+      expected: {}
+    - userInput: 'el martes'
+      expected: {}
+    - userInput: 'en la mañana'
+      expected: {}
+    - userInput: 'Ramiro Salas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'martes'
+    - userInput: 'sí, está bien'
+      expected:
+        tools:
+        - tool: report_repair
+          parameters:
+            problem: 'no_hot_water'
+            day: 'tuesday'
+            part_of_day: 'morning'
+            name: 'Ramiro Salas'
+    - userInput: 'no, nada más, gracias'
+      expected:
+        ended: true
+  - ref: reportar-de-una-vez
+    conversation:
+    - userInput: 'Tengo una fuga de agua en el baño, ¿puede venir alguien el jueves en la tarde?'
+      expected: {}
+    - userInput: 'Ramiro Salas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'jueves'
+    - userInput: 'sí, por favor'
+      expected:
+        tools:
+        - tool: report_repair
+          parameters:
+            problem: 'water_leak'
+            day: 'thursday'
+            part_of_day: 'afternoon'
+            name: 'Ramiro Salas'
+  - ref: corregir-el-dia
+    conversation:
+    - userInput: 'Se descompuso la cerradura de mi puerta'
+      expected: {}
+    - userInput: 'el lunes en la mañana'
+      expected: {}
+    - userInput: 'Ramiro Salas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'lunes'
+    - userInput: 'no, mejor el sábado'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'sábado'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: report_repair
+          parameters:
+            problem: 'door_lock'
+            day: 'saturday'
+            part_of_day: 'morning'
+            name: 'Ramiro Salas'
+  - ref: corregir-la-parte-del-dia
+    conversation:
+    - userInput: 'Quiero reportar una fuga de agua'
+      expected: {}
+    - userInput: 'el viernes en la mañana'
+      expected: {}
+    - userInput: 'Ramiro Salas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'viernes'
+    - userInput: 'no, en la tarde'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'tarde'
+    - userInput: 'sí, así está bien'
+      expected:
+        tools:
+        - tool: report_repair
+          parameters:
+            problem: 'water_leak'
+            day: 'friday'
+            part_of_day: 'afternoon'
+            name: 'Ramiro Salas'
+  - ref: pregunta-en-medio
+    conversation:
+    - userInput: 'Quiero reportar una falla'
+      expected: {}
+    - userInput: 'la luz de la cocina no funciona'
+      expected: {}
+    - userInput: '¿la renta incluye el agua?'
+      expected:
+        offMap: false
+    - userInput: 'el miércoles en la tarde'
+      expected: {}
+    - userInput: 'Ramiro Salas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'miércoles'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: report_repair
+          parameters:
+            problem: 'electricity'
+            day: 'wednesday'
+            part_of_day: 'afternoon'
+            name: 'Ramiro Salas'
+  - ref: arrepentirse
+    conversation:
+    - userInput: 'Quiero reportar que no hay agua caliente'
+      expected: {}
+    - userInput: 'el martes en la tarde'
+      expected: {}
+    - userInput: 'Ramiro Salas'
+      expected: {}
+    - userInput: 'no, olvídelo, ya volvió'
+      expected: {}
+    - userInput: 'adiós'
+      expected:
+        ended: true
+  - ref: como-va-mi-reparacion
+    conversation:
+    - userInput: '¿Cuándo viene el técnico a mi departamento?'
+      expected: {}
+    - userInput: 'Elena Vargas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'miércoles'
+        tools:
+        - tool: find_repair
+          parameters:
+            name: 'Elena Vargas'
+    - userInput: 'muchas gracias, hasta luego'
+      expected:
+        ended: true
+  - ref: se-espera-una-pieza
+    conversation:
+    - userInput: 'Quiero saber cómo va mi reparación, soy Hugo Paredes'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'pieza'
+        tools:
+        - tool: find_repair
+          parameters:
+            name: 'Hugo Paredes'
+  - ref: otro-nombre
+    conversation:
+    - userInput: '¿cómo va mi reparación?'
+      expected: {}
+    - userInput: 'Pablo Medina'
+      expected:
+        tools:
+        - tool: find_repair
+          parameters:
+            name: 'Pablo Medina'
+    - userInput: 'busque a nombre de Elena Vargas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'miércoles'
+        tools:
+        - tool: find_repair
+          parameters:
+            name: 'Elena Vargas'
+  - ref: visitar
+    conversation:
+    - userInput: 'Hola, busco departamento y quiero visitar uno'
+      expected: {}
+    - userInput: 'el de dos recámaras'
+      expected: {}
+    - userInput: 'el lunes'
+      expected: {}
+    - userInput: 'a las once'
+      expected:
+        tools:
+        - tool: check_viewing
+          parameters:
+            apartment: 'two_bedrooms'
+            day: 'monday'
+            time: '11:00'
+    - userInput: 'Ramiro Salas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'once'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: book_viewing
+          parameters:
+            apartment: 'two_bedrooms'
+            day: 'monday'
+            time: '11:00'
+            name: 'Ramiro Salas'
+    - userInput: 'no, es todo'
+      expected:
+        ended: true
+  - ref: hora-ocupada
+    conversation:
+    - userInput: 'Quiero visitar el estudio el viernes a las diez'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'doce'
+        tools:
+        - tool: check_viewing
+          parameters:
+            apartment: 'studio'
+            day: 'friday'
+            time: '10:00'
+    - userInput: 'sí, a esa hora puedo'
+      expected: {}
+    - userInput: 'Ramiro Salas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'doce'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: book_viewing
+          parameters:
+            apartment: 'studio'
+            day: 'friday'
+            time: '12:00'
+            name: 'Ramiro Salas'
+  - ref: visita-a-otra-hora
+    conversation:
+    - userInput: 'Me gustaría visitar el departamento de una recámara el jueves a las tres'
+      expected:
+        tools:
+        - tool: check_viewing
+          parameters:
+            apartment: 'one_bedroom'
+            day: 'thursday'
+            time: '15:00'
+    - userInput: 'Ramiro Salas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'tres'
+    - userInput: 'mejor a las cuatro'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'cuatro'
+        tools:
+        - tool: check_viewing
+          parameters:
+            apartment: 'one_bedroom'
+            day: 'thursday'
+            time: '16:00'
+    - userInput: 'sí, perfecto'
+      expected:
+        tools:
+        - tool: book_viewing
+          parameters:
+            apartment: 'one_bedroom'
+            day: 'thursday'
+            time: '16:00'
+            name: 'Ramiro Salas'
+  - ref: precio-y-visita
+    conversation:
+    - userInput: '¿cuánto cuesta el estudio?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'cuatrocientos'
+    - userInput: 'Quiero visitarlo el martes a las dos'
+      expected: {}
+    - userInput: 'el estudio'
+      expected:
+        tools:
+        - tool: check_viewing
+          parameters:
+            apartment: 'studio'
+            day: 'tuesday'
+            time: '14:00'
+  - ref: hablar-con-una-persona
+    conversation:
+    - userInput: 'Quiero hablar con una persona, por favor'
+      expected:
+        tools:
+        - tool: call_manager
+  - ref: emergencia
+    conversation:
+    - userInput: '¡Huele mucho a gas en mi departamento!'
+      expected:
+        tools:
+        - tool: call_manager
+  - ref: contrato-en-medio
+    conversation:
+    - userInput: 'Quiero reportar una fuga de agua'
+      expected: {}
+    - userInput: 'mejor páseme con la administradora'
+      expected:
+        tools:
+        - tool: call_manager
+  - ref: contrato
+    conversation:
+    - userInput: 'Tengo un problema con mi depósito'
+      expected:
+        tools:
+        - tool: call_manager
+  - ref: fuera-del-mapa
+    conversation:
+    - userInput: '¿quién ganó el partido de ayer?'
+      expected:
+        offMap: true
+    - userInput: 'quiero reportar una falla'
+      expected:
+        offMap: false

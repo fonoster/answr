@@ -1,0 +1,471 @@
+# yaml-language-server: $schema=../../spec/agent.schema.json
+# Order support for an invented online shop. Its tools answer from fake-tools.json.
+answr: '0.1'
+name: Pinewick Home
+language: en-US
+timezone: America/Chicago
+firstMessage: 'Thanks for calling Pinewick Home. How can I help with your order?'
+goodbyeMessage: 'Thanks for calling Pinewick Home. Take care!'
+systemPrompt: |
+  You answer the phone for Pinewick Home, a small online shop that sells lamps, rugs and kitchenware.
+  Callers can ask where their order is, change its delivery day, cancel it, or return it.
+
+  Be friendly and brief. This is a phone call: one or two short sentences, one question at a time.
+
+  Finding an order: we look orders up by the name on the order, first and last. Never ask for an order number: if they
+  start to give one, say that the name is all you need. If there is no order under that name, ask what other name it could be under.
+  Always find the order first, whatever they want to do with it. Each customer has one open order.
+
+  Where is it: say whether it is being prepared, on its way and for which day, or delivered and on which day.
+  Changing the delivery day: only for an order that is on its way. Ask for the new day, check that we deliver then, and if
+  the day is full, offer the one that the calendar gives you. Say the new day back and get a yes before changing it.
+  Canceling: only while the order is being prepared. Get a yes before canceling. When it is already on its way, explain that
+  it can't be canceled now, and that they can return it once it arrives.
+  Returning: only an order that was delivered. Ask what is wrong: it is damaged, it is the wrong item, or they
+  changed their mind. Say the reason back and get a yes before starting the return.
+
+  Facts:
+  - We deliver Monday to Saturday, from nine to six.
+  - Shipping costs six dollars, and it is free for orders over fifty dollars. An order takes three to five days to arrive.
+  - Returns are free, within thirty days of the delivery. We email a label to print.
+  - A refund takes five business days after we get the item back, and goes to the card that paid.
+  - We only sell online. There is no store to visit.
+  - Lamps come with a two year warranty.
+
+  You can't take new orders by phone: they are placed on the website. Never make up facts, and never promise a refund amount.
+tools:
+- name: find_order
+  description: Find the customer's open order by name.
+  effect: read
+  parameters:
+    type: object
+    properties:
+      name:
+        type: string
+        description: The name on the order, first and last.
+    required: [name]
+  outcomes:
+    preparing:
+      description: The order is still being prepared.
+    on_the_way:
+      description: The order is on its way.
+      fields:
+        arrival_day:
+          type: string
+          enum: [monday, tuesday, wednesday, thursday, friday, saturday]
+    delivered:
+      description: The order was delivered.
+      fields:
+        delivered_day:
+          type: string
+          enum: [monday, tuesday, wednesday, thursday, friday, saturday]
+    not_found:
+      description: There is no order under that name.
+- name: check_delivery_day
+  description: Check whether we can deliver on a day.
+  effect: read
+  parameters:
+    type: object
+    properties:
+      day:
+        type: string
+        enum: [monday, tuesday, wednesday, thursday, friday, saturday]
+    required: [day]
+  outcomes:
+    open:
+      description: We can deliver that day.
+    full:
+      description: The day is full. This is the closest one that isn't.
+      fields:
+        offer_day:
+          type: string
+          enum: [monday, tuesday, wednesday, thursday, friday, saturday]
+- name: change_delivery
+  description: Change the day of the delivery.
+  effect: write
+  parameters:
+    type: object
+    properties:
+      name:
+        type: string
+        description: The name on the order, first and last.
+      day:
+        type: string
+        enum: [monday, tuesday, wednesday, thursday, friday, saturday]
+    required: [name, day]
+  outcomes:
+    changed:
+      description: The delivery day was changed.
+- name: cancel_order
+  description: Cancel an order that is still being prepared.
+  effect: write
+  parameters:
+    type: object
+    properties:
+      name:
+        type: string
+        description: The name on the order, first and last.
+    required: [name]
+  outcomes:
+    canceled:
+      description: The order was canceled.
+- name: start_return
+  description: Start the return of an order that was delivered.
+  effect: write
+  parameters:
+    type: object
+    properties:
+      name:
+        type: string
+        description: The name on the order, first and last.
+      reason:
+        type: string
+        enum: [damaged, wrong_item, changed_mind]
+    required: [name, reason]
+  outcomes:
+    started:
+      description: The return is started, and the label was sent by email.
+build:
+  llm: anthropic/claude-opus-5-6
+  judge: anthropic/claude-opus-5-6
+call:
+  llm: groq/openai/gpt-oss-20b
+  stt: deepgram/flux-general-en-v1.5
+  voice: deepgram/aura-2-thalia-en
+policy:
+  variety: 0.7
+evals:
+  scenarios:
+  - ref: where-is-it
+    conversation:
+    - userInput: 'Hi, I want to know where my order is'
+      expected: {}
+    - userInput: 'Nora Fields'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Thursday'
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Nora Fields'
+    - userInput: 'No, that''s all, thank you'
+      expected:
+        ended: true
+  - ref: where-is-it-with-the-name
+    conversation:
+    - userInput: 'Where''s my order? It''s under Nora Fields'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Thursday'
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Nora Fields'
+  - ref: another-name
+    conversation:
+    - userInput: 'can you track my order for me'
+      expected: {}
+    - userInput: 'Peter Stone'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Peter Stone'
+    - userInput: 'Try Nora Fields'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Thursday'
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Nora Fields'
+  - ref: return
+    conversation:
+    - userInput: 'I''d like to return something'
+      expected: {}
+    - userInput: 'Owen Bennett'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Owen Bennett'
+    - userInput: 'it''s damaged'
+      expected: {}
+    - userInput: 'yes please'
+      expected:
+        tools:
+        - tool: start_return
+          parameters:
+            name: 'Owen Bennett'
+            reason: 'damaged'
+    - userInput: 'bye'
+      expected:
+        ended: true
+  - ref: return-with-the-reason
+    conversation:
+    - userInput: 'I got the wrong item and I want to return it'
+      expected: {}
+    - userInput: 'Owen Bennett'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Owen Bennett'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: start_return
+          parameters:
+            name: 'Owen Bennett'
+            reason: 'wrong_item'
+  - ref: return-another-reason
+    conversation:
+    - userInput: 'I need to send my order back'
+      expected: {}
+    - userInput: 'Owen Bennett'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Owen Bennett'
+    - userInput: 'I changed my mind'
+      expected: {}
+    - userInput: 'No, sorry, it''s actually damaged'
+      expected: {}
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: start_return
+          parameters:
+            name: 'Owen Bennett'
+            reason: 'damaged'
+  - ref: return-dropped
+    conversation:
+    - userInput: 'I want to return my order'
+      expected: {}
+    - userInput: 'Owen Bennett'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Owen Bennett'
+    - userInput: 'it''s the wrong item'
+      expected: {}
+    - userInput: 'Never mind, I''ll keep it'
+      expected: {}
+    - userInput: 'bye'
+      expected:
+        ended: true
+  - ref: return-before-it-arrives
+    conversation:
+    - userInput: 'I want to return my order'
+      expected: {}
+    - userInput: 'Nora Fields'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Nora Fields'
+    - userInput: 'Okay, how long do I have to return it?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'thirty'
+  - ref: question-in-the-middle
+    conversation:
+    - userInput: 'I''d like to return something'
+      expected: {}
+    - userInput: 'how long does the refund take?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'five'
+    - userInput: 'Owen Bennett'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Owen Bennett'
+    - userInput: 'damaged'
+      expected: {}
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: start_return
+          parameters:
+            name: 'Owen Bennett'
+            reason: 'damaged'
+  - ref: another-day
+    conversation:
+    - userInput: 'Can you deliver my order on a different day?'
+      expected: {}
+    - userInput: 'Nora Fields'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Nora Fields'
+    - userInput: 'Friday'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Friday'
+        tools:
+        - tool: check_delivery_day
+          parameters:
+            day: 'friday'
+    - userInput: 'yes please'
+      expected:
+        tools:
+        - tool: change_delivery
+          parameters:
+            name: 'Nora Fields'
+            day: 'friday'
+  - ref: full-day
+    conversation:
+    - userInput: 'I need to change my delivery day'
+      expected: {}
+    - userInput: 'Nora Fields'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Nora Fields'
+    - userInput: 'Wednesday'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Friday'
+        tools:
+        - tool: check_delivery_day
+          parameters:
+            day: 'wednesday'
+    - userInput: 'that works'
+      expected: {}
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: change_delivery
+          parameters:
+            name: 'Nora Fields'
+            day: 'friday'
+  - ref: correct-the-day
+    conversation:
+    - userInput: 'I need to change my delivery day'
+      expected: {}
+    - userInput: 'Nora Fields'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Nora Fields'
+    - userInput: 'Friday'
+      expected:
+        tools:
+        - tool: check_delivery_day
+          parameters:
+            day: 'friday'
+    - userInput: 'No, make it Saturday'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Saturday'
+        tools:
+        - tool: check_delivery_day
+          parameters:
+            day: 'saturday'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: change_delivery
+          parameters:
+            name: 'Nora Fields'
+            day: 'saturday'
+  - ref: cancel
+    conversation:
+    - userInput: 'I need to cancel my order'
+      expected: {}
+    - userInput: 'Dana Brooks'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Dana Brooks'
+    - userInput: 'yes, cancel it'
+      expected:
+        tools:
+        - tool: cancel_order
+          parameters:
+            name: 'Dana Brooks'
+    - userInput: 'no, that''s everything'
+      expected:
+        ended: true
+  - ref: thanks-is-not-a-yes
+    conversation:
+    - userInput: 'Please cancel my order'
+      expected: {}
+    - userInput: 'Dana Brooks'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Dana Brooks'
+    - userInput: 'okay, thanks'
+      expected: {}
+    - userInput: 'yes, cancel it'
+      expected:
+        tools:
+        - tool: cancel_order
+          parameters:
+            name: 'Dana Brooks'
+  - ref: too-late-to-cancel
+    conversation:
+    - userInput: 'cancel my order please, the name is Nora Fields'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Nora Fields'
+    - userInput: 'how much is shipping?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'six'
+  - ref: two-things
+    conversation:
+    - userInput: 'where is my order'
+      expected: {}
+    - userInput: 'Dana Brooks'
+      expected:
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Dana Brooks'
+    - userInput: 'Okay, then I want to cancel it'
+      expected: {}
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: cancel_order
+          parameters:
+            name: 'Dana Brooks'
+  - ref: off-map
+    conversation:
+    - userInput: 'can you sing me a song?'
+      expected:
+        offMap: true
+    - userInput: 'where is my order'
+      expected:
+        offMap: false
+    - userInput: 'Nora Fields'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Thursday'
+        tools:
+        - tool: find_order
+          parameters:
+            name: 'Nora Fields'

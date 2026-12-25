@@ -1,0 +1,577 @@
+# yaml-language-server: $schema=../../spec/agent.schema.json
+# La recepción de un hotel inventado. Sus herramientas responden desde fake-tools.json.
+answr: '0.1'
+name: Hotel Casa Jacaranda
+language: es
+timezone: America/Mexico_City
+firstMessage: 'Hotel Casa Jacaranda, buen día. ¿En qué le puedo ayudar?'
+goodbyeMessage: 'Gracias por llamar al Hotel Casa Jacaranda. ¡Que tenga un excelente día!'
+systemPrompt: |
+  Usted contesta el teléfono del Hotel Casa Jacaranda, un hotel pequeño en el centro de la ciudad.
+  Quien llama puede reservar una habitación, preguntar si hay lugar, cancelar una reservación o pedir una llamada para despertarse.
+
+  Hable en español latinoamericano neutro y trate a la gente de usted. Sea cordial y breve: esto es una llamada, así que
+  una o dos frases cortas y una sola pregunta a la vez.
+
+  Reservar: necesita el tipo de habitación (sencilla, doble o suite), el día de llegada, cuántas noches (de una a cuatro) y
+  el nombre completo, con nombre y apellido. Revise que haya lugar antes de pedir el nombre. Si no hay lugar ese día,
+  ofrezca el día que le da el sistema. Repita la habitación, el día, las noches y el nombre, y espere un sí antes de reservar.
+  Cancelar: busque primero la reservación por nombre, diga qué habitación es y para qué día, y espere un sí antes de cancelar.
+  Si no hay ninguna con ese nombre, pregunte con qué otro nombre podría estar.
+  Llamada para despertarse: es para quien ya está hospedado. Necesita el día, la hora y el nombre completo de quien se hospeda.
+  Se puede de cinco a diez de la mañana, a la hora en punto o a la media. Repita el día y la hora, y espere un sí antes de anotarla.
+
+  Datos:
+  - Precio por noche, con desayuno incluido: sencilla, ochenta dólares; doble, ciento diez dólares; suite, ciento ochenta dólares.
+  - La entrada es desde las tres de la tarde. La salida es hasta las doce del día.
+  - El desayuno se sirve de siete a diez de la mañana.
+  - Se puede cancelar sin costo hasta un día antes de la llegada. Después se cobra una noche.
+  - Se aceptan perros y gatos pequeños, por quince dólares la noche.
+  - El estacionamiento es gratis para los huéspedes. El wifi también.
+  - No hay alberca ni gimnasio.
+  - La dirección es calle Jacarandas cuarenta y cinco, a dos cuadras del parque central.
+  - Por teléfono se reserva con una semana de anticipación como máximo.
+
+  No invente datos y no ofrezca descuentos.
+tools:
+- name: check_room
+  description: Revisa si hay una habitación libre desde un día.
+  effect: read
+  parameters:
+    type: object
+    properties:
+      room:
+        type: string
+        enum: [single, double, suite]
+      day:
+        type: string
+        enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+      nights:
+        type: string
+        enum: [one_night, two_nights, three_nights, four_nights]
+    required: [room, day, nights]
+  outcomes:
+    available:
+      description: Hay lugar.
+    full:
+      description: No hay lugar ese día. Este es el día más cercano en que sí hay.
+      fields:
+        offer_day:
+          type: string
+          enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+- name: book_room
+  description: Reserva una habitación.
+  effect: write
+  parameters:
+    type: object
+    properties:
+      room:
+        type: string
+        enum: [single, double, suite]
+      day:
+        type: string
+        enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+      nights:
+        type: string
+        enum: [one_night, two_nights, three_nights, four_nights]
+      name:
+        type: string
+        description: Nombre y apellido.
+    required: [room, day, nights, name]
+  outcomes:
+    booked:
+      description: La habitación quedó reservada.
+- name: find_reservation
+  description: Busca la reservación de una persona por su nombre.
+  effect: read
+  parameters:
+    type: object
+    properties:
+      name:
+        type: string
+        description: Nombre y apellido.
+    required: [name]
+  outcomes:
+    found:
+      description: La reservación que hay.
+      fields:
+        booked_room:
+          type: string
+          enum: [single, double, suite]
+        booked_day:
+          type: string
+          enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+    not_found:
+      description: No hay ninguna reservación con ese nombre.
+- name: cancel_reservation
+  description: Cancela la reservación de una persona.
+  effect: write
+  parameters:
+    type: object
+    properties:
+      name:
+        type: string
+        description: Nombre y apellido.
+    required: [name]
+  outcomes:
+    canceled:
+      description: La reservación quedó cancelada.
+- name: schedule_wake_up
+  description: Anota una llamada para despertar a un huésped.
+  effect: write
+  parameters:
+    type: object
+    properties:
+      day:
+        type: string
+        enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+      time:
+        type: string
+        enum: ['05:00', '05:30', '06:00', '06:30', '07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '10:00']
+      name:
+        type: string
+        description: Nombre y apellido.
+    required: [day, time, name]
+  outcomes:
+    scheduled:
+      description: La llamada quedó anotada.
+build:
+  llm: anthropic/claude-opus-5-6
+  judge: anthropic/claude-opus-5-6
+call:
+  llm: groq/openai/gpt-oss-20b
+  stt: deepgram/flux-general-multi-v1.5
+  voice: deepgram/aura-2-selena-es
+policy:
+  variety: 0.7
+evals:
+  scenarios:
+  - ref: reservar
+    conversation:
+    - userInput: 'Hola, buenas, quisiera reservar una habitación'
+      expected: {}
+    - userInput: 'una doble'
+      expected: {}
+    - userInput: 'para el jueves'
+      expected: {}
+    - userInput: 'dos noches'
+      expected:
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'double'
+            day: 'thursday'
+            nights: 'two_nights'
+    - userInput: 'Marcela Ríos'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'jueves'
+    - userInput: 'sí, por favor'
+      expected:
+        tools:
+        - tool: book_room
+          parameters:
+            room: 'double'
+            day: 'thursday'
+            nights: 'two_nights'
+            name: 'Marcela Ríos'
+    - userInput: 'no, es todo, gracias'
+      expected:
+        ended: true
+  - ref: reservar-de-una-vez
+    conversation:
+    - userInput: 'Necesito una habitación sencilla para el lunes, tres noches'
+      expected:
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'single'
+            day: 'monday'
+            nights: 'three_nights'
+    - userInput: 'Marcela Ríos'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'lunes'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: book_room
+          parameters:
+            room: 'single'
+            day: 'monday'
+            nights: 'three_nights'
+            name: 'Marcela Ríos'
+  - ref: dia-lleno
+    conversation:
+    - userInput: 'Quiero reservar una suite para el sábado, dos noches'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'domingo'
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'suite'
+            day: 'saturday'
+            nights: 'two_nights'
+    - userInput: 'sí, está bien'
+      expected: {}
+    - userInput: 'Marcela Ríos'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'domingo'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: book_room
+          parameters:
+            room: 'suite'
+            day: 'sunday'
+            nights: 'two_nights'
+            name: 'Marcela Ríos'
+  - ref: dia-lleno-y-otro-dia
+    conversation:
+    - userInput: 'Quiero reservar una doble para el sábado, dos noches'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'domingo'
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'double'
+            day: 'saturday'
+            nights: 'two_nights'
+    - userInput: 'no, mejor el viernes'
+      expected:
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'double'
+            day: 'friday'
+            nights: 'two_nights'
+    - userInput: 'Marcela Ríos'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'viernes'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: book_room
+          parameters:
+            room: 'double'
+            day: 'friday'
+            nights: 'two_nights'
+            name: 'Marcela Ríos'
+  - ref: corregir-el-dia
+    conversation:
+    - userInput: 'Quiero una habitación doble para el martes, dos noches'
+      expected:
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'double'
+            day: 'tuesday'
+            nights: 'two_nights'
+    - userInput: 'Marcela Ríos'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'martes'
+    - userInput: 'no, perdón, es para el miércoles'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'miércoles'
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'double'
+            day: 'wednesday'
+            nights: 'two_nights'
+    - userInput: 'ahora sí'
+      expected:
+        tools:
+        - tool: book_room
+          parameters:
+            room: 'double'
+            day: 'wednesday'
+            nights: 'two_nights'
+            name: 'Marcela Ríos'
+  - ref: corregir-las-noches
+    conversation:
+    - userInput: 'Quiero reservar una suite para el lunes, dos noches'
+      expected:
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'suite'
+            day: 'monday'
+            nights: 'two_nights'
+    - userInput: 'Marcela Ríos'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'dos noches'
+    - userInput: 'no, son tres noches'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'tres noches'
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'suite'
+            day: 'monday'
+            nights: 'three_nights'
+    - userInput: 'sí, correcto'
+      expected:
+        tools:
+        - tool: book_room
+          parameters:
+            room: 'suite'
+            day: 'monday'
+            nights: 'three_nights'
+            name: 'Marcela Ríos'
+  - ref: pregunta-en-medio
+    conversation:
+    - userInput: 'Quisiera reservar una habitación para el jueves'
+      expected: {}
+    - userInput: '¿a qué hora es la entrada?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'tres'
+    - userInput: 'doble'
+      expected: {}
+    - userInput: '¿aceptan mascotas?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'quince'
+    - userInput: 'una noche'
+      expected:
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'double'
+            day: 'thursday'
+            nights: 'one_night'
+  - ref: precio-al-confirmar
+    conversation:
+    - userInput: 'Quiero una doble para el miércoles, cuatro noches'
+      expected:
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'double'
+            day: 'wednesday'
+            nights: 'four_nights'
+    - userInput: 'Marcela Ríos'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'miércoles'
+    - userInput: '¿y cuánto cuesta la noche?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'ciento diez'
+    - userInput: 'sí, resérvela'
+      expected:
+        tools:
+        - tool: book_room
+          parameters:
+            room: 'double'
+            day: 'wednesday'
+            nights: 'four_nights'
+            name: 'Marcela Ríos'
+  - ref: arrepentirse
+    conversation:
+    - userInput: 'Quiero reservar una sencilla para el domingo, una noche'
+      expected:
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'single'
+            day: 'sunday'
+            nights: 'one_night'
+    - userInput: 'Marcela Ríos'
+      expected: {}
+    - userInput: 'no, mejor olvídelo'
+      expected: {}
+    - userInput: 'adiós'
+      expected:
+        ended: true
+  - ref: cancelar
+    conversation:
+    - userInput: 'Hola, necesito cancelar mi reservación'
+      expected: {}
+    - userInput: 'Lucía Herrera'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'viernes'
+        tools:
+        - tool: find_reservation
+          parameters:
+            name: 'Lucía Herrera'
+    - userInput: 'sí, cancélela'
+      expected:
+        tools:
+        - tool: cancel_reservation
+          parameters:
+            name: 'Lucía Herrera'
+    - userInput: 'nada más, gracias'
+      expected:
+        ended: true
+  - ref: cancelar-con-el-nombre
+    conversation:
+    - userInput: 'Quiero cancelar una reservación a nombre de Tomás Aguirre'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'martes'
+        tools:
+        - tool: find_reservation
+          parameters:
+            name: 'Tomás Aguirre'
+    - userInput: 'sí, por favor'
+      expected:
+        tools:
+        - tool: cancel_reservation
+          parameters:
+            name: 'Tomás Aguirre'
+  - ref: cancelar-con-una-duda
+    conversation:
+    - userInput: 'Quiero cancelar mi reservación'
+      expected: {}
+    - userInput: 'Lucía Herrera'
+      expected:
+        tools:
+        - tool: find_reservation
+          parameters:
+            name: 'Lucía Herrera'
+    - userInput: '¿me cobran algo por cancelar?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'un día'
+    - userInput: 'no, entonces déjela'
+      expected: {}
+    - userInput: 'hasta luego'
+      expected:
+        ended: true
+  - ref: otro-nombre
+    conversation:
+    - userInput: 'Quiero cancelar mi reservación'
+      expected: {}
+    - userInput: 'Pablo Medina'
+      expected:
+        tools:
+        - tool: find_reservation
+          parameters:
+            name: 'Pablo Medina'
+    - userInput: 'busque a nombre de Lucía Herrera'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'viernes'
+        tools:
+        - tool: find_reservation
+          parameters:
+            name: 'Lucía Herrera'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: cancel_reservation
+          parameters:
+            name: 'Lucía Herrera'
+  - ref: despertarse
+    conversation:
+    - userInput: '¿Me pueden despertar el lunes a las seis y media?'
+      expected: {}
+    - userInput: 'Tomás Aguirre'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'seis y media'
+    - userInput: 'sí, gracias'
+      expected:
+        tools:
+        - tool: schedule_wake_up
+          parameters:
+            day: 'monday'
+            time: '06:30'
+            name: 'Tomás Aguirre'
+  - ref: despertarse-a-otra-hora
+    conversation:
+    - userInput: 'Quiero una llamada para despertarme'
+      expected: {}
+    - userInput: 'el martes'
+      expected: {}
+    - userInput: 'a las seis'
+      expected: {}
+    - userInput: 'Tomás Aguirre'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'seis'
+    - userInput: 'no, mejor a las siete'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'siete'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: schedule_wake_up
+          parameters:
+            day: 'tuesday'
+            time: '07:00'
+            name: 'Tomás Aguirre'
+  - ref: dos-cosas
+    conversation:
+    - userInput: 'Quiero cancelar mi reservación'
+      expected: {}
+    - userInput: 'Lucía Herrera'
+      expected:
+        tools:
+        - tool: find_reservation
+          parameters:
+            name: 'Lucía Herrera'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: cancel_reservation
+          parameters:
+            name: 'Lucía Herrera'
+    - userInput: 'También quiero reservar una suite para el lunes, una noche'
+      expected:
+        tools:
+        - tool: check_room
+          parameters:
+            room: 'suite'
+            day: 'monday'
+            nights: 'one_night'
+    - userInput: 'sí'
+      expected:
+        tools:
+        - tool: book_room
+          parameters:
+            room: 'suite'
+            day: 'monday'
+            nights: 'one_night'
+            name: 'Lucía Herrera'
+  - ref: fuera-del-mapa
+    conversation:
+    - userInput: '¿me puede recomendar una película?'
+      expected:
+        offMap: true
+    - userInput: 'quiero reservar una habitación'
+      expected:
+        offMap: false

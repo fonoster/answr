@@ -1,0 +1,11 @@
+[
+  { "tool": "find_order", "arguments": { "name": "Nora Fields" }, "outcome": "on_the_way", "fields": { "arrival_day": "thursday" } },
+  { "tool": "find_order", "arguments": { "name": "Owen Bennett" }, "outcome": "delivered", "fields": { "delivered_day": "tuesday" } },
+  { "tool": "find_order", "arguments": { "name": "Dana Brooks" }, "outcome": "preparing" },
+  { "tool": "find_order", "outcome": "not_found" },
+  { "tool": "check_delivery_day", "arguments": { "day": "wednesday" }, "outcome": "full", "fields": { "offer_day": "friday" } },
+  { "tool": "check_delivery_day", "outcome": "open" },
+  { "tool": "change_delivery", "outcome": "changed" },
+  { "tool": "cancel_order", "outcome": "canceled" },
+  { "tool": "start_return", "outcome": "started" }
+]
