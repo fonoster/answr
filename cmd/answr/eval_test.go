@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/nlutest"
 )
 
@@ -14,8 +15,8 @@ const dentalAgent = "../../examples/dental/agent.yaml"
 
 func TestEval(t *testing.T) {
 	embedder := nlutest.Embedder(t)
-	open := func() (model, error) { return testModel{embedder}, nil }
-	unused := func() (model, error) { return nil, errors.New("the model was opened") }
+	open := func() (cli.Model, error) { return testModel{embedder}, nil }
+	unused := func() (cli.Model, error) { return nil, errors.New("the model was opened") }
 	bundle := pack(t, open)
 	// changed is the dental agent file with a change.
 	changed := func(from, to string) string {
@@ -53,7 +54,7 @@ func TestEval(t *testing.T) {
 	t.Run("it can't run", func(t *testing.T) {
 		for _, c := range []struct {
 			args []string
-			open func() (model, error)
+			open func() (cli.Model, error)
 			want string
 		}{
 			{[]string{bundle, dentalAgent}, unused, "this agent has tools. Say what they answer with --tools <file>\n"},
@@ -116,10 +117,10 @@ func TestModelDental(t *testing.T) {
 		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
 	}
 	path := filepath.Join(t.TempDir(), "dental.answr")
-	if got := run(t, openModel, "retrain", "../../examples/dental", "-o", path); got.code != 0 {
+	if got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", path); got.code != 0 {
 		t.Fatalf("got %+v", got)
 	}
-	got := run(t, openModel, "eval", path, dentalAgent, "--tools", dentalRules)
+	got := run(t, cli.OpenModel, "eval", path, dentalAgent, "--tools", dentalRules)
 	if got.code != 0 || !strings.HasSuffix(got.out, "\n19 of 19 passed\n") {
 		t.Errorf("got %+v", got)
 	}

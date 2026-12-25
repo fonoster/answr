@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/spec"
@@ -23,13 +24,13 @@ type result struct {
 	out, err string
 }
 
-func run(t *testing.T, open func() (model, error), args ...string) result {
+func run(t *testing.T, open func() (cli.Model, error), args ...string) result {
 	t.Helper()
 	return runTyping(t, "", open, args...)
 }
 
 // runTyping is run with something on stdin.
-func runTyping(t *testing.T, typed string, open func() (model, error), args ...string) result {
+func runTyping(t *testing.T, typed string, open func() (cli.Model, error), args ...string) result {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	code := command{in: strings.NewReader(typed), out: &out, err: &errOut, open: open}.run(t.Context(), args)
@@ -74,7 +75,7 @@ func readBundle(t *testing.T, path string) ([]byte, *spec.Bundle) {
 
 func TestRetrain(t *testing.T) {
 	embedder := nlutest.Embedder(t)
-	open := func() (model, error) { return testModel{embedder}, nil }
+	open := func() (cli.Model, error) { return testModel{embedder}, nil }
 	dir := source(t)
 	write(t, filepath.Join(dir, "agent.yaml"), []byte("not: an agent"))
 	path := filepath.Join(t.TempDir(), "dental.answr")
@@ -120,7 +121,7 @@ func TestRetrain(t *testing.T) {
 }
 
 func TestRetrainMisuse(t *testing.T) {
-	open := func() (model, error) { return nil, errors.New("the model was opened") }
+	open := func() (cli.Model, error) { return nil, errors.New("the model was opened") }
 	for _, c := range []struct {
 		args          []string
 		reason, usage string
@@ -147,8 +148,8 @@ func TestRetrainMisuse(t *testing.T) {
 
 func TestRetrainFails(t *testing.T) {
 	embedder := nlutest.Embedder(t)
-	works := func() (model, error) { return testModel{embedder}, nil }
-	unused := func() (model, error) { return nil, errors.New("the model was opened") }
+	works := func() (cli.Model, error) { return testModel{embedder}, nil }
+	unused := func() (cli.Model, error) { return nil, errors.New("the model was opened") }
 	longIntent := strings.Repeat("i", 100)
 	replace := func(path, from, to string) func(t *testing.T, dir string) {
 		return func(t *testing.T, dir string) {
@@ -166,7 +167,7 @@ func TestRetrainFails(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		change func(t *testing.T, dir string)
-		open   func() (model, error)
+		open   func() (cli.Model, error)
 		want   string
 	}{
 		{"no graph", func(t *testing.T, dir string) {
@@ -191,7 +192,7 @@ func TestRetrainFails(t *testing.T) {
 			"graph.json is over the limit of 4 MiB"},
 		{"phrasings over the limit", replace(examplesPath, `{`, `{`+strings.Repeat(" ", 4<<20)), unused,
 			"nlu/examples.json is over the limit of 4 MiB"},
-		{"no model", nil, func() (model, error) { return nil, errors.New("the matching model isn't there") },
+		{"no model", nil, func() (cli.Model, error) { return nil, errors.New("the matching model isn't there") },
 			"the matching model isn't there"},
 		{"training fails", replace(examplesPath, "invented phrasing 1 of hours", "are you open late"), works, "are you open late"},
 	} {
@@ -245,7 +246,7 @@ func TestModelRetrain(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "dental.answr")
 	var first []byte
 	for range 2 {
-		got := run(t, openModel, "retrain", "../../examples/dental", "-o", out)
+		got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", out)
 		if got.code != 0 || !regexp.MustCompile(`: 34 intents, 2675 phrasings, sha256:[0-9a-f]{64}\n$`).MatchString(got.out) {
 			t.Fatalf("got %+v", got)
 		}

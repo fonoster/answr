@@ -12,7 +12,7 @@ func TestRecognizer(t *testing.T) {
 		{AtMs: 100, Text: "Friday", Final: new(false)},
 		{AtMs: 200, Text: "Friday at nine"},
 		{AtMs: 300, Text: "por favor", Language: "es-ES", OnFinalize: true},
-		{AtMs: 400, Text: "thanks"},
+		{AtMs: 600, Text: "thanks"},
 	}})
 	listen := func() providers.Stream {
 		s, err := p.STT.Listen(t.Context(), providers.Listen{Model: "nova", Language: "en-US", Rate: 8000})
@@ -54,15 +54,15 @@ func TestRecognizer(t *testing.T) {
 	write(1)
 	hears(providers.Transcript{Text: "Friday", Language: "en-US", Confidence: 0.9, EndMs: 100})
 	write(199)
-	hears(providers.Transcript{Text: "Friday at nine", Final: true, Language: "en-US", Confidence: 0.9, StartMs: 100, EndMs: 200})
+	hears(providers.Transcript{Text: "Friday at nine", Final: true, Language: "en-US", Confidence: 0.9, EndMs: 200})
 	finalize() // at 299 ms, too early
 	left(2)
-	write(1) // enough audio, but nobody asked
+	write(201) // enough audio, but nobody asked
 	left(2)
 	finalize()
-	hears(providers.Transcript{Text: "por favor", Final: true, Language: "es-ES", Confidence: 0.9, StartMs: 200, EndMs: 300})
+	hears(providers.Transcript{Text: "por favor", Final: true, Language: "es-ES", Confidence: 0.9, StartMs: 200, EndMs: 500})
 	write(100)
-	hears(providers.Transcript{Text: "thanks", Final: true, Language: "en-US", Confidence: 0.9, StartMs: 300, EndMs: 400})
+	hears(providers.Transcript{Text: "thanks", Final: true, Language: "en-US", Confidence: 0.9, StartMs: 500, EndMs: 600})
 	left(0)
 
 	if err := s.Close(); err != nil {

@@ -8,10 +8,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	_ "time/tzdata" // a machine may have no time zones
 
-	"github.com/fonoster/answr/nlu"
-	"github.com/fonoster/answr/nlu/onnx"
+	"github.com/fonoster/answr/internal/cli"
 )
 
 const usage = `Usage: answr <command>
@@ -25,7 +23,7 @@ Run "answr <command> -h" for the flags of one.
 `
 
 func main() {
-	c := command{in: os.Stdin, out: os.Stdout, err: os.Stderr, open: openModel}
+	c := command{in: os.Stdin, out: os.Stdout, err: os.Stderr, open: cli.OpenModel}
 	os.Exit(c.run(context.Background(), os.Args[1:]))
 }
 
@@ -33,26 +31,7 @@ func main() {
 type command struct {
 	in       io.Reader
 	out, err io.Writer
-	open     func() (model, error) // the matching model
-}
-
-type model interface {
-	nlu.Embedder
-	Close() error
-}
-
-func openModel() (model, error) {
-	files, err := onnx.Cached()
-	if err != nil {
-		return nil, err
-	}
-	return onnx.Open(files)
-}
-
-// misuse is a mistake in the arguments, or a call for help. Both show the usage.
-type misuse struct {
-	error
-	usage string
+	open     func() (cli.Model, error) // the matching model
 }
 
 // errSaid ends with exit code 1 when the output already says what went wrong.
@@ -61,28 +40,15 @@ var errSaid = errors.New("the output says it")
 // run gives the exit code.
 func (c command) run(ctx context.Context, args []string) int {
 	err := c.dispatch(ctx, args)
-	switch err {
-	case nil:
-		return 0
-	case errSaid:
+	if err == errSaid {
 		return 1
 	}
-	wrong, ok := errors.AsType[misuse](err)
-	switch {
-	case !ok:
-		fmt.Fprintf(c.err, "answr: %v\n", err)
-		return 1
-	case wrong.error == flag.ErrHelp:
-		fmt.Fprint(c.out, wrong.usage)
-		return 0
-	}
-	fmt.Fprintf(c.err, "%v\n\n%s", err, wrong.usage)
-	return 2
+	return cli.Exit("answr", err, c.out, c.err)
 }
 
 func (c command) dispatch(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return misuse{errors.New("a command is needed"), usage}
+		return cli.Misuse(errors.New("a command is needed"), usage)
 	}
 	switch args[0] {
 	case "run":
@@ -92,7 +58,7 @@ func (c command) dispatch(ctx context.Context, args []string) error {
 	case "retrain":
 		return c.retrain(ctx, args[1:])
 	case "-h", "-help", "--help":
-		return misuse{flag.ErrHelp, usage}
+		return cli.Misuse(flag.ErrHelp, usage)
 	}
-	return misuse{fmt.Errorf("unknown command %q", args[0]), usage}
+	return cli.Misuse(fmt.Errorf("unknown command %q", args[0]), usage)
 }

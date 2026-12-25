@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/spec"
@@ -21,8 +22,8 @@ var confidence = regexp.MustCompile(`\b[01]\.\d\d\b`)
 
 func TestRun(t *testing.T) {
 	embedder := nlutest.Embedder(t)
-	open := func() (model, error) { return testModel{embedder}, nil }
-	unused := func() (model, error) { return nil, errors.New("the model was opened") }
+	open := func() (cli.Model, error) { return testModel{embedder}, nil }
+	unused := func() (cli.Model, error) { return nil, errors.New("the model was opened") }
 	bundle := pack(t, open)
 
 	for _, c := range []struct {
@@ -134,12 +135,12 @@ func TestModelRun(t *testing.T) {
 		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
 	}
 	path := filepath.Join(t.TempDir(), "dental.answr")
-	if got := run(t, openModel, "retrain", "../../examples/dental", "-o", path); got.code != 0 {
+	if got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", path); got.code != 0 {
 		t.Fatalf("got %+v", got)
 	}
 	got := runTyping(t, strings.Join([]string{
 		"Hi, I'd like to book a cleaning", "Tuesday at ten", "Ana Perez", "yes please", "no that's all, thanks",
-	}, "\n"), openModel, "run", path, "--tools", dentalRules)
+	}, "\n"), cli.OpenModel, "run", path, "--tools", dentalRules)
 	want := "Agent: Thanks for calling Bright Smile Dental. How can I help you?\n" +
 		"You: Agent: What day works for you?\n" +
 		"You: Agent: Good news, ten is open. What's your first and last name?\n" +
@@ -153,7 +154,7 @@ func TestModelRun(t *testing.T) {
 }
 
 // pack is the bundle of the dental agent with the phrasings of nlutest.
-func pack(t *testing.T, open func() (model, error)) string {
+func pack(t *testing.T, open func() (cli.Model, error)) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "dental.answr")
 	if got := run(t, open, "retrain", source(t), "-o", path); got.code != 0 {
