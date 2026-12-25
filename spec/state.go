@@ -78,7 +78,7 @@ type PendingCall struct {
 // Kept is a sentence that waits.
 type Kept struct {
 	Heard Heard    `json:"heard"`
-	Over  []string `json:"over,omitzero"` // flows that finished since it was said
+	Over  []string `json:"over,omitzero"` // flows that finished or failed since it was said
 }
 
 // LiveTurn is a sentence the live model has, until its LiveDone.
