@@ -156,7 +156,7 @@ func (c *Client) Complete(ctx context.Context, r providers.Request) (providers.C
 		return providers.Completion{}, c.unanswered(ctx, err)
 	}
 	defer resp.Body.Close()
-	fail := &providers.Error{Provider: c.provider, Status: resp.StatusCode, RequestID: resp.Header.Get("X-Request-Id")}
+	fail := &providers.Error{Provider: c.provider, Status: resp.StatusCode, RequestID: c.hideKey(resp.Header.Get("X-Request-Id"))}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	if err != nil {
 		return providers.Completion{}, c.unanswered(ctx, err)
@@ -211,13 +211,18 @@ func (c *Client) messageOf(kind providers.Kind, data []byte) string {
 	case providers.KindBadAnswer:
 		return "a status that the API doesn't have"
 	}
-	var body struct {
+	type failure struct {
 		Error struct {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
+	var body failure
 	if json.Unmarshal(data, &body) != nil {
-		return ""
+		var list []failure // Gemini is reported to send one
+		if json.Unmarshal(data, &list) != nil || len(list) == 0 {
+			return ""
+		}
+		body = list[0]
 	}
 	return c.hideKey(body.Error.Message)
 }
@@ -257,6 +262,9 @@ func read(data []byte) (out providers.Completion, kind providers.Kind, why strin
 	}
 	out.Text = choice.Message.Content
 	for _, call := range choice.Message.ToolCalls {
+		if call.Function.Name == "" {
+			return out, providers.KindBadAnswer, "a tool call has no name"
+		}
 		arguments := jsontext.Value(call.Function.Arguments)
 		if arguments.Kind() != '{' || !arguments.IsValid() {
 			return out, providers.KindBadAnswer, "the arguments of a tool call aren't a JSON object"

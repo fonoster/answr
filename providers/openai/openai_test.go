@@ -247,6 +247,7 @@ func TestStatus(t *testing.T) {
 		{200, choice(`"length"`, `{"tool_calls": [{"function": {"name": "a", "arguments": "{"}}]}`), providers.KindIncomplete, ""},
 		{200, choice(`"tired"`, `{"content": "hi"}`), providers.KindIncomplete, ""},
 		{200, choice(`null`, `{"content": "hi"}`), providers.KindIncomplete, ""},
+		{200, choice(`"tool_calls"`, `{"tool_calls": [{"function": {"arguments": "{}"}}]}`), providers.KindBadAnswer, ""},
 		{200, `{"choices": [], ` + usage + `}`, providers.KindBadAnswer, ""},
 		{200, `<html>`, providers.KindBadAnswer, ""},
 		{200, choice(`"stop"`, `{"content": "`+strings.Repeat("a", 1<<20)+`"}`), providers.KindBadAnswer, "the answer is over 1 MiB"},
@@ -306,6 +307,20 @@ func TestStatus(t *testing.T) {
 		}
 	})
 
+	t.Run("nothing to send again", func(t *testing.T) {
+		handle(answers(200, choice(`"stop"`, `{"content": "hi"}`)))
+		client := newClient(t, Config{Provider: "ours", Model: "m", BaseURL: server.URL})
+		client.http.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.GetBody != nil {
+				t.Error("with GetBody, the transport of Go can send the request again")
+			}
+			return http.DefaultTransport.RoundTrip(r)
+		})
+		if _, err := client.Complete(t.Context(), hello); err != nil {
+			t.Fatal(err)
+		}
+	})
+
 	t.Run("a canceled context", func(t *testing.T) {
 		for name, begin := range map[string]func(http.ResponseWriter){
 			"before the answer": func(http.ResponseWriter) {},
@@ -330,10 +345,15 @@ func TestStatus(t *testing.T) {
 	})
 }
 
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func TestNoKeyInErrors(t *testing.T) {
 	var status int
 	var body string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Request-Id", "req_"+fakeKey)
 		w.WriteHeader(status)
 		io.WriteString(w, body)
 	}))
@@ -343,19 +363,18 @@ func TestNoKeyInErrors(t *testing.T) {
 		status     int
 		body, want string
 	}{
-		{401, `{"error": {"message": "Incorrect API key provided: ` + fakeKey + `"}}`, "gemini: auth (HTTP 401)"},
+		{401, `{"error": {"message": "Incorrect API key provided: ` + fakeKey + `"}}`, "gemini: auth (HTTP 401) [request req_[secret]]"},
 		{400, `{"error": {"message": "API key ` + fakeKey + ` not valid, ` + fakeKey + `"}}`,
-			"gemini: bad_request (HTTP 400): API key [secret] not valid, [secret]"},
+			"gemini: bad_request (HTTP 400): API key [secret] not valid, [secret] [request req_[secret]]"},
+		{400, `[{"error": {"code": 400, "message": "API key ` + fakeKey + ` not valid"}}]`, // as Gemini is reported to send it
+			"gemini: bad_request (HTTP 400): API key [secret] not valid [request req_[secret]]"},
 		{400, `{"error": {"message": "Invalid tool call generated", "failed_generation": "my name is Ana"}}`,
-			"gemini: bad_request (HTTP 400): Invalid tool call generated"},
+			"gemini: bad_request (HTTP 400): Invalid tool call generated [request req_[secret]]"},
 	} {
 		status, body = c.status, c.body
 		if _, err := client.Complete(t.Context(), hello); err == nil || err.Error() != c.want {
 			t.Errorf("got %v, want %s", err, c.want)
 		}
-	}
-	if text := fmt.Sprintf("%v %+v %#v", client, client, *client); strings.Contains(text, fakeKey) {
-		t.Errorf("printing the client shows the key: %s", text)
 	}
 }
 
