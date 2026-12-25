@@ -1,0 +1,1118 @@
+{
+  "answr": "0.1",
+  "agent": {
+    "name": "Hotel Casa Jacaranda",
+    "language": "es",
+    "timezone": "America/Mexico_City"
+  },
+  "entities": {
+    "room_type": {
+      "type": "choice",
+      "values": {
+        "single": {
+          "say": "habitación sencilla",
+          "synonyms": [
+            "sencilla",
+            "sencillo",
+            "cuarto sencillo",
+            "individual",
+            "habitación individual",
+            "habitación simple",
+            "para una persona",
+            "para una sola persona"
+          ]
+        },
+        "double": {
+          "say": "habitación doble",
+          "synonyms": [
+            "doble",
+            "cuarto doble",
+            "matrimonial",
+            "habitación matrimonial",
+            "para dos personas",
+            "para una pareja"
+          ]
+        },
+        "suite": {
+          "say": "suite",
+          "synonyms": [
+            "la suite",
+            "una suite",
+            "suit",
+            "habitación suite"
+          ]
+        }
+      }
+    },
+    "weekday": {
+      "type": "weekday",
+      "values": {
+        "monday": {
+          "say": "lunes"
+        },
+        "tuesday": {
+          "say": "martes"
+        },
+        "wednesday": {
+          "say": "miércoles"
+        },
+        "thursday": {
+          "say": "jueves"
+        },
+        "friday": {
+          "say": "viernes"
+        },
+        "saturday": {
+          "say": "sábado"
+        },
+        "sunday": {
+          "say": "domingo"
+        }
+      }
+    },
+    "night_count": {
+      "type": "choice",
+      "values": {
+        "one_night": {
+          "say": "una noche",
+          "synonyms": [
+            "una sola noche",
+            "solo una noche",
+            "nada más una noche",
+            "solo una",
+            "una nada más",
+            "sería una"
+          ]
+        },
+        "two_nights": {
+          "say": "dos noches",
+          "synonyms": [
+            "un par de noches",
+            "solo dos",
+            "dos nada más",
+            "serían dos",
+            "son dos"
+          ]
+        },
+        "three_nights": {
+          "say": "tres noches",
+          "synonyms": [
+            "solo tres",
+            "tres nada más",
+            "serían tres",
+            "son tres"
+          ]
+        },
+        "four_nights": {
+          "say": "cuatro noches",
+          "synonyms": [
+            "solo cuatro",
+            "cuatro nada más",
+            "serían cuatro",
+            "son cuatro"
+          ]
+        }
+      }
+    },
+    "wake_time": {
+      "type": "time",
+      "values": {
+        "05:00": {
+          "say": "cinco de la mañana"
+        },
+        "05:30": {
+          "say": "cinco y media de la mañana"
+        },
+        "06:00": {
+          "say": "seis de la mañana"
+        },
+        "06:30": {
+          "say": "seis y media de la mañana"
+        },
+        "07:00": {
+          "say": "siete de la mañana"
+        },
+        "07:30": {
+          "say": "siete y media de la mañana"
+        },
+        "08:00": {
+          "say": "ocho de la mañana"
+        },
+        "08:30": {
+          "say": "ocho y media de la mañana"
+        },
+        "09:00": {
+          "say": "nueve de la mañana"
+        },
+        "09:30": {
+          "say": "nueve y media de la mañana"
+        },
+        "10:00": {
+          "say": "diez de la mañana"
+        }
+      }
+    },
+    "full_name": {
+      "type": "person_name",
+      "minWords": 2
+    }
+  },
+  "slots": {
+    "room": {
+      "entity": "room_type",
+      "filledBy": "caller"
+    },
+    "day": {
+      "entity": "weekday",
+      "filledBy": "caller"
+    },
+    "nights": {
+      "entity": "night_count",
+      "filledBy": "caller"
+    },
+    "name": {
+      "entity": "full_name",
+      "filledBy": "caller",
+      "sensitive": true
+    },
+    "wake_day": {
+      "entity": "weekday",
+      "filledBy": "caller"
+    },
+    "time": {
+      "entity": "wake_time",
+      "filledBy": "caller"
+    },
+    "offer_day": {
+      "entity": "weekday",
+      "filledBy": "tool"
+    },
+    "booked_day": {
+      "entity": "weekday",
+      "filledBy": "tool"
+    },
+    "booked_room": {
+      "entity": "room_type",
+      "filledBy": "tool"
+    }
+  },
+  "tools": {
+    "check_room": {
+      "description": "Revisa si hay una habitación libre desde un día.",
+      "effect": "read",
+      "parameters": {
+        "properties": {
+          "day": {
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "type": "string"
+          },
+          "nights": {
+            "enum": [
+              "one_night",
+              "two_nights",
+              "three_nights",
+              "four_nights"
+            ],
+            "type": "string"
+          },
+          "room": {
+            "enum": [
+              "single",
+              "double",
+              "suite"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "room",
+          "day",
+          "nights"
+        ],
+        "type": "object"
+      },
+      "outcomes": {
+        "available": {
+          "description": "Hay lugar."
+        },
+        "full": {
+          "description": "No hay lugar ese día. Este es el día más cercano en que sí hay.",
+          "fields": {
+            "offer_day": {
+              "slot": "offer_day",
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "book_room": {
+      "description": "Reserva una habitación.",
+      "effect": "write",
+      "parameters": {
+        "properties": {
+          "day": {
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Nombre y apellido.",
+            "type": "string"
+          },
+          "nights": {
+            "enum": [
+              "one_night",
+              "two_nights",
+              "three_nights",
+              "four_nights"
+            ],
+            "type": "string"
+          },
+          "room": {
+            "enum": [
+              "single",
+              "double",
+              "suite"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "room",
+          "day",
+          "nights",
+          "name"
+        ],
+        "type": "object"
+      },
+      "outcomes": {
+        "booked": {
+          "description": "La habitación quedó reservada."
+        }
+      }
+    },
+    "find_reservation": {
+      "description": "Busca la reservación de una persona por su nombre.",
+      "effect": "read",
+      "parameters": {
+        "properties": {
+          "name": {
+            "description": "Nombre y apellido.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outcomes": {
+        "found": {
+          "description": "La reservación que hay.",
+          "fields": {
+            "booked_day": {
+              "slot": "booked_day",
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ]
+            },
+            "booked_room": {
+              "slot": "booked_room",
+              "enum": [
+                "single",
+                "double",
+                "suite"
+              ]
+            }
+          }
+        },
+        "not_found": {
+          "description": "No hay ninguna reservación con ese nombre."
+        }
+      }
+    },
+    "cancel_reservation": {
+      "description": "Cancela la reservación de una persona.",
+      "effect": "write",
+      "parameters": {
+        "properties": {
+          "name": {
+            "description": "Nombre y apellido.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outcomes": {
+        "canceled": {
+          "description": "La reservación quedó cancelada."
+        }
+      }
+    },
+    "schedule_wake_up": {
+      "description": "Anota una llamada para despertar a un huésped.",
+      "effect": "write",
+      "parameters": {
+        "properties": {
+          "day": {
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Nombre y apellido.",
+            "type": "string"
+          },
+          "time": {
+            "enum": [
+              "05:00",
+              "05:30",
+              "06:00",
+              "06:30",
+              "07:00",
+              "07:30",
+              "08:00",
+              "08:30",
+              "09:00",
+              "09:30",
+              "10:00"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "time",
+          "name"
+        ],
+        "type": "object"
+      },
+      "outcomes": {
+        "scheduled": {
+          "description": "La llamada quedó anotada."
+        }
+      }
+    }
+  },
+  "intents": {
+    "address": {
+      "kind": "answer",
+      "description": "¿Dónde están? ¿Cuál es la dirección del hotel?",
+      "line": "answer.address"
+    },
+    "affirm": {
+      "kind": "control",
+      "description": "the caller says yes or agrees with what was just asked",
+      "confidence": 0.8
+    },
+    "book_room": {
+      "kind": "flow",
+      "description": "Quien llama quiere reservar o apartar una habitación, hospedarse, o saber si hay lugar, cuartos libres o disponibilidad para un día."
+    },
+    "booking_window": {
+      "kind": "answer",
+      "description": "¿Con cuánta anticipación puedo reservar? ¿Puedo reservar para dentro de varias semanas?",
+      "line": "answer.booking_window"
+    },
+    "breakfast_hours": {
+      "kind": "answer",
+      "description": "¿A qué hora se sirve el desayuno?",
+      "line": "answer.breakfast_hours"
+    },
+    "breakfast_included": {
+      "kind": "answer",
+      "description": "¿El desayuno está incluido en el precio?",
+      "line": "answer.breakfast_included"
+    },
+    "cancel_policy": {
+      "kind": "answer",
+      "description": "¿Cuesta algo cancelar? ¿Hasta cuándo se puede cancelar sin costo?",
+      "line": "answer.cancel_policy"
+    },
+    "cancel_reservation": {
+      "kind": "flow",
+      "description": "Quien llama quiere cancelar o anular una reservación que ya tiene, porque ya no va a venir."
+    },
+    "change_reservation": {
+      "kind": "answer",
+      "description": "¿Puedo cambiar, mover, posponer o adelantar una reservación que ya tengo?",
+      "line": "answer.change_reservation"
+    },
+    "check_in": {
+      "kind": "answer",
+      "description": "¿Desde qué hora puedo entrar o registrarme?",
+      "line": "answer.check_in"
+    },
+    "check_out": {
+      "kind": "answer",
+      "description": "¿A qué hora hay que salir o entregar la habitación?",
+      "line": "answer.check_out"
+    },
+    "deny": {
+      "kind": "control",
+      "description": "the caller says no or disagrees with what was just asked",
+      "confidence": 0.8
+    },
+    "discounts": {
+      "kind": "answer",
+      "description": "¿Tienen descuentos, promociones o un mejor precio?",
+      "line": "answer.discounts"
+    },
+    "goodbye": {
+      "kind": "control",
+      "description": "the caller is finished and wants to end the call",
+      "confidence": 0.8
+    },
+    "greet": {
+      "kind": "control",
+      "description": "the caller only says hello, with no request yet"
+    },
+    "gym": {
+      "kind": "answer",
+      "description": "¿Tienen gimnasio?",
+      "line": "answer.gym"
+    },
+    "inform": {
+      "kind": "control",
+      "description": "the caller only gives a detail that was asked for, such as a day, a time, a name or a choice"
+    },
+    "max_nights": {
+      "kind": "answer",
+      "description": "¿Cuántas noches puedo reservar como máximo? ¿Puedo quedarme más de cuatro noches?",
+      "line": "answer.max_nights"
+    },
+    "parking": {
+      "kind": "answer",
+      "description": "¿Tienen estacionamiento y cuánto cuesta?",
+      "line": "answer.parking"
+    },
+    "pets": {
+      "kind": "answer",
+      "description": "¿Aceptan mascotas, perros o gatos?",
+      "line": "answer.pets"
+    },
+    "pets_price": {
+      "kind": "answer",
+      "description": "¿Cuánto cobran por llevar una mascota?",
+      "line": "answer.pets_price"
+    },
+    "pool": {
+      "kind": "answer",
+      "description": "¿Tienen alberca o piscina?",
+      "line": "answer.pool"
+    },
+    "price_double": {
+      "kind": "answer",
+      "description": "¿Cuánto cuesta la habitación doble?",
+      "line": "answer.price_double"
+    },
+    "price_single": {
+      "kind": "answer",
+      "description": "¿Cuánto cuesta la habitación sencilla?",
+      "line": "answer.price_single"
+    },
+    "price_suite": {
+      "kind": "answer",
+      "description": "¿Cuánto cuesta la suite?",
+      "line": "answer.price_suite"
+    },
+    "prices": {
+      "kind": "answer",
+      "description": "¿Qué precios tienen las habitaciones? ¿Cuánto cuesta la noche?",
+      "line": "answer.prices"
+    },
+    "repeat": {
+      "kind": "control",
+      "description": "the caller did not hear and wants the last line again",
+      "confidence": 0.8
+    },
+    "room_types": {
+      "kind": "answer",
+      "description": "¿Qué tipos de habitación tienen?",
+      "line": "answer.room_types"
+    },
+    "schedule_wake_up": {
+      "kind": "flow",
+      "description": "Quien llama ya está hospedado y quiere que le llamen para despertarse a cierta hora."
+    },
+    "stop_task": {
+      "kind": "control",
+      "description": "the caller changes their mind and wants to drop what they were doing",
+      "confidence": 0.8
+    },
+    "thanks": {
+      "kind": "control",
+      "description": "the caller only says thank you"
+    },
+    "wake_up_guests": {
+      "kind": "answer",
+      "description": "¿Quién puede pedir una llamada para despertarse? ¿Hay que estar hospedado?",
+      "line": "answer.wake_up_guests"
+    },
+    "wake_up_hours": {
+      "kind": "answer",
+      "description": "¿En qué horario hacen llamadas para despertarse?",
+      "line": "answer.wake_up_hours"
+    },
+    "wifi": {
+      "kind": "answer",
+      "description": "¿Tienen wifi o internet y cuánto cuesta?",
+      "line": "answer.wifi"
+    }
+  },
+  "flows": {
+    "book_room": {
+      "steps": [
+        {
+          "id": "room",
+          "collect": "room",
+          "ask": "book_room.room.ask",
+          "invalid": "book_room.room.invalid",
+          "again": "book_room.room.again"
+        },
+        {
+          "id": "day",
+          "collect": "day",
+          "ask": "book_room.day.ask",
+          "invalid": "book_room.day.invalid",
+          "again": "book_room.day.again"
+        },
+        {
+          "id": "nights",
+          "collect": "nights",
+          "ask": "book_room.nights.ask",
+          "invalid": "book_room.nights.invalid",
+          "again": "book_room.nights.again"
+        },
+        {
+          "id": "check",
+          "call": "check_room",
+          "with": {
+            "room": "room",
+            "day": "day",
+            "nights": "nights"
+          },
+          "on": {
+            "available": {
+              "then": "next",
+              "say": "book_room.check.available"
+            },
+            "full": {
+              "then": "offer",
+              "say": "book_room.check.full",
+              "set": {
+                "day": "offer_day"
+              },
+              "again": "book_room.check.full_again"
+            }
+          },
+          "handlers": {
+            "no": [
+              {
+                "then": "ask",
+                "say": "book_room.check.other_day",
+                "clear": [
+                  "day"
+                ],
+                "again": "book_room.day.again"
+              }
+            ]
+          }
+        },
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "book_room.name.ask",
+          "invalid": "book_room.name.invalid",
+          "partial": "book_room.name.partial",
+          "again": "book_room.name.again"
+        },
+        {
+          "id": "confirm",
+          "confirm": "book_room.confirm.ask",
+          "again": "book_room.confirm.again",
+          "handlers": {
+            "no": [
+              {
+                "then": "ask",
+                "say": "book_room.confirm.no"
+              }
+            ]
+          }
+        },
+        {
+          "id": "book",
+          "call": "book_room",
+          "with": {
+            "room": "room",
+            "day": "day",
+            "nights": "nights",
+            "name": "name"
+          },
+          "on": {
+            "booked": {
+              "then": "finish",
+              "say": "book_room.book.booked"
+            }
+          }
+        }
+      ]
+    },
+    "cancel_reservation": {
+      "steps": [
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "cancel_reservation.name.ask",
+          "invalid": "cancel_reservation.name.invalid",
+          "partial": "cancel_reservation.name.partial",
+          "again": "cancel_reservation.name.again"
+        },
+        {
+          "id": "find",
+          "call": "find_reservation",
+          "with": {
+            "name": "name"
+          },
+          "on": {
+            "found": {
+              "then": "next"
+            },
+            "not_found": {
+              "then": "ask",
+              "say": "cancel_reservation.find.not_found",
+              "clear": [
+                "name"
+              ],
+              "again": "cancel_reservation.find.not_found_again"
+            }
+          }
+        },
+        {
+          "id": "confirm",
+          "confirm": "cancel_reservation.confirm.ask",
+          "again": "cancel_reservation.confirm.again",
+          "handlers": {
+            "no": [
+              {
+                "then": "finish",
+                "say": "cancel_reservation.confirm.no"
+              }
+            ]
+          }
+        },
+        {
+          "id": "cancel",
+          "call": "cancel_reservation",
+          "with": {
+            "name": "name"
+          },
+          "on": {
+            "canceled": {
+              "then": "finish",
+              "say": "cancel_reservation.cancel.canceled"
+            }
+          }
+        }
+      ]
+    },
+    "schedule_wake_up": {
+      "steps": [
+        {
+          "id": "day",
+          "collect": "wake_day",
+          "ask": "schedule_wake_up.day.ask",
+          "invalid": "schedule_wake_up.day.invalid",
+          "again": "schedule_wake_up.day.again"
+        },
+        {
+          "id": "time",
+          "collect": "time",
+          "ask": "schedule_wake_up.time.ask",
+          "invalid": "schedule_wake_up.time.invalid",
+          "again": "schedule_wake_up.time.again"
+        },
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "schedule_wake_up.name.ask",
+          "invalid": "schedule_wake_up.name.invalid",
+          "partial": "schedule_wake_up.name.partial",
+          "again": "schedule_wake_up.name.again"
+        },
+        {
+          "id": "confirm",
+          "confirm": "schedule_wake_up.confirm.ask",
+          "again": "schedule_wake_up.confirm.again",
+          "handlers": {
+            "no": [
+              {
+                "then": "ask",
+                "say": "schedule_wake_up.confirm.no"
+              }
+            ]
+          }
+        },
+        {
+          "id": "schedule",
+          "call": "schedule_wake_up",
+          "with": {
+            "day": "wake_day",
+            "time": "time",
+            "name": "name"
+          },
+          "on": {
+            "scheduled": {
+              "then": "finish",
+              "say": "schedule_wake_up.schedule.scheduled"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "handlers": {
+    "no": [
+      {
+        "then": "ask",
+        "say": "common.what_change"
+      }
+    ],
+    "off_map": [
+      {
+        "then": "live",
+        "say": "common.not_understood"
+      },
+      {
+        "then": "live",
+        "say": "common.not_understood"
+      },
+      {
+        "then": "end",
+        "say": "common.give_up"
+      }
+    ],
+    "silence": [
+      {
+        "then": "stay",
+        "say": "common.still_there"
+      },
+      {
+        "then": "end",
+        "say": "goodbye"
+      }
+    ],
+    "tool_error": [
+      {
+        "then": "retry",
+        "say": "common.one_moment"
+      },
+      {
+        "then": "finish",
+        "say": "common.tool_error"
+      }
+    ]
+  },
+  "completed": {
+    "say": "common.anything_else",
+    "on": {
+      "deny": {
+        "then": "end",
+        "say": "goodbye"
+      },
+      "thanks": {
+        "then": "end",
+        "say": "goodbye"
+      },
+      "affirm": {
+        "then": "stay",
+        "say": "common.how_help"
+      }
+    }
+  },
+  "lines": {
+    "answer.address": {
+      "text": "Estamos en la calle Jacarandas cuarenta y cinco, a dos cuadras del parque central."
+    },
+    "answer.booking_window": {
+      "text": "Por teléfono se puede reservar con una semana de anticipación como máximo."
+    },
+    "answer.breakfast_hours": {
+      "text": "El desayuno se sirve de siete a diez de la mañana."
+    },
+    "answer.breakfast_included": {
+      "text": "Sí, el desayuno está incluido en el precio de todas las habitaciones."
+    },
+    "answer.cancel_policy": {
+      "text": "Puede cancelar sin costo hasta un día antes de la llegada. Después se cobra una noche."
+    },
+    "answer.change_reservation": {
+      "text": "En esta llamada no puedo cambiar una reservación, pero sí puedo cancelar la que tiene y hacerle una nueva."
+    },
+    "answer.check_in": {
+      "text": "Puede entrar a su habitación desde las tres de la tarde."
+    },
+    "answer.check_out": {
+      "text": "La salida es hasta las doce del día."
+    },
+    "answer.discounts": {
+      "text": "No le puedo ofrecer descuentos, pero el precio ya incluye el desayuno."
+    },
+    "answer.gym": {
+      "text": "No, el hotel no tiene gimnasio."
+    },
+    "answer.max_nights": {
+      "text": "Por teléfono puedo reservarle de una a cuatro noches."
+    },
+    "answer.parking": {
+      "text": "Sí, tenemos estacionamiento y es gratis para los huéspedes."
+    },
+    "answer.pets": {
+      "text": "Sí, aceptamos perros y gatos pequeños, por quince dólares la noche."
+    },
+    "answer.pets_price": {
+      "text": "Por un perro o gato pequeño se cobran quince dólares la noche."
+    },
+    "answer.pool": {
+      "text": "No, el hotel no tiene alberca."
+    },
+    "answer.price_double": {
+      "text": "La habitación doble cuesta ciento diez dólares por noche, con desayuno incluido."
+    },
+    "answer.price_single": {
+      "text": "La habitación sencilla cuesta ochenta dólares por noche, con desayuno incluido."
+    },
+    "answer.price_suite": {
+      "text": "La suite cuesta ciento ochenta dólares por noche, con desayuno incluido."
+    },
+    "answer.prices": {
+      "text": "Por noche, la sencilla cuesta ochenta dólares, la doble ciento diez y la suite ciento ochenta. El desayuno está incluido."
+    },
+    "answer.room_types": {
+      "text": "Tenemos habitación sencilla, habitación doble y suite."
+    },
+    "answer.wake_up_guests": {
+      "text": "La llamada para despertarse es para quienes ya están hospedados en el hotel."
+    },
+    "answer.wake_up_hours": {
+      "text": "Hacemos llamadas para despertarse de cinco a diez de la mañana, a la hora en punto o a la media."
+    },
+    "answer.wifi": {
+      "text": "Sí, tenemos wifi y es gratis para los huéspedes."
+    },
+    "book_room.book.booked": {
+      "text": "Listo, su {room} quedó reservada para el {day}. ¡Aquí le esperamos!"
+    },
+    "book_room.check.available": {
+      "text": "Sí, tenemos una {room} libre para el {day}."
+    },
+    "book_room.check.full": {
+      "text": "Para el {day} no tenemos libre esa habitación, pero para el {offer_day} sí. ¿Le gustaría llegar el {offer_day}?"
+    },
+    "book_room.check.full_again": {
+      "text": "¿Le gustaría llegar el {offer_day}?"
+    },
+    "book_room.check.other_day": {
+      "text": "Está bien. ¿Qué otro día le gustaría llegar?"
+    },
+    "book_room.confirm.again": {
+      "text": "¿Le reservo la {room} desde el {day}, por {nights}?"
+    },
+    "book_room.confirm.ask": {
+      "text": "Entonces, es una {room} desde el {day}, por {nights}. El nombre es {name}. ¿Hago la reservación?"
+    },
+    "book_room.confirm.no": {
+      "text": "De acuerdo. ¿Qué le gustaría cambiar: la habitación, el día, las noches o el nombre?"
+    },
+    "book_room.day.again": {
+      "text": "¿Qué día le gustaría llegar?"
+    },
+    "book_room.day.ask": {
+      "text": "¿Qué día le gustaría llegar?"
+    },
+    "book_room.day.invalid": {
+      "text": "Por teléfono puedo reservar con una semana de anticipación como máximo. ¿Qué día de la semana le gustaría llegar?"
+    },
+    "book_room.name.again": {
+      "text": "¿A qué nombre y apellido hago la reservación?"
+    },
+    "book_room.name.ask": {
+      "text": "¿A nombre de quién hago la reservación? Dígame nombre y apellido, por favor."
+    },
+    "book_room.name.invalid": {
+      "text": "Disculpe. ¿Me puede deletrear el nombre y el apellido, por favor?"
+    },
+    "book_room.name.partial": {
+      "text": "Gracias. ¿Y cuál es el apellido?"
+    },
+    "book_room.nights.again": {
+      "text": "¿Cuántas noches se va a quedar?"
+    },
+    "book_room.nights.ask": {
+      "text": "¿Cuántas noches se va a quedar?"
+    },
+    "book_room.nights.invalid": {
+      "text": "Puedo reservarle de una a cuatro noches. ¿Cuántas noches le gustaría?"
+    },
+    "book_room.room.again": {
+      "text": "¿Prefiere sencilla, doble o suite?"
+    },
+    "book_room.room.ask": {
+      "text": "Con gusto. ¿Qué habitación le gustaría: sencilla, doble o suite?"
+    },
+    "book_room.room.invalid": {
+      "text": "Tenemos habitación sencilla, doble y suite. ¿Cuál prefiere?"
+    },
+    "cancel_reservation.cancel.canceled": {
+      "text": "Listo, la reservación para el {booked_day} quedó cancelada."
+    },
+    "cancel_reservation.confirm.again": {
+      "text": "¿Cancelo la reservación de la {booked_room} para el {booked_day}?"
+    },
+    "cancel_reservation.confirm.ask": {
+      "text": "Encontré su reservación: es una {booked_room} para el {booked_day}. ¿Quiere que cancele esa reservación?"
+    },
+    "cancel_reservation.confirm.no": {
+      "text": "De acuerdo, no cancelo nada. La reservación sigue igual."
+    },
+    "cancel_reservation.find.not_found": {
+      "text": "No encontré ninguna reservación a nombre de {name}. ¿Con qué otro nombre podría estar?"
+    },
+    "cancel_reservation.find.not_found_again": {
+      "text": "¿Con qué otro nombre podría estar la reservación?"
+    },
+    "cancel_reservation.name.again": {
+      "text": "¿A qué nombre y apellido está la reservación?"
+    },
+    "cancel_reservation.name.ask": {
+      "text": "Claro, le ayudo a cancelar. ¿A qué nombre y apellido está la reservación?"
+    },
+    "cancel_reservation.name.invalid": {
+      "text": "Disculpe. ¿Me puede deletrear el nombre y el apellido, por favor?"
+    },
+    "cancel_reservation.name.partial": {
+      "text": "Gracias. ¿Y cuál es el apellido?"
+    },
+    "common.anything_else": {
+      "text": "¿Le puedo ayudar en algo más?"
+    },
+    "common.give_up": {
+      "text": "Lo siento, no puedo ayudarle con eso en esta llamada. Gracias por llamar, que tenga un buen día."
+    },
+    "common.how_help": {
+      "text": "Claro, ¿en qué más le puedo ayudar?"
+    },
+    "common.not_understood": {
+      "text": "Disculpe, no le entendí bien."
+    },
+    "common.one_moment": {
+      "text": "Un momento, por favor."
+    },
+    "common.still_there": {
+      "text": "¿Sigue en la línea?"
+    },
+    "common.stopped": {
+      "text": "Está bien, no hay problema. Lo dejamos así."
+    },
+    "common.tool_error": {
+      "text": "Lo siento, en este momento no puedo entrar al sistema."
+    },
+    "common.welcome": {
+      "text": "Con mucho gusto."
+    },
+    "common.what_change": {
+      "text": "De acuerdo. ¿Qué le gustaría cambiar?"
+    },
+    "goodbye": {
+      "text": "Gracias por llamar al Hotel Casa Jacaranda. ¡Que tenga un excelente día!"
+    },
+    "greeting": {
+      "text": "Hotel Casa Jacaranda, buen día. ¿En qué le puedo ayudar?"
+    },
+    "schedule_wake_up.confirm.again": {
+      "text": "¿Anoto la llamada para el {wake_day} a las {time}?"
+    },
+    "schedule_wake_up.confirm.ask": {
+      "text": "Entonces, le llamamos el {wake_day} a las {time}. El nombre es {name}. ¿Anoto la llamada?"
+    },
+    "schedule_wake_up.confirm.no": {
+      "text": "De acuerdo. ¿Qué le gustaría cambiar: el día, la hora o el nombre?"
+    },
+    "schedule_wake_up.day.again": {
+      "text": "¿Para qué día quiere la llamada?"
+    },
+    "schedule_wake_up.day.ask": {
+      "text": "Con gusto. ¿Para qué día quiere la llamada para despertarse?"
+    },
+    "schedule_wake_up.day.invalid": {
+      "text": "Necesito un día de la semana, de lunes a domingo. ¿Para qué día quiere la llamada?"
+    },
+    "schedule_wake_up.name.again": {
+      "text": "¿Cuál es el nombre y apellido de quien se hospeda?"
+    },
+    "schedule_wake_up.name.ask": {
+      "text": "¿Cuál es el nombre completo de quien se hospeda?"
+    },
+    "schedule_wake_up.name.invalid": {
+      "text": "Disculpe. ¿Me puede deletrear el nombre y el apellido, por favor?"
+    },
+    "schedule_wake_up.name.partial": {
+      "text": "Gracias. ¿Y cuál es el apellido?"
+    },
+    "schedule_wake_up.schedule.scheduled": {
+      "text": "Listo, la llamada quedó anotada para el {wake_day} a las {time}."
+    },
+    "schedule_wake_up.time.again": {
+      "text": "¿A qué hora quiere que le llamemos?"
+    },
+    "schedule_wake_up.time.ask": {
+      "text": "¿A qué hora quiere que le llamemos?"
+    },
+    "schedule_wake_up.time.invalid": {
+      "text": "Podemos llamarle de cinco a diez de la mañana, a la hora en punto o a la media. ¿A qué hora le gustaría?"
+    }
+  },
+  "policy": {
+    "variety": 0.7
+  }
+}
