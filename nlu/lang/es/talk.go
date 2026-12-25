@@ -3,6 +3,15 @@ package es
 import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
+	Cuts:    []string{"y", "pero"},
+	Ors:     []string{"o", "u"},
+	Details: lang.NewPhrases("cuanto|cuanta|cuantos|cuantas", "precio|precios|costo|costos|cuesta|cuestan|cobran|dura|duran|horario|horarios|caro|cara|explicar|explicarme"),
+	About:   lang.NewPhrases("que|cual|cuales|cuando|donde|como|quien", "por|a que", "abren|abre|cierran|cierra|atienden|aceptan", "estan abiertos", "hay"),
+	Maybe:   lang.NewPhrases("que tal", "que quise|queria decir", "que le|les parece", "que|a? dia|hora puedo|podria|podemos", "cuando|como puedo|podria|podemos", "hay algo|lugar|espacio|cupo|disponibilidad|cita|citas|turno|turnos"),
+	Takes:   lang.NewPhrases("reservar|agendar|apartar|tomar|hacer|reservo|agendo|aparto|tomo|hagamos|reserveme|agendeme|aparteme|deme|dame|quiero|quisiera|necesito|prefiero"),
+	That: lang.NewPhrases("una|uno", "eso|esa|ese", "lo|la|el mismo|misma", "la|lo quiero|tomo|reservo|agendo|aparto", "reservarla|reservarlo|agendarla|agendarlo|apartarla|apartarlo|tomarla|tomarlo|hacerla|hacerlo",
+		"reservela|reservelo|agendela|agendelo|apartela|apartelo|reservemela|agendemela|apartemela"),
+	After:   lang.NewWords("para el a tambien mejor entonces gracias y pero hoy manana este esta"),
 	Openers: lang.NewWords("ah oh ay uy eh em este bueno pues mm okay ok vale hola perdon disculpe"),
 	Yes:     lang.NewPhrases("si", "claro", "claro que si", "correcto", "asi es", "por supuesto", "por supuesto que si"),
 	No:      lang.NewPhrases("no", "claro que no", "por supuesto que no"),

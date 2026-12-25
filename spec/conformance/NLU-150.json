@@ -1,0 +1,12 @@
+{
+  "id": "NLU-150",
+  "title": "A short piece after \"o\" or \"u\" belongs to the question, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "change": [{"op": "add", "path": "/entities/service/values/orthodontics", "value": {"say": "ortodoncia"}}],
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"abren el viernes o el lunes": {"intent": "hours", "confidence": 0.9}, "abren el viernes": {"intent": "hours", "confidence": 0.9}, "o el lunes": {"intent": "inform", "confidence": 0.6}}, "text": "¿Abren el viernes, o el lunes?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"abren el viernes el lunes": {"intent": "hours", "confidence": 0.9}, "abren el viernes": {"intent": "hours", "confidence": 0.9}, "el lunes": {"intent": "inform", "confidence": 0.6}}, "text": "¿Abren el viernes, el lunes?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "service"}, "matches": {"cuánto cuesta una limpieza u ortodoncia": {"intent": "hours", "confidence": 0.9}, "cuánto cuesta una limpieza": {"intent": "hours", "confidence": 0.9}, "u ortodoncia": {"intent": "inform", "confidence": 0.6}}, "text": "¿Cuánto cuesta una limpieza, u ortodoncia?", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "complete": true, "aside": false}}
+  ]
+}

@@ -4,7 +4,7 @@
   "format": "reading",
   "graph": "../../examples/dental/graph.json",
   "items": [
-    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day"}, "matches": {"no make it thursday": {"intent": "off_map", "confidence": 0.25}}, "text": "no, make it Thursday", "reading": {"intents": [], "values": [{"entity": "weekday", "value": "thursday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day"}, "matches": {"no make it thursday": {"intent": "off_map", "confidence": 0.25}, "no": {"intent": "deny", "confidence": 0.9984}, "make it thursday": {"intent": "inform", "confidence": 0.6426}}, "text": "no, make it Thursday", "reading": {"intents": [], "values": [{"entity": "weekday", "value": "thursday"}], "complete": true, "aside": false}},
     {"turn": {"date": "2026-12-21"}, "matches": {"no i am calling about something else": {"intent": "off_map", "confidence": 0.4}}, "text": "no, I am calling about something else", "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}}
   ]
 }

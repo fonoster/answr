@@ -3,6 +3,15 @@ package en
 import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
+	Cuts:    []string{"and", "but"},
+	Ors:     []string{"or"},
+	Details: lang.NewPhrases("how much|long|late|early|many", "cost|costs|price|prices|pricing|fee|fees|charge|hours|expensive|explain"),
+	About:   lang.NewPhrases("what|whats|when|whens|where|wheres|which|who|why|how", "do|did you|they|i", "are|were you|they", "is|are there", "should i"),
+	Maybe: lang.NewPhrases("what|how about", "what if", "why not", "why dont i|we|you", "do you want", "do you think i|we|you can|could", "what i meant|mean|said", "when|where|how can|could|may|would i|we|you", "how soon|early|quickly can|could|may|would i|we|you", "are you guys|all? able to", "what time|day can|could i|we|you", "what times|days|else? do you have", "do you guys|all? have|got|do|offer", "are you guys|all? free|available",
+		"is|are there still? any|a|an|some? good|free|open? anything|something|time|room|spot|spots|slot|slots|space|opening|openings|appointment|appointments|availability"),
+	Takes:   lang.NewPhrases("ill|well|id|i will|would? take|have|like", "id rather|prefer take|have|do|get?", "lets? book|schedule|reserve|get|take|have|do|add|try|want|need|like me|us?", "put|sign me|us down|up for", "lets? go with|for", "i|we think? i|we? need|want"),
+	That:    lang.NewPhrases("one of? those|them?", "that|this one?", "it", "those", "the same one|thing?"),
+	After:   lang.NewWords("for on at too also instead then please thanks and but today tomorrow this monday tuesday wednesday thursday friday saturday sunday"),
 	Openers: lang.NewWords("oh ah um uh er hmm well so okay ok alright hi hello hey actually sorry"),
 	Yes:     lang.NewPhrases("yes", "yeah", "yep", "yup", "sure thing?", "absolutely", "definitely", "correct", "of course"),
 	No:      lang.NewPhrases("no", "nope", "nah", "of course not", "absolutely|definitely not"),

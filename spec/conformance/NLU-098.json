@@ -1,0 +1,10 @@
+{
+  "id": "NLU-098",
+  "title": "A request and a question about it",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21"},
+  "matches": {"book a cleaning on friday and how much is it": {"intent": "price_cleaning", "confidence": 0.5896}, "book a cleaning on friday": {"intent": "book_visit", "confidence": 0.5565}, "and how much is it": {"intent": "prices", "confidence": 0.9065}},
+  "text": "Book a cleaning on Friday, and how much is it?",
+  "reading": {"intents": [{"id": "book_visit", "confidence": 0.5565}, {"id": "price_cleaning", "confidence": 0.5896}], "values": [{"entity": "service", "value": "cleaning"}, {"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}
+}

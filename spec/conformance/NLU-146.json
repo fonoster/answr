@@ -1,0 +1,14 @@
+{
+  "id": "NLU-146",
+  "title": "A piece with a service drops it only for a price or a duration",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"what's the soonest i could get a cleaning": {"intent": "duration_cleaning", "confidence": 0.6494}}, "text": "What's the soonest I could get a cleaning?", "reading": {"intents": [{"id": "duration_cleaning", "confidence": 0.6494}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"what days could i come for a cleaning": {"intent": "duration_cleaning", "confidence": 0.9143}}, "text": "What days could I come for a cleaning?", "reading": {"intents": [{"id": "duration_cleaning", "confidence": 0.9143}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"what's included in a cleaning": {"intent": "off_map", "confidence": 0.4064}}, "text": "What's included in a cleaning?", "reading": {"intents": [], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"hi what's the soonest i could get a cleaning": {"intent": "off_map", "confidence": 0.4124}, "hi": {"intent": "greet", "confidence": 0.9679}, "what's the soonest i could get a cleaning": {"intent": "duration_cleaning", "confidence": 0.6494}}, "text": "Hi, what's the soonest I could get a cleaning?", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"what does a cleaning cost": {"intent": "price_cleaning", "confidence": 0.9948}}, "text": "What does a cleaning cost?", "reading": {"intents": [{"id": "price_cleaning", "confidence": 0.9948}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day"}, "matches": {"when do you close on friday": {"intent": "hours", "confidence": 0.7541}}, "text": "When do you close on Friday?", "reading": {"intents": [{"id": "hours", "confidence": 0.7541}], "complete": true, "aside": false}}
+  ]
+}

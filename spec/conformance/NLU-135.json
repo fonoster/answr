@@ -1,0 +1,10 @@
+{
+  "id": "NLU-135",
+  "title": "A sentence with more than eight pieces is matched as a whole",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "thursday", "time": "11:00", "name": "Ana Diaz"}}, "matches": {"monday and tuesday and monday and tuesday and monday and tuesday and monday and tuesday and how much is it": {"intent": "off_map", "confidence": 0.3301}}, "text": "Monday, and Tuesday, and Monday, and Tuesday, and Monday, and Tuesday, and Monday, and Tuesday, and how much is it?", "reading": {"intents": [], "values": [{"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"how much is a whitening and is it safe and do you take cards and where are you and is there parking and do i need to fast and can i eat after and can i drive and is it quick": {"intent": "duration_whitening", "confidence": 0.4533}}, "text": "How much is a whitening, and is it safe, and do you take cards, and where are you, and is there parking, and do I need to fast, and can I eat after, and can I drive, and is it quick?", "reading": {"intents": [{"id": "duration_whitening", "confidence": 0.4533}], "values": [{"entity": "service", "value": "whitening"}], "complete": true, "aside": false}}
+  ]
+}
