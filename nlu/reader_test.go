@@ -247,7 +247,6 @@ func TestDental(t *testing.T) {
 	checkDental(t, matches, false)
 }
 
-// typed is a call with one sentence.
 // after is a call whose last turn was a text.
 func after(text string) notes.Call {
 	if text == "" {
@@ -257,6 +256,7 @@ func after(text string) notes.Call {
 	return call
 }
 
+// typed is a call with one sentence.
 func typed(text string, final bool) notes.Call {
 	return notes.Call{}.With(notes.Note{By: notes.Typed, Words: &notes.Words{Text: text, Final: final}})
 }
