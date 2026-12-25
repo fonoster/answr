@@ -21,6 +21,7 @@ type Talk struct {
 	Links    Phrases  // join two parts of a sentence, so an answer can come after them: "and", "I mean"
 	Joins    Phrases  // those that add: "and"
 	Cuts     []string // can cut a sentence in two: "and", "but"
+	Ors      []string // join like those, and never cut: "a cleaning or a whitening"
 	Details  Phrases  // ask about a value, anywhere: "how much", "cost"
 	About    Phrases  // the same, where a clause starts: "do you"
 	Maybe    Phrases  // start like About, and ask for a value: "do you have"
@@ -590,6 +591,7 @@ func (l language) FirstNameOnly(text string) bool {
 func (l language) written(text string) Written { return l.grammar.Names().write(text) }
 
 func (l language) Joins() []string { return l.grammar.Talk().Cuts }
+func (l language) Ors() []string   { return l.grammar.Talk().Ors }
 
 func (l language) PointsBack(text string, task bool) bool {
 	t, w := l.grammar.Talk(), l.written(text)

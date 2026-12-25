@@ -238,7 +238,8 @@ func (r *Reader) markQuestions(text string, clauses []clause, t spec.Turn) {
 // Friday works".
 func (r *Reader) adds(text string, about lang.About) bool {
 	first, rest, _ := strings.Cut(strings.TrimSpace(text), " ")
-	return slices.Contains(r.lang.Joins(), strings.ToLower(first)) && len(words(rest)) < fewWords &&
+	joins := slices.Concat(r.lang.Joins(), r.lang.Ors())
+	return slices.Contains(joins, strings.ToLower(first)) && len(words(rest)) < fewWords &&
 		!r.lang.Shape(rest, about).Suits
 }
 

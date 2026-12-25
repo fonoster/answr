@@ -30,6 +30,8 @@ type Language interface {
 	Shape(text string, a About) Shape
 	// Joins are the words where a sentence can be cut in two: "and", "but".
 	Joins() []string
+	// Ors join a question to more of it, and never cut a sentence: "or".
+	Ors() []string
 	// AsksAbout says that a clause has the form of a question about something, and gives what comes before it: "a cleaning" in
 	// "a cleaning, how much". Detail says that it asks for a price, a duration or the like. Not "do you have anything on
 	// Friday", which asks for a value.

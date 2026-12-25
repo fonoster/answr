@@ -4,6 +4,7 @@ import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
 	Cuts:    []string{"y", "pero"},
+	Ors:     []string{"o", "u"},
 	Details: lang.NewPhrases("cuanto|cuanta|cuantos|cuantas", "precio|precios|costo|costos|cuesta|cuestan|cobran|dura|duran|horario|horarios|caro|cara|explicar|explicarme"),
 	About:   lang.NewPhrases("que|cual|cuales|cuando|donde|como|quien", "por|a que", "abren|abre|cierran|cierra|atienden|aceptan", "estan abiertos", "hay"),
 	Maybe:   lang.NewPhrases("que tal", "que quise|queria decir", "que le|les parece", "que|a? dia|hora puedo|podria|podemos", "cuando|como puedo|podria|podemos", "hay algo|lugar|espacio|cupo|disponibilidad|cita|citas|turno|turnos"),

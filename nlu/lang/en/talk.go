@@ -4,6 +4,7 @@ import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
 	Cuts:    []string{"and", "but"},
+	Ors:     []string{"or"},
 	Details: lang.NewPhrases("how much|long|late|early|many", "cost|costs|price|prices|pricing|fee|fees|charge|hours|expensive|explain"),
 	About:   lang.NewPhrases("what|whats|when|whens|where|wheres|which|who|why|how", "do|did you|they|i", "are|were you|they", "is|are there", "should i"),
 	Maybe: lang.NewPhrases("what|how about", "what if", "why not", "why dont i|we|you", "do you want", "do you think i|we|you can|could", "what i meant|mean|said", "when|where|how can|could|may|would i|we|you", "how soon|early|quickly can|could|may|would i|we|you", "are you guys|all? able to", "what time|day can|could i|we|you", "what times|days|else? do you have", "do you guys|all? have|got|do|offer", "are you guys|all? free|available",
