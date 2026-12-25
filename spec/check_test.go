@@ -2,6 +2,8 @@ package spec
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -139,5 +141,86 @@ func TestProblemsAreSortedAndPrintOnePerLine(t *testing.T) {
 /flows/book_visit/steps/3/with: check_availability needs the parameter "time" (missing_argument)`
 	if got != want {
 		t.Errorf("got\n%s", got)
+	}
+}
+
+func TestProblemsStopAtTheLimit(t *testing.T) {
+	// Each intent says a line that doesn't exist.
+	graph := func(problems int) []byte {
+		var g map[string]any
+		if err := json.Unmarshal(dental(t), &g); err != nil {
+			t.Fatal(err)
+		}
+		for i := range problems {
+			g["intents"].(map[string]any)[fmt.Sprintf("i%d", i)] = map[string]any{"kind": "answer", "description": "x", "line": "lost"}
+		}
+		data, err := json.Marshal(g)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	if problems, more := parseDocument(t, "graph", graph(100)); len(problems) != 100 || more {
+		t.Errorf("got %d of 100 problems, and more is %v", len(problems), more)
+	}
+	many := graph(200)
+	first, more := parseDocument(t, "graph", many)
+	if len(first) != 100 || !more {
+		t.Fatalf("got %d of 200 problems, and more is %v", len(first), more)
+	}
+	// Maps are walked in random order, so once proves little.
+	for range 10 {
+		if again := parseProblems(t, "graph", many); !slices.Equal(again, first) {
+			t.Fatal("other problems the second time")
+		}
+	}
+}
+
+func TestComparePointers(t *testing.T) {
+	names := []string{"", "a", "ab", "a!", "a/", "a~", "a0", "~", "/", "b"}
+	for _, a := range names {
+		for _, b := range names {
+			for _, pair := range [][2][]string{{{a}, {b}}, {{a, "x"}, {b, "x"}}, {{"x", a, b}, {"x", b, a}}} {
+				got, want := comparePointers(pair[0], pair[1]), strings.Compare(pointer(pair[0]...), pointer(pair[1]...))
+				if got != want {
+					t.Errorf("%q: got %d, want %d", pair, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestProblemsCutLongNames(t *testing.T) {
+	whole, long := strings.Repeat("ñ", 80), strings.Repeat("ñ", 81)
+	ascii, asciiCut := strings.Repeat("a", 81), strings.Repeat("a", 80)+"…"
+	cut := whole + "…"
+	intent := map[string]any{"kind": "answer", "description": "x", "line": ascii}
+	replace := func(path jsontext.Pointer, value any) patch { return patch{"add", path, value} }
+	for _, c := range []struct {
+		name   string
+		format string
+		data   []byte
+		want   Problem
+	}{
+		{"a name that fits", "graph", change(t, dental(t), replace("/slots/day/"+jsontext.Pointer(whole), 1)),
+			Problem{CodeSchema, "/slots/day", "additional properties '" + whole + "' not allowed"}},
+		{"an unknown key", "graph", change(t, dental(t), replace("/slots/day/"+jsontext.Pointer(long), 1)),
+			Problem{CodeSchema, "/slots/day", "additional properties '" + cut + "' not allowed"}},
+		{"a bad name", "graph", change(t, dental(t), replace("/tools/find_visit/outcomes/"+jsontext.Pointer(long), map[string]any{})),
+			Problem{CodeSchema, "/tools/find_visit/outcomes", `bad name "` + cut + `"`}},
+		{"a bad value", "graph", change(t, dental(t), replace("/flows/book_visit/steps/0/id", long)),
+			Problem{CodeSchema, "/flows/book_visit/steps/0/id", "'" + cut + "' does not match pattern '^[a-z][a-z0-9_]*$'"}},
+		{"a line that isn't there", "graph", change(t, dental(t), replace("/intents/"+jsontext.Pointer(ascii), intent)),
+			Problem{CodeUnknownRef, "/intents/" + asciiCut + "/line", `there is no line "` + asciiCut + `"`}},
+		{"a repeated key", "graph", []byte(`{"` + long + `": 1, "` + long + `": 2}`),
+			Problem{CodeSyntax, "", `jsontext: duplicate object member name "` + cut + `"`}},
+		{"a newer format", "manifest", []byte(`{"answr": "1.` + strings.Repeat("0", 80) + `"}`),
+			Problem{CodeNewerFormat, "/answr", "this bundle is format 1." + strings.Repeat("0", 78) + "…, and this runtime reads up to 0.1"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := parseProblems(t, c.format, c.data); len(got) != 1 || got[0] != c.want {
+				t.Errorf("got\n%v\nwant\n%v", got, Problems{c.want})
+			}
+		})
 	}
 }

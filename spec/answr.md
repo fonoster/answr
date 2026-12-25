@@ -36,9 +36,12 @@ failure is the error:
 1. There is a `manifest.json`, and it is valid.
 2. Every file in `files` is there, and every file there is in `files`. A path with any part that starts with a dot, such as
    `.DS_Store` or `__MACOSX/._graph.json`, is ignored, and so are directory entries. A name twice in a ZIP is an error.
-3. No file is over 64 MiB once unpacked, whatever size its header says.
+3. No `.json` file is over **4 MiB** once unpacked, `manifest.json` included, and no other file is over **64 MiB**, whatever
+   size its header says. Reading stops at the limit, before anything is decoded.
 4. Every digest is right.
-5. `graph.json` is valid.
+5. `graph.json` is valid. At most **100 problems** are reported. With more, checking stops there and the error says that only
+   the first 100 are shown. They are the same ones every time, but another runtime can find others first.
+   A problem shows at most the first 80 characters of a name or value of the file, then `…`, in its place too.
 6. The intents of `nlu/examples.json` are those of the graph and `off_map`, none missing and none extra.
 
 To change a bundle by hand, unzip it, edit a file, and run `answr retrain` on the directory.

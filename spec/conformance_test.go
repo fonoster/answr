@@ -21,6 +21,8 @@ type conformanceCase struct {
 	Change   []patch           `json:"change"`
 	Text     *string           `json:"text"`
 	Problems []expectedProblem `json:"problems"`
+	More     bool              `json:"more"`
+	Rows     []sizeRow         `json:"rows"`
 }
 
 type expectedProblem struct {
@@ -59,16 +61,24 @@ func runCase(t *testing.T, file string) {
 	if want := strings.TrimSuffix(filepath.Base(file), ".json"); c.ID != want {
 		t.Fatalf("id is %q in the file of %s", c.ID, want)
 	}
+	if c.Format == "bundle" {
+		runSizes(t, c.Rows)
+		return
+	}
 	if c.Problems == nil {
 		t.Fatal("no problems key: a valid document says []")
 	}
 
 	got := []expectedProblem{}
-	for _, p := range parseProblems(t, c.Format, document(t, file, c)) {
+	problems, more := parseDocument(t, c.Format, document(t, file, c))
+	for _, p := range problems {
 		got = append(got, expectedProblem{p.Code, p.Path})
 	}
 	if !slices.Equal(got, c.Problems) {
 		t.Errorf("%s\n got %v\nwant %v", c.Title, got, c.Problems)
+	}
+	if more != c.More {
+		t.Errorf("%s: more is %v", c.Title, more)
 	}
 }
 
@@ -95,6 +105,12 @@ func document(t *testing.T, file string, c conformanceCase) []byte {
 
 func parseProblems(t *testing.T, format string, data []byte) Problems {
 	t.Helper()
+	problems, _ := parseDocument(t, format, data)
+	return problems
+}
+
+func parseDocument(t *testing.T, format string, data []byte) (_ Problems, more bool) {
+	t.Helper()
 	var err error
 	switch format {
 	case "agent":
@@ -107,13 +123,13 @@ func parseProblems(t *testing.T, format string, data []byte) Problems {
 		t.Fatalf("unknown format %q", format)
 	}
 	if err == nil {
-		return nil
+		return nil, false
 	}
 	problems, ok := errors.AsType[Problems](err)
 	if !ok {
 		t.Fatalf("not Problems: %v", err)
 	}
-	return problems
+	return problems, strings.Contains(err.Error(), "There are more problems. Only the first 100 are shown")
 }
 
 // change applies JSON Patch operations to a YAML or JSON document.

@@ -143,6 +143,7 @@ func TestRetrainFails(t *testing.T) {
 	embedder := nlutest.Embedder(t)
 	works := func() (model, error) { return testModel{embedder}, nil }
 	unused := func() (model, error) { return nil, errors.New("the model was opened") }
+	longIntent := strings.Repeat("i", 100)
 	replace := func(path, from, to string) func(t *testing.T, dir string) {
 		return func(t *testing.T, dir string) {
 			path := filepath.Join(dir, path)
@@ -174,6 +175,16 @@ func TestRetrainFails(t *testing.T) {
 		{"phrasings of an intent the graph lacks", replace(examplesPath, `{`,
 			`{"jokes": {"train": ["tell me a joke"], "check": []}, `), unused,
 			`nlu/examples.json: the intent "jokes" isn't in graph.json`},
+		{"a long intent with no phrasings", replace(graphPath, `"intents": {`,
+			`"intents": {"`+longIntent+`": {"kind": "control", "description": "x"}, `), unused,
+			`nlu/examples.json: no phrasings for the intent "` + longIntent[:80] + `…"`},
+		{"phrasings of a long intent the graph lacks", replace(examplesPath, `{`,
+			`{"`+longIntent+`": {"train": ["tell me a joke"], "check": []}, `), unused,
+			`nlu/examples.json: the intent "` + longIntent[:80] + `…" isn't in graph.json`},
+		{"a graph over the limit", replace(graphPath, `{`, `{`+strings.Repeat(" ", 4<<20)), unused,
+			"graph.json is over the limit of 4 MiB"},
+		{"phrasings over the limit", replace(examplesPath, `{`, `{`+strings.Repeat(" ", 4<<20)), unused,
+			"nlu/examples.json is over the limit of 4 MiB"},
 		{"no model", nil, func() (model, error) { return nil, errors.New("the matching model isn't there") },
 			"the matching model isn't there"},
 		{"training fails", replace(examplesPath, "invented phrasing 1 of hours", "are you open late"), works, "are you open late"},
