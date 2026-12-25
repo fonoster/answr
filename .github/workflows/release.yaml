@@ -109,7 +109,7 @@ jobs:
           Start-Process .\answr -ArgumentList serve, agents/dental.answr
           Start-Sleep 20
           '{"model":"dental","messages":[{"role":"user","content":"Hello"}]}' | Set-Content -Encoding ascii hello.json
-          curl.exe -f 127.0.0.1:8080/v1/chat/completions -H "Content-Type: application/json" -d '@hello.json'
+          curl.exe -f 127.0.0.1:8080/v1/chat/completions -H "Content-Type: application/json" -H "Answr-Session: hello" -d '@hello.json'
           if ($LASTEXITCODE) { exit 1 }
       - name: Tests, with the real matching model
         env:
