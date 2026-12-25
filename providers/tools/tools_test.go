@@ -3,6 +3,9 @@ package tools
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"io"
 	"log"
 	"maps"
 	"net"
@@ -246,20 +249,40 @@ func hijack(t *testing.T, w http.ResponseWriter) net.Conn {
 
 // net/http would send a write again when the connection that it reuses drops.
 func TestOneRequest(t *testing.T) {
-	for _, method := range []string{http.MethodPost, http.MethodDelete} {
-		t.Run(method, func(t *testing.T) {
+	for _, c := range []struct {
+		name, method string
+		tls          bool // from a service that offers HTTP/2 too
+	}{
+		{"POST", http.MethodPost, false},
+		{"DELETE", http.MethodDelete, false},
+		{"POST over TLS", http.MethodPost, true},
+		{"DELETE over TLS", http.MethodDelete, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
 			var writes atomic.Int32
-			service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			service := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Proto != "HTTP/1.1" {
+					t.Errorf("the service got %s", r.Proto)
+				}
 				if r.URL.Path == "/write" {
 					writes.Add(1)
 					hijack(t, w).Close()
 				}
 			}))
+			if c.tls {
+				service.EnableHTTP2 = true
+				service.StartTLS()
+			} else {
+				service.Start()
+			}
 			defer service.Close()
 			at := func(path string) spec.Tool {
-				return anyStatus(&spec.HTTP{Method: method, URL: service.URL + path, TimeoutMs: 5000})
+				return anyStatus(&spec.HTTP{Method: c.method, URL: service.URL + path, TimeoutMs: 5000})
 			}
 			r := newRunner(t, map[string]spec.Tool{"check": at("/check"), "write": at("/write")}, nil)
+			if c.tls {
+				trust(r, service)
+			}
 			const calls = 5
 			for range calls {
 				for tool, want := range map[string]string{"check": "done", "write": "error"} {
@@ -272,6 +295,81 @@ func TestOneRequest(t *testing.T) {
 				t.Errorf("%d calls made %d requests", calls, got)
 			}
 		})
+	}
+}
+
+// trust adds the certificate of a test server to those that a runner accepts. It still checks them.
+func trust(r *Runner, service *httptest.Server) {
+	roots := x509.NewCertPool()
+	roots.AddCert(service.Certificate())
+	r.client.Transport.(*http.Transport).TLSClientConfig.RootCAs = roots
+}
+
+func TestTLS(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		protocols []string // that the service offers. nil is all
+		raw       string   // what it answers instead of HTTP/1.1
+		trusted   bool
+		wantErr   string // "" is a success
+	}{
+		{"a certificate we know", nil, "", true, ""},
+		{"an unknown certificate", nil, "", false, "certificate"},
+		{"no common protocol", []string{"other"}, "", true, "the service doesn't take HTTP/1.1"},
+		// Settings, the first frame of every HTTP/2 server.
+		{"a frame of HTTP/2", nil, "\x00\x00\x06\x04\x00\x00\x00\x00\x00\x00\x03\x00\x00\x00\x64", true, "the service doesn't take HTTP/1.1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var requests atomic.Int32
+			service := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if c.raw != "" {
+					conn := hijack(t, w)
+					defer conn.Close()
+					conn.Write([]byte(c.raw))
+					return
+				}
+				requests.Add(1)
+			}))
+			service.Config.ErrorLog = log.New(io.Discard, "", 0) // it logs each handshake that fails
+			service.EnableHTTP2 = true
+			service.TLS = &tls.Config{NextProtos: c.protocols}
+			service.StartTLS()
+			defer service.Close()
+			r := newRunner(t, map[string]spec.Tool{"check": anyStatus(&spec.HTTP{Method: "POST", URL: service.URL, TimeoutMs: 5000})}, nil)
+			if c.trusted {
+				trust(r, service)
+			}
+			got, err := r.Run(t.Context(), "s1", spec.Call{Call: "c1", Tool: "check"})
+			if c.wantErr == "" {
+				if got.Outcome != "done" || requests.Load() != 1 {
+					t.Errorf("got %v (%v) and %d requests", got, err, requests.Load())
+				}
+				return
+			}
+			if got.Outcome != "error" || err == nil || !strings.Contains(err.Error(), c.wantErr) || requests.Load() != 0 {
+				t.Errorf("got %v (%v) and %d requests, want an error with %q", got, err, requests.Load(), c.wantErr)
+			}
+		})
+	}
+}
+
+// net/http applies no time limit to what comes after a 101.
+func TestSwitchingProtocols(t *testing.T) {
+	const held = 2 * time.Second
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn := hijack(t, w)
+		defer conn.Close()
+		conn.Write([]byte("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: other\r\n\r\n"))
+		conn.SetReadDeadline(time.Now().Add(held))
+		conn.Read(make([]byte, 1)) // until the client closes
+	}))
+	defer service.Close()
+	tool := anyStatus(&spec.HTTP{Method: "POST", URL: service.URL, TimeoutMs: 300})
+	tool.Outcomes[0].Value.When.Status = []int{101}
+	began := time.Now()
+	got, err := newRunner(t, map[string]spec.Tool{"check": tool}, nil).Run(t.Context(), "s1", spec.Call{Call: "c1", Tool: "check"})
+	if took := time.Since(began); got.Outcome != "error" || err == nil || took >= held {
+		t.Errorf("got %v (%v) after %v", got, err, took)
 	}
 }
 
