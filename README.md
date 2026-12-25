@@ -59,9 +59,15 @@ Closing that gap is the main job here. We will publish the results for
 ## How it will look
 
 > [!NOTE]
-> **Only `answr retrain` works so far.** It turns a finished graph and its example phrasings into a bundle, with no LLM:
-> `go run ./cmd/answr retrain examples/dental -o dental.answr`, after `.scripts/fetch-model.sh`. The commands below show
-> where we are going.
+> **Only `answr retrain` and `answr run` work so far.** `retrain` turns a finished graph and its example phrasings into a
+> bundle, with no LLM. `run` talks to it in your terminal. The other commands below show where we are going. To talk to the
+> dental agent, with Go and a C compiler:
+>
+> ```sh
+> .scripts/fetch-model.sh   # the matching model: 252 MB, once
+> go run ./cmd/answr retrain examples/dental -o dental.answr
+> go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
+> ```
 
 You write an agent file:
 
@@ -95,7 +101,7 @@ You compile it, test it and serve it:
 ```sh
 answr compile agent.yaml -o front-desk.answr   # the LLM and the voice work here, once
 answr eval front-desk.answr                    # scripted calls and simulated callers
-answr run front-desk.answr                     # talk to it in your terminal
+answr run front-desk.answr --tools rules.json  # talk to it in your terminal, with fake tools
 answr serve                                    # OpenAI-style APIs for your app
 ```
 
