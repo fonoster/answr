@@ -1,4 +1,4 @@
-// Package speech is what the clients of the voice providers share: one request, and the audio of its answer.
+// Package speech is what the clients of the voice providers share: one request, and the audio of its answer or a WebSocket.
 package speech
 
 import (
@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/coder/websocket"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/secret"
 )
@@ -99,35 +100,43 @@ func (p *Provider) Speak(ctx context.Context, rate int, r Request) (io.ReadClose
 	}
 	resp, err := p.http.Do(req)
 	if err != nil {
-		return nil, p.unanswered(ctx, err, "")
+		return nil, p.Unanswered(ctx, err, "")
 	}
-	id := p.hideKey(resp.Header.Get(r.RequestIDHeader))
-	fail := &providers.Error{Provider: p.name, Status: resp.StatusCode, RequestID: id}
+	id := p.HideKey(resp.Header.Get(r.RequestIDHeader))
 	if resp.StatusCode != http.StatusOK {
 		defer resp.Body.Close()
 		data, err := io.ReadAll(io.LimitReader(resp.Body, maxFailure))
 		if err != nil && ctx.Err() != nil {
-			return nil, p.unanswered(ctx, err, id)
+			return nil, p.Unanswered(ctx, err, id)
 		}
-		message, bodyID := r.ReadFailure(data)
-		fail.Kind = kindOf(resp.StatusCode)
-		fail.RequestID = cmp.Or(id, p.hideKey(bodyID))
-		switch fail.Kind {
-		case providers.KindAuth:
-		case providers.KindBadAnswer:
-			fail.Message = "a status that the API doesn't have"
-		default:
-			fail.Message = p.hideKey(message)
-		}
-		return nil, fail
+		return nil, p.refused(resp.StatusCode, id, data, r)
 	}
-	fail.Kind = providers.KindBadAnswer
+	fail := &providers.Error{Provider: p.name, Kind: providers.KindBadAnswer, Status: resp.StatusCode, RequestID: id}
 	if why := r.WrongAudio(resp.Header.Get("Content-Type")); why != "" {
 		resp.Body.Close()
 		fail.Message = why
 		return nil, fail
 	}
 	return &audio{ctx: ctx, from: p, body: resp.Body, fail: fail, left: maxSeconds * rate * 2}, nil
+}
+
+// Dial opens a WebSocket. It uses the path, the query, the headers and ReadFailure of r. ctx may end the connection too.
+func (p *Provider) Dial(ctx context.Context, r Request) (*websocket.Conn, error) {
+	u := p.base.JoinPath(r.Path)
+	u.RawQuery = r.Query.Encode()
+	header := http.Header{}
+	if key := p.key.Reveal(); key != "" {
+		header.Set(r.KeyHeader, r.Scheme+key)
+	}
+	conn, resp, err := websocket.Dial(ctx, u.String(), &websocket.DialOptions{HTTPClient: p.http, HTTPHeader: header})
+	switch {
+	case err == nil:
+		return conn, nil
+	case ctx.Err() != nil || !errors.Is(err, websocket.ErrBadStatus):
+		return nil, p.Unanswered(ctx, err, "")
+	}
+	data, _ := io.ReadAll(resp.Body) // the library kept 1 KiB of it, in memory
+	return nil, p.refused(resp.StatusCode, p.HideKey(resp.Header.Get(r.RequestIDHeader)), data, r)
 }
 
 // audio is the body of an answer, whose errors are those of a provider.
@@ -157,7 +166,7 @@ func (a *audio) Read(b []byte) (int, error) {
 	}
 	switch {
 	case err != io.EOF:
-		a.err = a.from.unanswered(a.ctx, err, a.fail.RequestID)
+		a.err = a.from.Unanswered(a.ctx, err, a.fail.RequestID)
 	case a.read == 0:
 		a.err = a.bad("the answer has no audio")
 	case a.read%2 != 0:
@@ -175,10 +184,13 @@ func (a *audio) bad(why string) error {
 	return a.fail
 }
 
-// unanswered is the error of a request with no whole answer.
-func (p *Provider) unanswered(ctx context.Context, err error, id string) error {
+// Unanswered is the error of a request with no whole answer.
+func (p *Provider) Unanswered(ctx context.Context, err error, id string) error {
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return ctx.Err()
+	}
+	if ctx.Err() != nil {
+		err = ctx.Err()
 	}
 	kind := providers.KindUnavailable
 	if e, ok := errors.AsType[net.Error](err); ok && e.Timeout() {
@@ -187,7 +199,20 @@ func (p *Provider) unanswered(ctx context.Context, err error, id string) error {
 	if e, ok := errors.AsType[*url.Error](err); ok {
 		err = e.Err // the rest is the address
 	}
-	return &providers.Error{Provider: p.name, Kind: kind, RequestID: id, Message: p.hideKey(err.Error())}
+	return &providers.Error{Provider: p.name, Kind: kind, RequestID: id, Message: p.HideKey(err.Error())}
+}
+
+// refused is the error of an answer whose status isn't a success.
+func (p *Provider) refused(status int, id string, data []byte, r Request) error {
+	message, bodyID := r.ReadFailure(data)
+	kind := kindOf(status)
+	switch kind {
+	case providers.KindAuth:
+		message = ""
+	case providers.KindBadAnswer:
+		message = "a status that the API doesn't have"
+	}
+	return &providers.Error{Provider: p.name, Kind: kind, Status: status, RequestID: cmp.Or(id, p.HideKey(bodyID)), Message: p.HideKey(message)}
 }
 
 func kindOf(status int) providers.Kind {
@@ -204,7 +229,8 @@ func kindOf(status int) providers.Kind {
 	return providers.KindBadAnswer
 }
 
-func (p *Provider) hideKey(text string) string {
+// HideKey takes the key out of a text that came from outside.
+func (p *Provider) HideKey(text string) string {
 	if key := p.key.Reveal(); key != "" {
 		return strings.ReplaceAll(text, key, fmt.Sprint(p.key))
 	}

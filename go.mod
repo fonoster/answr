@@ -3,6 +3,7 @@ module github.com/fonoster/answr
 go 1.27.5
 
 require (
+	github.com/coder/websocket v1.8.17
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/sugarme/tokenizer v0.3.0
 	github.com/yalue/onnxruntime_go v1.38.0
