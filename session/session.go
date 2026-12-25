@@ -252,9 +252,14 @@ func (s *Session) Listen(ctx context.Context, w notes.Words, at int64) error {
 	case s.status != Open:
 		return ErrOver
 	}
+	waiting := s.state.Turn().Waiting
+	w.Deciding = waiting == spec.WaitingConfirm || waiting == spec.WaitingOffer
 	s.notes = s.notes.With(notes.Note{By: notes.Speech, At: at, Words: &w})
 	var err error
 	s.notes, err = s.read(ctx, s.notes, at)
+	if s.Words().Text == "" { // the recognizer took it all back
+		s.early.stop()
+	}
 	return err
 }
 

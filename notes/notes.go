@@ -37,11 +37,13 @@ const (
 
 // Words are what the caller said.
 type Words struct {
-	Text    string `json:"text"`
-	Start   int64  `json:"start,omitzero"`   // of Speech: where its audio starts. Later words with the same start correct these
-	Ended   bool   `json:"ended,omitzero"`   // of Speech: the recognizer believes that the caller is done. The words are read again, and end the turn at once if they are complete
-	Final   bool   `json:"final,omitzero"`   // the host knows that the caller is done, as with typed text. The reading is then always complete
-	Unheard bool   `json:"unheard,omitzero"` // the host knows that the last reply never reached the caller. It changes nothing in the reading
+	Text     string `json:"text"`
+	Start    int64  `json:"start,omitzero"`    // of Speech: where its audio starts. Later words with the same start correct these
+	Ended    bool   `json:"ended,omitzero"`    // of Speech: the recognizer believes that the caller is done. The words are read again, and end the turn at once if they are complete
+	Unsure   bool   `json:"unsure,omitzero"`   // with Ended: the caller can still go on. The recognizer tells later when it is sure
+	Deciding bool   `json:"deciding,omitzero"` // of Speech: a yes to what we asked last can book. The caller then gets the time to go on, unless the recognizer is sure
+	Final    bool   `json:"final,omitzero"`    // the host knows that the caller is done, as with typed text. The reading is then always complete
+	Unheard  bool   `json:"unheard,omitzero"`  // the host knows that the last reply never reached the caller. It changes nothing in the reading
 }
 
 // Call has the notes of a call, in the order in which they came. The zero Call has none.
@@ -111,7 +113,7 @@ func Next(c Call, now int64) (next Call, h *spec.Heard, again int64) {
 	wait := int64(Silence)
 	if t.reading.Complete {
 		wait = 0
-		if t.spoken && !t.words.Ended {
+		if t.spoken && !t.words.done() {
 			wait = Pause
 		}
 	}
@@ -181,13 +183,17 @@ func (c Call) turn() turn {
 	return t
 }
 
+// done says that the turn needs no pause after these words.
+func (w Words) done() bool { return w.Ended && !(w.Unsure && w.Deciding) }
+
 func joined(parts []Words) Words {
 	var out Words
 	var texts []string
 	for _, p := range parts {
 		if text := strings.TrimSpace(p.Text); text != "" {
 			texts = append(texts, text)
-			out.Unheard, out.Ended = out.Unheard || p.Unheard, p.Ended
+			out.Unheard, out.Deciding = out.Unheard || p.Unheard, out.Deciding || p.Deciding
+			out.Ended, out.Unsure = p.Ended, p.Unsure
 		}
 	}
 	out.Text = strings.Join(texts, " ")

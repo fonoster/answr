@@ -1,0 +1,16 @@
+{
+  "id": "TRN-021",
+  "title": "While we wait for a yes, the turn ends when the recognizer is sure, or after the pause",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "yes", "ended": true, "unsure": true, "deciding": true}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1000, "again": 2000},
+    {"note": {"by": "speech", "at": 1300, "words": {"text": "yes", "ended": true, "deciding": true}}},
+    {"now": 1300, "heard": {"text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 5000, "words": {"text": "yes", "start": 4000, "ended": true, "unsure": true, "deciding": true}}},
+    {"note": {"by": "intent", "at": 5000, "about": 5, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 5999, "again": 6000},
+    {"now": 6000, "heard": {"text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

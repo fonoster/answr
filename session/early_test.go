@@ -125,6 +125,12 @@ func TestEarlyStops(t *testing.T) {
 	say("Can I?", 900, 1700) // a late question mark, 0.9 s before the end of the turn
 	say("can I bring my parrot", 900, 1800)
 	expect("asked")
+	if err := s.Listen(ctx, notes.Words{Start: 900}, 1900); err != nil { // the recognizer takes it all back
+		t.Fatal(err)
+	}
+	expect("stopped")
+	say("can I bring my parrot", 900, 2000)
+	expect("asked")
 	hangUp()
 	expect("stopped")
 	if len(llm) > 0 {

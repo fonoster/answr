@@ -1,0 +1,10 @@
+{
+  "id": "TRN-022",
+  "title": "Elsewhere, a complete sentence ends the turn when the caller only seems to be done",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "a checkup", "ended": true, "unsure": true}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1000, "heard": {"text": "a checkup", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

@@ -238,6 +238,8 @@ is the only place that combines end of turn, `complete` and the silence timer. T
   when the recognizer doesn't say how the caller sounds. Punctuation that comes late isn't a new word.
 - **Deepgram sets `Ended` early**, with its `EagerEndOfTurn` at a confidence of 0.5: the words have to look complete too. A caller
   who goes on after it is heard as somebody who interrupts.
+- **At a `confirm` or an `offer`, that early sign doesn't end a turn.** The turn waits for Deepgram's `EndOfTurn` or for the pause, since a
+  caller can say "yes" and then "but make it Monday", and the first word alone would book.
 - **The live LLM is asked before the turn is over**, as soon as the words look complete. When the caller goes on, the answer is
   dropped, and nothing that they said or agreed to depends on it. A turn asks at most 3 times early and once at its end, and
   the provider can charge for each. A sentence that needs a tool isn't asked early.

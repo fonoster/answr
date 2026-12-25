@@ -1,0 +1,16 @@
+{
+  "id": "TRN-020",
+  "title": "While we wait for a yes, a caller who only seems to be done can go on",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "yes", "ended": true, "unsure": true, "deciding": true}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1000, "again": 2000},
+    {"note": {"by": "speech", "at": 1600, "words": {"text": "yes but make it Monday", "deciding": true}}},
+    {"note": {"by": "intent", "at": 1600, "about": 3, "reading": {"intents": [{"id": "change", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1600, "again": 2600},
+    {"note": {"by": "speech", "at": 1900, "words": {"text": "yes but make it Monday", "ended": true, "deciding": true}}},
+    {"note": {"by": "intent", "at": 1900, "about": 5, "reading": {"intents": [{"id": "change", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1900, "heard": {"text": "yes but make it Monday", "reading": {"intents": [{"id": "change", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}
