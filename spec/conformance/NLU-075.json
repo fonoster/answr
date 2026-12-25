@@ -1,0 +1,10 @@
+{
+  "id": "NLU-075",
+  "title": "A value with no cue has no slot",
+  "format": "reading",
+  "graph": "graphs/trips.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "trip", "waiting": "slot", "slot": "from"}, "matches": {"austin": {"intent": "inform", "confidence": 0.9}}, "text": "Austin", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "city", "value": "austin"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "trip", "waiting": "slot", "slot": "from"}, "matches": {"i need to go austin please": {"intent": "inform", "confidence": 0.5}}, "text": "I need to go, Austin please", "reading": {"intents": [{"id": "inform", "confidence": 0.5}], "values": [{"entity": "city", "slot": "to", "value": "austin"}], "complete": true, "aside": false}}
+  ]
+}

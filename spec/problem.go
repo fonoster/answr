@@ -20,7 +20,7 @@ const (
 // Problem is one thing wrong with a document.
 type Problem struct {
 	Code    string // one of the Code constants
-	Path    string // JSON Pointer to the place, "" for the whole document
+	Path    string // JSON Pointer to the place, "" for the whole document. Its long names are cut, see limit.Short
 	Message string // for a person
 }
 

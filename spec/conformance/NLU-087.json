@@ -1,0 +1,10 @@
+{
+  "id": "NLU-087",
+  "title": "A no to an offer, with the time turned down",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "offer", "slots": {"day": "friday", "time": "09:00"}},
+  "matches": {"no not ten thirty": {"intent": "off_map", "confidence": 0.5409}},
+  "text": "no, not ten thirty",
+  "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}
+}

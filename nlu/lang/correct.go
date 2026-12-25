@@ -13,9 +13,12 @@ import (
 const alike = 0.5
 
 func (l language) Correct(text string, c Correction) (Value, bool) {
-	n := namer{Names: l.grammar.Names(), grammar: l.grammar, asked: c.Expected}
+	n := namer{Names: l.grammar.Names(), grammar: l.grammar, asked: c.Expected, fixing: c.Before != ""}
 	w := n.spell(n.write(text), c.Expected)
 	before := n.split(c.Before)
+	if refused, _ := n.refused(w, before); c.Refused && len(refused) == 0 {
+		return Value{}, false
+	}
 	name, clear := n.correct(w, c, before)
 	if !clear {
 		return Value{Problem: spec.ProblemInvalid}, true
@@ -622,7 +625,7 @@ func (n namer) wrongPart(w Written, from, to int, expected bool) bool {
 	about, mistake, withheld, bare, pointing := false, false, false, from < to, from < to
 	for i := from; i < to; i++ {
 		text := w.Text(i)
-		name := n.About[text] && !w.After(i+1, n.NotAbout) && !n.OtherName[w.Text(i-1)]
+		name := n.About[text] && !w.After(i+1, n.NotAbout) && !n.OtherName[w.Text(i-1)] && !n.spared(w, i)
 		about = about || name || w.start(i+1, n.Misspelt, true) >= from
 		mistake = mistake || n.Mistake[text]
 		withheld = withheld || n.Withheld[text]
@@ -630,4 +633,28 @@ func (n namer) wrongPart(w Written, from, to int, expected bool) bool {
 		pointing = pointing && (n.Pointing[text] || n.Mistake[text] || n.Filler[text])
 	}
 	return about && (mistake && !withheld || bare) || expected && mistake && pointing
+}
+
+// spared says that the name at i isn't what is wrong, because the caller names something else that is: "the day, not the
+// name". In "that's not the name" and "the day is right, but not the name", it is.
+func (n namer) spared(w Written, i int) bool {
+	from := w.start(i+1, n.Spares, true)
+	if from < 0 || w.Stop(i+1) == 0 || w.Stop(from) == 0 && (n.Pointing[w.Text(from-1)] || n.Breaks[w.Text(from-1)]) ||
+		slices.ContainsFunc(w.Sentence, func(word Word) bool { return n.Fine[word.Text] }) {
+		return false
+	}
+	for j := range w.Sentence { // a clause that is only "the day", "it's the day" or "the day is wrong"
+		if !n.Articles[w.Text(j)] || w.Stop(j+1) != 0 || n.About[w.Text(j+1)] || n.Bare[w.Text(j+1)] ||
+			w.Stop(j) == 0 && !n.Pointing[w.Text(j-1)] && !n.Filler[w.Text(j-1)] {
+			continue
+		}
+		to := j + 2
+		for w.Stop(to) == 0 && to != from && (n.Pointing[w.Text(to)] || n.Mistake[w.Text(to)]) {
+			to++
+		}
+		if to == from || w.Stop(to) != 0 {
+			return true
+		}
+	}
+	return false
 }

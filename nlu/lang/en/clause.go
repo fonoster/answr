@@ -67,7 +67,8 @@ var (
 		"a slot", "a preference")
 
 	// What anybody can want, or find good. "My son would like Friday" is a wish.
-	wants = lang.NewPhrases("want*|like|love|prefer*|works|work|suit*|fit*", "said|says|told|asked me? to come|be", "interested",
+	wants = lang.NewPhrases("earliest|soonest|first _? you|youve have|got", // "the earliest you have on Friday"
+		"want*|like|love|prefer*|works|work|suit*|fit*", "said|says|told|asked me? to come|be", "interested",
 		"keep", "*ier|safer|better|clear|doable|wide",
 		"easy|simple|simpler|calmer|quieter|smart|smarter|convenient|nice|nicer|lovely|wonderful|excellent|grateful|appreciate",
 		"fine|great|ok|okay|perfect|best|better|ideal|open|available|free|flexible|possible|opening*|slot*|anything|something|option|preference",

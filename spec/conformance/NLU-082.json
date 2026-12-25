@@ -1,0 +1,10 @@
+{
+  "id": "NLU-082",
+  "title": "One day and one time, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "turn": {"date": "2026-12-21"},
+  "matches": {"mañana por la mañana a las nueve": {"intent": "inform", "confidence": 0.6}},
+  "text": "Mañana por la mañana, a las nueve",
+  "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "time", "value": "09:00"}, {"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}
+}

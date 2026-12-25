@@ -1,0 +1,12 @@
+{
+  "id": "NLU-066",
+  "title": "A corrected name at the confirm",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"name": "Safia Bennett"}}, "text": "It's Sofia, not Safia.", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Sofia Bennett"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"name": "Safia Bennett"}}, "text": "No, Sofia Bennett, and make it Thursday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Sofia Bennett"}, {"entity": "weekday", "value": "thursday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "change", "slots": {"name": "Safia Bennett"}}, "text": "It's Sofia, not Safia.", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Sofia Bennett"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": {"name": "Safia Bennett"}}, "matches": {"yes safia bennett": {"intent": "inform", "confidence": 0.8}}, "text": "Yes. Safia Bennett.", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}
+  ]
+}

@@ -36,9 +36,12 @@ failure is the error:
 1. There is a `manifest.json`, and it is valid.
 2. Every file in `files` is there, and every file there is in `files`. A path with any part that starts with a dot, such as
    `.DS_Store` or `__MACOSX/._graph.json`, is ignored, and so are directory entries. A name twice in a ZIP is an error.
-3. No file is over 64 MiB once unpacked, whatever size its header says.
+3. No `.json` file is over **4 MiB** once unpacked, `manifest.json` included, and no other file is over **64 MiB**, whatever
+   size its header says. Reading stops at the limit, before anything is decoded.
 4. Every digest is right.
-5. `graph.json` is valid.
+5. `graph.json` is valid. At most **100 problems** are reported. With more, checking stops there and the error says that only
+   the first 100 are shown. They are the same ones every time, but another runtime can find others first.
+   A problem shows at most the first 80 characters of a name or value of the file, then `…`, in its place too.
 6. The intents of `nlu/examples.json` are those of the graph and `off_map`, none missing and none extra.
 
 To change a bundle by hand, unzip it, edit a file, and run `answr retrain` on the directory.
@@ -157,6 +160,9 @@ Unchanged sentences keep their clip between compiles.
 Rasa's CALM flows are the closest relative, and `collect` is theirs. The differences: branches are tool outcomes and
 not expressions, so the compiler can prove that each one has a reply; and corrections are part of the semantics below.
 
+**An intent's `confidence` is applied by whoever reads the sentence**, before the state machine: an intent the matcher is
+less sure of becomes `off_map`. The state machine never looks at how sure a reading is.
+
 ### Entities
 
 `choice`, `boolean`, `integer`, `number`, `digits`, `date`, `weekday`, `time`, `phone`, `email`, `person_name`, `text`.
@@ -168,9 +174,10 @@ not expressions, so the compiler can prove that each one has a reply; and correc
 - A `person_name` is as it is written, each word with a capital except particles: "María del Carmen López".
 - An entity with `values` is **closed**, so every sentence that uses it can be recorded. Any other is **open**, and the
   sentence that contains it is spoken live.
-- When a flow has two slots of one entity, a value goes to the slot whose `cues` are next to it ("**from** Boston"). Without
-  a cue, it goes to the slot that was just asked, then to the first empty one. Otherwise it is ignored. Of two values for one
-  slot, the last wins.
+- When a flow has two slots of one entity, a value goes to the slot whose `cues` are next to it ("**from** Boston"). Whoever
+  reads the sentence applies the cues: a cue names the slot, in the reading, of what is heard between it and the next cue.
+  Without a cue, the value goes to the slot that was just asked, then to the first empty one. Otherwise it is ignored. Of
+  two values for one slot, the last wins.
 
 ### Handlers
 

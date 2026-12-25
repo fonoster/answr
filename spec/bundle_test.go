@@ -3,11 +3,14 @@ package spec
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -226,7 +229,8 @@ func TestBundleRefuses(t *testing.T) {
 		return data
 	}
 	broken := change(t, files["graph.json"], patch{"remove", "/lines/goodbye", nil})
-	tooBig := make([]byte, maxFileSize+1)
+	longIntent := strings.Repeat("i", 100)
+	tooBig := make([]byte, 64<<20+1)
 
 	for _, c := range []struct {
 		name    string
@@ -248,6 +252,14 @@ func TestBundleRefuses(t *testing.T) {
 		{"phrasings of an intent the graph lacks",
 			signed("nlu/examples.json", examples(func(x map[string]any) { x["jokes"] = x["hours"] })),
 			[]string{"nlu/examples.json", `the intent "jokes" isn't in graph.json`}},
+		{"a long intent with no phrasings", signed("graph.json", change(t, files["graph.json"],
+			patch{"add", jsontext.Pointer("/intents/" + longIntent), map[string]any{"kind": "control", "description": "x"}})),
+			[]string{`no phrasings for the intent "` + longIntent[:80] + `…"`}},
+		{"a long intent the graph lacks",
+			signed("nlu/examples.json", examples(func(x map[string]any) { x[longIntent] = x["hours"] })),
+			[]string{`the intent "` + longIntent[:80] + `…" isn't in graph.json`}},
+		{"a long intent twice", signed("nlu/examples.json", []byte(`{"`+longIntent+`": 1, "`+longIntent+`": 2}`)),
+			[]string{`nlu/examples.json: jsontext: duplicate object member name "` + longIntent[:80] + `…"`}},
 		{"a file over the limit", with("nlu/head.safetensors", tooBig), []string{"nlu/head.safetensors is over the limit of 64 MiB"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -276,6 +288,242 @@ func TestBundleRefuses(t *testing.T) {
 		_, err = WriteBundle(files, MatchModel{})
 		wantError(t, err, "manifest.json: /nlu/model")
 	})
+}
+
+// sizeRow is a valid bundle where one file is made size bytes long.
+type sizeRow struct {
+	Path    string `json:"path"`
+	Size    int    `json:"size"`
+	Refused bool   `json:"refused"`
+}
+
+func runSizes(t *testing.T, rows []sizeRow) {
+	if len(rows) == 0 {
+		t.Fatal("no rows")
+	}
+	for _, row := range rows {
+		files := dentalFiles(t)
+		grow := func(path string, data []byte) []byte {
+			if path != row.Path {
+				return data
+			}
+			filler := []byte(" ") // JSON allows it at the end
+			if !strings.HasSuffix(path, ".json") {
+				filler = []byte{0}
+			}
+			return append(data, bytes.Repeat(filler, row.Size-len(data))...)
+		}
+		m := Manifest{Answr: "0.1", Files: map[string]string{}, NLU: ManifestNLU{testModel}}
+		var entries []entry
+		for path, data := range files {
+			files[path] = grow(path, data)
+			m.Files[path] = digest(files[path])
+			entries = append(entries, entry{path, files[path]})
+		}
+		manifest, err := m.marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, entry{"manifest.json", grow("manifest.json", manifest)})
+
+		limit := "4 MiB"
+		if !strings.HasSuffix(row.Path, ".json") {
+			limit = "64 MiB"
+		}
+		check := func(how string, err error) {
+			t.Helper()
+			if row.Refused {
+				wantError(t, err, row.Path+" is over the limit of "+limit)
+			} else if err != nil {
+				t.Errorf("%s with %d bytes, %s: %v", row.Path, row.Size, how, err)
+			}
+		}
+		_, err = ReadBundle(pack(t, entries))
+		check("in a ZIP", err)
+		_, err = ReadBundleDir(directory(entries))
+		check("in a directory", err)
+		if row.Path != "manifest.json" { // WriteBundle makes its own
+			_, err = WriteBundle(files, testModel)
+			check("written", err)
+		}
+	}
+}
+
+// countingFS counts what is read from its manifest.
+type countingFS struct {
+	fs.FS
+	read *int
+}
+
+type countingFile struct {
+	fs.File
+	read *int
+}
+
+func (c countingFS) Open(name string) (fs.File, error) {
+	f, err := c.FS.Open(name)
+	if name != "manifest.json" || err != nil {
+		return f, err
+	}
+	return countingFile{f, c.read}, nil
+}
+
+func (c countingFile) Read(p []byte) (int, error) {
+	n, err := c.File.Read(p)
+	*c.read += n
+	return n, err
+}
+
+func TestBundleStopsReadingAtTheLimit(t *testing.T) {
+	read := 0
+	_, err := ReadBundleDir(countingFS{directory([]entry{{"manifest.json", make([]byte, 16<<20)}}), &read})
+	wantError(t, err, "manifest.json is over the limit")
+	if read != 4<<20+1 {
+		t.Errorf("read %d bytes", read)
+	}
+}
+
+// Each of these used gigabytes before it was refused, from a ZIP of less than 100 KB.
+func TestHostileBundles(t *testing.T) {
+	files := dentalFiles(t)
+
+	// Every slot of the line is a problem in every intent that says it: 9 million in all.
+	var g map[string]any
+	if err := json.Unmarshal(files["graph.json"], &g); err != nil {
+		t.Fatal(err)
+	}
+	slots, intents := g["slots"].(map[string]any), g["intents"].(map[string]any)
+	var text strings.Builder
+	for i := range 3000 {
+		slots[fmt.Sprintf("s%d", i)] = map[string]any{"entity": "service", "filledBy": "caller"}
+		fmt.Fprintf(&text, "{s%d}", i)
+		intents[fmt.Sprintf("i%d", i)] = map[string]any{"kind": "answer", "description": "x", "line": "all"}
+	}
+	g["lines"].(map[string]any)["all"] = map[string]any{"text": text.String()}
+	manyProblems, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A bad step is a problem with the long name of its flow in its place.
+	steps := slices.Repeat([]any{map[string]any{"id": 1}}, 2000)
+	g["flows"].(map[string]any)[strings.Repeat("f", 1<<20)] = map[string]any{"steps": steps}
+	longName, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Each of the 100 problems shown is under one name of 2 MB, which the graph has twice.
+	g = nil
+	if err := json.Unmarshal(files["graph.json"], &g); err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("f", 2_000_000)
+	step := map[string]any{"id": "same", "collect": "service", "ask": "greeting", "invalid": "greeting", "again": "greeting"}
+	g["flows"].(map[string]any)[long] = map[string]any{"steps": slices.Repeat([]any{step}, 200)}
+	g["intents"].(map[string]any)[long] = map[string]any{"kind": "flow", "description": "x"}
+	longPlaces, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	withGraph := func(graph []byte) []entry {
+		m := Manifest{Answr: "0.1", Files: map[string]string{"graph.json": digest(graph)}, NLU: ManifestNLU{testModel}}
+		entries := []entry{{"graph.json", graph}}
+		for _, path := range []string{"nlu/examples.json", "nlu/head.safetensors"} {
+			m.Files[path] = digest(files[path])
+			entries = append(entries, entry{path, files[path]})
+		}
+		manifest, err := m.marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append(entries, entry{"manifest.json", manifest})
+	}
+	objects := func(size int) []entry {
+		return []entry{{"manifest.json", []byte(`{"x": [{}` + strings.Repeat(",{}", (size-11)/3) + `]}`)}}
+	}
+	for _, c := range []struct {
+		name    string
+		entries []entry
+		want    string
+	}{
+		{"a manifest full of objects", objects(64 << 20), "manifest.json is over the limit of 4 MiB"},
+		{"a manifest of 4 MiB full of objects", objects(4 << 20), "manifest.json: document"},
+		{"a graph with a problem for every pair", withGraph(manyProblems), "Only the first 100 are shown"},
+		{"a graph with a long name over many bad steps", withGraph(longName), "graph.json: /flows/" + strings.Repeat("f", 80) + "…/steps/"},
+		{"a graph with a long name in 100 problems", withGraph(longPlaces), "Only the first 100 are shown"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			bundle := pack(t, c.entries)
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			_, err := ReadBundle(bundle)
+			runtime.ReadMemStats(&after)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("no error with %q", c.want) // the error itself can be long
+			} else if len(err.Error()) > 100_000 {
+				t.Errorf("the error has %d bytes", len(err.Error()))
+			}
+			if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used >= 512 {
+				t.Errorf("it took %d MiB", used)
+			}
+		})
+	}
+
+	// A list with nothing but bad items, which held 64 to 330 MiB, and 16 times that in a file of 4 MiB. Each item makes
+	// garbage, so here only the most at one time counts.
+	for _, c := range []struct{ list, item, want string }{
+		{"/handlers/no", `{}`, "/handlers/no/0: missing properties 'from', 'say', 'option', 'set'"},
+		{"/flows/book_visit/steps", `{}`, "/flows/book_visit/steps/0: missing property 'id'"},
+		{"/flows/book_visit/steps", `{"id":1}`, "/flows/book_visit/steps/0/id: got number, want string"},
+		{"/tools/check_availability/outcomes/open/when/status", `0`,
+			"/tools/check_availability/outcomes/open/when/status/0: minimum: got 0, want 100"},
+		{"/slots/day/cues", `0`, "/slots/day/cues/0: got number, want string"},
+	} {
+		t.Run(c.list[1:]+" full of "+c.item, func(t *testing.T) {
+			graph := string(change(t, files["graph.json"],
+				patch{"add", "/tools/check_availability/outcomes/open/when", map[string]any{}},
+				patch{"add", jsontext.Pointer(c.list), "@"}))
+			items := strings.Repeat(","+c.item, (256<<10-len(graph))/(len(c.item)+1))
+			graph = replaceOnce(t, graph, `"@"`, "["+items[1:]+"]")
+			bundle := pack(t, withGraph([]byte(graph)))
+			graph, items = "", ""
+			err := measure(t, bundle)
+			wantError(t, err, "graph.json: "+c.want)
+		})
+	}
+}
+
+// measure reads a bundle and fails if it ever holds 50 MiB more than before.
+func measure(t *testing.T, bundle []byte) error {
+	t.Helper()
+	held := func() uint64 {
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	runtime.GC()
+	before, most := held(), uint64(0)
+	done, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-done:
+				return
+			case <-time.After(5 * time.Millisecond):
+				most = max(most, held())
+			}
+		}
+	}()
+	_, err := ReadBundle(bundle)
+	close(done)
+	<-stopped
+	if most > before+50<<20 {
+		t.Errorf("it held %d MiB", (most-before)>>20)
+	}
+	return err
 }
 
 func wantError(t *testing.T, err error, parts ...string) {

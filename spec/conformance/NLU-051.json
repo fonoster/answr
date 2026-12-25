@@ -1,0 +1,10 @@
+{
+  "id": "NLU-051",
+  "title": "A request with a day, a time and a service",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21"},
+  "matches": {"i'd like to book a cleaning on tuesday at ten": {"intent": "book_visit", "confidence": 0.9872}},
+  "text": "I'd like to book a cleaning on Tuesday at ten",
+  "reading": {"intents": [{"id": "book_visit", "confidence": 0.9872}], "values": [{"entity": "service", "value": "cleaning"}, {"entity": "time", "value": "10:00"}, {"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}
+}

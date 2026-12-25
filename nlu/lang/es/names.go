@@ -12,7 +12,11 @@ var names = lang.Names{
 	Weak:   lang.NewPhrases("habla", "soy", "es", "es para", "para"),
 	Reach:  lang.NewPhrases("me puede|puedes|pueden|podes llamar"),
 	Put:    lang.NewPhrases("me? puede|puedes|pueden|podes poner"),
-	Most:   6,
+	Try: lang.NewPhrases("prueba|pruebe|probar|intenta|intente|intentar con",
+		"cancela|cancele|cancelar|mueve|mueva|mover|cambia|cambie|cambiar|reprograma|reprograme|reprogramar la cita|visita de|del"),
+	Moves:   lang.NewPhrases("mueve|mueva|mover|cambia|cambie|cambiar|pasa|pase|pasar|reprograma|reprograme|reprogramar a"),
+	Towards: lang.NewWords("a al para"),
+	Most:    6,
 
 	Everyday: lang.NewWords(`llamó a al ante bajo con contra desde durante el la lo los las un una unos unas en entre hacia hasta para por segun sin sobre
 		tras y e o u ni que quien quienes cual cuales cuando cuanto cuanta cuantos cuantas donde adonde como porque pues si no sino
@@ -43,7 +47,7 @@ var names = lang.Names{
 		diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte treinta cuarenta cincuenta sesenta
 		setenta ochenta noventa cien ciento mil media cuarto cuartos punto primero primera primer segunda tercero tercera ultimo
 		ultima proximo proxima siguiente gracias favor perdon perdone disculpe disculpa disculpen hola adios chao bye alo mande
-		adelante vale okay ok eh em este ay ah oh uy ups mm aja pues oiga senorita joven amiga cosa cosas problema problemas duda
+		adelante vale dale okay ok eh em este ay ah oh uy ups mm aja pues oiga senorita joven amiga cosa cosas problema problemas duda
 		dudas pregunta preguntas respuesta razon motivo caso idea manera forma parte tipo numero numeros opcion opciones cita citas
 		visita visitas turno turnos consulta consultas horario horarios paciente pacientes seguros dental dentales dentista dentistas
 		doctor doctora doctores clinica consultorio oficina recepcion asistente limpieza limpiezas revision chequeo examen
@@ -84,6 +88,7 @@ var names = lang.Names{
 	Particles: lang.NewWords("de del la las los di da van von der"),
 	Given:     lang.NewWords("van"),
 	Titles:    lang.NewWords("senor senora senorita sr sra srta don dona doctor doctora dr dra licenciado licenciada lic ingeniero ingeniera ing"),
+	Doctors:   lang.NewWords("doctor doctora dr dra"),
 	Short:     lang.NewWords("sr sra srta dr dra lic ing"),
 	Apart:     lang.NewWords("llamó"),
 	Articles:  lang.NewWords("el la mi su"),
@@ -100,6 +105,7 @@ var names = lang.Names{
 	Breaks:    lang.NewWords("y pero sino"),
 	Refuse:    lang.NewWords("no"),
 	Fix:       lang.NewWords("no perdon digo disculpe corrijo sino"),
+	Thanks:    lang.NewPhrases("gracias", "adios|chao|bye", "hasta luego|pronto"),
 	Seeks: lang.NewWords("que cual cuanto cuando donde como quien problema esto eso esta este ese motivo lo hoy no idioma medico llamo tiempo",
 		"todo aqui duda pregunta cosa"),
 	Goes: lang.NewWords("a al con en que por porque para si sobre"),
@@ -116,6 +122,7 @@ var names = lang.Names{
 	Spelling:  lang.NewWords("es con se escribe deletreo le mi el la nombre apellido asi letras letra seria espacio mayuscula y"),
 	Naming:    lang.NewWords("con letra una la"),
 	About:     lang.NewWords("nombre nombres apellido apellidos"),
+	Spares:    lang.NewPhrases("no es? el nombre|apellido"),
 	NotAbout:  lang.NewPhrases("de|del"),
 	Mistake:   lang.NewWords("no mal incorrecto equivocado equivocada equivoco error erroneo errado"),
 	Fine:      lang.NewWords("bien correcto correcta perfecto exacto"),

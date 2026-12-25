@@ -24,11 +24,23 @@
 
 | Key | What |
 | :--- | :--- |
-| `format` | `agent`, `graph` or `manifest` |
+| `format` | `agent`, `graph`, `manifest` or `bundle` |
 | `base` | The document to start from, relative to the case file |
 | `change` | JSON Patch operations on it. Only `add`, `remove` and `replace` |
 | `text` | Instead of `base` and `change`, when the case is about raw text, such as a repeated YAML key |
-| `problems` | The exact list, in order. Empty for a valid document. Messages are not compared |
+| `problems` | The exact list, in order. Empty for a valid document. Messages are not compared. In a `path`, a name of more than 80 characters is cut there and ends in `…` |
+| `more` | `true` when the graph has more than the 100 problems listed, and the error must say so. Otherwise left out |
+
+The format `bundle` has only `rows`, about the size of its files:
+
+```json
+{ "id": "SPC-060", "title": "A JSON file has at most 4 MiB, and any other file 64 MiB", "format": "bundle",
+  "rows": [{ "path": "graph.json", "size": 4194304, "refused": false }, { "path": "graph.json", "size": 4194305, "refused": true }] }
+```
+
+In each row, a valid bundle has the file at `path` made `size` bytes long, with spaces at the end of JSON and zeros at the end of
+any other file, and its digest made right. `refused` says whether that size must be refused, with an error that names the file and
+the limit. The zeros break the classifier, so there only an error about the size counts.
 
 The codes, and the place each one points to:
 
@@ -206,6 +218,37 @@ threshold:
 when it falls to `off_map`, and 3 when it gets any other wrong intent. The lowest cost wins, then the lowest `minConfidence`,
 then the lowest `minSimilarity`.
 
+### Reading cases
+
+A `reading` case is a sentence with the call around it, and the whole reading it must give:
+
+```json
+{
+  "id": "NLU-052",
+  "title": "A no at the start of the answer, and a new day",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": { "date": "2026-12-21", "flow": "book_visit", "waiting": "confirm", "slots": { "day": "monday" } },
+  "matches": { "no make it thursday": { "intent": "off_map", "confidence": 0.25 } },
+  "text": "no, make it Thursday",
+  "reading": {
+    "intents": [{ "id": "deny", "confidence": 1 }],
+    "values": [{ "entity": "weekday", "value": "thursday" }],
+    "complete": true, "aside": false
+  }
+}
+```
+
+| Key | What |
+| :--- | :--- |
+| `graph`, `change` | As in the state machine cases |
+| `turn` | What is known about the call, with the keys of `turn` in a state machine case. A key left out is empty |
+| `matches` | What the matcher gives, by clean text, so no case needs a model. A sentence that isn't listed fails the case |
+| `text` | What the caller said |
+| `final` | The host knows that the caller is done. Default false |
+| `reading` | The reading, compared whole. `confidence` must be equal |
+| `items` | For a table, a list instead of the five keys above. Each item has those keys |
+
 ### Families
 
 | Family | Covers |
@@ -223,7 +266,7 @@ go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
 go test -run TestConformance ./core/...            # COR
 go test -run TestConformance ./providers/tools     # ENG
-go test -run TestConformance ./nlu/                # NLU, matching
+go test -run TestConformance ./nlu/                # NLU, matching and reading
 go test -run TestConformance ./nlu/lang/           # NLU, hear, say and correct
 go test -run TestConformance/SPC-011 ./spec/...
 go test -run TestConformance/NLU-043 ./nlu/

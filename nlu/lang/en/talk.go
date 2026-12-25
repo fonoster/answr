@@ -1,0 +1,71 @@
+package en
+
+import "github.com/fonoster/answr/nlu/lang"
+
+var talk = lang.Talk{
+	Openers: lang.NewWords("oh ah um uh er hmm well so okay ok alright hi hello hey actually sorry"),
+	Yes:     lang.NewPhrases("yes", "yeah", "yep", "yup", "sure", "absolutely", "definitely", "correct", "of course"),
+	No:      lang.NewPhrases("no", "nope", "nah", "of course not", "absolutely|definitely not"),
+	Agree: lang.NewPhrases("okay|ok|alright", "all right", "sounds good|great", "go ahead", "great", "perfect", "good", "fine", "uh huh", "uhhuh",
+		"works for me", "do it", "lets do it"),
+	Polite: lang.NewPhrases("please", "thanks", "thank you"),
+	Neither: lang.NewPhrases("no problem|problems|worries|rush|hurry|trouble|doubt|matter|one", "no later|earlier|more|less than", "no more? questions|changes",
+		"correct the|my|that|it",
+		"no need to", "no other|further|more? issues|mistakes|errors|complaints|objections|corrections"),
+	Links: lang.NewPhrases("and", "or", "i mean", "then", "because", "also"),
+	Joins: lang.NewPhrases("and"),
+
+	Objects: lang.NewPhrases("except", "unless", "only if|when", "wrong", "incorrect", "not sure", "depends", "maybe", "might",
+		"thats|its|is|it not right|correct|it|what|my", "different|another day|time|date|hour", "rather", "prefer", "hoping", "instead",
+		"what|how about", "what|anything|something else", "too high|expensive|much", "let me", "the other|second|first one", "before|first i|you|we",
+		"need|have|want|got to check|ask|think|talk|look|see|call"),
+	When: lang.NewPhrases("too|bit|little early|late|soon|far", "earlier|later|sooner|earliest|latest|soonest", "what|any other times|time|days|day|options|openings",
+		"morning|afternoon|evening", "next week|month"),
+	Reasons: lang.NewPhrases("i|we wont make it|that", "i|we cant|cannot|couldnt make|do|come|go|attend it|that|there|then?", "i|we cant|cannot come|go|attend", "i|we wont|cant be there|able|around",
+		"i|we wont|cant be able to make|come|go|attend it|that|there?", "not going to be able? to? make? it|there|around|here|in? town?",
+		"im|were|i|we am|are? not going to be able? to? make|in|there|around|here it|town?", "im|i am? out of town", "something came up",
+		"im|i|were am|got? sick|ill|busy|working|away|unwell", "i|we have|need to work|travel|leave then|that? day?", "i|we need|have to be somewhere else",
+		"i|we found another dentist|place|one", "i|we dont|no longer? need|want it|that|the? visit|appointment? anymore|now?", "no longer need|want it|that",
+		"it|that|the? time|day|date|one? doesnt|dont|wont work|suit for|with? me|us? anymore?",
+		"ill|well|i will|can? reschedule|rebook|call|book again|back|later|another day|time?", "ill|well|i will? reschedule|rebook|call|book it? again? later|then?",
+		"ill|well|i will? call|come back? to? book|reschedule|make another|again|later day|time|one?"),
+	Changes: lang.NewPhrases("just change", "i|id|we|wed want|need|like|have to change|move|reschedule", "change|move the|my day|time|date|hour|name|service|visit|appointment",
+		"i|we need|want a? different|another day|time|date"),
+	Turns: lang.NewPhrases("but", "no wait", "so please",
+		"actually|wait can|could|would|may i|we|you", "actually|wait i|id|lets|make|dont|not"),
+	TurnsFirst: lang.NewPhrases("actually", "wait", "hold on", "not", "dont", "do not", "though|although|however", "only", "if"),
+	Stays: lang.NewPhrases("nothing|nothings|not|isnt is? wrong with? it|that|this?", "not a problem at? all?", "not bad", "no longer", "dont worry|forget", "actually yes",
+		"nothing|anything|everything to? change", "no need to? change? anything", "thats|its|that|it is? not too? early|late|bad|far|soon for? me?", "i cant wait", "anything|nothing else"),
+	Approves: lang.NewPhrases("thats|its|that|it|this is? all? totally|really|perfectly|actually|even|just? fine|good|better|great|okay|ok|alright|right|correct|perfect for? me|us?",
+		"that|it|this works|sounds good|great|fine|perfect?", "that|it|this works for me", "fine|good|okay|ok", "go ahead", "book|schedule|reserve|do it|that"),
+	Harmless: lang.NewPhrases("that|this one", "to|for me|us", "lets take it|that|this", "you can|may book|schedule|reserve it|that", "can|could|would|will you? please? just? book|schedule|reserve|confirm|do it|that|me for? me|us? in?",
+		"just? book|schedule|reserve|confirm|do it|that|this|me for? me|us? in|up?", "sign me up", "i|id want|like|love it|that|this?", "just that|this|it",
+		"make|book|schedule|confirm the|my|that appointment|booking|visit|reservation", "go for it|that", "lets do|go|book with? it|that|this?", "please? do", "let me do|take|have it|that|this", "is|looks|sounds|seems|works? much? right|correct|good|great|fine|perfect|better to|for|with? me|us?", "its|thats? my|our first time|visit",
+		"do it|that",
+		"thats|its|it|that is? exactly|just|all? what i want|wanted|need|needed|said", "thats|its what|the day|time|one i|we want|wanted|need|needed|said",
+		"thats|its|that|it|this|everything|all|the time|day|name|date|address? is? looks|sounds|seems|works|is? all|totally|really|still? right|correct|good|great|fine|perfect|ok|okay|better to|for|with? me|us?",
+		"thats|its|this is? the|my|a right|correct|best|same|new|better? day|time|name|date|one actually?", "that|it|this day|time|date|one? is|works|suits|would|will|should|does work|works|suit|fine|good|great|perfect|better|okay|do? for|with? me|us?",
+		"that|it|this|the day|time|date|one? works|suits for|with? me|us?", "that|the day|time|date|one? is|looks|sounds much|even|still? better|good|great|fine|perfect|right|correct for|with? me|us?",
+		"wonderful|excellent|lovely|awesome|amazing|exactly", "thatd|thatll|itd|itll be|work great|good|fine|perfect|lovely|nice?", "close|good enough", "i|we can make|do it|that|then?", "im|were|i|we am|are? free|available|good|sure|ready|happy then|that? day?",
+		"im|were|i|we am|are? not busy then|that? day?", "ill|well|i|we will? be there|here then?", "ill|well|i|we will? take|have it|that|this one?", "see you then|there|soon",
+		"i|we dont mind waiting|that|it?", "i|we dont need|want|have anything|any else|more|questions|changes?", "i|we have no other|more? questions|changes|issues",
+		"there|theres are|is? no|nothing changes|change|else|wrong|problem", "why not", "thing", "maam|sir|madam|miss", "thats all|everything|it", "you got it|that", "at all", "very|so much", "for your|the|all help",
+		"i|we cant do|make|come any other day|time", "ive|weve been waiting for? a? weeks|months|days|ages|while|long|forever time?", "no changes|mistakes|errors|worries",
+		"i|we was|were hoping for that"),
+	Around: lang.NewWords("its it for on at a an the is my name and with under that thats this in am pm oclock names i want id like works great good fine perfect to"),
+	Asks:   lang.NewPhrases("what|whats|where|wheres|when|whens|who|whos|which|why|how|hows|do|does|did|is|are|am|will|should|may|can|could|would"),
+
+	Unsure: lang.NewPhrases("not really|actually|quite? sure", "dont|do really? know", "do not really? know", "no idea", "cant decide", "up to you", "you tell me"),
+	Hanging: lang.NewWords(`a an the my your his her their our this and but or so because cause if when that than with for from to at on in of
+		by about around until after before is are was be its im i id ill ive we he she they could would should has had
+		need want like get um uh er hmm well maybe just actually also not under`),
+	Stalls: lang.NewPhrases("let me see|think|check|look?", "hold|hang on", "one|a sec|second|moment|minute", "make it"),
+	Ends: lang.NewPhrases("take that", "go with that", "make that", "can|cant|cannot|could|couldnt|wont|didnt make it", "think|hope|guess|suppose|believe so", "of? course|absolutely|definitely|certainly|probably|rather|maybe|hope|guess|why not",
+		"yes|yeah|yep|yup it|that|this|he|she|they|we is|are|was",
+		"all|what|everything|anything i|we need|want|get", "like|about|want|need|is|do that|this", "thats that"),
+
+	Aside:     lang.NewPhrases("hold|hang on", "one|just sec|second|moment|minute", "just|gimme a sec|second|moment|minute", "give me a sec|second|moment|minute"),
+	FirstName: lang.NewPhrases("first name"),
+}
+
+func (english) Talk() *lang.Talk { return &talk }

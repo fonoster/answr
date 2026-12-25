@@ -1,0 +1,11 @@
+{
+  "id": "NLU-077",
+  "title": "Final only makes a sentence complete",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"i'd like to": {"intent": "off_map", "confidence": 0.6995}}, "text": "I'd like to", "reading": {"intents": [{"id": "off_map", "confidence": 0.6995}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"i'd like to": {"intent": "off_map", "confidence": 0.6995}}, "text": "I'd like to", "final": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.6995}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day"}, "matches": {"hang on guys quieter please": {"intent": "goodbye", "confidence": 0.7387}}, "text": "Hang on. Guys, quieter, please.", "final": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.7387}], "complete": true, "aside": true}}
+  ]
+}

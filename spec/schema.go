@@ -11,6 +11,8 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
+
+	"github.com/fonoster/answr/internal/limit"
 )
 
 const (
@@ -31,7 +33,7 @@ var manifestSchemaJSON []byte
 
 var schemas = sync.OnceValue(func() map[string]*jsonschema.Schema {
 	c := jsonschema.NewCompiler()
-	c.RegisterVocabulary(&jsonschema.Vocabulary{URL: schemaBase + "names", Compile: compileNames})
+	c.RegisterVocabulary(&jsonschema.Vocabulary{URL: schemaBase + "lists", Compile: compileLists})
 	c.AssertVocabs()
 	files := map[string][]byte{agentSchema: agentSchemaJSON, graphSchema: graphSchemaJSON, manifestSchema: manifestSchemaJSON}
 	for url, data := range files {
@@ -39,6 +41,7 @@ var schemas = sync.OnceValue(func() map[string]*jsonschema.Schema {
 		if err != nil {
 			panic(err)
 		}
+		keepOne(doc)
 		if err := c.AddResource(url, doc); err != nil {
 			panic(err)
 		}
@@ -62,31 +65,67 @@ func breaksSchema(schema string, doc any) (Problem, bool) {
 	}
 	worst := slices.MinFunc(leaves(invalid, 0), func(a, b leaf) int {
 		return cmp.Or(
-			-cmp.Compare(a.depth, b.depth),
-			strings.Compare(a.path, b.path),
+			comparePlaces(a.location, b.location),
 			cmp.Compare(a.misfit, b.misfit),
 			strings.Compare(a.message, b.message),
 		)
 	})
-	return Problem{Code: CodeSchema, Path: worst.path, Message: worst.message}, true
+	return Problem{Code: CodeSchema, Path: pointer(worst.location...), Message: worst.message}, true
 }
 
 type leaf struct {
-	path    string
-	depth   int
-	misfit  int // how far the oneOf alternative it comes from is from fitting
-	message string
+	location []string // not as a pointer: many leaves can be under one long key
+	misfit   int      // how far the oneOf alternative it comes from is from fitting
+	message  string
+}
+
+// comparePlaces puts the deepest place first, and then sorts by pointer.
+func comparePlaces(a, b []string) int {
+	return cmp.Or(cmp.Compare(len(b), len(a)), comparePointers(a, b))
+}
+
+// comparePointers compares two locations of the same depth as strings.Compare does their pointers.
+func comparePointers(a, b []string) int {
+	for i := range min(len(a), len(b)) {
+		if a[i] == b[i] {
+			continue
+		}
+		same := 0
+		for same < min(len(a[i]), len(b[i])) && a[i][same] == b[i][same] {
+			same++
+		}
+		last := i == len(a)-1
+		return strings.Compare(pointerAt(a[i], same, last), pointerAt(b[i], same, last))
+	}
+	return 0
+}
+
+// pointerAt is what a pointer has for the byte i of a token, or after its end.
+func pointerAt(token string, i int, last bool) string {
+	switch {
+	case i == len(token) && last:
+		return ""
+	case i == len(token):
+		return "/"
+	case token[i] == '~':
+		return "~0"
+	case token[i] == '/':
+		return "~1"
+	}
+	return token[i : i+1]
 }
 
 func leaves(e *jsonschema.ValidationError, misfit int) []leaf {
 	switch k := e.ErrorKind.(type) {
 	case *kind.PropertyNames:
-		if len(e.Causes) > 0 {
-			return nil // the library's own, see names
-		}
-		return []leaf{newLeaf(e, misfit, fmt.Sprintf("bad name %q", k.Property))}
+		return []leaf{newLeaf(e, misfit, badName(k.Property))}
 	case *kind.AdditionalProperties:
 		slices.Sort(k.Properties)
+		for i, name := range k.Properties {
+			k.Properties[i] = limit.Short(name)
+		}
+	case *kind.Pattern:
+		k.Got = limit.Short(k.Got)
 	case *kind.OneOf:
 		var all []leaf
 		for _, cause := range e.Causes {
@@ -108,8 +147,10 @@ func leaves(e *jsonschema.ValidationError, misfit int) []leaf {
 	return all
 }
 
+func badName(name string) string { return fmt.Sprintf("bad name %q", limit.Short(name)) }
+
 func newLeaf(e *jsonschema.ValidationError, misfit int, message string) leaf {
-	return leaf{pointer(e.InstanceLocation...), len(e.InstanceLocation), misfit, message}
+	return leaf{e.InstanceLocation, misfit, message}
 }
 
 // misfitKeys counts the keys that are missing or not allowed. A step fails every alternative of its oneOf, and the one
@@ -126,24 +167,4 @@ func misfitKeys(e *jsonschema.ValidationError) int {
 		n += misfitKeys(cause)
 	}
 	return n
-}
-
-// names checks propertyNames a second time. The library reports a bad name with a location that shares memory with the
-// rest of the walk, so by the end it can point to a sibling. An error added through its vocabulary API has a copy.
-type names struct{ schema *jsonschema.Schema }
-
-func compileNames(ctx *jsonschema.CompilerContext, obj map[string]any) (jsonschema.SchemaExt, error) {
-	if _, ok := obj["propertyNames"]; !ok {
-		return nil, nil
-	}
-	return names{ctx.Enqueue([]string{"propertyNames"})}, nil
-}
-
-func (n names) Validate(ctx *jsonschema.ValidatorContext, v any) {
-	obj, _ := v.(map[string]any)
-	for _, name := range sortedKeys(obj) {
-		if n.schema.Validate(name) != nil {
-			ctx.AddError(&kind.PropertyNames{Property: name})
-		}
-	}
 }
