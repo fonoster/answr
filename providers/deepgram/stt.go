@@ -302,7 +302,7 @@ func (s *stream) receive(data []byte) error {
 func (m message) heard(language string) providers.Transcript {
 	t := providers.Transcript{
 		Text: m.Transcript, Final: m.Event == "EndOfTurn", Ended: m.Event == "EndOfTurn" || m.Event == "EagerEndOfTurn", Language: language,
-		StartMs: ms(m.WindowStart), EndMs: ms(m.WindowEnd),
+		StartMs: ms(m.WindowStart), EndMs: ms(m.WindowEnd), HeardMs: ms(m.WindowEnd),
 	}
 	if len(m.Languages) > 0 {
 		t.Language = m.Languages[0] // the one with the most words

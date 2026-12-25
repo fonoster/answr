@@ -161,7 +161,7 @@ func TestRealtime(t *testing.T) {
 				if last := p.last("answr.turn"); last["status"] != "ended" || last["recorded"] != false {
 					t.Errorf("the last turn is %v", last)
 				}
-				if log.Len() > 0 {
+				if c.delay == 0 && log.Len() > 0 {
 					t.Errorf("the log has %s", &log)
 				}
 			})
@@ -477,6 +477,34 @@ func TestENG053_ARecognizerThatIsSlowToConnect(t *testing.T) {
 				}
 				if failed, _ := p.last("error")["error"].(event); (failed["code"] == "engine_error") != (c.status == websocket.StatusInternalError) {
 					t.Errorf("got the error %v", failed)
+				}
+			})
+		})
+	}
+}
+
+// TestENG060_LateWords has a recognizer on a slow network. The log says so once for each call, and without the words.
+func TestENG060_LateWords(t *testing.T) {
+	for name, c := range map[string]struct {
+		delay int // of the recognizer, in ms
+		log   string
+	}{
+		"in time": {1900, ""},
+		"late":    {2550, "level=WARN msg=\"the caller's words come late\" agent=front-desk session=<id> late=2.5s\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, fakes := listeningAgent(t)
+			fakes.STT.Set(fake.Behavior[fake.Heard]{DelayMs: c.delay, Script: []fake.Heard{
+				{AtMs: 4500, Text: "I want a checkup on Friday at nine"}, {AtMs: 14000, Text: "yeah that works"}, {AtMs: 24000, Text: "bye"},
+			}})
+			synctest.Test(t, func(t *testing.T) {
+				var log strings.Builder
+				p := connect(t, serveSpeech(t, agent, fakes, nil, &log)).call(t, formatPCM)
+				p.wait(t)
+				_, got, _ := strings.Cut(log.String(), " ") // without the time
+				session, _ := p.last("session.created")["session"].(event)
+				if want := strings.ReplaceAll(c.log, "<id>", fmt.Sprint(session["id"])); got != want {
+					t.Errorf("the log has %q, want %q", got, want)
 				}
 			})
 		})

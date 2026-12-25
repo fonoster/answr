@@ -153,6 +153,11 @@ gets no other tool, so it can't book: only the graph calls a tool.
 questions in a row. When `ask_live` has `repeats`, as at a `confirm`, the program asks its own question after it, and the
 prompt says to ask nothing.
 
+**A request that the agent can carry out is handed over at once**, also without its details, since the task asks for them. A live
+LLM that asks which day the caller wants never starts the booking. That, and how its replies begin, is only in its prompt. The
+fakes can't prove a prompt, so `go run ./internal/livecheck` has 14 sentences for the real model, and what is expected of each.
+It is a paid run.
+
 ## Understanding
 
 ```go
@@ -539,6 +544,10 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
   said doesn't count as heard, so a yes to it does nothing and the agent says it again. A call that was at its goodbye ends.
   When nothing can be said, the call ends with an `error`.
 - **The recognizer has 5 seconds to connect**, and what the caller says meanwhile waits for it. Then the call ends with an `error`.
+- **Words that come late are logged**, once for each call: the audio that came in is more than 2 seconds ahead of what the recognizer
+  had heard. The pause that ends a turn doesn't count. A slow network between the client and Answr isn't seen, unless
+  its audio comes in bursts, and neither is one while the client sends no audio. A client that sends audio faster than it is spoken gets the
+  warning too.
 - **While a tool runs again, the caller already hears "One moment, please."** The rest of the reply comes in the same response.
 - **A recording wins over the live voice**, by [its name](../spec/answr.md#speech-index).
 - **A tool of the client** has 30 seconds to return `{"outcome": "taken", "fields": {}}` as the `output` of a `function_call_output`.

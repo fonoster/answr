@@ -372,7 +372,7 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | `CMP` | Compiler stages, with recorded LLM answers |
 | `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP, Chat Completions and calls over audio |
 
-`SPC`, `COR`, `NLU` and `ENG` have cases so far. Those of `CMP` are Go tests, with the recorded answers in `examples/`. So are `ENG-051` to `ENG-054`,
+`SPC`, `COR`, `NLU` and `ENG` have cases so far. Those of `CMP` are Go tests, with the recorded answers in `examples/`. So are `ENG-051` to `ENG-054` and `ENG-060`,
 which need a clock, and providers that hang. Run them all, one family, or one case:
 
 ```bash

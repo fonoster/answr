@@ -25,6 +25,10 @@ const patience = 5 * time.Second
 // maxEarly is how many seconds of audio wait for the recognizer. A client may send faster than the caller speaks.
 const maxEarly = 30
 
+// tooLate is how long after they were spoken words may come before the call says so, in ms. The recognizer tells of its progress
+// about four times a second.
+const tooLate = 2000
+
 const maxTurn = 2000 // characters of one turn. Reading them takes time that grows with the square of their length
 
 // ErrTooLong says that the caller spoke for too long without a pause.
@@ -49,7 +53,7 @@ type Options struct {
 	Out      func(Event) // gets the events in order, one at a time. The call waits for it
 }
 
-// Event is what happens in a call: SpeechStarted, Words, Turn, TurnGoesOn, Audio, Said, Interrupted, Failed or Over.
+// Event is what happens in a call: SpeechStarted, Words, Turn, TurnGoesOn, Audio, Said, Interrupted, Late, Failed or Over.
 // Words, Turn and Interrupted have what was said, so they aren't for a log. Neither are the errors.
 type Event interface{ event() }
 
@@ -93,6 +97,10 @@ type Interrupted struct {
 	Err      error // why the voice failed, or nil. Not for a client
 }
 
+// Late says that words of the caller came more than 2 seconds after they were spoken, because of the network or the recognizer.
+// There is at most one in a call.
+type Late struct{ By time.Duration }
+
 // Failed is something that went wrong in a call that goes on.
 type Failed struct{ Err error }
 
@@ -106,6 +114,7 @@ func (TurnGoesOn) event()    {}
 func (Audio) event()         {}
 func (Said) event()          {}
 func (Interrupted) event()   {}
+func (Late) event()          {}
 func (Failed) event()        {}
 func (Over) event()          {}
 
@@ -298,6 +307,7 @@ func (c *Call) next() (input, bool) {
 
 // receive takes the transcripts as they come, also while a turn runs, so that each has its time.
 func (c *Call) receive(stream providers.Stream) {
+	warned := false
 	for t := range stream.Transcripts() {
 		c.mu.Lock()
 		written := int64(c.written) * 1000 / int64(2*c.Listen.Rate)
@@ -305,6 +315,11 @@ func (c *Call) receive(stream providers.Stream) {
 		var late int64 // how long ago the caller said it
 		if t.EndMs > 0 {
 			late = max(0, written-int64(t.EndMs))
+		}
+		// Not from late, which has the pause after the last word: a recognizer can end a turn seconds after it.
+		if behind := written - int64(t.HeardMs); !warned && t.Text != "" && t.HeardMs > 0 && behind > tooLate {
+			warned = true
+			c.push(func(int64) error { c.Out(Late{time.Duration(behind) * time.Millisecond}); return nil })
 		}
 		c.push(func(at int64) error { return c.heard(t, at, at-late) })
 	}

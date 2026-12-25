@@ -671,6 +671,8 @@ func (c *realtime) happened(e speech.Event) {
 		if e.Reply > 0 && !c.answered {
 			c.answer("cancelled", e.Heard)
 		}
+	case speech.Late:
+		c.engine.Log.Warn("the caller's words come late", "agent", c.agent.Name, "session", c.id, "late", e.By)
 	case speech.Failed:
 		c.log("something failed in a call over audio", e.Err)
 		c.fail(&failure{http.StatusInternalServerError, "engine_error", "", "something failed, and the call goes on"}, "")

@@ -50,6 +50,7 @@ type Transcript struct {
 	Confidence float64
 	StartMs    int
 	EndMs      int
+	HeardMs    int    // how much of the audio the recognizer had heard by then, silence too. 0 when it doesn't say
 	Words      []Word // nil when the recognizer gives none
 }
 

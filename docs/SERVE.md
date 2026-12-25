@@ -333,6 +333,12 @@ level=INFO msg="stopped with 2 open calls"
 
 ## What is logged
 
-The log goes to stderr: tools that can't be called or that failed, live LLMs that failed, turns that failed, fields that were ignored, and the
-`Answr-Session` of each. It never has a key, a secret, or what a caller said. So don't put a caller's name or number in
+The log goes to stderr: tools that can't be called or that failed, live LLMs that failed, turns that failed, fields that were ignored, words of a
+caller that came more than 2 seconds late, and the `Answr-Session` of each. It never has a key, a secret, or what a caller said. So don't put a caller's name or number in
 `Answr-Session`.
+
+This line means that the recognizer, or the network to it, is slow, and not the agent. A call has at most one:
+
+```text
+level=WARN msg="the caller's words come late" agent=front-desk session=rt-1 late=2.5s
+```

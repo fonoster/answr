@@ -112,14 +112,14 @@ func (s *stream) hear(bytes int, finalize bool) error {
 		}
 		t := providers.Transcript{
 			Text: h.Text, Final: h.Final == nil || *h.Final, Language: cmp.Or(h.Language, s.listen.Language),
-			Confidence: confidence, StartMs: s.lastEnd, EndMs: h.AtMs,
+			Confidence: confidence, StartMs: s.lastEnd, EndMs: h.AtMs, HeardMs: h.AtMs,
 		}
 		for _, w := range h.Words {
 			w.Confidence = cmp.Or(w.Confidence, confidence)
 			t.Words = append(t.Words, providers.Word(w))
 		}
 		if h.OnFinalize {
-			t.EndMs = heardMs
+			t.EndMs, t.HeardMs = heardMs, heardMs
 		}
 		if t.Final {
 			s.lastEnd = t.EndMs
