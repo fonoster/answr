@@ -53,7 +53,7 @@ var talk = lang.Talk{
 		"i|we cant do|make|come any other day|time", "ive|weve been waiting for? a? weeks|months|days|ages|while|long|forever time?", "no changes|mistakes|errors|worries",
 		"i|we was|were hoping for that"),
 	Coming: lang.NewPhrases("just? put me|us down for? it|that|this?", "count|lock me|us in", "i|id want|like|love it", "i|we can make|do it|that|then?", "im|were|i|we am|are? free|available|good|ready then|that day?", "im|were|i|we am|are? free|available",
-		"im|were|i|we am|are? not busy then|that? day?", "ill|well|i|we will? be there|here then?", "see you then|there|soon",
+		"im|were|i|we am|are? not busy then|that? day?", "ill|well|i|we will? be there|here then?",
 		"that|it|this|the day|time|date works|suits for|with? me|us?", "that|it|this|the day|time|date would|will|should|does work|suit|do for|with? me|us?"),
 	Around: lang.NewWords("its it for on at a an the is my name and with under that thats this in am pm oclock names i want id like works great good fine perfect to"),
 	Asks:   lang.NewPhrases("what|whats|where|wheres|when|whens|who|whos|which|why|how|hows|do|does|did|is|are|am|will|should|may|can|could|would"),
@@ -61,7 +61,7 @@ var talk = lang.Talk{
 	Holds: lang.NewPhrases("a|any|the|some? fee|fees|charge|penalty|deposit", "be|get charged", "you charge", "cost|costs me|us|to", "have to pay", "lose my|the|our"),
 
 	Requests: lang.NewPhrases("_ it|that|this one?"),
-	NoVerb:   lang.NewWords("not never dont is isnt was wasnt does did will or and but nor only just except without besides about with for of on in at to from by like than if unless until before after because no neither maybe perhaps even another other either any every all both"),
+	NoVerb:   lang.NewWords("change switch make push not never dont is isnt was wasnt does did will or and but nor only just except without besides about with for of on in at to from by like than if unless until before after because no neither maybe perhaps even another other either any every all both"),
 	Wants:    lang.NewPhrases("and", "you can", "lets", "i want to", "id like to", "i would like to"),
 	Offers:   lang.NewPhrases("shall|should|can|may i go? ahead? and?", "would you like me to go? ahead? and?", "do you want me to go? ahead? and?"),
 	Leads:    lang.NewPhrases("and", "can|could|may i|we|you just?", "go ahead and", "you can|may", "i|we want|need|have to", "id|wed like|love|prefer to", "i|we would like to", "lets|please"),
@@ -71,7 +71,8 @@ var talk = lang.Talk{
 		"would|will|should be better|best for|with|to? me|us?", "would|will|should work|do fine|great|better? for|with? me|us?"),
 	Near:     lang.NewWords("on at the and a an for am pm oclock"),
 	Vague:    lang.NewPhrases("good"),
-	Farewell: lang.NewPhrases("good? bye now?", "bye bye", "goodbye now?", "see you|ya later|soon|then?", "take care bye|goodbye?", "have a good|great|nice day|one bye|goodbye?"),
+	Farewell: lang.NewPhrases("good? bye now?", "bye bye", "goodbye now?", "take care bye|goodbye?", "have a good|great|nice day|one bye|goodbye?"),
+	Meet:     lang.NewPhrases("ill|well? see you|ya later|soon|then|there?"),
 	Done:     lang.NewPhrases("thats|that|this is|will|ll? be? it|all|everything", "thats|thatll be? it|all|everything", "im|were|i|we am|are? all? set|good", "all good|set", "nothing else|more"),
 	Fine:     lang.NewPhrases("all good|set", "were|we are? all? good|set", "that|it|everything|this? all? looks|sounds good|great|fine|right to|for|with? me|us?"),
 

@@ -156,6 +156,10 @@ func (r *Reader) Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, 
 			return spec.Reading{}, err
 		}
 		intents = r.ordinary(h.Text, t, m, values, intents)
+		// The state machine ignores a value without a clear slot, and next to a yes that would write the old one.
+		if commits(t) && slices.ContainsFunc(values, func(v spec.ValueReading) bool { return r.unplaced(t, v) }) {
+			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == affirm })
+		}
 	}
 	out := spec.Reading{Intents: intents}
 	if len(values) > 0 {
@@ -172,6 +176,11 @@ func (r *Reader) asks(intents []spec.IntentReading) bool {
 		kind := r.graph.Intents[i.ID].Kind
 		return kind == spec.KindFlow || kind == spec.KindAnswer
 	})
+}
+
+// commits says that a yes agrees to what is open, which can write.
+func commits(t spec.Turn) bool {
+	return t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer
 }
 
 // has says that one of the intents is one of the ids.
@@ -198,15 +207,17 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 		if has(intents, affirm) {
 			answer = "yes"
 		}
-		commits := t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer
 		no := has(intents, deny, stopTask)
-		if no && (answer != "yes" || !commits) {
+		if no && (answer != "yes" || !commits(t)) {
 			answer = ""
 		}
 		if answer == "yes" && asked {
 			v, err := r.yes(ctx, text, t, m, values)
 			if err != nil {
 				return nil, err
+			}
+			if v == unclear && commits(t) && r.asks(intents) && r.fresh(t, values) {
+				v = refused // "yes, but make it eleven. And when do you open?" is never a yes to nine
 			}
 			switch {
 			case v == counts && no: // "yes, I don't need it anymore"
@@ -227,7 +238,7 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 		switch {
 		case m.Intent == goodbye:
 			// With only the goodbye, "Yes. Bye." would never be booked.
-			if answer == "yes" && commits {
+			if answer == "yes" && commits(t) {
 				front(affirm)
 			}
 		case answer == "no":
@@ -368,47 +379,82 @@ func (r *Reader) ordinary(text string, t spec.Turn, m Match, values []spec.Value
 		}
 		return out
 	}
+	answers := slices.DeleteFunc(slices.Clone(intents), func(i spec.IntentReading) bool { return r.graph.Intents[i.ID].Kind != spec.KindAnswer })
 	about := r.about(t, values)
 	s := r.lang.Shape(text, about)
-	commits := t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer
 	open := !has(intents, affirm, deny, stopTask) // a yes or a no was read already
 	unsure := only([]spec.IntentReading{{ID: m.Intent}}, spec.OffMap, inform, affirm)
 	switch {
-	case commits && open && len(values) == 0 && s.Requests && (m.Intent == t.Flow || s.Offered && unsure):
+	case commits(t) && open && len(values) == 0 && s.Requests && (m.Intent == t.Flow || s.Offered && unsure):
 		return is(affirm)
 	case s.Changes && !has(intents, affirm, stopTask, goodbye) && (has(intents, deny) || r.lang.Answer(text) != "yes") &&
 		(unsure || has(intents, deny) || r.changes(m.Intent, t.Flow)):
 		switch {
-		case commits, t.Waiting == spec.WaitingChange:
+		case commits(t), t.Waiting == spec.WaitingChange:
 			if r.graph.Intents[m.Intent].Kind == spec.KindFlow && !r.changes(m.Intent, t.Flow) {
 				return intents // "yes, but can we move it to Friday?", at a cancel
 			}
-			if m.Intent == t.Flow && len(values) > 0 && !r.fresh(t, values) {
-				return intents // "move it to Friday", after "shall I move it to Friday?"
+			if len(values) > 0 && !r.fresh(t, values) { // "make it ten thirty", when that is what we offered or have
+				if has(intents, deny) || only(intents, inform, t.Flow) {
+					return intents
+				}
+				return is(inform)
 			}
-			return is(deny)
+			return append(is(deny), answers...)
 		case t.Waiting == spec.WaitingSlot && len(values) > 0 && r.changes(m.Intent, t.Flow):
-			return is(inform)
+			return append(is(inform), answers...)
 		}
-	case commits && open && about.When && s.Suits:
+	case commits(t) && open && about.When && s.Suits:
 		return is(affirm)
-	case commits && !has(intents, deny, stopTask) && s.Leaves:
+	case commits(t) && !has(intents, deny, stopTask) && s.Leaves:
 		return is(affirm, goodbye)
 	case t.Waiting == spec.WaitingCompleted && !has(intents, deny, stopTask) && s.Done:
 		return is(goodbye)
-	case commits && open && s.Fine:
+	case commits(t) && open && s.Fine:
 		return is(affirm)
 	}
 	return intents
 }
 
-// fresh says that a value isn't what its slot of the open flow already has.
+// fresh says that a value is new for the open flow: it collects that entity, and neither has the value nor offers it.
 func (r *Reader) fresh(t spec.Turn, values []spec.ValueReading) bool {
 	return slices.ContainsFunc(values, func(v spec.ValueReading) bool {
-		return !slices.ContainsFunc(r.graph.Flows[t.Flow].Steps, func(s spec.Step) bool {
-			return s.Collect != "" && r.graph.Slots[s.Collect].Entity == v.Entity && reflect.DeepEqual(t.Slots[s.Collect], v.Value)
-		})
+		return len(r.collected(t, v)) > 0 && !r.known(t, v)
 	})
+}
+
+// unplaced says that the open flow can't tell which of its slots a new value is for.
+func (r *Reader) unplaced(t spec.Turn, v spec.ValueReading) bool {
+	slots := r.collected(t, v)
+	return v.Slot == nil && len(slots) > 1 && !r.known(t, v) &&
+		!slices.ContainsFunc(slots, func(slot string) bool { return t.Slots[slot] == nil }) // it goes to the first empty one
+}
+
+// collected are the slots of the open flow that a value can go to.
+func (r *Reader) collected(t spec.Turn, v spec.ValueReading) (slots []string) {
+	for _, s := range r.graph.Flows[t.Flow].Steps {
+		if s.Collect != "" && r.graph.Slots[s.Collect].Entity == v.Entity && (v.Slot == nil || *v.Slot == s.Collect) {
+			slots = append(slots, s.Collect)
+		}
+	}
+	return slots
+}
+
+// known says that the open flow already has a value, or offers it.
+func (r *Reader) known(t spec.Turn, v spec.ValueReading) bool {
+	slots := r.collected(t, v)
+	if t.Waiting == spec.WaitingOffer {
+		for _, s := range r.graph.Flows[t.Flow].Steps {
+			for _, branch := range s.On {
+				for to, from := range branch.Set {
+					if slices.Contains(slots, to) {
+						slots = append(slots, from)
+					}
+				}
+			}
+		}
+	}
+	return slices.ContainsFunc(slots, func(slot string) bool { return reflect.DeepEqual(t.Slots[slot], v.Value) })
 }
 
 // changes says that a request for a flow can be about what the open one asked: it fills the same kind of slot. A name

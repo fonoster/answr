@@ -37,7 +37,7 @@ type Talk struct {
 	Holds      Phrases // ask what a yes would cost: "is there a fee"
 
 	Requests Phrases // ask to do something, without saying to what: "cancel it"
-	NoVerb   Words   // fit there and ask for nothing: "not that one"
+	NoVerb   Words   // fit there and aren't a yes: "not that one", or "change it", which wants something else
 	Wants    Phrases // can open such a request: "I want to". Not a question: "can I cancel it" isn't a yes
 	Offers   Phrases // come before the verb of a question that takes a yes: "shall I"
 	Leads    Phrases // can open a request to change something: "can we"
@@ -46,6 +46,7 @@ type Talk struct {
 	Suits    Phrases // say that the value before them is good: "works for me"
 	Near     Words   // can be next to a value: "at"
 	Farewell Phrases // "goodbye"
+	Meet     Phrases // the same, from someone who is coming: "see you then". So it isn't a yes to a cancel
 	Vague    Phrases // agree, but not before a goodbye: "good, bye" sounds like "good bye"
 	Done     Phrases // "that's it", after "anything else?"
 	Fine     Phrases // "all good", after a question that takes a yes
@@ -137,7 +138,7 @@ func (l language) objection(w Written, first int, a About) (found Objection, app
 	t := l.grammar.Talk()
 	but := false
 	for i := first; i < len(w.Sentence); i++ {
-		coming := t.at(w, i, t.Coming)
+		coming := max(t.at(w, i, t.Coming), t.at(w, i, t.Meet))
 		if to := max(t.at(w, i, t.Neither), t.at(w, i, t.Stays), t.at(w, i, t.Harmless)); to > i && (a.When || to >= coming) {
 			i = to - 1
 			continue
@@ -205,7 +206,7 @@ func (l language) harmless(w Written, i int, a About) bool {
 			to = max(to, t.at(w, i, ps))
 		}
 		if a.When {
-			to = max(to, t.at(w, i, t.Coming))
+			to = max(to, t.at(w, i, t.Coming), t.at(w, i, t.Meet))
 		} else {
 			to = max(to, t.at(w, i, t.Reasons))
 		}
@@ -295,7 +296,7 @@ func (l language) Shape(text string, a About) Shape {
 	var s Shape
 	for i := 0; i < end && !s.Changes; {
 		at := max(i, t.at(w, i, t.Leads))
-		s.Changes = whole(i, t.Another) || at < end && t.at(w, at, t.Change) > at
+		s.Changes = whole(i, t.Another) || whole(i, t.Change) || at < end && t.at(w, at, t.Change) > at
 		to := i
 		for _, ps := range []Phrases{t.Yes, t.No, t.Agree, t.Polite, t.Turns, t.TurnsFirst} {
 			to = max(to, t.at(w, i, ps))
@@ -312,7 +313,7 @@ func (l language) Shape(text string, a About) Shape {
 	from := skip(0, t.Openers, t.Yes, t.Polite)
 	after := skip(0, t.Openers, t.Yes, t.Polite, t.Agree)
 	s.Done, s.Fine = whole(from, t.Done) || whole(after, t.Done), whole(from, t.Fine)
-	if verb := skip(after, nil, t.Wants, t.Polite); whole(verb, t.Requests) && !t.NoVerb[w.Text(verb)] {
+	if verb := skip(after, nil, t.Wants, t.Polite); whole(verb, t.Requests) && !t.NoVerb[w.Text(verb)] && !t.NoVerb[w.Text(end-1)] {
 		s.Requests = true
 		s.Offered = w.Text(verb) != "" && w.Text(verb) == l.offered(a.Question)
 	}
@@ -320,13 +321,13 @@ func (l language) Shape(text string, a About) Shape {
 
 	agrees := false
 	for i := 0; i < end; {
-		if whole(i, t.Farewell) {
-			s.Leaves = agrees
+		if whole(i, t.Farewell) || whole(i, t.Meet) {
+			s.Leaves = agrees && (a.When || !whole(i, t.Meet))
 			break
 		}
 		to := t.at(w, i, t.Agree)
 		agrees = agrees || to > i && t.at(w, i, t.Vague) < to
-		if to = max(to, t.at(w, i, t.Polite)); to == i && t.Openers[w.Text(i)] {
+		if to = max(to, t.at(w, i, t.Polite)); to == i && !agrees && t.Openers[w.Text(i)] { // not "okay, sorry, bye"
 			to++
 		}
 		if to == i {

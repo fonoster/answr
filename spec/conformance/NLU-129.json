@@ -1,0 +1,15 @@
+{
+  "id": "NLU-129",
+  "title": "A new value without a clear slot is never next to a yes",
+  "format": "reading",
+  "graph": "graphs/trips.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "trip", "waiting": "confirm", "slots": {"from": "austin", "to": "boston", "time": "09:00"}}, "matches": {"chicago works better": {"intent": "off_map", "confidence": 0.4}}, "text": "Chicago works better", "reading": {"intents": [], "values": [{"entity": "city", "value": "chicago"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "trip", "waiting": "confirm", "slots": {"from": "austin", "to": "boston", "time": "09:00"}}, "matches": {"actually chicago would be better": {"intent": "off_map", "confidence": 0.4}}, "text": "Actually, Chicago would be better", "reading": {"intents": [], "values": [{"entity": "city", "value": "chicago"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "trip", "waiting": "confirm", "slots": {"from": "austin", "to": "boston", "time": "09:00"}}, "matches": {"chicago is fine": {"intent": "off_map", "confidence": 0.4}}, "text": "Chicago is fine", "reading": {"intents": [], "values": [{"entity": "city", "value": "chicago"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "trip", "waiting": "confirm", "slots": {"from": "austin", "to": "boston", "time": "09:00"}}, "matches": {"yes chicago": {"intent": "off_map", "confidence": 0.4}}, "text": "Yes, Chicago", "reading": {"intents": [], "values": [{"entity": "city", "value": "chicago"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "trip", "waiting": "confirm", "slots": {"from": "austin", "to": "boston", "time": "09:00"}}, "matches": {"boston works": {"intent": "off_map", "confidence": 0.4}}, "text": "Boston works", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "values": [{"entity": "city", "value": "boston"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "trip", "waiting": "confirm", "slots": {"from": "austin", "to": "boston", "time": "09:00"}}, "matches": {"eleven o'clock works better": {"intent": "off_map", "confidence": 0.4}}, "text": "eleven o'clock works better", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "values": [{"entity": "time", "value": "11:00"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "trip", "waiting": "confirm", "slots": {"from": "austin", "to": "boston", "time": "09:00"}}, "matches": {"yes": {"intent": "off_map", "confidence": 0.4}}, "text": "Yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}
+  ]
+}
