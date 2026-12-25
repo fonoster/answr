@@ -13,12 +13,12 @@ A ZIP file. The same files in a plain directory are also valid, for development.
 | `graph.json` | yes | The state machine. [Schema](answr.schema.json) |
 | `nlu/head.safetensors` | yes | The trained intent classifier: weights, example vectors, thresholds. [Format](#the-classifier) |
 | `nlu/examples.json` | yes | The phrasings it was trained on, so another model can be trained without an LLM. [Format](#the-phrasings) |
-| `live.json` | later | The system prompt, for turns the graph can't answer |
+| `live.json` | no | The live LLM and its prompt, for turns the graph can't answer. [Schema](live.schema.json), [format](#the-live-llm) |
 | `speech/index.json`, `speech/clips/` | later | The recordings, one set per voice |
 | `report.json` | later | What was compiled, what stays live, what it cost |
 
-**Today a 0.1 bundle has exactly the four files marked `yes`**, and any other is refused. The rest come with the features that
-need them.
+**Today a 0.1 bundle has the four files marked `yes`, and it may have `live.json`.** Any other is refused. The rest come with
+the features that need them.
 
 A bundle without `speech/` is a **text** bundle, and no key says it. A runtime says which it supports: `text` or `speech`.
 
@@ -43,6 +43,7 @@ failure is the error:
    the first 100 are shown. They are the same ones every time, but another runtime can find others first.
    A problem shows at most the first 80 characters of a name or value of the file, then `…`, in its place too.
 6. The intents of `nlu/examples.json` are those of the graph and `off_map`, none missing and none extra.
+7. `live.json` is valid, when there is one.
 
 To change a bundle by hand, unzip it, edit a file, and run `answr retrain` on the directory.
 
@@ -88,6 +89,20 @@ These three keys, all required:
   `_`, `'` or `:` becomes a space, and runs of spaces become one.
 - No secrets. HTTP headers hold `secret://name` references, and the engine resolves them. A header is one whole secret or
   has none.
+
+### The live LLM
+
+`live.json` has what a live LLM needs to answer the turns off the map:
+
+```json
+{ "llm": "groq/openai/gpt-oss-20b", "systemPrompt": "You answer the phone for Bright Smile Dental..." }
+```
+
+- Both keys are required. `llm` is `call.llm` of the [agent file](agent.md), and `systemPrompt` is its prompt.
+- **It never has a key or an address.** Whoever runs the bundle knows how to reach the provider.
+- A bundle without the file has only its backup lines.
+
+No runtime asks the live LLM yet. Until the compiler writes this file, it is written by hand, and `answr retrain` copies it.
 
 ### The classifier
 

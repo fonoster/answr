@@ -27,8 +27,8 @@ tools:
       alpha: {}
       mike: {}
     http: { method: POST, url: https://clinic.example, headers: { Authorization: secret://clinic }, timeoutMs: 100 }
-models: { compile: a/b, judge: a/b, caller: a/b, live: a/b }
-speech: { voice: a/b, stt: a/b }
+build: { llm: a/b, judge: a/b }
+call: { llm: a/b/c, stt: a/b, voice: a/b }
 policy: { variety: 0 }
 evals:
   toolResults: { find: { outcome: zulu, fields: { day: 2026-12-24 } } }
@@ -66,6 +66,24 @@ func TestParseAgentKeepsEveryKey(t *testing.T) {
 	}
 	if want := []string{"zulu", "alpha", "mike"}; !slices.Equal(order, want) {
 		t.Errorf("outcomes in order %v, want %v", order, want)
+	}
+}
+
+func TestDentalLive(t *testing.T) {
+	source, err := os.ReadFile("../examples/dental/agent.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := ParseAgent(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live, err := ParseLive(dentalLive(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Live{LLM: agent.Call.LLM, SystemPrompt: agent.SystemPrompt}); *live != want {
+		t.Errorf("live.json isn't what agent.yaml says\n got %+v\nwant %+v", *live, want)
 	}
 }
 
@@ -246,6 +264,15 @@ func TestIntegers(t *testing.T) {
 func dental(t *testing.T) []byte {
 	t.Helper()
 	data, err := os.ReadFile("../examples/dental/graph.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func dentalLive(t *testing.T) []byte {
+	t.Helper()
+	data, err := os.ReadFile("../examples/dental/live.json")
 	if err != nil {
 		t.Fatal(err)
 	}

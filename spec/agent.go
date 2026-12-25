@@ -16,8 +16,8 @@ type Agent struct {
 	GoodbyeMessage string            `json:"goodbyeMessage"`
 	Context        map[string]Schema `json:"context,omitzero"`
 	Tools          []AgentTool       `json:"tools,omitzero"`
-	Models         Models            `json:"models,omitzero"`
-	Speech         *Speech           `json:"speech,omitzero"` // nil for a text-only bundle
+	Build          BuildModels       `json:"build,omitzero"`
+	Call           CallModels        `json:"call,omitzero"`
 	Policy         Policy            `json:"policy"`
 	Evals          Evals             `json:"evals,omitzero"`
 }
@@ -25,18 +25,17 @@ type Agent struct {
 // Schema is a JSON Schema, as the document has it.
 type Schema map[string]any
 
-// Models are catalog ids, provider/model.
-type Models struct {
-	Compile string `json:"compile,omitzero"`
-	Judge   string `json:"judge,omitzero"`
-	Caller  string `json:"caller,omitzero"`
-	Live    string `json:"live,omitzero"`
+// BuildModels are the models that work before the call, each as provider/model.
+type BuildModels struct {
+	LLM   string `json:"llm,omitzero"`
+	Judge string `json:"judge,omitzero"`
 }
 
-// Speech has the catalog ids of the voice and the recognizer.
-type Speech struct {
-	Voice string `json:"voice"`
+// CallModels are the models that work during the call, each as provider/model.
+type CallModels struct {
+	LLM   string `json:"llm,omitzero"` // empty for backup lines only
 	STT   string `json:"stt,omitzero"`
+	Voice string `json:"voice,omitzero"` // also records the replies
 }
 
 // AgentTool is a tool as the agent file declares it.

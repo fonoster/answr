@@ -25,6 +25,9 @@
         "graph.json": {
           "$ref": "#/$defs/digest"
         },
+        "live.json": {
+          "$ref": "#/$defs/digest"
+        },
         "nlu/examples.json": {
           "$ref": "#/$defs/digest"
         },

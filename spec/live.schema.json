@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fonoster/answr/spec/0.1/live.schema.json",
+  "title": "Answr live LLM (live.json in a .answr bundle)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["llm", "systemPrompt"],
+  "properties": {
+    "llm": { "$ref": "agent.schema.json#/$defs/model" },
+    "systemPrompt": { "type": "string", "minLength": 1 }
+  }
+}
