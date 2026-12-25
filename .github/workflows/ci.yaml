@@ -29,6 +29,22 @@ jobs:
       - run: go vet ./...
       - name: Tests with the race detector
         run: go test -race ./...
+
+  model:
+    name: matching model on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - name: Cache the matching model
         uses: actions/cache@v6
         with:
