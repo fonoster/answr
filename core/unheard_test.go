@@ -81,6 +81,10 @@ func readBackSession(t *testing.T, g *spec.Graph, random *rand.Rand) (writes int
 		for _, effect := range effects {
 			if line, ok := effect.(spec.Say); ok {
 				reply = append(reply, line)
+				if line.Text == "" {
+					t.Errorf("nothing is said\n%s", strings.Join(log, "\n"))
+					return writes
+				}
 			}
 			call, ok := effect.(spec.Call)
 			if !ok {

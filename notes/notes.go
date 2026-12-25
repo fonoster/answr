@@ -2,6 +2,7 @@
 package notes
 
 import (
+	"cmp"
 	"log/slog"
 	"slices"
 	"strings"
@@ -185,21 +186,64 @@ func joined(parts []Words) Words {
 	return out
 }
 
-// rest is what a recognizer added after words that a turn took already. It is "" for a mere correction: those words had
-// their answer, and a "yes" can't count twice.
+// rest is what a recognizer added after words that a turn took already, although it corrected some of them: "at nine" when
+// "Four Friday" became "For Friday at nine". It is "" for a mere correction: those words had their answer, and a "yes" can't
+// count twice. So it is also "" when no word is left of those that were taken, since nobody knows then where the new ones start.
 func rest(text, taken string) string {
-	for _, word := range strings.Fields(taken) {
-		text = strings.TrimSpace(text)
-		end := strings.IndexFunc(text, unicode.IsSpace)
-		if end < 0 {
-			end = len(text)
-		}
-		if !strings.EqualFold(bare(text[:end]), bare(word)) {
-			return ""
-		}
-		text = text[end:]
+	now, before := strings.Fields(text), strings.Fields(taken)
+	if len(before) == 0 {
+		return strings.TrimSpace(text)
 	}
-	return strings.TrimSpace(text)
+	end, left := lastAlike(now, before)
+	if end == 0 {
+		return ""
+	}
+	return strings.Join(now[min(end+left, len(now)):], " ")
+}
+
+// lastAlike puts the words that were taken next to those of now, in order, where most of them are the same. It gives where the
+// last one of them ends, and how many were taken after it.
+func lastAlike(now, before []string) (end, left int) {
+	type match struct{ score, end, left int }
+	better := func(a, b match) bool { // on a tie, the one that leaves more words of now
+		return cmp.Or(cmp.Compare(a.score, b.score), cmp.Compare(b.end, a.end), cmp.Compare(b.left, a.left)) > 0
+	}
+	row := make([]match, len(now)+1) // by how many words of now
+	for _, word := range before {
+		last := match{} // for one word of now less, and without this word
+		for i := range row {
+			without := row[i]
+			best := without
+			if best.score > 0 {
+				best.left++
+			}
+			if i > 0 {
+				if s := alike(now[i-1], word); s > 0 && better(match{last.score + s, i, 0}, best) {
+					best = match{last.score + s, i, 0}
+				}
+				if better(row[i-1], best) {
+					best = row[i-1]
+				}
+			}
+			row[i], last = best, without
+		}
+	}
+	best := row[len(now)]
+	return best.end, best.left
+}
+
+// alike says how much two words are the same: a recognizer corrects "Four" to "For", and "check" to "checkup".
+func alike(a, b string) int {
+	a, b = strings.ToLower(bare(a)), strings.ToLower(bare(b))
+	const start = 2
+	x, y := []rune(a), []rune(b)
+	switch {
+	case a == b:
+		return 3
+	case len(x) >= start && len(y) >= start && slices.Equal(x[:start], y[:start]):
+		return 2
+	}
+	return 0
 }
 
 func sameWords(a, b string) bool {

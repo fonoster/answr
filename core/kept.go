@@ -66,7 +66,7 @@ func (t *turn) unheard(r reading) error {
 		for _, line := range last {
 			t.effects = append(t.effects, line)
 		}
-	} else if n := len(last); n > 0 && last[n-1].Line == short.Line {
+	} else if n := len(last); n > 0 && short.Line != "" && last[n-1].Line == short.Line {
 		last = append(slices.Clone(last[:n-1]), t.state.Task.Waiting.Again)
 	}
 	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished.

@@ -97,6 +97,7 @@ type stream struct {
 	requestID string
 	said      string // the last text of this turn
 	start     *int   // when its first words began
+	until     int    // when its last words ended
 	queue     []providers.Transcript
 	ended     bool
 	err       error
@@ -264,11 +265,15 @@ func (s *stream) receive(data []byte) error {
 		return nil
 	}
 	t := m.heard(s.language)
-	if s.start == nil && t.Text != "" {
-		s.start = &t.StartMs
+	if t.Text != "" && (s.start == nil || s.said == "" && t.StartMs >= s.until) {
+		start := t.StartMs // of the turn, or after a sound that Deepgram took back
+		s.start = &start
 	}
 	if s.start != nil {
 		t.StartMs = *s.start // Deepgram moves it a little with each correction, and another start would be another sentence
+	}
+	if t.Text != "" {
+		s.until = t.EndMs
 	}
 	if !t.Final && t.Text == s.said {
 		return nil // Deepgram repeats itself four times a second

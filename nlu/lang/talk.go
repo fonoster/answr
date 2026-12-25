@@ -77,6 +77,7 @@ type Talk struct {
 	Unsure  Phrases // end a sentence: "I don't know"
 	Hanging Words   // end a sentence that isn't over: "the". With an accent it is another word: "él"
 	Stalls  Phrases // the same, for more than one word: "let me see"
+	Opens   Phrases // the same, only when they are the whole sentence: "my daughter"
 	Ends    Phrases // end a sentence that is over, although their last word is in Hanging: "I think so"
 
 	Aside      Phrases // may be for someone else: "hang on"
@@ -713,6 +714,13 @@ func (l language) Unfinished(text string) bool {
 	}
 	if end == 0 || asks(text) || t.unsure(w) || w.start(end, t.Ends, true) >= 0 {
 		return false
+	}
+	from := 0
+	for from < end && t.Openers[w.Text(from)] { // "so, my daughter"
+		from++
+	}
+	if from < end && t.at(w, from, t.Opens) == end {
+		return true
 	}
 	return t.Hanging[w.Text(end-1)] && !accented(w.Raw[end-1]) || w.start(end, t.Stalls, true) >= 0
 }
