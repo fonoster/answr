@@ -25,7 +25,7 @@ func TestExamples(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := check(a.Evals); err != nil {
+			if err := Check(a.Evals); err != nil {
 				t.Fatal(err)
 			}
 			rules, err := fake.LoadRules(read(t, filepath.Join(dir, "fake-tools.json")))
