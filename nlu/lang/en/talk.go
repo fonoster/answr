@@ -62,6 +62,7 @@ var talk = lang.Talk{
 
 	Requests: lang.NewPhrases("_ it|that|this one?"),
 	NoVerb:   lang.NewWords("not never dont is isnt was wasnt does did will or and but nor only just except without besides about with for of on in at to from by like than if unless until before after because no neither maybe perhaps even another other either any every all both"),
+	Keeps:    lang.NewPhrases("keep|leave it|that|this one?"),
 	Wants:    lang.NewPhrases("and", "you can", "lets", "i want to", "id like to", "i would like to"),
 	Offers:   lang.NewPhrases("shall|should|can|may i go? ahead? and?", "would you like me to go? ahead? and?", "do you want me to go? ahead? and?"),
 	Leads:    lang.NewPhrases("and", "can|could|may i|we|you just?", "go ahead and", "you can|may", "i|we want|need|have to", "id|wed like|love|prefer to", "i|we would like to", "lets|please"),
@@ -77,7 +78,7 @@ var talk = lang.Talk{
 	Farewell: lang.NewPhrases("good? bye now?", "bye bye", "goodbye now?", "take care bye|goodbye?", "have a good|great|nice day|one bye|goodbye?"),
 	Meet:     lang.NewPhrases("ill|well? see you|ya later|soon|then|there?"),
 	Done:     lang.NewPhrases("thats|that|this is|will|ll? be? it|all|everything", "thats|thatll be? it|all|everything", "im|were|i|we am|are? all? set|good", "all good|set", "nothing else|more"),
-	Fine:     lang.NewPhrases("all good", "were|we are? all? good", "that|it|everything|this? all? looks|sounds good|great|fine|right to|for|with? me|us?"),
+	Fine:     lang.NewPhrases("all good", "that|it|everything|this? all? looks|sounds good|great|fine|right to|for|with? me|us?"),
 
 	Unsure: lang.NewPhrases("not really|actually|quite? sure", "dont|do really? know", "do not really? know", "no idea", "cant decide", "up to you", "you tell me"),
 	Hanging: lang.NewWords(`a an the my your his her their our this and but or so because cause if when that than with for from to at on in of

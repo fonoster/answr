@@ -170,10 +170,10 @@ both. Each of these is the whole sentence, besides words like "okay" and "please
 
 Three more follow from the open question:
 
-- "Change it" is never an `affirm`, with a yes in front either. "Move it" is one when the flow moves something.
+- "Change it" is never an `affirm`, with a yes in front either. "Move it" is one at a `confirm` to move something.
 - "Okay, see you then" is no `affirm` when the open flow settles no day or time, as at a cancel: the caller is coming.
 - "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
-  value.
+  value. At an `offer`, so does "make it Thursday".
 
 ### Entities
 

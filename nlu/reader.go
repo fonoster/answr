@@ -383,6 +383,11 @@ func (r *Reader) ordinary(text string, t spec.Turn, m Match, values []spec.Value
 	open := !has(intents, affirm, deny, stopTask) // a yes or a no was read already
 	unsure := only([]spec.IntentReading{{ID: m.Intent}}, spec.OffMap, inform, affirm)
 	switch {
+	case commits(t) && !about.When && has(intents, affirm) && s.Keeps: // "leave it", at a cancel
+		intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == affirm })
+		if len(intents) == 0 {
+			intents = append(intents, spec.IntentReading{ID: spec.OffMap, Confidence: m.Confidence})
+		}
 	case commits(t) && open && len(values) == 0 && s.Requests && (m.Intent == t.Flow || s.Offered && unsure):
 		return is(affirm)
 	case s.Changes && !has(intents, affirm, stopTask, goodbye) && (has(intents, deny) || r.lang.Answer(text) != "yes") &&
@@ -400,6 +405,9 @@ func (r *Reader) ordinary(text string, t spec.Turn, m Match, values []spec.Value
 			}
 			if t.Waiting == spec.WaitingChange && !r.fresh(t, values) { // "change the time", after "what would you like to change?"
 				return []spec.IntentReading{{ID: spec.OffMap, Confidence: m.Confidence}}
+			}
+			if t.Waiting == spec.WaitingOffer && r.fresh(t, values) && r.lang.Answer(text) != "no" {
+				return is(inform) // next to a deny, the state machine ignores a value that repeats the offer
 			}
 			return is(deny)
 		case t.Waiting == spec.WaitingSlot && len(values) > 0 && r.changes(m.Intent, t.Flow):

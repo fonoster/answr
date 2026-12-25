@@ -131,6 +131,7 @@ type Behind struct {
 type Shape struct {
 	Requests bool // asks to do something to it, in words that don't say what: "cancel it"
 	Offered  bool // the same, with the verb of the question: "book it", after "shall I book it?"
+	Keeps    bool // only asks to leave it as it is: "keep it"
 	Changes  bool // only asks to change what was just said: "can we change it to Thursday?"
 	Names    bool // the same, and only says to what: "make it ten thirty", which can be what we have
 	Suits    bool // only says that a value is good: "Friday works"

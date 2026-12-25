@@ -39,6 +39,7 @@ type Talk struct {
 	Requests Phrases // ask to do something, without saying to what: "cancel it"
 	NoVerb   Words   // fit there and ask for nothing: "not that one"
 	Alter    Phrases // fit there and ask for something else than what we have: "change it"
+	Keeps    Phrases // fit there and ask to leave it as it is: "keep it"
 	Wants    Phrases // can open such a request: "I want to". Not a question: "can I cancel it" isn't a yes
 	Offers   Phrases // come before the verb of a question that takes a yes: "shall I"
 	Leads    Phrases // can open a request to change something: "can we"
@@ -315,8 +316,12 @@ func (l language) Shape(text string, a About) Shape {
 
 	from := skip(0, t.Openers, t.Yes, t.Polite)
 	after := skip(0, t.Openers, t.Yes, t.Polite, t.Agree)
-	s.Done, s.Fine = whole(from, t.Done) || whole(after, t.Done), whole(from, t.Fine)
-	if verb := skip(after, nil, t.Wants, t.Polite); whole(verb, t.Requests) && !t.NoVerb[w.Text(verb)] && !whole(verb, t.Alter) {
+	s.Done = whole(from, t.Done) || whole(after, t.Done)
+	thanks := end < len(w.Sentence) || skip(0, t.Openers, t.Yes) < from
+	s.Fine = whole(from, t.Fine) && !(thanks && whole(from, t.Done)) // "all good, thanks" can be "no, thanks"
+	verb := skip(after, nil, t.Wants, t.Polite)
+	s.Keeps = whole(verb, t.Keeps)
+	if whole(verb, t.Requests) && !s.Keeps && !t.NoVerb[w.Text(verb)] && !whole(verb, t.Alter) {
 		s.Requests = true
 		s.Offered = w.Text(verb) != "" && w.Text(verb) == l.offered(a.Question)
 	}

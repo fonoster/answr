@@ -39,6 +39,7 @@ var talk = lang.Talk{
 	// The pronoun is part of the verb: "cancelela". Or it comes before: "la puede cancelar".
 	Requests: lang.NewPhrases("*ala|*ela|*alo|*elo|*arla|*arlo|*erla|*erlo|*irla|*irlo", "la|lo quiero|quisiera|puede|puedes *ar|*er|*ir"),
 	Alter:    lang.NewPhrases("cambi*|modific*|corrig*|corregi*|ajust*", "me? la|lo? quiero|quisiera|puede|puedes? cambi*|modific*|corrig*|corregi*|ajust*"),
+	Keeps:    lang.NewPhrases("dej*|manten*|conserv*", "la|lo quiero|quisiera|puede|puedes? dej*|manten*|conserv*"),
 	Wants:    lang.NewPhrases("quiero|quisiera", "me gustaria", "puede|puedes"),
 	Leads:    lang.NewPhrases("quiero|quisiera|necesito|puede|puedes|podemos|podria|podrias|podriamos|prefiero", "me? la|lo? puede|puedes|podemos|podria|podrias|podriamos|quiero", "me gustaria", "vamos a"),
 	Change: lang.NewPhrases("cambi*|muev*|mov*|pas*|pong* al", "cambi*|muev*|mov*|pas*|pong* a|para",
