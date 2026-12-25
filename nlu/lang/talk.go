@@ -13,7 +13,14 @@ type Talk struct {
 	Agree    Phrases // a yes only when the sentence has nothing else: "sounds good"
 	Polite   Phrases // can be with those: "please"
 	Neither  Phrases // open like an answer and aren't one: "no problem"
+	Links    Phrases // join two parts of a sentence, so an answer can come after them: "and", "I mean"
 	Stressed Words   // are another word without their accent, so they need it when a word follows: "sí", "sé"
+
+	Objects    Phrases // object to something, anywhere after a yes: "wrong", "another day"
+	Turns      Phrases // turn a yes around, unless one of Approves follows: "but"
+	TurnsFirst Phrases // the same, only where a clause starts: "wait"
+	Stays      Phrases // leave a yes as it is, although a part of them is in the lists above or in No: "no need to"
+	Approves   Phrases // a clause that takes back a turn: "but that's fine"
 
 	Unsure  Phrases // end a sentence: "I don't know"
 	Hanging Words   // end a sentence that isn't over: "the". With an accent it is another word: "él"
@@ -49,21 +56,110 @@ func (l language) Answer(text string) string {
 		return ""
 	}
 	answer, to := t.answer(w, i)
-	for answer != "" {
-		next, end := t.answer(w, to)
-		if next == "" {
-			break
+	if answer == "no" {
+		for i := to; i < len(w.Sentence); i++ {
+			if later, _ := t.answer(w, i); later == "yes" && t.starts(w, i, to) { // "no, wait, yes" is neither
+				return ""
+			}
 		}
-		// "Yeah, no, that won't do" is neither, and "Yes, no changes" is a yes.
-		if next != answer && (w.Stop(to) == 0 || w.Stop(end) != 0) {
-			return ""
-		}
-		if next != answer {
-			break
-		}
-		to = end
 	}
 	return answer
+}
+
+func (l language) Objection(text string) string {
+	t, w := l.grammar.Talk(), l.written(text)
+	first := t.opening(w)
+	objection := ""
+	for i := first; i < len(w.Sentence); i++ {
+		if to := max(t.at(w, i, t.Neither), t.at(w, i, t.Stays)); to > i {
+			i = to - 1
+			continue
+		}
+		start := i+first > 0 && t.starts(w, i, first) // without a yes before it, "actually" opens one
+		if to := t.at(w, i, t.No); start && to > i {
+			if !t.approves(w, to) {
+				return "no"
+			}
+			i = to - 1
+			continue
+		}
+		turn := t.at(w, i, t.Turns)
+		if start {
+			turn = max(turn, t.at(w, i, t.TurnsFirst))
+		}
+		if i == first && first > 0 { // "yes, hang on". Later, it can be for someone else
+			turn = max(turn, t.at(w, i, t.Aside))
+		}
+		if t.at(w, i, t.Objects) > i || turn > i && !t.approves(w, turn) {
+			objection = "but"
+		}
+	}
+	return objection
+}
+
+// opening is where the yes that opens a sentence ends, or 0.
+func (t *Talk) opening(w Written) int {
+	end := 0
+	for i := 0; i < len(w.Sentence); {
+		answer, to := t.answer(w, i)
+		if answer != "yes" {
+			to = t.at(w, i, t.Agree)
+		}
+		switch {
+		case answer != "no" && to > i:
+			end = to
+		case end > 0:
+			if to = t.at(w, i, t.Polite); to == i {
+				return end
+			}
+			end = to
+		case t.Openers[w.Text(i)]:
+			to = i + 1
+		default:
+			return 0
+		}
+		i = to
+	}
+	return end
+}
+
+// starts says that a clause starts at i, or that only small words come before i in it: "yes, oh wait, no". First is where an
+// opening answer ends.
+func (t *Talk) starts(w Written, i, first int) bool {
+	for {
+		if i <= first || w.Stop(i) != 0 {
+			return true
+		}
+		before := i
+		for from := i - 1; from >= max(first, i-3) && before == i; from-- {
+			if t.at(w, from, t.Links) == i || t.at(w, from, t.TurnsFirst) == i || t.at(w, from, t.Turns) == i ||
+				from == i-1 && t.Openers[w.Text(from)] {
+				before = from
+			}
+		}
+		if before == i {
+			return false
+		}
+		i = before
+	}
+}
+
+// approves says that what comes at i takes back the turn before it: "but yes", "actually, that's perfect".
+func (t *Talk) approves(w Written, i int) bool {
+	for {
+		if to := t.at(w, i, t.Links); to > i {
+			i = to
+		} else if t.Openers[w.Text(i)] && t.at(w, i, t.Agree) == i {
+			i++
+		} else {
+			break
+		}
+	}
+	if answer, _ := t.answer(w, i); answer != "" {
+		return answer == "yes"
+	}
+	to := max(t.at(w, i, t.Agree), t.at(w, i, t.Approves))
+	return to > i && (w.Stop(to) != 0 || t.at(w, to, t.Polite) > to)
 }
 
 // answer is the yes or no at i, and where it ends.

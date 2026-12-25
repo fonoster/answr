@@ -11,6 +11,15 @@ var talk = lang.Talk{
 	// "No" also goes before a verb, where it answers nothing: "no le escucho".
 	Neither: lang.NewPhrases("no hay problema|prisa|cuidado", "no se|te preocupe|preocupes", "no pasa nada", "no importa", "no lo? se",
 		"no me|te|le|lo|la|los? oigo|oi|escucho|escuche|entiendo|entendi", "no me? recuerdo|acuerdo", "no estoy seguro|segura", "no tengo idea"),
+	Links: lang.NewPhrases("y", "o", "digo", "es que"),
+	Objects: lang.NewPhrases("excepto", "salvo", "a menos que", "mal", "equivocado|equivocada|incorrecto|incorrecta",
+		"otro|otra dia|hora|fecha|horario", "solo|nomas cambie|cambiar", "cambiar|cambie|cambiarle el|la|mi dia|hora|fecha|nombre|servicio|horario"),
+	Turns:      lang.NewPhrases("pero", "no espere|espera"),
+	TurnsFirst: lang.NewPhrases("espere|espera|espereme|esperame|esperese|esperate", "mejor", "aunque", "en realidad", "de hecho"),
+	// "Si, no puedo ir" says why, and takes nothing back.
+	Stays: lang.NewPhrases("no puedo|podre|podemos|voy|vamos|alcanzo a? poder? ir|asistir|llegar|venir|estar", "no esta mal", "nada mal", "mejor asi",
+		"no hay|tengo mas? preguntas|dudas|cambios|problema|problemas|inconveniente", "sin cambios", "no necesito|quiero|falta nada", "no necesito|quiero cambiar nada"),
+	Approves: lang.NewPhrases("asi? esta|es? todo? muy? bien|mejor|perfecto|correcto|excelente", "asi", "me parece bien|perfecto"),
 	Stressed: lang.NewWords("si se"),
 
 	Unsure: lang.NewPhrases("no lo? se", "no estoy muy? seguro|segura", "ni idea", "no tengo ni? idea", "no sabria decirle|decirte?",

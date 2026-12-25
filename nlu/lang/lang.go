@@ -24,6 +24,9 @@ type Language interface {
 
 	// Answer is "yes" or "no" when a sentence opens with one: "no, make it Thursday". Else it is "".
 	Answer(text string) string
+	// Objection is "no" when a yes is taken back ("yes, wait, no"), and "but" when it comes with something else ("yes, but I
+	// need another day"), which can be only a question. Else it is "". It means something only for a sentence that says yes.
+	Objection(text string) string
 	// Unfinished says that a sentence stops in the middle ("I'd like to"), or thinks aloud ("let me see").
 	Unfinished(text string) bool
 	// Unsure says that a sentence has no answer, and that no more is coming: "I don't know".

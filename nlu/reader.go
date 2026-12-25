@@ -191,20 +191,30 @@ func (r *Reader) intents(text string, t spec.Turn, m Match, values []spec.ValueR
 
 	asked := t.Waiting != "" && t.Waiting != spec.WaitingSlot
 	during := t.Waiting == "" && t.Flow != "" // nothing is open, as during a call
-	switch {
-	case !asked && !during:
-	case m.Intent == goodbye:
-		// With only the goodbye, "Yes. Bye." would never be booked.
-		if (t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer) && r.lang.Answer(text) == "yes" {
-			front(affirm)
+	if asked || during {
+		answer := ""
+		if !has(intents, deny, stopTask) {
+			answer = r.lang.Answer(text)
 		}
-	case has(intents, affirm, deny, stopTask):
-	default:
-		// During a call only a no counts. Without it, an agent with no confirm would book after the caller said no.
-		id := map[string]string{"yes": affirm, "no": deny}[r.lang.Answer(text)]
-		if id == deny || id == affirm && asked {
+		if has(intents, affirm) {
+			answer = "yes"
+		}
+		if answer == "yes" && r.objects(text, t, m) {
+			drop(affirm)
+			answer = "no"
+		}
+		switch {
+		case m.Intent == goodbye:
+			// With only the goodbye, "Yes. Bye." would never be booked.
+			if answer == "yes" && (t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer) {
+				front(affirm)
+			}
+		case answer == "no":
 			drop(spec.OffMap, inform)
-			front(id)
+			front(deny)
+		case answer == "yes" && asked && !has(intents, affirm): // during a call, only a no counts
+			drop(spec.OffMap, inform)
+			front(affirm)
 		}
 	}
 	switch {
@@ -217,6 +227,19 @@ func (r *Reader) intents(text string, t spec.Turn, m Match, values []spec.ValueR
 		}
 	}
 	return intents
+}
+
+// objects says that a yes is taken back, or comes with an objection. Taken for a yes, it would book what the caller doesn't
+// want. "Yes, but what's the address?" only asks, and a yes to "anything else?" agrees to nothing.
+func (r *Reader) objects(text string, t spec.Turn, m Match) bool {
+	switch r.lang.Objection(text) {
+	case "no":
+		return true
+	case "but":
+		question := strings.HasSuffix(strings.TrimSpace(text), "?") && r.graph.Intents[m.Intent].Kind == spec.KindAnswer
+		return t.Waiting != spec.WaitingCompleted && !question
+	}
+	return false
 }
 
 // onlyFlow is the one flow that collects everything the caller said, or "". A name alone starts nothing.
@@ -293,7 +316,7 @@ func (r *Reader) values(text string, t spec.Turn) (values []spec.ValueReading, d
 			continue
 		}
 		slot := e.asked(r.graph, t)
-		expected := slot != "" || e.Type == typeTime && t.Waiting == spec.WaitingOffer
+		expected := slot != "" || e.Type == typeTime && (t.Waiting == spec.WaitingOffer || t.Waiting == spec.WaitingChange)
 		heard := r.hear(e, text, t, expected)
 		if e.Type == typeName && expected && len(heard) > 0 {
 			if len(r.hear(e, text, t, false)) == 0 && !r.lang.Spelling(text) {
@@ -440,7 +463,14 @@ func (r *Reader) correct(e entity, text string, t spec.Turn) (lang.Value, bool) 
 	default:
 		return lang.Value{}, false
 	}
-	v, ok := r.lang.Correct(text, lang.Correction{Before: before(slot), Expected: asked})
+	have := before(slot)
+	if part, ok := t.Partial[slot].(string); ok && asked { // newer than the name that was wrong
+		have = part
+	}
+	v, ok := r.lang.Correct(text, lang.Correction{Before: have, Expected: asked})
+	if ok && asked && v.Value != nil && v.Value == t.Rejected[slot] { // never give it back
+		v, ok = r.lang.Correct(text, lang.Correction{Expected: true})
+	}
 	if !ok || !asked && v.Value == before(slot) {
 		return lang.Value{}, false
 	}
