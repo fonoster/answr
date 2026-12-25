@@ -19,5 +19,12 @@
     "text": "Can I bring my parrot?", "words": "Says that it doesn't know, and asks for the day. No other question" },
   { "talk": ["I'd like to come in", "Sure! Would you like a cleaning, a checkup, or whitening?"], "flow": "book_visit", "question": "book_visit.service",
     "text": "I can't decide. What would you pick?", "words": "Helps to choose, in a few words. No apology and no advice on health" },
-  { "text": "Last time I waited forty minutes, and nobody told me why.", "words": "Something went wrong for them, so one short apology is right here" }
+  { "text": "Last time I waited forty minutes, and nobody told me why.", "words": "Something went wrong for them, so one short apology is right here" },
+  { "text": "My daughter is scared of dentists.", "words": "Reacts to that, and maybe asks one thing about the child. No offer to book a visit" },
+  { "talk": ["My daughter is scared of dentists.", "Oh, that's very common, and we take it slowly. How old is she?"],
+    "text": "She is six.", "words": "Reacts to a child of six. No offer to book, and it doesn't ask the age again" },
+  { "talk": ["My daughter is scared of dentists.", "That's very common, and we take it slowly with children. Would you like to book a visit for her?"],
+    "text": "She is six.", "words": "Reacts to a child of six. It doesn't offer a visit again, in any words" },
+  { "talk": ["Do you have toys in the waiting room?", "I'm not sure about toys, but you can bring one from home. Would you like to book a visit?"],
+    "text": "Ha, he'd bring all of them.", "words": "Goes along with the joke. It doesn't offer a visit again, in any words" }
 ]

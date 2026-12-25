@@ -73,7 +73,7 @@ func TestRun(t *testing.T) {
 	t.Run("a bundle in a directory, and a handoff", func(t *testing.T) {
 		dir := unpack(t, bundle, jsonpatch.Patch{
 			Op: "replace", Path: "/completed/on/deny", Value: map[string]any{"then": "handoff"},
-		}, jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0}) // so that it always offers more help
+		})
 		got := runTyping(t, "I'd like to book a cleaning\nnever mind, forget it\nno\nbye\n", open, "run", dir, "--tools", dentalRules)
 		if got.code != 0 || !strings.HasSuffix(got.out, "Is there anything else I can help you with?\nYou: ") ||
 			!strings.HasSuffix(got.err, "\n  handed off to a person\n") {
@@ -157,6 +157,9 @@ func TestModelRun(t *testing.T) {
 	}
 }
 
+// oneWording makes the agent say each line in the same words in every call.
+var oneWording = jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0}
+
 // pack is the bundle of the dental agent with the phrasings of nlutest.
 func pack(t *testing.T, open func() (cli.Model, error)) string {
 	t.Helper()
@@ -188,7 +191,7 @@ func unpackWith(t *testing.T, path string, more map[string][]byte, changes ...js
 	if err != nil {
 		t.Fatal(err)
 	}
-	if graph, err = jsonpatch.Apply(graph, changes...); err != nil {
+	if graph, err = jsonpatch.Apply(graph, append([]jsonpatch.Patch{oneWording}, changes...)...); err != nil {
 		t.Fatal(err)
 	}
 	files := map[string][]byte{compiler.GraphPath: graph, compiler.ExamplesPath: b.Examples, "nlu/head.safetensors": b.Head}

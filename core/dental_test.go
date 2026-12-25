@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -120,7 +121,7 @@ type dentalTurn struct {
 // runDental gives the effects of the last turn.
 func runDental(t *testing.T, turns []dentalTurn) []spec.Effect {
 	t.Helper()
-	g := loadGraph(t, dentalGraph)
+	g := loadGraph(t, dentalGraph, jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0}) // one wording for each line
 	var s spec.State
 	var last []spec.Effect
 	for i, turn := range turns {

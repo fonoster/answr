@@ -15,6 +15,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/internal/jsonpatch"
@@ -24,8 +26,12 @@ import (
 
 const (
 	voice   = "kokoro/af_heart"
-	maxWays = 100 // with more recordings than this for one line, it keeps one wording
+	maxWays = 80 // recordings for the other wordings of one line: one more for each day and time
 )
+
+// varied are the lines with values that keep more than one wording, as nearly every call hears them. Each wording is a recording
+// for every day and time, up to 10 MB, and the agent is part of a download. Lines without values keep all of theirs.
+var varied = []string{"book_visit.do_book_visit.booked", "book_visit.check_availability.open", "book_visit.check_availability.full"}
 
 func main() {
 	if len(os.Args) != 4 {
@@ -52,13 +58,23 @@ func copyAgent(from, to, clips string) error {
 	if err != nil {
 		return err
 	}
-	var offline []jsonpatch.Patch
+	var changes []jsonpatch.Patch
 	for name, tool := range graph.Tools {
 		if tool.HTTP != nil {
-			offline = append(offline, jsonpatch.Patch{Op: "remove", Path: jsontext.Pointer("/tools").AppendToken(name).AppendToken("http")})
+			changes = append(changes, jsonpatch.Patch{Op: "remove", Path: jsontext.Pointer("/tools").AppendToken(name).AppendToken("http")})
 		}
 	}
-	if s.Files[compiler.GraphPath], err = jsonpatch.Apply(s.Files[compiler.GraphPath], offline...); err != nil {
+	for id, line := range graph.Lines {
+		if !strings.Contains(line.Text, "{") || slices.Contains(varied, id) {
+			continue
+		}
+		for key, ways := range map[string][]spec.Way{"ways": line.Ways, "closing": line.Closing} {
+			if len(ways) > 0 {
+				changes = append(changes, jsonpatch.Patch{Op: "remove", Path: jsontext.Pointer("/lines").AppendToken(id).AppendToken(key)})
+			}
+		}
+	}
+	if s.Files[compiler.GraphPath], err = jsonpatch.Apply(s.Files[compiler.GraphPath], changes...); err != nil {
 		return err
 	}
 	speech, err := spec.ParseSpeech(s.Files[compiler.SpeechPath])

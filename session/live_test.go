@@ -104,7 +104,7 @@ func TestLiveSpoken(t *testing.T) {
 		"What's your first and last name?",
 		"So that's a checkup on Friday at ten thirty. Shall I book it?",
 		"Done, I booked it for you. Shall I book the checkup on Friday at ten thirty?",
-		"You're booked for Friday at ten thirty. If it's your first visit, come ten minutes early to fill in a form.",
+		"You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
 	}
 
 	hold := func(t *testing.T, say func(s *session.Session, i int, text string) session.Reply) (asked []string) {

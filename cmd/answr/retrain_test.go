@@ -46,6 +46,7 @@ func source(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	graph = bytes.Replace(graph, []byte(`"variety": 0.7`), []byte(`"variety": 0`), 1) // as oneWording, and it keeps the line breaks
 	write(t, filepath.Join(dir, compiler.GraphPath), graph)
 	write(t, filepath.Join(dir, compiler.ExamplesPath), nlutest.Examples(t))
 	return dir
