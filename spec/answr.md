@@ -102,7 +102,7 @@ These three keys, all required:
 - **It never has a key or an address.** Whoever runs the bundle knows how to reach the provider.
 - A bundle without the file has only its backup lines.
 
-Until the compiler writes this file, it is written by hand, and `answr retrain` copies it.
+`answr compile` writes this file, and `answr retrain` copies it.
 
 ### The classifier
 

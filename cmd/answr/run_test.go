@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/internal/nlutest"
@@ -181,9 +182,9 @@ func unpackLive(t *testing.T, path, llm string, changes ...jsonpatch.Patch) stri
 	if graph, err = jsonpatch.Apply(graph, changes...); err != nil {
 		t.Fatal(err)
 	}
-	files := map[string][]byte{graphPath: graph, examplesPath: b.Examples, headPath: b.Head}
+	files := map[string][]byte{compiler.GraphPath: graph, compiler.ExamplesPath: b.Examples, "nlu/head.safetensors": b.Head}
 	if llm != "" {
-		files["live.json"] = fmt.Appendf(nil, `{"llm": %q, "systemPrompt": "You are a clinic."}`, llm)
+		files[compiler.LivePath] = fmt.Appendf(nil, `{"llm": %q, "systemPrompt": "You are a clinic."}`, llm)
 	}
 	data, err := spec.WriteBundle(files, b.Manifest.NLU.Model)
 	if err != nil {

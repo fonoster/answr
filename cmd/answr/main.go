@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/providers"
 )
 
 const usage = `Usage: answr <command>
 
 Commands:
+  compile   Make a bundle from an agent file
   run       Talk to an agent in the terminal
   eval      Run the scripted calls of an agent
   retrain   Train the matcher of an agent from its phrasings, and write a bundle
@@ -26,7 +28,7 @@ Run "answr <command> -h" for the flags of one.
 `
 
 func main() {
-	c := command{in: os.Stdin, out: os.Stdout, err: os.Stderr, open: cli.OpenModel, listen: net.Listen, patience: 20 * time.Second}
+	c := command{in: os.Stdin, out: os.Stdout, err: os.Stderr, open: cli.OpenModel, llm: noLLM, listen: net.Listen, patience: 20 * time.Second}
 	os.Exit(c.run(context.Background(), os.Args[1:]))
 }
 
@@ -35,6 +37,7 @@ type command struct {
 	in       io.Reader
 	out, err io.Writer
 	open     func() (cli.Model, error) // the matching model
+	llm      func(name string) (providers.LLM, error)
 
 	// For serve.
 	listen   func(network, address string) (net.Listener, error)
@@ -58,6 +61,8 @@ func (c command) dispatch(ctx context.Context, args []string) error {
 		return cli.Misuse(errors.New("a command is needed"), usage)
 	}
 	switch args[0] {
+	case "compile":
+		return c.compile(ctx, args[1:])
 	case "run":
 		return c.talk(ctx, args[1:])
 	case "eval":

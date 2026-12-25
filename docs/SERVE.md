@@ -195,7 +195,7 @@ secrets:
   clinic: "Bearer ${CLINIC_TOKEN}"
 ```
 
-`retrain` doesn't read `agent.yaml` yet, so write the same `http` in `graph.json`.
+`answr compile` puts it in the bundle. `retrain` reads `graph.json` instead, so write the same `http` there.
 
 ### Without a file
 
