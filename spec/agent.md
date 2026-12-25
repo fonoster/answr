@@ -121,8 +121,9 @@ Idempotency-Key: "s-81f3/c1"
   `true`. An argument with the name of a parameter in the URL replaces it.
 - **`Idempotency-Key`**: on every call, as in the
   [IETF draft](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), a quoted string: the session id,
-  `/`, the call id. Call ids start at `c1` in every session, so the call id alone would make two callers look like one. A
-  `retry` sends the same key, so a service that honors it never books twice.
+  `/`, the call id. The session id is new each time that a call starts, even when the client uses its key again. Only
+  `answr-fake` sends the client's key as it is, so that a test can know it. Call ids start at `c1` in every session, so the call
+  id alone would make two callers look like one. A `retry` sends the same key, so a service that honors it never books twice.
 - **One request for each call.** Answr sends it once, over HTTP/1.1 and on a connection of its own, because an HTTP client may
   send a call again by itself over HTTP/2 or on a connection it kept. Only a `retry` of the agent sends it again. A connection
   that drops is `error`, and so is a service that takes only HTTP/2.
@@ -145,8 +146,8 @@ The outcome is the first of these that applies:
 2. A 2xx answer that is `{"outcome": "taken", "fields": {...}}` and names a declared outcome. A missing `fields` is `{}`.
 3. `error`.
 
-`error` is also the outcome of a timeout, a failed connection, a redirect (never followed), a 101, or a body over 1 MiB, before any
-`when` is tried.
+`error` is also the outcome of a timeout, a failed connection, a redirect (never followed), a 101, or a body over 1 MiB,
+before any `when` is tried.
 
 The fields come from the outcome that was chosen. By `when`, they are the members of the answer's top level with the declared
 names. By `outcome`, the same from `fields`. Others are dropped, also inside the items of a list. The outcome becomes `error`,
@@ -158,8 +159,8 @@ and no other is tried, when a declared field:
 - has a number above 9,007,199,254,740,991, or below its negative, also inside a list. **Ids are strings**: such a number can't
   be kept exact, so it would name something else. A `match` never fits one.
 
-A reply would need a value that isn't there, or a call would send a wrong one. The body has to be JSON only when something reads it, so an outcome chosen by
-`status`, with no fields, stands with an empty body or an HTML page.
+A reply would need a value that isn't there, or a call would send a wrong one. The body has to be JSON only when something
+reads it, so an outcome chosen by `status`, with no fields, stands with an empty body or an HTML page.
 
 ## What it leaves out
 

@@ -15,6 +15,8 @@ const (
 	CodeMissingIntent   = "missing_intent"
 	CodeNotCollected    = "not_collected"
 	CodeNewerFormat     = "newer_format"
+	CodeUnsetVariable   = "unset_variable"
+	CodeBadSecret       = "bad_secret"
 )
 
 // Problem is one thing wrong with a document.
@@ -24,7 +26,7 @@ type Problem struct {
 	Message string // for a person
 }
 
-// Problems is the error ParseAgent, ParseGraph and ParseManifest return for an invalid document.
+// Problems is the error ParseAgent, ParseGraph, ParseManifest and ParseServer return for an invalid document.
 type Problems []Problem
 
 // Error has one line per problem.

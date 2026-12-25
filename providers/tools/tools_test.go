@@ -55,7 +55,7 @@ func anyStatus(h *spec.HTTP) spec.Tool {
 func TestNew(t *testing.T) {
 	t.Setenv("ANSWR_TEST_KEY", fakeKey)
 	t.Setenv("ANSWR_TEST_BROKEN_KEY", fakeKey+"\nX-Other: 1")
-	names := secret.Names{"clinic": "env://ANSWR_TEST_KEY", "broken": "env://ANSWR_TEST_BROKEN_KEY", "unset": "env://ANSWR_TEST_UNSET"}
+	names := secret.Names{"clinic": "${ANSWR_TEST_KEY}", "broken": "secret://env/ANSWR_TEST_BROKEN_KEY", "unset": "${ANSWR_TEST_UNSET}"}
 	build := func(url string, headers map[string]string) error {
 		_, err := New(&spec.Graph{Tools: map[string]spec.Tool{
 			"check":  {HTTP: &spec.HTTP{Method: "POST", URL: url, Headers: headers, TimeoutMs: 1000}},
@@ -195,7 +195,7 @@ func TestSecret(t *testing.T) {
 	r := newRunner(t, map[string]spec.Tool{
 		"check": refused,
 		"gone":  anyStatus(&spec.HTTP{Method: "GET", URL: gone.URL + "/visits?room=blue", Headers: headers, TimeoutMs: 5000}),
-	}, secret.Names{"clinic": "env://ANSWR_TEST_KEY"})
+	}, secret.Names{"clinic": "Bearer ${ANSWR_TEST_KEY}"})
 	p.Tools.Set(fake.Behavior[fake.Rule]{RejectKey: true})
 
 	for _, tool := range []string{"check", "gone"} {
@@ -209,7 +209,7 @@ func TestSecret(t *testing.T) {
 			}
 		}
 	}
-	if got := p.Tools.Requests()[0].Headers.Get("Authorization"); got != fakeKey {
+	if got := p.Tools.Requests()[0].Headers.Get("Authorization"); got != "Bearer "+fakeKey {
 		t.Errorf("the service got the key %q", got)
 	}
 }
