@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/fonoster/answr/internal/jsonpatch"
+	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -96,7 +97,7 @@ func (i readingItem) run(ctx context.Context, g *spec.Graph) error {
 	if err != nil {
 		return err
 	}
-	got, err := r.Read(ctx, Heard{Text: *i.Text, Final: i.Final}, spec.Turn(i.Turn))
+	got, err := r.Read(ctx, typed(*i.Text, i.Final), spec.Turn(i.Turn))
 	if err != nil {
 		return fmt.Errorf("%q: %w", *i.Text, err)
 	}
@@ -213,7 +214,7 @@ func checkDental(t *testing.T, m matcher) {
 	var wg sync.WaitGroup // a Reader is safe for concurrent use
 	for _, turn := range turns {
 		wg.Go(func() {
-			got, err := r.Read(t.Context(), Heard{Text: turn.Text, Final: true}, spec.Turn(turn.Turn))
+			got, err := r.Read(t.Context(), typed(turn.Text, true), spec.Turn(turn.Turn))
 			if err != nil {
 				t.Errorf("%s, %q: %v", turn.Scenario, turn.Text, err)
 				return
@@ -236,4 +237,9 @@ func checkDental(t *testing.T, m matcher) {
 func TestDental(t *testing.T) {
 	_, matches := readDentalTurns(t)
 	checkDental(t, matches)
+}
+
+// typed is a call with one sentence.
+func typed(text string, final bool) notes.Call {
+	return notes.Call{}.With(notes.Note{By: notes.Typed, Words: &notes.Words{Text: text, Final: final}})
 }

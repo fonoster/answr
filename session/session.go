@@ -11,6 +11,7 @@ import (
 
 	"github.com/fonoster/answr/core"
 	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/spec"
 )
@@ -98,6 +99,7 @@ type Session struct {
 	state  spec.State
 	status Status
 	failed error // why the status is Failed
+	notes  notes.Call
 }
 
 // Reply is everything that followed one sentence, in order.
@@ -145,23 +147,36 @@ func (a *Agent) Start(ctx context.Context, o Options) (*Session, Reply, error) {
 // Status says whether the call goes on.
 func (s *Session) Status() Status { return s.status }
 
+// Notes are what the components found so far. They have what the caller said, so they aren't for a log.
+func (s *Session) Notes() []notes.Note { return s.notes.Notes() }
+
 // Hear takes one sentence and returns when the agent has nothing more to say. One at a time. Once the sentence is taken,
 // the turn finishes, also when ctx ends.
 //
 // After an error the session is as before the sentence, unless Status is Failed. Then it can't go on: every later Hear
 // returns the same error and sends nothing.
-func (s *Session) Hear(ctx context.Context, h nlu.Heard) (Reply, error) {
+func (s *Session) Hear(ctx context.Context, w notes.Words) (Reply, error) {
 	switch {
 	case s.status == Failed:
 		return Reply{}, s.failed
 	case s.status != Open:
 		return Reply{}, ErrOver
 	}
-	reading, err := s.agent.nlu.Read(ctx, h, s.state.Turn())
+	call := s.notes.With(notes.Note{By: notes.Typed, Words: &w})
+	reading, err := s.agent.nlu.Read(ctx, call, s.state.Turn())
 	if err != nil {
 		return Reply{}, fmt.Errorf("%w: %w", ErrReading, err)
 	}
-	return s.run(ctx, spec.Heard{Text: h.Text, Unheard: h.Unheard, Reading: reading})
+	call, heard := notes.Next(call.With(notes.Note{By: notes.Intent, Reading: &reading}))
+	if heard == nil {
+		s.notes = call
+		return Reply{}, nil
+	}
+	r, err := s.run(ctx, *heard)
+	if len(r.Steps) > 0 { // or the state machine refused the sentence, and the client sends it again
+		s.notes = call
+	}
+	return r, err
 }
 
 // run gives an event to the state machine, and then the answer to each call and each ask_live that follows from it.

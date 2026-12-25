@@ -18,6 +18,7 @@ import (
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
@@ -111,7 +112,7 @@ func TestSession(t *testing.T) {
 		for _, text := range scenario[:3] {
 			hear(t, s, text)
 		}
-		r, err := s.Hear(ctx, nlu.Heard{Text: scenario[3], Final: true})
+		r, err := s.Hear(ctx, notes.Words{Text: scenario[3], Final: true})
 		if err != nil || !strings.HasPrefix(r.Text(), "You're all set for Friday at ten thirty.") {
 			t.Errorf("got %q and %v", r.Text(), err)
 		}
@@ -129,7 +130,7 @@ func TestSession(t *testing.T) {
 		s, _ := start(t, load(t, b, flaky, runner), options)
 		hear(t, s, scenario[0])
 		flaky.fails.Store(true)
-		if r, err := s.Hear(t.Context(), nlu.Heard{Text: scenario[1], Final: true}); !errors.Is(err, errFlaky) || len(r.Steps) > 0 {
+		if r, err := s.Hear(t.Context(), notes.Words{Text: scenario[1], Final: true}); !errors.Is(err, errFlaky) || len(r.Steps) > 0 {
 			t.Errorf("got %q and %v", r.Text(), err)
 		}
 		if got := hear(t, s, scenario[1]).Text(); !strings.HasPrefix(got, "What's your first and last name?") {
@@ -176,14 +177,14 @@ func TestSession(t *testing.T) {
 				calls++
 				return c.tools.Run(ctx, id, call)
 			})), options)
-			r, err := s.Hear(t.Context(), nlu.Heard{Text: scenario[0], Final: true})
+			r, err := s.Hear(t.Context(), notes.Words{Text: scenario[0], Final: true})
 			if err == nil || !strings.Contains(err.Error(), c.want) || len(r.Steps) != 1 {
 				t.Errorf("%s: got %d steps and %v", name, len(r.Steps), err)
 			}
 			if s.Status() != session.Failed {
 				t.Errorf("%s: got the status %s", name, s.Status())
 			}
-			if r, again := s.Hear(t.Context(), nlu.Heard{Text: scenario[0], Final: true}); again != err || len(r.Steps) > 0 || calls != 1 {
+			if r, again := s.Hear(t.Context(), notes.Words{Text: scenario[0], Final: true}); again != err || len(r.Steps) > 0 || calls != 1 {
 				t.Errorf("%s: then got %q, %v and %d calls", name, r.Text(), again, calls)
 			}
 		}
@@ -197,11 +198,11 @@ func TestSession(t *testing.T) {
 				return spec.ToolResult{Call: c.Call, Outcome: "done", Fields: map[string]any{"value": strconv.Itoa(n)}}, nil
 			}))
 		s, _ := start(t, a, session.Options{ID: "s1", Date: "2026-12-21", Context: spec.Values{"a": "0"}})
-		r, err := s.Hear(t.Context(), nlu.Heard{Text: "go"})
+		r, err := s.Hear(t.Context(), notes.Words{Text: "go"})
 		if err == nil || !strings.Contains(err.Error(), "more than 100 events") || n != 100 || len(r.Steps) != 101 {
 			t.Fatalf("got %d calls, %d steps and %v", n, len(r.Steps), err)
 		}
-		if _, again := s.Hear(t.Context(), nlu.Heard{Text: "go"}); again != err || n != 100 || s.Status() != session.Failed {
+		if _, again := s.Hear(t.Context(), notes.Words{Text: "go"}); again != err || n != 100 || s.Status() != session.Failed {
 			t.Errorf("then got %v, %d calls and %s", again, n, s.Status())
 		}
 	})
@@ -213,7 +214,7 @@ func TestSession(t *testing.T) {
 			t.Errorf("got %s", s.Status())
 		}
 		hear(t, s, "bye")
-		if _, err := s.Hear(t.Context(), nlu.Heard{Text: "bye", Final: true}); s.Status() != session.Ended || err != session.ErrOver {
+		if _, err := s.Hear(t.Context(), notes.Words{Text: "bye", Final: true}); s.Status() != session.Ended || err != session.ErrOver {
 			t.Errorf("got %s and %v", s.Status(), err)
 		}
 	})
@@ -260,7 +261,7 @@ func TestSession(t *testing.T) {
 				}
 				var last session.Reply
 				for _, text := range scenario {
-					if last, err = s.Hear(t.Context(), nlu.Heard{Text: text, Final: true}); err != nil {
+					if last, err = s.Hear(t.Context(), notes.Words{Text: text, Final: true}); err != nil {
 						t.Error(err)
 						return
 					}
@@ -277,6 +278,94 @@ func TestSession(t *testing.T) {
 	})
 }
 
+// TestReplay replays the notes of a whole booking. The caller says the first sentence again because the offer never
+// reached them.
+func TestReplay(t *testing.T) {
+	embedder := nlutest.Embedder(t)
+	b := bundle(t, embedder)
+	fakes, runner := dentalTools(t, b, 0)
+	s, _ := start(t, load(t, b, embedder, runner), options)
+	var want []spec.Event
+	for i, w := range []notes.Words{
+		{Text: scenario[0], Final: true},
+		{Text: scenario[0], Final: true, Unheard: true},
+		{Text: scenario[1], Final: true},
+		{Text: scenario[2], Final: true},
+		{Text: scenario[3], Final: true},
+	} {
+		r, err := s.Hear(t.Context(), w)
+		if err != nil {
+			t.Fatalf("sentence %d: %v", i, err)
+		}
+		for _, step := range r.Steps {
+			if h, ok := step.Event.(spec.Heard); ok {
+				want = append(want, h)
+			}
+		}
+	}
+	if booked := requests(fakes, "book_visit"); booked != 1 || len(want) != 5 {
+		t.Fatalf("booked %d times in %d turns", booked, len(want))
+	}
+
+	written, err := json.Marshal(s.Notes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read []notes.Note
+	if err := json.Unmarshal(written, &read, json.RejectUnknownMembers(true)); err != nil {
+		t.Fatal(err)
+	}
+	for n := range 2 {
+		var got []spec.Event
+		var c notes.Call
+		for _, note := range read {
+			var h *spec.Heard
+			if c, h = notes.Next(c.With(note)); h != nil {
+				got = append(got, *h)
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("replay %d: got\n%+v\nwant\n%+v", n+1, got, want)
+		}
+	}
+
+	for _, unknown := range []string{
+		`[{"by":"typed","at":1,"words":{"text":"yes"}}]`,
+		`[{"by":"typed","words":{"text":"yes","sure":true}}]`,
+		`[{"by":"intent","reading":{"intents":[],"complete":true,"aside":false,"sure":true}}]`,
+	} {
+		if err := json.Unmarshal([]byte(unknown), &read, json.RejectUnknownMembers(true)); err == nil {
+			t.Errorf("%s was read", unknown)
+		}
+	}
+}
+
+func TestFailedSentence(t *testing.T) {
+	embedder := nlutest.Embedder(t)
+	b := bundle(t, embedder)
+	_, runner := dentalTools(t, b, 0)
+	flaky := &flakyEmbedder{Embedder: embedder}
+	s, _ := start(t, load(t, b, flaky, runner), options)
+	flaky.fails.Store(true)
+	if _, err := s.Hear(t.Context(), notes.Words{Text: scenario[0], Final: true}); !errors.Is(err, errFlaky) || len(s.Notes()) != 0 {
+		t.Errorf("got %v and the notes %+v", err, s.Notes())
+	}
+	hear(t, s, scenario[0])
+	got := s.Notes()
+	if len(got) != 2 || got[0].By != notes.Typed || got[0].Words.Text != scenario[0] || got[1].By != notes.Intent {
+		t.Errorf("got the notes %+v", got)
+	}
+}
+
+// TestNotComplete keeps what was said while the caller goes on, and the state machine hears nothing.
+func TestNotComplete(t *testing.T) {
+	s, _ := start(t, session.New(graph(t, "testdata/loop.json"), partial{}, toolsFunc(nil)), session.Options{ID: "s1", Date: "2026-12-21"})
+	r, err := s.Hear(t.Context(), notes.Words{Text: "go"})
+	if err != nil || len(r.Steps) != 0 || len(s.Notes()) != 2 {
+		t.Errorf("got %d steps, %v and the notes %+v", len(r.Steps), err, s.Notes())
+	}
+}
+
 // scenario is book-taken-offer-accepted, of examples/dental/agent.yaml.
 var scenario = []string{"I want a checkup on Friday at nine", "yeah that works", "My name is Bob Smith", "yep"}
 
@@ -291,8 +380,15 @@ func (f toolsFunc) Run(ctx context.Context, session string, c spec.Call) (spec.T
 // reads is an understander that finds the same intent in every sentence.
 type reads string
 
-func (r reads) Read(context.Context, nlu.Heard, spec.Turn) (spec.Reading, error) {
+func (r reads) Read(context.Context, notes.Call, spec.Turn) (spec.Reading, error) {
 	return spec.Reading{Intents: []spec.IntentReading{{ID: string(r), Confidence: 1}}, Complete: true}, nil
+}
+
+// partial is an understander that always waits for more words.
+type partial struct{}
+
+func (partial) Read(context.Context, notes.Call, spec.Turn) (spec.Reading, error) {
+	return spec.Reading{Intents: []spec.IntentReading{{ID: "loop", Confidence: 1}}}, nil
 }
 
 type otherModel struct{ nlu.Embedder }
@@ -422,7 +518,7 @@ func start(t *testing.T, a *session.Agent, o session.Options) (*session.Session,
 
 func hear(t *testing.T, s *session.Session, text string) session.Reply {
 	t.Helper()
-	r, err := s.Hear(t.Context(), nlu.Heard{Text: text, Final: true})
+	r, err := s.Hear(t.Context(), notes.Words{Text: text, Final: true})
 	if err != nil {
 		t.Fatalf("%q: %v", text, err)
 	}
