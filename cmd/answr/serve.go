@@ -24,6 +24,7 @@ import (
 
 	"github.com/fonoster/answr/engine"
 	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/secret"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
@@ -41,8 +42,9 @@ const serveUsage = `Usage: answr serve [--config <file>]
 Serves agents over HTTP, as OpenAI's Chat Completions. See docs/SERVE.md.
 
 With no arguments, it reads answr.yaml in the current directory: the agents, where to listen, and the key that clients
-need. With a bundle it needs no file: it serves that agent on 127.0.0.1:8080, to this machine only and without a key. A
-bundle is a .answr file, or a directory with its files. The name of its agent is the last part of its path, without .answr.
+need. With a bundle it needs no file: it serves that agent on 127.0.0.1:8080, to this machine only and without a key. The
+keys of its live LLM then come from OPENAI_API_KEY, GEMINI_API_KEY and GROQ_API_KEY. A bundle is a .answr file, or a directory with
+its files. The name of its agent is the last part of its path, without .answr.
 
 Ctrl-C or SIGTERM stops it once the turns that are running end. A second Ctrl-C stops it at once.
 
@@ -57,12 +59,16 @@ type serving struct {
 	key    secret.Value
 	names  secret.Names
 	agents []served
+
+	providers map[string]spec.Provider
 }
 
 type served struct {
 	name, path string
 	bundle     *spec.Bundle
 	tools      *tools.Runner
+	llm        providers.LLM // nil for backup lines only
+	missing    string        // what to do to get the live LLM that the bundle asks for
 }
 
 func (c command) serve(ctx context.Context, args []string) error {
@@ -101,6 +107,9 @@ func (c command) serve(ctx context.Context, args []string) error {
 			return err
 		}
 	}
+	if err := s.connect(); err != nil {
+		return err
+	}
 	// The port is only tried here. It opens when the server is ready, so whoever waits for it can send a request.
 	listener, err := c.listenOn(network, address)
 	if err != nil {
@@ -138,8 +147,8 @@ func (c command) serve(ctx context.Context, args []string) error {
 	}
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
-	fmt.Fprintf(c.out, "answr listening on %s, %s\nagents: %s\nLLM mode: on, POST /v1/chat/completions\noff the map: backup lines\n",
-		listener.Addr(), access, strings.Join(s.agentNames(), ", "))
+	fmt.Fprintf(c.out, "answr listening on %s, %s\nagents: %s\nLLM mode: on, POST /v1/chat/completions\noff the map: %s\n",
+		listener.Addr(), access, strings.Join(s.agentNames(), ", "), s.offTheMap())
 	select {
 	case err = <-failed:
 	case <-ctx.Done():
@@ -194,13 +203,10 @@ func readServing(config string) (*serving, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
-	s := &serving{file: path, listen: file.Listen, names: file.Secrets}
+	s := &serving{file: path, listen: file.Listen, names: file.Secrets, providers: file.Providers}
 	if file.APIKey != "" {
-		if s.key, err = secret.Resolve(file.APIKey); err != nil {
+		if s.key, err = resolveKey(file.APIKey); err != nil {
 			return nil, fmt.Errorf("%s: /apiKey: %w", path, err)
-		}
-		if strings.ContainsAny(s.key.Reveal(), "\r\n") {
-			return nil, fmt.Errorf("%s: /apiKey: the key has a line break inside, so no client can send it", path)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(file.Secrets)) {
@@ -294,7 +300,7 @@ func (s *serving) prepare(a *served, log *slog.Logger) error {
 func (s *serving) engine(m cli.Model, log *slog.Logger) (*engine.Engine, error) {
 	var agents []engine.Agent
 	for _, a := range s.agents {
-		agent, err := session.Load(a.bundle, m, a.tools)
+		agent, err := session.Load(a.bundle, m, a.tools, a.llm)
 		if err != nil {
 			return nil, fmt.Errorf("agent %q: %s: %w", a.name, a.path, err)
 		}

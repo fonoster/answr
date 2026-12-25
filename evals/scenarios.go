@@ -43,7 +43,7 @@ func Scenarios(ctx context.Context, b *spec.Bundle, e nlu.Embedder, t session.To
 	g.Policy.Variety = 0 // so a check doesn't depend on the wording that comes up
 	bundle := *b
 	bundle.Graph = &g
-	a, err := session.Load(&bundle, e, t)
+	a, err := session.Load(&bundle, e, t, nil)
 	if err != nil {
 		return nil, err
 	}

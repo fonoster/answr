@@ -1,0 +1,15 @@
+{
+  "id": "ENG-043",
+  "title": "The backup line is said when the live LLM fails, and for an agent without one",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {"i'd like to book a cleaning": {"intent": "book_visit", "confidence": 0.99}, "can i bring my parrot": {"intent": "off_map", "confidence": 0.99}},
+  "tools": [],
+  "llm": {"failNext": "provider_unavailable", "script": [{"content": "Sure, parrots are welcome."}]},
+  "steps": [
+    {"session": "s1", "body": {"model": "agent", "messages": [{"role": "user", "content": "can I bring my parrot?"}]}, "status": 200, "content": "Sorry, I didn't catch that. How can I help you?", "answr": {"status": "open"}},
+    {"session": "s1", "body": {"model": "agent", "messages": [{"role": "user", "content": "can I bring my parrot?"}, {"role": "assistant", "content": "Sorry, I didn't catch that. How can I help you?"}, {"role": "user", "content": "can I bring my parrot?"}]}, "status": 200, "content": "Sure, parrots are welcome. Is there anything else I can help you with?", "answr": {"status": "open"}},
+    {"session": "s2", "body": {"model": "other", "messages": [{"role": "user", "content": "can I bring my parrot?"}]}, "status": 200, "content": "Sorry, I didn't catch that. How can I help you?", "answr": {"status": "open"}}
+  ]
+}

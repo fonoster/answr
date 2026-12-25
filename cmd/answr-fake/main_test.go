@@ -136,6 +136,24 @@ func TestFake(t *testing.T) {
 	})
 }
 
+func TestFakeLive(t *testing.T) {
+	embedder := nlutest.Embedder(t)
+	files := dentalFiles(t, embedder)
+	files["live.json"] = []byte(`{"llm": "groq/m", "systemPrompt": "You are a clinic."}`)
+	path := filepath.Join(t.TempDir(), "front-desk")
+	writeBundle(t, embedder, files, path)
+	f := start(t, func() (cli.Model, error) { return testModel{embedder}, nil }, "--listen", "127.0.0.1:0", path)
+	const parrot = "can I bring my parrot?"
+	f.call("call-1").says(t, parrot, "Sorry, I didn't") // no script
+	f.want(t, 204, http.MethodPut, "/providers/llm", `{"script": [{"content": "Sure, parrots are welcome."}]}`)
+	call := f.call("call-2")
+	call.says(t, parrot, "Sure, parrots are welcome.")
+	call.says(t, parrot, "Sorry, I didn't") // the script ran out
+	if got := f.want(t, 200, http.MethodGet, "/providers/llm/requests", ""); strings.Count(got, "Caller: "+parrot) != 4 {
+		t.Errorf("the requests: %s", got)
+	}
+}
+
 func TestModelFake(t *testing.T) {
 	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
 		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")

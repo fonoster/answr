@@ -107,7 +107,7 @@ func AgentName(path string) (string, error) {
 
 // Check finds what is wrong in a bundle before the model loads, all but one thing: that it was made for that model.
 func Check(b *spec.Bundle, t session.Tools) error {
-	agent, err := session.Load(b, claimed(b.Manifest.NLU.Model), t)
+	agent, err := session.Load(b, claimed(b.Manifest.NLU.Model), t, nil)
 	if err == nil {
 		_, err = agent.Today(time.Now())
 	}

@@ -81,7 +81,7 @@ func TestSession(t *testing.T) {
 			"the manifest": {rewritten(t, b, other.Model()), embedder},
 			"both":         {b, other},
 		} {
-			if _, err := session.Load(c.bundle, c.given, nil); !errors.Is(err, nlu.ErrOtherModel) {
+			if _, err := session.Load(c.bundle, c.given, nil, nil); !errors.Is(err, nlu.ErrOtherModel) {
 				t.Errorf("%s: got %v", name, err)
 			}
 		}
@@ -500,7 +500,7 @@ func requests(p *fake.Providers, tool string) int {
 
 func load(t *testing.T, b *spec.Bundle, e nlu.Embedder, tools session.Tools) *session.Agent {
 	t.Helper()
-	a, err := session.Load(b, e, tools)
+	a, err := session.Load(b, e, tools, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

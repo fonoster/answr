@@ -1,0 +1,9 @@
+{
+  "id": "SPC-074",
+  "title": "OpenAI, Gemini, Groq and a server of your own are the providers",
+  "format": "server",
+  "rows": [
+    {"text": "agents: { a: a.answr }\nproviders:\n  openai: { apiKey: \"${OPENAI_API_KEY}\" }\n  gemini: { apiKey: \"${GEMINI_API_KEY}\" }\n  groq: { apiKey: \"${GROQ_API_KEY}\" }\n  our-llama: { type: openai, baseUrl: \"http://10.0.0.5:11434/v1\" }\n", "problems": [], "value": {"listen": "127.0.0.1:8080", "agents": {"a": "a.answr"}, "llm": {"enabled": false}, "providers": {"openai": {"apiKey": "${OPENAI_API_KEY}"}, "gemini": {"apiKey": "${GEMINI_API_KEY}"}, "groq": {"apiKey": "${GROQ_API_KEY}"}, "our-llama": {"type": "openai", "baseUrl": "http://10.0.0.5:11434/v1"}}}},
+    {"text": "agents: { a: a.answr }\nproviders: { our-llama: { type: openai, baseUrl: \"http://${HOST}/v1\", apiKey: \"secret://env/KEY\" } }\n", "env": {"HOST": "10.0.0.5"}, "problems": []}
+  ]
+}

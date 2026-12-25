@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -167,6 +168,12 @@ func pack(t *testing.T, open func() (cli.Model, error)) string {
 // unpack is a directory with the files of a bundle, whose graph has some changes.
 func unpack(t *testing.T, path string, changes ...jsonpatch.Patch) string {
 	t.Helper()
+	return unpackLive(t, path, "", changes...)
+}
+
+// unpackLive is unpack for a bundle that asks for a live LLM, unless llm is "".
+func unpackLive(t *testing.T, path, llm string, changes ...jsonpatch.Patch) string {
+	t.Helper()
 	_, b := readBundle(t, path)
 	graph, err := os.ReadFile(filepath.Join(repo, "examples/dental/graph.json"))
 	if err != nil {
@@ -175,7 +182,11 @@ func unpack(t *testing.T, path string, changes ...jsonpatch.Patch) string {
 	if graph, err = jsonpatch.Apply(graph, changes...); err != nil {
 		t.Fatal(err)
 	}
-	data, err := spec.WriteBundle(map[string][]byte{compiler.GraphPath: graph, compiler.ExamplesPath: b.Examples, "nlu/head.safetensors": b.Head}, b.Manifest.NLU.Model)
+	files := map[string][]byte{compiler.GraphPath: graph, compiler.ExamplesPath: b.Examples, "nlu/head.safetensors": b.Head}
+	if llm != "" {
+		files[compiler.LivePath] = fmt.Appendf(nil, `{"llm": %q, "systemPrompt": "You are a clinic."}`, llm)
+	}
+	data, err := spec.WriteBundle(files, b.Manifest.NLU.Model)
 	if err != nil {
 		t.Fatal(err)
 	}

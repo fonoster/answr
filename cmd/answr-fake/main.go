@@ -18,7 +18,9 @@ import (
 
 	"github.com/fonoster/answr/engine"
 	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
+	"github.com/fonoster/answr/providers/openai"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
@@ -77,6 +79,7 @@ func (c command) serve(ctx context.Context, args []string) error {
 		return err
 	}
 	defer fakes.Close()
+	fakes.LLM.NoEcho = true // the caller gets the backup line
 	// Everything that can be wrong is found before the model loads, which takes a while.
 	var sources []source
 	for i, path := range paths {
@@ -100,7 +103,11 @@ func (c command) serve(ctx context.Context, args []string) error {
 	defer m.Close()
 	var agents []engine.Agent
 	for _, s := range sources {
-		agent, err := session.Load(s.bundle, m, s.tools)
+		llm, err := liveLLM(s.bundle, fakes.LLM)
+		if err != nil {
+			return fmt.Errorf("%s: %w", s.name, err)
+		}
+		agent, err := session.Load(s.bundle, m, s.tools, llm)
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
@@ -159,6 +166,15 @@ func prepare(path string, t *fake.Tools) (source, error) {
 		return source{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return source{bundle: b, tools: runner}, nil
+}
+
+// liveLLM asks the fake what the bundle would ask its provider. It is nil for a bundle with backup lines only.
+func liveLLM(b *spec.Bundle, f *fake.LLM) (providers.LLM, error) {
+	if b.Live == nil {
+		return nil, nil
+	}
+	_, model, _ := strings.Cut(b.Live.LLM, "/")
+	return openai.New(openai.Config{Provider: "fake", Model: model, BaseURL: f.URL() + "/v1"})
 }
 
 // handler serves the engine and the control API on one address.
