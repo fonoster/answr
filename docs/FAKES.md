@@ -10,10 +10,10 @@ agent converses is for the benchmark agents and their evals.
 
 `answr-fake` is for an app that talks to Answr. It is the real [engine](ARCHITECTURE.md#llm-interface) and the real matching
 model, with fake providers. It asks for no key, and ignores one that is sent. With Go, a C compiler and a checkout of this
-repository:
+repository (the first command downloads the matching model, 252 MB, once):
 
 ```bash
-.scripts/fetch-model.sh   # the matching model: 252 MB, once
+.scripts/fetch-model.sh
 go run ./cmd/answr retrain examples/dental -o front-desk.answr
 go run ./cmd/answr-fake front-desk.answr
 ```

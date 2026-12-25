@@ -9,11 +9,11 @@ the voice.
 ## Book a visit
 
 The dental agent of this repository comes with a small booking service, the clinic, that keeps its visits in memory. You need
-Go, a C compiler, `curl` and `jq`.
+Go, a C compiler, `curl` and `jq`. The last command downloads the matching model, 252 MB, once:
 
 ```bash
 git clone https://github.com/fonoster/answr && cd answr
-.scripts/fetch-model.sh   # the matching model: 252 MB, once
+.scripts/fetch-model.sh
 ```
 
 Start the clinic in one terminal, and leave it there:
@@ -25,7 +25,7 @@ go run ./examples/dental/clinic
 the clinic listens on 127.0.0.1:8099
 ```
 
-Make the bundle and serve it in a second one:
+Make the bundle and serve it in a second one, also in the `answr` folder:
 
 ```bash
 go run ./cmd/answr retrain examples/dental -o front-desk.answr
@@ -125,7 +125,7 @@ llm:
 ```
 ```bash
 export ANSWR_API_KEY=$(openssl rand -hex 32)
-echo "$ANSWR_API_KEY"   # for the clients
+echo "$ANSWR_API_KEY"
 go run ./cmd/answr serve
 ```
 ```console
@@ -135,7 +135,7 @@ LLM mode: on, POST /v1/chat/completions
 off the map: backup lines
 ```
 
-In another terminal, set `ANSWR_API_KEY` to the same key:
+The second command prints the key, for the clients. In another terminal, set `ANSWR_API_KEY` to it:
 
 ```bash
 curl localhost:8080/v1/chat/completions \

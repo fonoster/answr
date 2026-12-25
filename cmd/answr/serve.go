@@ -237,13 +237,13 @@ func (s *serving) address(ctx context.Context) (network, address string, err err
 			ips[i] = ips[i].Unmap()
 		}
 	}
-	isRemote := func(ip netip.Addr) bool { return !ip.IsLoopback() }
-	if s.key.Reveal() == "" && (err != nil || len(ips) == 0 || slices.ContainsFunc(ips, isRemote)) {
-		return "", "", fmt.Errorf("%s: /listen: other machines can reach %s, so clients need a key. Add apiKey, or listen on 127.0.0.1:%s",
-			s.file, s.listen, port)
-	}
 	if err != nil {
 		return "", "", fmt.Errorf("listening on %s: %w", s.listen, err)
+	}
+	isRemote := func(ip netip.Addr) bool { return !ip.IsLoopback() }
+	if s.key.Reveal() == "" && (len(ips) == 0 || slices.ContainsFunc(ips, isRemote)) {
+		return "", "", fmt.Errorf("%s: /listen: other machines can reach %s, so clients need a key. Add apiKey, or listen on 127.0.0.1:%s",
+			s.file, s.listen, port)
 	}
 	// As net.Listen does, IPv4 when there is one. With "tcp", Go would also listen on IPv6 for 0.0.0.0.
 	if i := slices.IndexFunc(ips, netip.Addr.Is4); i >= 0 {

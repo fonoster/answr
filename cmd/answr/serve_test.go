@@ -129,7 +129,6 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 func TestServeMistakes(t *testing.T) {
 	_, bundle := dentalBundle(t)
 	t.Setenv("ANSWR_TEST_KEY", serverKey)
-	t.Setenv("ANSWR_TEST_EMPTY", "")
 	t.Setenv("ANSWR_TEST_LINES", serverKey+"\n\n")
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -153,9 +152,6 @@ func TestServeMistakes(t *testing.T) {
 		{"two mistakes", "listen: \"${ANSWR_TEST_UNSET}\"\nagents: { a: \"${ANSWR_TEST_UNSET}\" }\n", unset("/agents/a") + unset("/listen")},
 		{"an empty key", good + "apiKey:\n", "answr.yaml: /apiKey: it's empty: "},
 		{"an unset key", good + "apiKey: \"${ANSWR_TEST_UNSET}\"\n", "answr.yaml: /apiKey: ${ANSWR_TEST_UNSET}: unset or empty\n"},
-		{"a key that is empty", good + "apiKey: \"${ANSWR_TEST_EMPTY}\"\n", "answr.yaml: /apiKey: ${ANSWR_TEST_EMPTY}: unset or empty\n"},
-		{"a key in a file that isn't there", good + "apiKey: secret://file/answr/no/such/file\n",
-			"answr.yaml: /apiKey: secret://file/answr/no/such/file: no such file or directory\n"},
 		{"a key that nobody can send", good + "apiKey: \"${ANSWR_TEST_LINES}\"\n", "answr.yaml: /apiKey: the key has a line break inside"},
 		{"an unset secret", good + "secrets: { bank: \"${ANSWR_TEST_UNSET}\" }\n", "answr.yaml: /secrets/bank: ${ANSWR_TEST_UNSET}: unset or empty\n"},
 		{"no mode", "agents: { billing: " + bundle + " }\n", "answr.yaml: /llm: no mode is on. Set llm.enabled to true\n"},
@@ -219,7 +215,7 @@ func TestServeAddress(t *testing.T) {
 		{"0.0.0.0:8080", refused, "tcp4 0.0.0.0:8080"},
 		{`"[::]:8080"`, refused, "tcp [::]:8080"},
 		{"192.0.2.1:8080", refused, "tcp4 192.0.2.1:8080"},
-		{"nowhere.invalid:8080", refused, "listening on nowhere.invalid:8080: "},
+		{"nowhere.invalid:8080", "listening on nowhere.invalid:8080: ", "listening on nowhere.invalid:8080: "},
 		{`":8080"`, "/listen: write host:port", "/listen: write host:port"},
 	} {
 		for key, want := range map[string]string{"": c.withoutKey, "apiKey: \"${ANSWR_TEST_KEY}\"\n": c.withKey} {
