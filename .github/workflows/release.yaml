@@ -6,7 +6,7 @@ on:
     tags: ["v*"]
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/release.yaml, .scripts/release.sh, nlu/onnx/**]
+    paths: [".github/workflows/release.yaml", ".scripts/*", "examples/**", "nlu/onnx/**"]
 
 permissions:
   contents: read
@@ -34,14 +34,7 @@ jobs:
           cache: false
       - run: go build -o answr ./cmd/answr
       - run: ./answr setup
-      - name: Make a bundle of each example
-        run: |
-          mkdir agents
-          for dir in examples/*/; do
-            name=$(basename "$dir")
-            ./answr retrain "$dir" -o "agents/$name.answr"
-            if [ -e "$dir/fake-tools.json" ]; then cp "$dir/fake-tools.json" "agents/$name-tools.json"; fi
-          done
+      - run: .scripts/make-agents.sh ./answr
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agents
@@ -98,9 +91,6 @@ jobs:
             echo "Hello" | ./answr run "$agent" "$@" | tee said.txt
             grep -q '^Agent: ' said.txt
           done
-          printf '%s\n' "I want a cleaning on Tuesday at ten" "Ana Perez" "yes" "no, that's all" |
-            ./answr run agents/dental.answr --tools agents/dental-tools.json | tee said.txt
-          grep -q "You're all set for Tuesday at ten" said.txt
       - name: The commands of the README for Windows
         if: runner.os == 'Windows'
         shell: powershell

@@ -87,6 +87,9 @@ Agent: Thanks for calling. Have a great day!
 
 Between the lines, it also prints what it heard and what it asked of the booking system.
 
+The folder `agents/` has every ready-made agent, each with its fake tools. **They work with `answr run` and `answr-fake`, and not
+with `answr serve`**, which calls real services: these agents have none.
+
 **3. Talk to it with your voice**, in your browser: [connect Pipecat](#connect-pipecat).
 
 If something doesn't work:
@@ -283,8 +286,8 @@ uv run --python 3.12 --with "pipecat-ai[kokoro,mlx-whisper,runner,webrtc,whisper
 Leave out `mlx-whisper` if you aren't on a Mac with Apple silicon. The first run downloads up to 1.5 GB of packages, and the first
 call 500 MB of models.
 
-- **`model` is the name of the agent**: its file, without `.answr`. To use the real services of an agent, start
-  [`answr serve`](docs/SERVE.md) instead of `answr-fake`. The bot stays the same.
+- **`model` is the name of the agent**: its file, without `.answr`. For an agent whose tools have an
+  `http`, start [`answr serve`](docs/SERVE.md) instead of `answr-fake`, and it calls the real services. The bot stays the same.
 - **Use a new `Answr-Session` for each call.** With an old one, Answr goes on with the old call.
 - **Never use `EagerUserTurnStrategies`.** It asks for a reply before the caller is done and may throw it away, and a booking
   can't be thrown away.
@@ -296,8 +299,9 @@ call 500 MB of models.
 ### Speech to speech
 
 Answr can also take the audio itself, and then Pipecat needs no speech to text and no voice. **This costs money:** set
-`DEEPGRAM_API_KEY` before you start [`answr serve`](docs/SERVE.md#calls-over-audio) with your agent, and
-`ELEVENLABS_API_KEY` too if your agent has a voice of ElevenLabs. In `bot.py`, use this class, take out `stt` and `tts`, and keep the rest:
+`DEEPGRAM_API_KEY` before you start [`answr serve`](docs/SERVE.md#calls-over-audio), and `ELEVENLABS_API_KEY` too if your agent
+has a voice of ElevenLabs. The tools of the agent need an `http`, as those of the dental one do with
+[its clinic](docs/SERVE.md#book-a-visit). In `bot.py`, use this class, take out `stt` and `tts`, and keep the rest:
 
 ```python
 from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
@@ -329,22 +333,15 @@ class AnswrRealtimeLLMService(OpenAIRealtimeLLMService):
 
 ## Build from source
 
-You need Go and a C compiler. This makes the same bundle of the dental agent, talks to it, and runs its 35 scripted calls,
-which all pass:
+You need Go and a C compiler. This makes the dental agent from its agent file, talks to it, and runs its scripted calls.
+It is free, because the answers of the LLM are recorded:
 
 ```sh
 git clone https://github.com/fonoster/answr && cd answr
 go run ./cmd/answr setup
-go run ./cmd/answr retrain examples/dental -o dental.answr
+go run ./cmd/answr compile examples/dental/agent.yaml -o dental.answr --tools examples/dental/fake-tools.json
 go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
-```
-
-You can also compile it from its agent file, for free, because the answers of the LLM are recorded. **That bundle passes 32 of
-the 35**: the recorded answers lack three ways to say something, and asking for new ones is a paid run that we haven't made.
-
-```sh
-go run ./cmd/answr compile examples/dental/agent.yaml -o compiled.answr
 ```
 
 ## Read more

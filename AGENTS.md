@@ -61,7 +61,8 @@ go run ./cmd/answr-fake dental.answr
 go run ./examples/dental/clinic
 go run ./cmd/answr serve dental.answr
 
-# The archive of a release for this machine, in dist/. It takes the bundles in agents/, as release.yaml makes them.
+# The archive of a release for this machine, in dist/, with the ready-made agents: every example that has recorded/.
+go build -o answr ./cmd/answr && .scripts/make-agents.sh ./answr
 .scripts/release.sh v0.0.0 macos-arm64
 ```
 A tag `v*` makes a release. Its file names never change, because the README downloads `releases/latest/download/<name>`.
