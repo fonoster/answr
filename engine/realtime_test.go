@@ -4,12 +4,14 @@ import (
 	"cmp"
 	"context"
 	"encoding/base64"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"math"
 	"net"
 	"net/http"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -164,6 +166,72 @@ func TestRealtime(t *testing.T) {
 	}
 }
 
+type realtimeCase struct {
+	ID      string         `json:"id"`
+	Title   string         `json:"title"`
+	Format  string         `json:"format"`
+	Graph   string         `json:"graph"`
+	Date    string         `json:"date"`
+	Matches matches        `json:"matches"`
+	Tools   jsontext.Value `json:"tools"`
+	Hears   []fake.Heard   `json:"hears"`
+	Steps   []struct {
+		Send    jsontext.Value `json:"send"`
+		AudioMs int            `json:"audio_ms"`
+		Says    string         `json:"says"`
+		Error   *caseError     `json:"error"`
+	} `json:"steps"`
+}
+
+func runRealtimeCase(t *testing.T, id string, data []byte) {
+	var c realtimeCase
+	if err := json.Unmarshal(data, &c, json.RejectUnknownMembers(true)); err != nil {
+		t.Fatal(err)
+	}
+	if c.ID != id || len(c.Steps) == 0 || c.Date != "2026-12-21" { // the day of serveSpeech
+		t.Fatalf("%s: a wrong id, no steps, or another date", c.ID)
+	}
+	g := readGraph(t, filepath.Join(cases, c.Graph))
+	g.Policy.Variety = 0
+	fakes, runner := fakeTools(t, g, c.Tools)
+	reader, err := nlu.NewReader(g, c.Matches)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warmUp(t, fakes)
+	fakes.STT.Set(fake.Behavior[fake.Heard]{Script: c.Hears})
+	synctest.Test(t, func(t *testing.T) {
+		p := connect(t, serveSpeech(t, session.New(g, reader, runner), fakes, nil, nil)).dial(t)
+		for i, step := range c.Steps {
+			replies, errors := len(p.heard()), p.count("error")
+			if (step.Send == nil) == (step.AudioMs == 0) {
+				t.Fatalf("step %d has either send or audio_ms", i)
+			}
+			if step.Send != nil {
+				p.send(t, string(step.Send))
+			}
+			for range step.AudioMs / 100 {
+				p.send(t, `{"type":"input_audio_buffer.append","audio":"`+base64.StdEncoding.EncodeToString(make([]byte, 100*p.bytes))+`"}`)
+				time.Sleep(100 * time.Millisecond)
+			}
+			time.Sleep(3999 * time.Millisecond) // for the reply to play. Never at 20 s: a ping and an event at once block net.Pipe
+			if got := strings.Join(p.heard()[replies:], " "); got != step.Says {
+				t.Errorf("step %d: the agent said %q, want %q", i, got, step.Says)
+			}
+			if step.Error == nil {
+				if p.count("error") != errors {
+					t.Errorf("step %d: got %v", i, p.last("error"))
+				}
+				continue
+			}
+			failed, _ := p.last("error")["error"].(event)
+			if p.count("error") != errors+1 || failed["code"] != step.Error.Code || failed["param"] != step.Error.Param {
+				t.Errorf("step %d: got %v, want %+v", i, failed, *step.Error)
+			}
+		}
+	})
+}
+
 // TestRealtimeDropped loses the connection before and during a booking, and then hangs up from the server.
 func TestRealtimeDropped(t *testing.T) {
 	for name, c := range map[string]struct {
@@ -234,7 +302,11 @@ func TestRealtimeEvents(t *testing.T) {
 			{`{"type":"session.update","session":{"answr":{"context":{"name":["Bob"]}}}}`, "bad_request", "session.answr.context"},
 			{`{"type":"input_audio_buffer.append","audio":"AA=="}`, "bad_request", "audio"},
 			{`{"type":"input_audio_buffer.clear"}`, "nothing_to_clear", "type"},
+			{`{"type":"input_audio_buffer.commit"}`, "input_audio_buffer_commit_empty", "type"},
+			{`{"type":"response.cancel"}`, "response_cancel_not_active", "type"},
+			{`{"type":"conversation.item.truncate","item_id":"item_reply_1","content_index":0,"audio_end_ms":1}`, "bad_request", "item_id"},
 			{`{"type":"session.update","event_id":"mine","session":{"type":"realtime"}}`, "", ""},
+			{`{"type":"response.create"}`, "", ""},
 			{`{"type":"session.update","session":{"audio":{"output":{"format":{"type":"audio/pcmu"}}}}}`, "session_started", "session"},
 			{`{"type":"conversation.item.truncate","item_id":"item_9","content_index":0,"audio_end_ms":1}`, "bad_request", "item_id"},
 			{`{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"c9","output":"{\"outcome\":\"open\"}"}}`, "bad_request", "item.call_id"},
@@ -574,18 +646,24 @@ func (p *pipes) call(t *testing.T, format string) *phone {
 	}
 	ph.send(t, `{"type":"session.update","session":{"type":"realtime","audio":{"input":{"format":{"type":"`+format+
 		`"}},"output":{"format":{"type":"`+format+`"}}}}}`)
-	silence := base64.StdEncoding.EncodeToString(make([]byte, 100*ph.bytes))
+	ph.send(t, `{"type":"response.create"}`)
+	ph.silence(t)
+	return ph
+}
+
+// silence sends silence until the call is over.
+func (p *phone) silence(t *testing.T) {
+	event := []byte(`{"type":"input_audio_buffer.append","audio":"` + base64.StdEncoding.EncodeToString(make([]byte, 100*p.bytes)) + `"}`)
 	go func() {
 		for {
 			select {
-			case <-ph.closed:
+			case <-p.closed:
 				return
 			case <-time.After(100 * time.Millisecond):
-				ph.conn.Write(t.Context(), websocket.MessageText, []byte(`{"type":"input_audio_buffer.append","audio":"`+silence+`"}`))
+				p.conn.Write(t.Context(), websocket.MessageText, event)
 			}
 		}
 	}()
-	return ph
 }
 
 func (p *phone) send(t *testing.T, event string) {

@@ -177,7 +177,7 @@ func TestSpeech(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	send(`{"type":"session.update","session":{"type":"realtime"}}`)
+	send(`{"type":"response.create"}`)
 	var said, heard []string
 	for {
 		_, data, err := conn.Read(t.Context())

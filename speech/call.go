@@ -25,7 +25,7 @@ var ErrNotHeard = errors.New("nothing hears the caller in this call")
 // Options are what a call over audio needs.
 type Options struct {
 	Session  *session.Session
-	Greeting session.Reply
+	Greeting session.Reply    // what Greet says
 	STT      providers.STT    // nil when the caller only types
 	Listen   providers.Listen // how to hear the caller. Its Rate is that of Write
 	Voice    Voice
@@ -63,7 +63,8 @@ type Audio struct {
 // Said says that all the sound of a reply was sent. It can still be playing.
 type Said struct{ Reply int }
 
-// Interrupted says that a reply was stopped, how much of it had played, and the words of that part.
+// Interrupted says that a reply was stopped, how much of it had played, and the words of that part. Reply is 0 for a greeting
+// that was never said, because the caller spoke first or the call ended before.
 type Interrupted struct {
 	Reply    int
 	PlayedMs int64
@@ -103,6 +104,7 @@ type Call struct {
 	// These are only for the loop.
 	again   int64 // when the turn may be over, 0 for never
 	from    int64 // when the caller began to speak, to know what they had heard by then
+	opened  bool  // the greeting was said, or it is too late for it
 	replies int
 	last    *utterance // nil until the agent says something
 	pieces  chan piece // of last. nil when there are no more
@@ -115,7 +117,7 @@ type input struct {
 	do func(at int64) error // an error ends the call
 }
 
-// Start begins a call, which first says the greeting. It ends when the agent ends it, when ctx ends, or with Close.
+// Start begins a call. The agent listens, and says nothing before Greet. It ends when the agent ends it, when ctx ends, or with Close.
 func Start(ctx context.Context, o Options) (*Call, error) {
 	if o.Voice.Rate <= 0 || o.STT != nil && o.Listen.Rate <= 0 {
 		return nil, errors.New("the audio has no rate")
@@ -151,6 +153,17 @@ func (c *Call) Finalize() error {
 		return ErrNotHeard
 	}
 	return c.stream.Finalize()
+}
+
+// Greet says the greeting, unless the caller spoke first or it was said already.
+func (c *Call) Greet() {
+	c.push(func(int64) error {
+		if !c.opened {
+			c.opened = true
+			c.reply(Turn{Steps: c.Greeting.Steps})
+		}
+		return nil
+	})
 }
 
 // Type gives the agent a whole sentence as text.
@@ -225,12 +238,12 @@ func (c *Call) run() {
 		if c.err != nil {
 			c.interrupt() // nobody hears the rest of what the agent was saying
 		}
+		c.skipGreeting()
 		c.cancel()
 		if c.stream != nil {
 			c.stream.Close()
 		}
 	}()
-	c.reply(Turn{Steps: c.Greeting.Steps})
 	for {
 		if c.err = c.ctx.Err(); c.err != nil {
 			return
@@ -287,6 +300,7 @@ func (c *Call) heard(t providers.Transcript, at, said int64) error {
 		return nil
 	case !speaking:
 		c.Out(SpeechStarted{at})
+		c.skipGreeting()
 		c.interrupt()
 	}
 	c.Out(Words{text})
@@ -302,6 +316,7 @@ func (c *Call) typed(text string, at int64) error {
 		return nil
 	}
 	c.from, c.again = at, 0
+	c.skipGreeting()
 	c.interrupt()
 	r, err := c.Session.Hear(c.ctx, notes.Words{Text: text, Final: true, Unheard: c.unheard()})
 	return c.turned(Turn{Text: text, Steps: r.Steps, Typed: true}, err)
@@ -370,6 +385,15 @@ func (c *Call) sound(p piece, ok bool) {
 	u.sentences[p.sentence].whole = p.done
 	if len(p.pcm) > 0 {
 		c.Out(Audio{u.id, p.sentence, p.pcm, p.recorded})
+	}
+}
+
+// skipGreeting takes a greeting that wasn't said out of the call, so that nobody believes the caller heard it.
+func (c *Call) skipGreeting() {
+	if !c.opened {
+		c.opened = true
+		c.Session.Interrupted("")
+		c.Out(Interrupted{})
 	}
 }
 

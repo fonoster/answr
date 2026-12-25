@@ -1,0 +1,14 @@
+{
+  "id": "ENG-049",
+  "title": "What is typed after the first response.create is the caller's, and the next one answers it",
+  "format": "realtime",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {"i'd like to book a cleaning": {"intent": "book_visit", "confidence": 0.99}},
+  "tools": [],
+  "steps": [
+    {"send": {"event_id": "829d87d1", "type": "response.create", "response": {"output_modalities": ["audio"]}}, "says": "Thanks for calling Bright Smile Dental. How can I help you?"},
+    {"send": {"event_id": "eea81610", "type": "conversation.item.create", "item": {"id": "d0a89fc8843c4d8f82543ea503ca1a58", "type": "message", "role": "user", "content": [{"type": "input_text", "text": "I'd like to book a cleaning"}]}}},
+    {"send": {"event_id": "829d87d1", "type": "response.create", "response": {"output_modalities": ["audio"]}}, "says": "What day works for you?"}
+  ]
+}

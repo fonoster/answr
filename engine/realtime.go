@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -52,7 +53,8 @@ type realtime struct {
 	// These are only for the goroutine that reads.
 	in, out audioFormat
 	context spec.Values
-	call    *speech.Call // nil until the first event of the client
+	call    *speech.Call // nil until the first audio or response.create
+	asked   bool         // the client sent a response.create, so the agent has the word
 	session *session.Session
 	record  *record.Call // nil when none is kept
 	typed   []string     // what waits for a response.create
@@ -240,8 +242,10 @@ type sessionUpdate struct {
 	Type    string `json:"type"`
 	EventID string `json:"event_id"`
 	Session struct {
-		Type       string   `json:"type"`
-		Modalities []string `json:"output_modalities"`
+		Type       string           `json:"type"`
+		Model      string           `json:"model"`
+		Modalities []string         `json:"output_modalities"`
+		Tools      []jsontext.Value `json:"tools"`
 		Audio      struct {
 			Input  audioSide `json:"input"`
 			Output audioSide `json:"output"`
@@ -254,6 +258,14 @@ type sessionUpdate struct {
 
 type audioSide struct {
 	Format *audioFormat `json:"format"`
+}
+
+type responseCreate struct {
+	Type     string `json:"type"`
+	EventID  string `json:"event_id"`
+	Response struct {
+		Modalities []string `json:"output_modalities"`
+	} `json:"response"`
 }
 
 type audioAppend struct {
@@ -286,7 +298,7 @@ type itemTruncate struct {
 	AudioEndMs   int64  `json:"audio_end_ms"`
 }
 
-// handle does what an event of the client asks for. The first one begins the call.
+// handle does what an event of the client asks for.
 func (c *realtime) handle(kind string, data []byte) *failure {
 	var plain clientEvent
 	switch kind {
@@ -298,7 +310,9 @@ func (c *realtime) handle(kind string, data []byte) *failure {
 		return read(data, c.create)
 	case "conversation.item.truncate":
 		return read(data, c.truncate)
-	case "input_audio_buffer.commit", "response.create", "response.cancel":
+	case "response.create":
+		return read(data, c.respond)
+	case "input_audio_buffer.commit", "response.cancel":
 		if f := decodeEvent(data, &plain); f != nil {
 			return f
 		}
@@ -307,19 +321,40 @@ func (c *realtime) handle(kind string, data []byte) *failure {
 	default:
 		return invalid("unsupported_event", "type", "Answr doesn't know this event")
 	}
+	switch {
+	case kind == "response.cancel" && c.call == nil:
+		return invalid("response_cancel_not_active", "type", "the agent isn't saying anything")
+	case kind == "response.cancel":
+		c.call.Stop()
+	case c.call == nil:
+		return invalid("input_audio_buffer_commit_empty", "type", "there is no audio yet")
+	default:
+		c.call.Finalize() // when it fails the recognizer has stopped, and the call says so
+	}
+	return nil
+}
+
+// respond greets the caller, or answers what was typed. To what was spoken the agent answers by itself.
+func (c *realtime) respond(e responseCreate) *failure {
+	if f := onlyAudio("response", e.Response.Modalities); f != nil {
+		return f
+	}
 	if !c.start() {
 		return nil
 	}
-	switch kind {
-	case "input_audio_buffer.commit":
-		c.call.Finalize() // when it fails the recognizer has stopped, and the call says so
-	case "response.create":
-		if len(c.typed) > 0 { // else the agent answers by itself
-			c.call.Type(strings.Join(c.typed, " "))
-			c.typed = nil
-		}
-	case "response.cancel":
-		c.call.Stop()
+	c.asked = true
+	if len(c.typed) == 0 {
+		c.call.Greet()
+		return nil
+	}
+	c.call.Type(strings.Join(c.typed, " "))
+	c.typed = nil
+	return nil
+}
+
+func onlyAudio(where string, modalities []string) *failure {
+	if len(modalities) > 0 && !slices.Equal(modalities, []string{"audio"}) {
+		return invalid("unsupported_parameter", where+".output_modalities", `it must be ["audio"], which has the text too`)
 	}
 	return nil
 }
@@ -354,8 +389,14 @@ func (c *realtime) update(e sessionUpdate) *failure {
 	if s.Type != "" && s.Type != "realtime" {
 		return badField("session.type", "must be realtime")
 	}
-	if len(s.Modalities) > 0 && !slices.Equal(s.Modalities, []string{"audio"}) {
-		return invalid("unsupported_parameter", "session.output_modalities", `it must be ["audio"], which has the text too`)
+	if s.Model != "" && s.Model != c.agent.Name {
+		return invalid("unsupported_parameter", "session.model", "it must be the agent in ?model=, which can't change")
+	}
+	if len(s.Tools) > 0 {
+		return invalid("unsupported_parameter", "session.tools", "it must be empty: the agent brings its own tools")
+	}
+	if f := onlyAudio("session", s.Modalities); f != nil {
+		return f
 	}
 	in, out := c.in, c.out
 	for _, side := range []struct {
@@ -386,7 +427,6 @@ func (c *realtime) update(e sessionUpdate) *failure {
 		c.context = s.Answr.Context
 	}
 	c.send("session.updated", event{"session": c.describe()})
-	c.start()
 	return nil
 }
 
@@ -410,24 +450,23 @@ func (c *realtime) append(e audioAppend) *failure {
 func (c *realtime) truncate(e itemTruncate) *failure {
 	number, ok := strings.CutPrefix(e.ItemID, replyItem)
 	reply, err := strconv.Atoi(number)
-	if !ok || err != nil || e.ContentIndex != 0 || e.AudioEndMs < 0 {
+	if c.call == nil || !ok || err != nil || e.ContentIndex != 0 || e.AudioEndMs < 0 {
 		return badField("item_id", "must name something the agent said, with content_index 0 and an audio_end_ms of 0 or more")
 	}
-	if c.start() {
-		c.call.Played(reply, e.AudioEndMs)
-		c.send("conversation.item.truncated", event{"item_id": e.ItemID, "content_index": 0, "audio_end_ms": e.AudioEndMs})
-	}
+	c.call.Played(reply, e.AudioEndMs)
+	c.send("conversation.item.truncated", event{"item_id": e.ItemID, "content_index": 0, "audio_end_ms": e.AudioEndMs})
 	return nil
 }
 
 // create takes what the client typed, or the outcome of a tool that it ran.
 func (c *realtime) create(e itemCreate) *failure {
-	if !c.start() {
-		return nil
-	}
 	item := e.Item
 	switch item.Type {
 	case "message":
+		if !c.asked { // a client that brings an earlier conversation does it now, and a yes in it isn't for this call
+			return invalid("history_not_supported", "item", "the call begins with the agent's greeting, and not with a message or an "+
+				"earlier conversation: start with an empty one, and send response.create")
+		}
 		text := c.typed
 		var parts []string
 		for _, part := range item.Content {
@@ -621,7 +660,7 @@ func (c *realtime) happened(e speech.Event) {
 		if c.record != nil {
 			c.record.Interrupted(e.Heard)
 		}
-		if !c.answered {
+		if e.Reply > 0 && !c.answered {
 			c.answer("cancelled", e.Heard)
 		}
 	case speech.Failed:

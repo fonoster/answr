@@ -220,8 +220,39 @@ call 500 MB of models.
 - **Any speech service of Pipecat works.** Here most of the wait is Whisper and Kokoro, and Answr took about 15 ms of it.
   A bigger Whisper, such as `small.en`, may hear names better, and is slower.
 
-**Speech to speech doesn't work with Pipecat yet.** Answr can also take the audio itself, at
-[`/v1/realtime`](docs/SERVE.md#calls-over-audio), but it refuses some of what Pipecat's OpenAI Realtime service sends.
+### Speech to speech
+
+Answr can also take the audio itself, and then Pipecat needs no speech to text and no voice. **This costs money:** set
+`DEEPGRAM_API_KEY` before you start `answr serve`, and `ELEVENLABS_API_KEY` too if your agent has a voice of ElevenLabs. In
+`bot.py`, use this class, take out `stt` and `tts`, and keep the rest:
+
+```python
+from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
+
+
+class AnswrRealtimeLLMService(OpenAIRealtimeLLMService):
+    """Hangs up when Answr closes the connection. Pipecat itself would stay in the call."""
+
+    async def _receive_task_handler(self):
+        await super()._receive_task_handler()
+        self.set_audio_input_paused(True)
+        await self.push_frame(EndWorkerFrame(reason="the call is over"))
+
+
+# In bot(), instead of llm, stt, tts, user and worker:
+    llm = AnswrRealtimeLLMService(
+        api_key="unused",  # or the apiKey of answr.yaml
+        base_url="ws://127.0.0.1:8080/v1/realtime",
+        settings=AnswrRealtimeLLMService.Settings(model="front-desk"),
+    )
+    user, assistant = LLMContextAggregatorPair(LLMContext())
+    worker = PipelineWorker(Pipeline([transport.input(), user, llm, transport.output(), assistant]))
+```
+
+- **Keep `LLMContext()` empty**, without instructions or an earlier conversation. Answr refuses them: its behavior is in the
+  bundle, and an old "yes" must not book anything.
+- **It is only tested against [`answr-fake`](docs/FAKES.md)**, which is free and hears a script. [What Answr sends and
+  takes](docs/ARCHITECTURE.md#speech-interface).
 
 ## Read more
 

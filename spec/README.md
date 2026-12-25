@@ -217,6 +217,26 @@ The engine serves the same graph twice, as `agent` and as `other`. The keys of a
 | `error` | Instead of those: the `code` of the error, its `param` unless it is null, and optionally `names`, which its message must have |
 | `calls` | Optional: how many requests the tools got in this step |
 
+### Calls over audio
+
+A case with the format `realtime` is one connection to `/v1/realtime`, with an agent named `front-desk`. It has `graph`, `date`,
+`matches` and `tools` as in a `chat` case. Optional `hears` is what the recognizer hears, and at which ms of the audio.
+
+```json
+"hears": [{ "atMs": 1000, "text": "I'd like to book a cleaning" }],
+"steps": [
+  { "send": { "type": "session.update", "session": { "instructions": "Be brief." } },
+    "error": { "code": "unsupported_parameter", "param": "session.instructions" } },
+  { "audio_ms": 3000, "says": "What day works for you?" }
+]
+```
+
+| Key of a step | What |
+| :--- | :--- |
+| `send` or `audio_ms` | One event of the client, or that much silence |
+| `says` | All that the agent says until 4 seconds later. Without it, nothing |
+| `error` | The `code` and `param` of the only `error` event. Without it, there must be none |
+
 ### Hearing and saying values
 
 `NLU` cases hold sentences by language, and one case is one ability. The values are the same in every language, and a case
@@ -345,7 +365,7 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | `COR` | State machine: events in, effects out |
 | `NLU` | Values and matching, per language |
 | `CMP` | Compiler stages, with recorded LLM answers |
-| `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP and Chat Completions |
+| `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP, Chat Completions and calls over audio |
 
 `SPC`, `COR`, `NLU` and `ENG` have cases so far. Those of `CMP` are Go tests, with the recorded answers in `examples/`. Run them all, one family, or one case:
 
@@ -354,7 +374,7 @@ go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
 go test -run TestConformance ./core/...            # COR
 go test -run TestConformance ./providers/tools     # ENG, tools over HTTP
-go test -run TestConformance ./engine              # ENG, Chat Completions
+go test -run TestConformance ./engine              # ENG, Chat Completions and calls over audio
 go test -run TestConformance ./nlu/                # NLU, matching and reading
 go test -run TestConformance ./nlu/lang/           # NLU, hear, say and correct
 go test -run TestConformance/SPC-011 ./spec/...
