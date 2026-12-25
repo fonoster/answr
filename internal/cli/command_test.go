@@ -11,7 +11,7 @@ func TestCommandOf(t *testing.T) {
 	for _, c := range []struct{ started, want string }{
 		{"answr", "answr"},
 		{"./answr", "./answr"},
-		{"./answr-fake", "./answr"},
+		{"./answr-fake", "answr"},
 		{"answr-linux-x64/answr", "answr-linux-x64/answr"},
 		{"/home/ana/answr-linux-x64/answr", "./answr"},
 		{"/home/ana/answr-linux-x64/answr.exe", "./answr"},

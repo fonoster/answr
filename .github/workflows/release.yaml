@@ -95,13 +95,15 @@ jobs:
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
         run: |
           cd "$(mktemp -d)"
-          case ${{ matrix.name }} in
-            windows-*) 7z x -bso0 "$GITHUB_WORKSPACE/dist/answr-${{ matrix.name }}.zip" ;;
-            *) tar -xzf "$GITHUB_WORKSPACE/dist/answr-${{ matrix.name }}.tar.gz" ;;
-          esac
+          for name in answr-${{ matrix.name }} answr-fake-${{ matrix.name }}; do
+            case ${{ matrix.name }} in
+              windows-*) 7z x -bso0 "$GITHUB_WORKSPACE/dist/$name.zip" ;;
+              *) tar -xzf "$GITHUB_WORKSPACE/dist/$name.tar.gz" ;;
+            esac
+          done
           cd "answr-${{ matrix.name }}"
           test "$(./answr --version)" = "answr $VERSION"
-          ./answr-fake -h
+          test ! -e answr-fake && test ! -e answr-fake.exe
           # Without the libraries of the compilers of this machine.
           PATH=/usr/bin:/bin:/c/Windows/System32
           ./answr setup
@@ -111,6 +113,11 @@ jobs:
             echo "Hello" | ./answr run "$agent" "$@" | tee said.txt
             grep -q '^Agent: ' said.txt
           done
+          cd "../answr-fake-${{ matrix.name }}"
+          ./answr-fake "../answr-${{ matrix.name }}/agents/dental.answr" --listen 127.0.0.1:8090 > fake.txt &
+          for _ in $(seq 60); do grep -q '^agents: dental' fake.txt && break; sleep 1; done
+          curl -f 127.0.0.1:8090/v1/models
+          kill $!
       - name: The commands of docs/INSTALL.md for Windows
         if: runner.os == 'Windows'
         shell: powershell

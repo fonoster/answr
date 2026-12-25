@@ -9,9 +9,27 @@ agent converses is for the benchmark agents and their evals.
 ## Run it as a server
 
 `answr-fake` is for an app that talks to Answr. It is the real [engine](ARCHITECTURE.md#llm-interface) and the real matching
-model, with fake providers. It asks for no key, and ignores one that is sent. It comes with [the
-download](INSTALL.md). With Go, a C compiler and a checkout of this repository (the first command downloads up to
-349 MB, once):
+model, with fake providers. It asks for no key, and ignores one that is sent.
+
+It is a download of its own, and uses the model that `answr setup` downloads. So first [install Answr](INSTALL.md), and then, in its
+folder:
+
+```bash
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/answr-fake-macos-arm64.tar.gz
+tar -xzf answr-fake-macos-arm64.tar.gz
+./answr-fake-macos-arm64/answr-fake agents/dental.answr
+```
+
+On Linux, write `linux-x64` or `linux-arm64` instead of `macos-arm64`. On Windows, in PowerShell:
+
+```powershell
+curl.exe -fLO https://github.com/fonoster/answr/releases/latest/download/answr-fake-windows-x64.zip
+tar -xf answr-fake-windows-x64.zip
+.\answr-fake-windows-x64\answr-fake agents/dental.answr
+```
+
+Or from the source, with Go, a C compiler and a checkout of this repository. The rest of this page uses this agent. The first
+command downloads up to 349 MB, once:
 
 ```bash
 go run ./cmd/answr setup

@@ -64,7 +64,8 @@ go run ./cmd/answr serve dental.answr
 # Call it from a browser: examples/playground.py, or playground-live.py with a Deepgram key. The first needs the recorded
 # agents/dental.answr of make-agents.sh in the current folder. A release has them as single files, and not in its archives.
 
-# The archive of a release for this machine, in dist/, with the ready-made agents: every example that has a graph.json.
+# The archives of a release for this machine, in dist/: answr with the ready-made agents, which are every example that has a
+# graph.json, and answr-fake.
 # It needs uv, and records the dental agent with Kokoro, free. The first time that takes the better part of an hour.
 go build -o answr ./cmd/answr && .scripts/make-agents.sh ./answr
 .scripts/release.sh v0.0.0 macos-arm64

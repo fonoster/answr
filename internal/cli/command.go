@@ -15,12 +15,11 @@ func Command() string {
 	return commandOf(os.Args[0], dir)
 }
 
-// commandOf also takes the path of answr-fake, which is next to answr.
 func commandOf(started, dir string) string {
 	folder, name := filepath.Split(started)
 	name, ext := strings.TrimSuffix(name, ".exe"), filepath.Ext(name)
-	if name != "answr" && name != "answr-fake" || folder == "" || strings.Contains(folder, "go-build") {
-		return "answr" // from the PATH, with go run, or in a test
+	if name != "answr" || folder == "" || strings.Contains(folder, "go-build") {
+		return "answr" // from the PATH, with go run, in a test, or in answr-fake, which has a folder of its own
 	}
 	if filepath.Clean(folder) == dir { // PowerShell gives the whole path of .\answr
 		folder, ext = "."+string(filepath.Separator), ""

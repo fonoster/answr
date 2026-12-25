@@ -49,7 +49,7 @@ Agent: Thanks for calling. Have a great day!
 
 Between the lines, it also prints what it heard and what it asked of the booking system.
 
-The folder `agents/` has every ready-made agent, each with its fake tools in `<agent>-tools.json`. `answr serve` and `answr-fake` serve
+The folder `agents/` has every ready-made agent, each with its fake tools in `<agent>-tools.json`. `answr serve` serves
 them too. Only the dental agent has recordings, which a synthetic voice made: `af_heart` of
 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). So that every line can be recorded, it doesn't read the caller's name back
 before it books. A real agent should.
@@ -66,7 +66,8 @@ before it books. A real agent should.
 - **Windows needs Microsoft's Visual C++ Redistributable**, which most computers already have. If `answr setup` ends by asking for
   it, install [this one](https://aka.ms/vs/17/release/vc_redist.x64.exe) and run it again.
 
-Each [release](https://github.com/fonoster/answr/releases) also has the agents as single files, and `checksums.txt`.
+Each [release](https://github.com/fonoster/answr/releases) also has the agents as single files,
+[`answr-fake`](FAKES.md#run-it-as-a-server) to test your app against, and `checksums.txt`.
 
 ## Build from source
 
