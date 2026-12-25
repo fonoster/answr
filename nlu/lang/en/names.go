@@ -64,7 +64,7 @@ var names = lang.Names{
 		street school class lunch car bus boy man boss friend neighbor snow rain cold warm loud volume
 		polish filling crown root gum bird company idea lot city town country state place area north south east west
 		left side front top bottom home work book point english french german spanish chinese
-		love hope sweet neat noted deal letter space capital number order change
+		love hope sweet neat noted deal letter space capital number order change blue cross
 		`),
 	First:     lang.NewWords("april may june august hope will"),
 	Also:      lang.NewWords("will an do so he you to in"),

@@ -395,7 +395,7 @@ func spellNew(run []string) []piece {
 
 // What it costs to read spelled letters as words of the name we have. Each letter that differs costs 1.
 const (
-	costOdd   = 1.0  // a pause inside a word, "m a r, t i n e z", or the last name first, "o l s e n, e r i k"
+	costOdd   = 1.5  // a pause inside a word, "m a r, t i n e z", or the last name first, "o l s e n, e r i k"
 	costHalf  = 0.5  // a letter that lacks at the end when they stop, or a first one they only talk about: "with an o s o f i a"
 	costFar   = 0.15 // with no pause, the square of what differs in a word: not "Sara Hreed" for "Sara Reid", but "Sarah Reed"
 	costClose = 0.5  // two readings that are this near are as good

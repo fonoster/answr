@@ -8,9 +8,10 @@ import (
 )
 
 var names = lang.Names{
-	Strong: lang.NewPhrases("me llamo", "nombre completo? es", "a nombre de", "se llama", "me dicen", "puede|puedes|pueden|podes llamarme", "me puede|puedes|pueden|podes llamar"),
+	Strong: lang.NewPhrases("me llamo", "nombre completo? es", "a nombre de", "se llama", "me dicen", "puede|puedes|pueden|podes llamarme"),
 	Weak:   lang.NewPhrases("habla", "soy", "es", "es para", "para"),
-	Put:    lang.NewPhrases("puede|puedes|pueden|podes poner"),
+	Middle: lang.NewPhrases("me puede|puedes|pueden|podes llamar"),
+	Put:    lang.NewPhrases("me? puede|puedes|pueden|podes poner"),
 	Most:   6,
 
 	Everyday: lang.NewWords(`llamó a al ante bajo con contra desde durante el la lo los las un una unos unas en entre hacia hasta para por segun sin sobre
@@ -70,7 +71,7 @@ var names = lang.Names{
 		basico completo completa cargo cargos tarifa poliza deducible red idioma lengua oyendo escuchando intentando tratando
 		pensando planeando considerando estando siendo teniendo caminando estacionado confuso agotador atrasado pendiente dicen
 		decimos servirle servirles gusto mande mandeme factura empresa compania negocio parientes vecino vecina jefa secretaria
-		enfermera emergencias acompanante idea serios espacio sentido pasado pasada`),
+		enfermera emergencias acompanante idea serios espacio sentido pasado pasada enseguida porfa anestesia`),
 	Common: lang.NewWords(`dolores enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre bueno buena claro mayor menor
 		izquierdo izquierda derecho derecha norte sur oeste calle ciudad pueblo casa corona grande chico chica pequeno pequena
 		corta larga baja alta nuevo nueva viejo vieja seguro segura casado casada partida santo santa caro cara fuerte frio calor

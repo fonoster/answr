@@ -9,6 +9,8 @@
       { "text": "it's nguyen not when", "before": "Kevin When", "expected": true, "value": "Kevin Nguyen" },
       { "text": "it's nguyen not when", "before": "Kevin When", "value": "Kevin Nguyen" },
       { "text": "it's not when", "before": "Kevin When", "problem": "invalid" },
+      { "text": "You can put Blue Cross.", "before": "Ana Ruiz", "value": null },
+      { "text": "no maria lopez, mario lopez is my husband", "expected": true, "value": "Maria Lopez" },
       { "text": "No Marco, Marcos", "before": "Marco", "value": "Marcos" },
       { "text": "Marco, no, Marcos", "before": "Marco", "value": "Marcos" },
       { "text": "ana rios no sorry ana ruiz", "expected": true, "value": "Ana Ruiz" },
@@ -28,6 +30,8 @@
       { "text": "e r i c", "before": "Erica Olson", "value": "Erica Olson" },
       { "text": "l i l l y o z u n a", "before": "Lili Osuna", "problem": "invalid" },
       { "text": "l i z b e t h k a n o", "before": "Lisbet Cano", "problem": "invalid" },
+      { "text": "j o a n, l i", "before": "Joanne Lee", "problem": "invalid" },
+      { "text": "k i m, l i", "before": "Kimmy Lee", "problem": "invalid" },
       { "text": "r o s a l u n a", "expected": true, "value": "Rosaluna" },
       { "text": "c r u z", "before": "Juan de la Luz", "value": "Juan de la Cruz" }
     ],
@@ -38,6 +42,9 @@
       { "text": "no es hassan adam hassan", "before": "Adam Hasan", "value": "Adam Hassan" },
       { "text": "no es hassan adam hassan", "before": "Adam Hasan", "expected": true, "value": "Adam Hassan" },
       { "text": "es li no le", "before": "Ana Le", "value": "Ana Li" },
+      { "text": "me puede llamar enseguida", "before": "Ana Ruiz", "value": null },
+      { "text": "me puede llamar porfa", "before": "Ana Ruiz", "value": null },
+      { "text": "me puede poner anestesia local", "before": "Ana Ruiz", "value": null },
       { "text": "Es con ese, o, efe de Francisco, i, a", "before": "Safía Pérez", "value": "Sofia Pérez" },
       { "text": "No Marco, Marcos", "before": "Marco", "value": "Marcos" },
       { "text": "Marco, no, Marcos", "before": "Marco", "value": "Marcos" },
@@ -58,6 +65,8 @@
       { "text": "e r i c", "before": "Erica Olson", "value": "Erica Olson" },
       { "text": "l i l l y o z u n a", "before": "Lili Osuna", "problem": "invalid" },
       { "text": "l i z b e t h k a n o", "before": "Lisbet Cano", "problem": "invalid" },
+      { "text": "j o a n, l i", "before": "Joanne Lee", "problem": "invalid" },
+      { "text": "k i m, l i", "before": "Kimmy Lee", "problem": "invalid" },
       { "text": "r o s a l u n a", "expected": true, "value": "Rosaluna" },
       { "text": "c r u z", "before": "Juan de la Luz", "value": "Juan de la Cruz" }
     ]
