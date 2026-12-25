@@ -18,6 +18,7 @@ const usage = `Usage: answr <command>
 
 Commands:
   run       Talk to an agent in the terminal
+  eval      Run the scripted calls of an agent
   retrain   Train the matcher of an agent from its phrasings, and write a bundle
 
 Run "answr <command> -h" for the flags of one.
@@ -54,11 +55,17 @@ type misuse struct {
 	usage string
 }
 
+// errSaid ends with exit code 1 when the output already says what went wrong.
+var errSaid = errors.New("the output says it")
+
 // run gives the exit code.
 func (c command) run(ctx context.Context, args []string) int {
 	err := c.dispatch(ctx, args)
-	if err == nil {
+	switch err {
+	case nil:
 		return 0
+	case errSaid:
+		return 1
 	}
 	wrong, ok := errors.AsType[misuse](err)
 	switch {
@@ -80,6 +87,8 @@ func (c command) dispatch(ctx context.Context, args []string) error {
 	switch args[0] {
 	case "run":
 		return c.talk(ctx, args[1:])
+	case "eval":
+		return c.eval(ctx, args[1:])
 	case "retrain":
 		return c.retrain(ctx, args[1:])
 	case "-h", "-help", "--help":
