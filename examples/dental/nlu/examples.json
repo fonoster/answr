@@ -250,7 +250,19 @@
    "ok can i book it then",
    "i'll take it",
    "i need to see a dentist",
-   "okay i'll take that one"
+   "okay i'll take that one",
+   "booking",
+   "appointment",
+   "to book",
+   "book",
+   "a visit",
+   "visit",
+   "a booking",
+   "book please",
+   "new appointment",
+   "schedule an appointment",
+   "for an appointment",
+   "um booking"
   ],
   "check": [
    "yeah hi can i book something for monday morning",
@@ -264,7 +276,10 @@
    "appointment for a cleaning please",
    "i was gonna do it online but i couldn't figure it out so can i just book a checkup with you",
    "i'm ready to schedule my six month cleaning",
-   "just want to make an appointment for a cleaning nothing fancy"
+   "just want to make an appointment for a cleaning nothing fancy",
+   "an appointment",
+   "appointment please",
+   "make an appointment"
   ]
  },
  "booking_window": {
@@ -384,7 +399,11 @@
    "i booked a cleaning last week and i need to get rid of it",
    "hi i won't be able to make it tomorrow so please cancel my visit",
    "my dad can't make it on monday he needs his appointment cancelled",
-   "my mom has a visit tomorrow and she needs to cancel"
+   "my mom has a visit tomorrow and she needs to cancel",
+   "cancel",
+   "to cancel",
+   "cancellation",
+   "canceling"
   ],
   "check": [
    "we have the flu going around the house so please cancel my cleaning this week",
@@ -398,7 +417,8 @@
    "i accidentally booked two visits can you cancel the one i have on thursday",
    "canceling my cleaning for tomorrow",
    "can you cancel me for tomorrow",
-   "money's a little tight right now so i need to cancel my whitening"
+   "money's a little tight right now so i need to cancel my whitening",
+   "cancel please"
   ]
  },
  "deny": {
@@ -848,7 +868,9 @@
    "how soon is your first open slot",
    "what's the first available time tomorrow",
    "do you have an opening on tuesday",
-   "do you have an opening tuesday morning"
+   "do you have an opening tuesday morning",
+   "openings",
+   "availability"
   ],
   "check": [
    "any openings tomorrow",
@@ -1391,7 +1413,11 @@
    "i'd like to push back my visit",
    "can i put off my cleaning",
    "my mom has a checkup on monday and needs a different day",
-   "my dad needs his cleaning moved to thursday"
+   "my dad needs his cleaning moved to thursday",
+   "reschedule",
+   "to reschedule",
+   "change appointment",
+   "a different day"
   ],
   "check": [
    "my son's checkup is at eleven but he has a test then so can we move it later",
@@ -1405,7 +1431,8 @@
    "can we push my visit back an hour",
    "my appointment's at nine and that's just too early for me can i get something later instead",
    "i want a different time for the appointment i already have",
-   "i'd like to keep my appointment but on another day"
+   "i'd like to keep my appointment but on another day",
+   "to move my visit"
   ]
  },
  "new_patients": {
