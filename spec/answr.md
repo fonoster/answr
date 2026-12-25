@@ -104,6 +104,8 @@ These three keys, all required:
 - Both keys are required. `llm` is `call.llm` of the [agent file](agent.md), and `systemPrompt` is its prompt.
 - **It never has a key or an address.** Whoever runs the bundle knows how to reach the provider.
 - A bundle without the file has only its backup lines.
+- **The live LLM hands a request over as soon as it knows the topic**, also without any of its values: the flow asks for them. It
+  doesn't ask for them itself, or the flow never starts. The runtime tells it so, next to `systemPrompt`.
 
 `answr compile` writes this file, and `answr retrain` copies it.
 

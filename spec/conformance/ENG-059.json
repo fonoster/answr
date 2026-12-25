@@ -1,0 +1,17 @@
+{
+  "id": "ENG-059",
+  "title": "A request that the live LLM hands over without its details starts the task, which asks for them",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {"my gums need someone to look at them": {"intent": "off_map", "confidence": 0.99}, "somebody has to see me": {"intent": "off_map", "confidence": 0.99}},
+  "tools": [],
+  "llm": {"script": [
+    {"tool_calls": [{"name": "hand_back", "arguments": {"intent": "book_visit"}}]},
+    {"tool_calls": [{"name": "hand_back", "arguments": {"intent": "book_visit"}}]}
+  ]},
+  "steps": [
+    {"session": "s1", "body": {"model": "agent", "messages": [{"role": "user", "content": "My gums need someone to look at them"}]}, "status": 200, "content": "Sure! Would you like a cleaning, a checkup, or whitening?", "answr": {"status": "open"}, "calls": 0},
+    {"session": "s1", "body": {"model": "agent", "messages": [{"role": "user", "content": "My gums need someone to look at them"}, {"role": "assistant", "content": "Sure! Would you like a cleaning, a checkup, or whitening?"}, {"role": "user", "content": "somebody has to see me"}]}, "status": 200, "content": "Would you like a cleaning, a checkup, or whitening?", "answr": {"status": "open"}, "calls": 0}
+  ]
+}
