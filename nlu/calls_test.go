@@ -9,8 +9,9 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// firstCall is a sentence of testdata/first-calls.json. The phrasings were tuned on the "tuned" half. Nobody who writes
-// phrasings may read the "held" half before it is run, so a half that was read becomes "tuned".
+// firstCall is a sentence of testdata/first-calls.json, which has only sentences that are read right. The "held" half was
+// written by someone who writes no phrasings, and nobody read it before it was run. Both halves are read by now, so they
+// guard what works, and don't measure new phrasings.
 type firstCall struct {
 	Text string `json:"text"`
 	Kind string `json:"kind"`
@@ -117,7 +118,6 @@ func dentalReader(t *testing.T) *Reader {
 }
 
 func TestModelNLU124_FirstCalls(t *testing.T) {
-	const least = 70 // of 100 held rows
 	r := dentalReader(t)
 	right, all := map[string]int{}, map[string]int{}
 	for _, row := range readFirstCalls(t) {
@@ -130,20 +130,17 @@ func TestModelNLU124_FirstCalls(t *testing.T) {
 			t.Fatal(err)
 		}
 		all[row.Half]++
-		switch {
-		case row.understood(got, offered):
+		if row.understood(got, offered) {
 			right[row.Half]++
-		case row.Half == "tuned":
-			t.Errorf("%s, %q: got %+v", row.Kind, row.Text, got.Intents)
-		default:
-			t.Logf("held, %s, %q: got %+v", row.Kind, row.Text, got.Intents)
+		} else {
+			t.Errorf("%s, %s, %q: got %+v", row.Half, row.Kind, row.Text, got.Intents)
 		}
 	}
 	for _, half := range []string{"tuned", "held"} {
 		t.Logf("%s: %d of %d understood", half, right[half], all[half])
-	}
-	if right["held"]*100 < least*all["held"] {
-		t.Errorf("fewer than %d in 100 held rows are understood", least)
+		if all[half] == 0 {
+			t.Errorf("no %s sentences to read", half)
+		}
 	}
 }
 
