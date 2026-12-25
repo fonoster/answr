@@ -75,7 +75,7 @@ func (m matches) Match(_ context.Context, text string) (nlu.Match, error) {
 	if !ok {
 		return nlu.Match{}, fmt.Errorf("no match for %q", nlu.Clean(text))
 	}
-	return nlu.Match(match), nil
+	return nlu.Match{Intent: match.Intent, Confidence: match.Confidence}, nil
 }
 
 func TestConformance(t *testing.T) {

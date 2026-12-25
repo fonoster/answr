@@ -10,12 +10,16 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/fonoster/answr/internal/limit"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/spec"
 )
 
 //go:embed prompts/phrase.md
 var phrasePrompt string
+
+//go:embed prompts/alone.md
+var alonePrompt string
 
 const (
 	perIntent    = 60  // sentences
@@ -56,7 +60,59 @@ func phrase(ctx context.Context, a *spec.Agent, g *spec.Graph, l *LLM) (nlu.Exam
 			return nil, err
 		}
 	}
-	return examples(said)
+	x, err := examples(said)
+	if err != nil {
+		return nil, err
+	}
+	return x, name(ctx, agent, g, x, l)
+}
+
+// name asks how callers name each task, when they say nothing else.
+func name(ctx context.Context, agent string, g *spec.Graph, x nlu.Examples, l *LLM) error {
+	tasks := slices.DeleteFunc(slices.Sorted(maps.Keys(g.Intents)), func(id string) bool { return g.Intents[id].Kind != spec.KindFlow })
+	if len(tasks) == 0 {
+		return nil
+	}
+	question := fmt.Sprintf("%s\nThe intents:\n%s\nWrite the names of each of these tasks: %s\n", agent, listed(g), strings.Join(tasks, ", "))
+	return l.answer(ctx, "phrase.alone", alonePrompt, question, func(answer jsontext.Value) error {
+		var got map[string][]string
+		if err := json.Unmarshal(answer, &got); err != nil {
+			return err
+		}
+		names := map[string][]string{}
+		for _, task := range tasks {
+			if len(got[task]) == 0 {
+				return fmt.Errorf("there are no names for the task %q", limit.Short(task))
+			}
+			names[task] = got[task]
+		}
+		named(x, names)
+		return nil
+	})
+}
+
+// named sets what only names each task. One that is another sentence already is left out, and one of two tasks goes to the first.
+func named(x nlu.Examples, names map[string][]string) {
+	owners := map[string]string{"": ""}
+	for intent, p := range x {
+		for _, text := range slices.Concat(p.Train, p.Check) {
+			owners[nlu.Clean(text)] = intent
+		}
+	}
+	for _, task := range slices.Sorted(maps.Keys(names)) {
+		p, ok := x[task]
+		if !ok {
+			continue
+		}
+		p.Alone = nil
+		for _, text := range names[task] {
+			if clean := nlu.Clean(text); owners[clean] == "" && clean != "" {
+				owners[clean] = task
+				p.Alone = append(p.Alone, text)
+			}
+		}
+		x[task] = p
+	}
 }
 
 // listed is what every prompt says about the intents.

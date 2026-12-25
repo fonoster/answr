@@ -223,5 +223,10 @@ func (s *Source) reworded(g *spec.Graph, p patch) (nlu.Examples, error) {
 	for intent, sentences := range usable {
 		x[intent] = nlu.Phrasings{Train: sentences, Check: tests[intent]}
 	}
+	names := map[string][]string{}
+	for intent, p := range s.Examples {
+		names[intent] = p.Alone
+	}
+	named(x, names)
 	return x, nil
 }

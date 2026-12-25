@@ -32,7 +32,7 @@ func (c command) summary(path string, s *compiler.Source, p *compiler.Packed, b 
 	phrases := 0
 	for intent, x := range s.Examples {
 		if intent != spec.OffMap {
-			phrases += len(x.Train)
+			phrases += len(x.Train) + len(x.Alone)
 		}
 	}
 	row("Understands", "%s, from %s", count(len(s.Examples)-1, "intent"), count(phrases, "phrase"))

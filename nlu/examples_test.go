@@ -15,6 +15,8 @@ func TestReadExamplesRefuses(t *testing.T) {
 	}
 	for _, c := range []struct{ name, file, want string }{
 		{"an unknown key", `{"a": {"train": ["x"], "check": [], "extra": []}, ` + offMap + `}`, "extra"},
+		{"names of off_map", `{"off_map": {"train": ["x"], "check": [], "alone": ["y"]}}`, "is no task"},
+		{"a name that is a phrasing", `{"a": {"train": ["x"], "check": [], "alone": ["X"]}, ` + offMap + `}`, "again"},
 		{"no train", `{"a": {"check": []}, ` + offMap + `}`, `no list "train"`},
 		{"no check", `{"a": {"train": ["x"]}, ` + offMap + `}`, `no list "check"`},
 		{"a repeated intent", `{` + offMap + `, ` + offMap + `}`, "duplicate"},

@@ -8,7 +8,8 @@ difference.
 - Write them where the two intents are close, and so that a person who reads the list of intents would never doubt which one it is.
   When a sentence that went wrong fits both intents, leave its kind out.
 - Vary the words, the length and the way in. Real callers aren't neat.
-- For `off_map`, write requests close to the intent that they were taken for, which the agent still can't do or answer.
+- For `off_map`, write requests close to the intent that they were taken for, which no
+  intent of the list covers.
 - Write only for the intents that you are asked for. More for the others isn't needed.
 
 Answer as the guide says: one JSON object and nothing else, with the weak intents and their new sentences.

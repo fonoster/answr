@@ -325,6 +325,7 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 2. Draft | LLM | Slots, flows, answers, lines |
 | 3. Check | | Every structural problem, such as an outcome with no reply. Never style or behavior. Goes back to 2 until there are none, at most 4 times |
 | 4. Phrase | LLM | How callers say each intent, and what is off the map |
+| 4a. Name | LLM | What names each task and asks for nothing: "appointment" |
 | 5. Word | LLM | Several wordings per line, taken from whole calls, then checked |
 | 6. Train | | Classifier and thresholds |
 | 6a. Improve | LLM | More phrases for the intents that are taken for others, until the target, a round that doesn't help or the cost limit |

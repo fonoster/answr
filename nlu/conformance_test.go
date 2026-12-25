@@ -45,10 +45,13 @@ type matchCase struct {
 		Owner         []int32     `json:"owner"`
 		MinConfidence float64     `json:"minConfidence"`
 		MinSimilarity float64     `json:"minSimilarity"`
+		Alone         [][]float64 `json:"alone,omitzero"`
+		AloneOwner    []int32     `json:"aloneOwner,omitzero"`
 	} `json:"head"`
 	Vector     []float64 `json:"vector"`
 	Intent     string    `json:"intent"`
 	Confidence float64   `json:"confidence"`
+	Alone      string    `json:"alone,omitzero"`
 }
 
 type wordsCase struct {
@@ -210,6 +213,8 @@ func runMatch(ctx context.Context, data []byte) error {
 		bias:          toFloat32(c.Head.Bias),
 		vectors:       toFloat32(slices.Concat(c.Head.Vectors...)),
 		owner:         c.Head.Owner,
+		alone:         toFloat32(slices.Concat(c.Head.Alone...)),
+		aloneOwner:    c.Head.AloneOwner,
 		minConfidence: c.Head.MinConfidence,
 		minSimilarity: c.Head.MinSimilarity,
 	}).Bytes()
@@ -228,8 +233,8 @@ func runMatch(ctx context.Context, data []byte) error {
 	if err != nil {
 		return err
 	}
-	if got.Intent != c.Intent || math.Abs(got.Confidence-c.Confidence) > 1e-4 {
-		return fmt.Errorf("got %+v, want %s with %v", got, c.Intent, c.Confidence)
+	if got.Intent != c.Intent || got.Alone != c.Alone || math.Abs(got.Confidence-c.Confidence) > 1e-4 {
+		return fmt.Errorf("got %+v, want %s with %v and alone %q", got, c.Intent, c.Confidence, c.Alone)
 	}
 	return nil
 }

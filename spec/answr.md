@@ -135,6 +135,8 @@ training phrasings:
 | `bias` | F32 [L] | |
 | `vectors` | F32 [N, D] | The training phrasings |
 | `owner` | I32 [N] | The intent of each vector, by position in `intents` |
+| `alone` | F32 [A, D] | The [phrasings that only name a task](#the-phrasings). Only when there are any |
+| `aloneOwner` | I32 [A] | The task of each one of `alone`, by position in `intents` |
 
 Answr writes the tensors in this order with no gaps, and pads the header with spaces to a multiple of 8, so the same
 classifier always has the same bytes. It reads them in any order, as long as there are no gaps or overlaps, because other
@@ -160,6 +162,11 @@ It is also `off_map` when a training phrasing of `off_map` has a dot product wit
 the best intent. So the phrasings of `off_map` can be near misses: with "why was my visit canceled" there, "how come my visit
 got canceled" asks for no cancellation.
 
+**A sentence that only names a task** is within a dot product of 0.9 of a phrasing of `alone`, and no training phrasing of the best
+intent is closer. The matcher gives that task next to its intent. When no task is open, or the last one is over, the task is the intent
+of the sentence. While another one is open, the sentence is `off_map` when its intent is a third task or the named one. In all other
+cases nothing changes.
+
 **The features of the words** are how the sentence is spelled. The model knows what a sentence is about, and mixes up two intents
 that differ in one word. `u` has W numbers, made from the clean sentence:
 
@@ -179,8 +186,11 @@ reads them but the score at the end, neither the training, nor the thresholds, n
   "off_map":    { "train": ["can i talk to a real person please"], "check": ["do you guys do braces"] } }
 ```
 
-- Both keys are required. `check` may be an empty list, and `train` may not.
+- `train` and `check` are required. `check` may be an empty list, and `train` may not.
 - `off_map` is required.
+- `alone` is optional, and only for tasks: phrasings that name what the task is for and ask for nothing, such as "appointment".
+  The classifier doesn't learn them. With nothing open, one of them starts the task. While another task is open, a sentence
+  that only names one never switches to it. "Appointment", while they cancel theirs, is about the one they cancel.
 - No two phrasings in the file are the same after cleaning.
 - The file says which phrasings are for `check`, so training again gives the same classifier in any language, with no shared
   random numbers.

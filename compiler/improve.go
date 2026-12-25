@@ -194,7 +194,7 @@ func (s *Source) with(weak []WeakIntent, answer jsontext.Value) (*Source, error)
 	}
 	known := map[string]string{"": ""}
 	for intent, p := range s.Examples {
-		for _, text := range slices.Concat(p.Train, p.Check) {
+		for _, text := range slices.Concat(p.Train, p.Check, p.Alone) {
 			known[nlu.Clean(text)] = intent
 		}
 	}

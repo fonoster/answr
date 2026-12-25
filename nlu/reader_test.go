@@ -59,6 +59,7 @@ type caseTurn struct {
 type fakeMatcher map[string]struct {
 	Intent     string  `json:"intent"`
 	Confidence float64 `json:"confidence"`
+	Alone      string  `json:"alone"`
 }
 
 func (f fakeMatcher) Match(_ context.Context, text string) (Match, error) {

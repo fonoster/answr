@@ -225,3 +225,30 @@ func TestCMP027_NothingReadsTheTest(t *testing.T) {
 		t.Errorf("the test gives %+v and %v", tested, err)
 	}
 }
+
+func TestCMP029_TheNamesOfTheTasks(t *testing.T) {
+	a := readAgent(t, dental)
+	paths, answers := recorded(t, dental)
+	last := len(answers) - 1
+	if !strings.HasSuffix(paths[last], "phrase.alone.json") {
+		t.Fatalf("the last answer is %s", paths[last])
+	}
+	taken := "is your office on main" // a sentence of address
+	answers[last] = fmt.Sprintf(`{"book_visit": ["booking", "Booking!", %q], "move_visit": ["booking"], "cancel_visit": ["cancellation"], "find_opening": ["openings"]}`, taken)
+	ask := &inOrder{answers: slices.Insert(answers, last, `{"book_visit": ["booking"]}`)}
+	s, err := Write(t.Context(), a, &LLM{Model: "test/one", Ask: ask, Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if told := ask.asked[last+1].Messages[0].Text; !strings.Contains(told, `no names for the task "cancel_visit"`) {
+		t.Error("the LLM wasn't told what is missing")
+	}
+	if got := s.Examples["book_visit"].Alone; !slices.Equal(got, []string{"booking"}) || s.Examples["move_visit"].Alone != nil {
+		t.Errorf("got %v and %v", got, s.Examples["move_visit"].Alone)
+	}
+	files := map[string][]byte{GraphPath: s.Files[GraphPath], ExamplesPath: s.Files[ExamplesPath]}
+	files[ExamplesPath] = []byte(strings.Replace(string(files[ExamplesPath]), `"hours": {`, `"hours": {"alone": ["the hours of the week"],`, 1))
+	if _, err := Read(files); err == nil || !strings.Contains(err.Error(), "isn't a task") {
+		t.Errorf("names of an answer: got %v", err)
+	}
+}

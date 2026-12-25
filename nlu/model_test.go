@@ -268,3 +268,85 @@ func dentalMatcher(t *testing.T) *Matcher {
 	}
 	return m
 }
+
+// Callers who only name what they want start it. The same words in the middle of another task don't lose that task.
+func TestModelNamesOfTasks(t *testing.T) {
+	e := Remember(openModel(t))
+	for agent, c := range map[string]struct {
+		open   string            // the task
+		starts map[string]string // with nothing open, by sentence
+		stays  []string          // with the task open
+	}{
+		"dental": {"cancel_visit",
+			map[string]string{"Booking.": "book_visit", "Um, booking.": "book_visit", "Appointment.": "book_visit", "An appointment, please.": "book_visit",
+				"To book.": "book_visit", "Cancel.": "cancel_visit", "Reschedule.": "move_visit", "Openings?": "find_opening", "Mr. Booker.": ""},
+			[]string{"Booking.", "Appointment.", "My appointment.", "What appointment?", "The appointment.", "Mr. Booker."}},
+		"orders": {"cancel_order",
+			map[string]string{"Return.": "start_return", "Tracking.": "order_status", "Cancel.": "cancel_order", "My order.": "order_status"},
+			[]string{"My order.", "The order.", "What order?", "Return."}},
+		"hotel": {"cancel_reservation",
+			map[string]string{"Reserva.": "book_room", "Reservación.": "book_room", "Una reserva, por favor.": "book_room", "Cancelar.": "cancel_reservation"},
+			[]string{"Reserva.", "La reserva.", "Habitación.", "Mi reserva.", "¿Qué reserva?"}},
+	} {
+		t.Run(agent, func(t *testing.T) {
+			data, err := os.ReadFile("../examples/" + agent + "/nlu/examples.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			x, err := ReadExamples(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, err := readGraph("../examples/" + agent + "/graph.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			h, learned, err := Learn(t.Context(), e, x)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tested, err := h.Test(t.Context(), e, x)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("thresholds %v and %v. Learned: %+v. Tested: %+v", h.minConfidence, h.minSimilarity, ScoreOf(learned), ScoreOf(tested))
+			m, err := NewMatcher(h, e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := NewReader(g, m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			task := func(text string, turn spec.Turn) string {
+				turn.Date = "2026-12-21"
+				got, err := r.Read(t.Context(), typed(text, true), turn)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Logf("%q, with %q open: %+v", text, turn.Flow, got.Intents)
+				for _, i := range got.Intents {
+					if g.Intents[i.ID].Kind == spec.KindFlow {
+						return i.ID
+					}
+				}
+				return ""
+			}
+			for text, want := range c.starts {
+				if got := task(text, spec.Turn{}); got != want {
+					t.Errorf("%q starts %q, not %q", text, got, want)
+				}
+			}
+			for _, text := range c.stays {
+				for _, turn := range []spec.Turn{{Flow: c.open, Waiting: spec.WaitingSlot, Slot: "name"}, {Flow: c.open, Waiting: spec.WaitingConfirm}} {
+					if got := task(text, turn); got != "" && got != c.open {
+						t.Errorf("%q switches from %s to %s", text, c.open, got)
+					}
+				}
+			}
+			for _, text := range []string{"Cancel that.", "Actually cancel it.", "Cancela eso."} {
+				task(text, spec.Turn{Flow: c.open, Waiting: spec.WaitingConfirm})
+			}
+		})
+	}
+}

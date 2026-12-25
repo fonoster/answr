@@ -13,14 +13,17 @@ import (
 
 func TestHeadRoundTrip(t *testing.T) {
 	t.Run("without words", func(t *testing.T) { checkRoundTrip(t, trained(t)) })
-	h, err := Train(t.Context(), newFake(), Examples{"book": {Train: []string{"book it"}}, spec.OffMap: {Train: []string{"no"}}})
+	h, err := Train(t.Context(), newFake(), Examples{"book": {Train: []string{"book it"}, Alone: []string{"booking"}}, spec.OffMap: {Train: []string{"no"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if h.words != wordFeatures || len(h.coef) != 2*(8+wordFeatures) {
 		t.Errorf("got %d words and %d weights", h.words, len(h.coef))
 	}
-	t.Run("with words", func(t *testing.T) { checkRoundTrip(t, h) })
+	if len(h.alone) != 8 || len(h.aloneOwner) != 1 {
+		t.Errorf("got %d numbers and %d owners of alone", len(h.alone), len(h.aloneOwner))
+	}
+	t.Run("with words and alone", func(t *testing.T) { checkRoundTrip(t, h) })
 }
 
 func checkRoundTrip(t *testing.T, h *Head) {
@@ -121,6 +124,7 @@ func TestReadHeadRefuses(t *testing.T) {
 		{"too many words", `"format":`, `"words":"65537","format":`, "words"},
 		{"a missing tensor", coef + ",", "", "coef"},
 		{"an extra tensor", coef, coef + `,"extra":{"dtype":"F32","shape":[0],"data_offsets":[180,180]}`, "extra"},
+		{"alone without its owners", coef, coef + `,"alone":{"dtype":"F32","shape":[1,8],"data_offsets":[180,212]}`, "need each other"},
 		{"a wrong type", `"I32"`, `"F32"`, "owner"},
 		{"a wrong shape", `"shape":[2,8]`, `"shape":[8,2]`, "coef"},
 		{"a gap", `"data_offsets":[64,72]`, `"data_offsets":[68,76]`, "bias"},

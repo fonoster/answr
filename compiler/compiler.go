@@ -97,6 +97,11 @@ func Read(files map[string][]byte) (*Source, error) {
 			return nil, fmt.Errorf("%s: the intent %q isn't in %s", ExamplesPath, limit.Short(intent), GraphPath)
 		}
 	}
+	for _, intent := range slices.Sorted(maps.Keys(x)) {
+		if len(x[intent].Alone) > 0 && g.Intents[intent].Kind != spec.KindFlow {
+			return nil, fmt.Errorf("%s: %q has phrasings in \"alone\", and it isn't a task", ExamplesPath, limit.Short(intent))
+		}
+	}
 	if live, ok := files[LivePath]; ok {
 		if _, err := spec.ParseLive(live); err != nil {
 			return nil, fmt.Errorf("%s: %w", LivePath, err)

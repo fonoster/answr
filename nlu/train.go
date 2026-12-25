@@ -59,6 +59,16 @@ func learn(ctx context.Context, e Embedder, x Examples, words int) (*Head, []Res
 			round = append(round, n%rounds)
 		}
 	}
+	for i, intent := range h.intents {
+		for _, text := range x[intent].Alone {
+			v, err := embed(ctx, e, Clean(text))
+			if err != nil {
+				return nil, nil, err
+			}
+			h.alone = append(h.alone, v...)
+			h.aloneOwner = append(h.aloneOwner, int32(i))
+		}
+	}
 	if err := h.fit(ctx, spelled); err != nil {
 		return nil, nil, err
 	}

@@ -29,6 +29,8 @@ type Head struct {
 	bias          []float32
 	vectors       []float32 // a row of model.Dimensions for each training phrasing
 	owner         []int32   // the intent of each vector, by position
+	alone         []float32 // a row of model.Dimensions for each phrasing that only names an intent
+	aloneOwner    []int32   // the intent of each of those
 	minConfidence float64
 	minSimilarity float64
 }
@@ -39,6 +41,10 @@ type header struct {
 	Bias     tensor   `json:"bias"`
 	Vectors  tensor   `json:"vectors"`
 	Owner    tensor   `json:"owner"`
+
+	// Only when there are any.
+	Alone      *tensor `json:"alone,omitzero"`
+	AloneOwner *tensor `json:"aloneOwner,omitzero"`
 }
 
 // metadata has only strings, because safetensors allows nothing else.
@@ -58,7 +64,7 @@ type tensor struct {
 }
 
 // layout is how Bytes writes the tensors: these types and shapes, in this order, with no gaps.
-func layout(intents, dimensions, words, vectors int) (coef, bias, vecs, owner tensor) {
+func layout(intents, dimensions, words, vectors, alone int) (head header) {
 	end := 0
 	next := func(dtype string, shape ...int) tensor {
 		size := 4
@@ -69,11 +75,15 @@ func layout(intents, dimensions, words, vectors int) (coef, bias, vecs, owner te
 		end += size
 		return t
 	}
-	coef = next("F32", intents, dimensions+words)
-	bias = next("F32", intents)
-	vecs = next("F32", vectors, dimensions)
-	owner = next("I32", vectors)
-	return coef, bias, vecs, owner
+	head.Coef = next("F32", intents, dimensions+words)
+	head.Bias = next("F32", intents)
+	head.Vectors = next("F32", vectors, dimensions)
+	head.Owner = next("I32", vectors)
+	if alone > 0 {
+		vecs, owner := next("F32", alone, dimensions), next("I32", alone)
+		head.Alone, head.AloneOwner = &vecs, &owner
+	}
+	return head
 }
 
 // Bytes writes the head. The same head always has the same bytes.
@@ -86,17 +96,17 @@ func (h *Head) Bytes() ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("writing the model: %w", err)
 	}
-	head := header{Metadata: metadata{
+	head := layout(len(h.intents), h.model.Dimensions, h.words, len(h.owner), len(h.aloneOwner))
+	head.Metadata = metadata{
 		Format:        headFormat,
 		Intents:       string(intents),
 		Model:         string(model),
 		MinConfidence: formatThreshold(h.minConfidence),
 		MinSimilarity: formatThreshold(h.minSimilarity),
-	}}
+	}
 	if h.words > 0 {
 		head.Metadata.Words = strconv.Itoa(h.words)
 	}
-	head.Coef, head.Bias, head.Vectors, head.Owner = layout(len(h.intents), h.model.Dimensions, h.words, len(h.owner))
 	text, err := json.Marshal(head)
 	if err != nil {
 		return nil, fmt.Errorf("writing the header: %w", err)
@@ -107,14 +117,22 @@ func (h *Head) Bytes() ([]byte, error) {
 	}
 	out := binary.LittleEndian.AppendUint64(nil, uint64(len(text)))
 	out = append(out, text...)
-	for _, values := range [][]float32{h.coef, h.bias, h.vectors} {
+	floats := func(values []float32) {
 		for _, v := range values {
 			out = binary.LittleEndian.AppendUint32(out, math.Float32bits(v))
 		}
 	}
-	for _, v := range h.owner {
-		out = binary.LittleEndian.AppendUint32(out, uint32(v))
+	owners := func(values []int32) {
+		for _, v := range values {
+			out = binary.LittleEndian.AppendUint32(out, uint32(v))
+		}
 	}
+	floats(h.coef)
+	floats(h.bias)
+	floats(h.vectors)
+	owners(h.owner)
+	floats(h.alone)
+	owners(h.aloneOwner)
 	return out, nil
 }
 
@@ -160,11 +178,23 @@ func readHead(data []byte) (*Head, error) {
 	if err := head.checkTensors(len(h.intents), h.model.Dimensions, h.words, len(data)); err != nil {
 		return nil, err
 	}
-	for _, t := range []struct {
+	floats := []struct {
 		name string
 		at   tensor
 		to   *[]float32
-	}{{"coef", head.Coef, &h.coef}, {"bias", head.Bias, &h.bias}, {"vectors", head.Vectors, &h.vectors}} {
+	}{{"coef", head.Coef, &h.coef}, {"bias", head.Bias, &h.bias}, {"vectors", head.Vectors, &h.vectors}}
+	owners := []struct {
+		name string
+		at   tensor
+		to   *[]int32
+	}{{"owner", head.Owner, &h.owner}}
+	if head.Alone != nil {
+		floats = append(floats, floats[0])
+		floats[3].name, floats[3].at, floats[3].to = "alone", *head.Alone, &h.alone
+		owners = append(owners, owners[0])
+		owners[1].name, owners[1].at, owners[1].to = "aloneOwner", *head.AloneOwner, &h.aloneOwner
+	}
+	for _, t := range floats {
 		for b := range slices.Chunk(data[t.at.Offsets[0]:t.at.Offsets[1]], 4) {
 			v := math.Float32frombits(binary.LittleEndian.Uint32(b))
 			if f := float64(v); math.IsNaN(f) || math.IsInf(f, 0) {
@@ -173,12 +203,14 @@ func readHead(data []byte) (*Head, error) {
 			*t.to = append(*t.to, v)
 		}
 	}
-	for b := range slices.Chunk(data[head.Owner.Offsets[0]:head.Owner.Offsets[1]], 4) {
-		v := int32(binary.LittleEndian.Uint32(b))
-		if v < 0 || int(v) >= len(h.intents) {
-			return nil, fmt.Errorf("owner %d is not one of the %d intents", v, len(h.intents))
+	for _, t := range owners {
+		for b := range slices.Chunk(data[t.at.Offsets[0]:t.at.Offsets[1]], 4) {
+			v := int32(binary.LittleEndian.Uint32(b))
+			if v < 0 || int(v) >= len(h.intents) {
+				return nil, fmt.Errorf("%s %d is not one of the %d intents", t.name, v, len(h.intents))
+			}
+			*t.to = append(*t.to, v)
 		}
-		h.owner = append(h.owner, v)
 	}
 	return h, nil
 }
@@ -239,12 +271,28 @@ func (head header) checkTensors(intents, dimensions, words, size int) error {
 	if dimensions < 1 || dimensions > size/4 || vectors < 1 || vectors > size/4 {
 		return fmt.Errorf("%d vectors of %d dimensions don't fit in %d bytes", vectors, dimensions, size)
 	}
-	coef, bias, vecs, owner := layout(intents, dimensions, words, vectors)
+	alone := 0
+	if (head.Alone == nil) != (head.AloneOwner == nil) {
+		return errors.New("alone and aloneOwner need each other")
+	}
+	if head.Alone != nil {
+		if len(head.Alone.Shape) > 0 {
+			alone = head.Alone.Shape[0]
+		}
+		if alone < 1 || alone > size/4 {
+			return fmt.Errorf("%d vectors of alone don't fit in %d bytes", alone, size)
+		}
+	}
+	want := layout(intents, dimensions, words, vectors, alone)
 	type entry struct {
 		name      string
 		got, want tensor
 	}
-	tensors := []entry{{"coef", head.Coef, coef}, {"bias", head.Bias, bias}, {"vectors", head.Vectors, vecs}, {"owner", head.Owner, owner}}
+	tensors := []entry{{"coef", head.Coef, want.Coef}, {"bias", head.Bias, want.Bias},
+		{"vectors", head.Vectors, want.Vectors}, {"owner", head.Owner, want.Owner}}
+	if alone > 0 {
+		tensors = append(tensors, entry{"alone", *head.Alone, *want.Alone}, entry{"aloneOwner", *head.AloneOwner, *want.AloneOwner})
+	}
 	for _, t := range tensors {
 		if t.got.Type != t.want.Type || !slices.Equal(t.got.Shape, t.want.Shape) {
 			return fmt.Errorf("tensor %s is %s %v, not %s %v", t.name, t.got.Type, t.got.Shape, t.want.Type, t.want.Shape)

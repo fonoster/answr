@@ -1,0 +1,114 @@
+{
+  "id": "NLU-181",
+  "title": "The name of a task never switches to it from another one",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {
+      "turn": {
+        "date": "2026-12-21",
+        "flow": "cancel_visit",
+        "waiting": "slot",
+        "slot": "name"
+      },
+      "matches": {
+        "appointment": {
+          "intent": "book_visit",
+          "confidence": 0.94,
+          "alone": "book_visit"
+        }
+      },
+      "text": "Appointment.",
+      "reading": {
+        "intents": [
+          {
+            "id": "off_map",
+            "confidence": 0.94
+          }
+        ],
+        "complete": true,
+        "aside": false
+      },
+      "final": true
+    },
+    {
+      "turn": {
+        "date": "2026-12-21",
+        "flow": "cancel_visit",
+        "waiting": "confirm"
+      },
+      "matches": {
+        "appointment": {
+          "intent": "off_map",
+          "confidence": 0.5,
+          "alone": "book_visit"
+        }
+      },
+      "text": "Appointment.",
+      "reading": {
+        "intents": [
+          {
+            "id": "off_map",
+            "confidence": 0.5
+          }
+        ],
+        "complete": true,
+        "aside": false
+      },
+      "final": true
+    },
+    {
+      "turn": {
+        "date": "2026-12-21",
+        "flow": "book_visit",
+        "waiting": "slot",
+        "slot": "day"
+      },
+      "matches": {
+        "appointment": {
+          "intent": "book_visit",
+          "confidence": 0.94,
+          "alone": "book_visit"
+        }
+      },
+      "text": "Appointment.",
+      "reading": {
+        "intents": [
+          {
+            "id": "book_visit",
+            "confidence": 0.94
+          }
+        ],
+        "complete": true,
+        "aside": false
+      },
+      "final": true
+    },
+    {
+      "turn": {
+        "date": "2026-12-21",
+        "flow": "cancel_visit",
+        "waiting": "slot",
+        "slot": "name"
+      },
+      "matches": {
+        "book me an appointment": {
+          "intent": "book_visit",
+          "confidence": 0.94
+        }
+      },
+      "text": "book me an appointment",
+      "reading": {
+        "intents": [
+          {
+            "id": "book_visit",
+            "confidence": 0.94
+          }
+        ],
+        "complete": true,
+        "aside": false
+      },
+      "final": true
+    }
+  ]
+}
