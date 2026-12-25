@@ -240,13 +240,20 @@ OpenAI's API. The turn runs first and is sent when it is over, so an error is al
 | The last one isn't from the `user`, or there is none | Started | Nothing new was said. Also the last answer again |
 | The last one isn't from the `user`, or there is none | New | The call starts, and the answer is the agent's first message |
 | The last one is from the `user` | New | The call starts and hears it. The first message isn't said: the app has greeted already, or doesn't want to |
-| Those of the last request, and then more from the `user` with none of the `assistant` between | Started | The last answer never reached the caller. It hears the last message, but a yes, a no or a thanks in it answers nothing, and the question is asked again. If the call is over, the last answer again |
+| The last one is from the `user`, and the last answer wasn't heard (below) | Started | It hears the last message, but a yes, a no or a thanks in it answers nothing, and the question is asked again. If the call is over, the last answer again |
 | The last one is from the `user` | Started | It hears that message. Those before it are ignored |
 
 **So an app sends the whole conversation, as Chat Completions asks.** Clients send a request again when it takes long, and a
 "yes" heard twice could book what nobody confirmed. Only the messages tell those requests from a new sentence. With only the
-last sentence in each request, a second "yes" in a row gets the first answer again. And without the `assistant` messages, no
-answer counts as heard. A part of one does count.
+last sentence in each request, a second "yes" in a row gets the first answer again.
+
+**An answer counts as heard when the request shows it.** The caller can speak again before a slow answer reaches them, and
+their "yes" is then for something else. So Answr looks for the last sentence that it answered, from the end of the
+request. After it, the `assistant` messages must have some words of that answer: its first two in a row, or any three in a
+row, whatever the case and the punctuation. A part that was cut short counts. "One moment, please.", from the app itself,
+doesn't, and neither does a blank message. When the sentence isn't there, as with only the last one in each request, the
+answer counts as heard. **So an app sends back the words that it got.** One that changes them, or leaves them out, hears each
+question again, and the log says so once for each session when it changes them.
 
 Requests of one session run one after the other. A client that leaves doesn't stop its turn.
 

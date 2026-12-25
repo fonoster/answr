@@ -310,6 +310,25 @@ func TestEngine(t *testing.T) {
 		}
 	})
 
+	t.Run("an app that says other words", func(t *testing.T) {
+		var log bytes.Buffer
+		agent, _ := dentalAgent(t)
+		o := monday
+		o.Log = slog.New(slog.NewTextHandler(&log, nil))
+		e := serve(t, o, agent)
+		for _, id := range []string{"call-1", "call-2"} {
+			c := caller{h: e, id: id}
+			for _, text := range []string{booking[0], "yes", "yes"} {
+				c.messages = append(c.messages, said("user", text))
+				c.send(t, nil)
+				c.messages = append(c.messages, said("assistant", "Un momento, por favor."))
+			}
+		}
+		if got := log.String(); strings.Count(got, "none of the words") != 2 || strings.Contains(got, "momento") {
+			t.Errorf("got the log %s", got)
+		}
+	})
+
 	t.Run("a body over 1 MiB", func(t *testing.T) {
 		agent, _ := dentalAgent(t)
 		c := caller{h: serve(t, monday, agent), id: "call-1", messages: []any{said("user", strings.Repeat("a", maxBody))}}
@@ -363,6 +382,33 @@ type impatient struct{}
 
 func (impatient) Read(ctx context.Context, _ nlu.Heard, _ spec.Turn) (spec.Reading, error) {
 	return spec.Reading{Intents: []spec.IntentReading{{ID: "greet", Confidence: 1}}, Complete: true}, ctx.Err()
+}
+
+func TestHasWordsOf(t *testing.T) {
+	const question = "That time is open. What's your name?"
+	for _, c := range []struct {
+		answer, said string
+		want         bool
+	}{
+		{question, question, true},
+		{question, "that TIME", true},
+		{question, "That", false},
+		{question, "time is", false},
+		{question, "time is open", true},
+		{question, "One moment. That time", true},
+		{question, "What\u2019s your name", true},
+		{question, "That is the time", false},
+		{question, "One moment, please.", false},
+		{question, "", false},
+		{"What time?", "so, what time", true},
+		{"What time?", "what", false},
+		{"Okay.", "OK, okay", true},
+		{"¿Qué día le queda bien?", "¿QUÉ DÍA", true},
+	} {
+		if got := hasWordsOf(c.said, c.answer); got != c.want {
+			t.Errorf("%q of %q: got %v", c.said, c.answer, got)
+		}
+	}
 }
 
 type toolsFunc func() (spec.ToolResult, error)

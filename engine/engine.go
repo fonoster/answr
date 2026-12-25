@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/session"
@@ -57,6 +58,7 @@ type call struct {
 	session *session.Session // nil until the call starts
 	count   int              // of answers
 	last    *answer          // nil when the first turn failed
+	warned  bool             // that the app says other words
 }
 
 // answer is what a turn gave, and the messages it was for.
@@ -202,7 +204,7 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 			return nil, e.failed(req, err)
 		}
 	}
-	unheard := c.last != nil && c.last.isUnheard(req.messages)
+	unheard := said && e.isUnheard(c, req)
 	if s.Status() == session.Ended || s.Status() == session.Handoff {
 		if unheard { // or the caller would get no goodbye, and the client wouldn't know that the call is over
 			return c.last, nil
@@ -229,12 +231,70 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 	return c.last, nil
 }
 
-// isUnheard says that the caller spoke again before this answer reached them: a request repeats its messages and goes on
-// with no assistant message.
-func (a *answer) isUnheard(messages []message) bool {
-	n := len(a.messages)
-	return n > 0 && len(messages) > n && slices.Equal(messages[:n], a.messages) &&
-		!slices.ContainsFunc(messages[n:], func(m message) bool { return m.role == assistant })
+// isUnheard says that the caller spoke again before the last answer reached them. The request then has the sentence that was
+// answered and, after it, none of the words of the answer.
+func (e *Engine) isUnheard(c *call, req *request) bool {
+	if c.last == nil {
+		return false
+	}
+	sentence, said := (&request{messages: c.last.messages}).sentence()
+	if !said {
+		return false
+	}
+	// The last message is the new sentence, which can have the same words. The history can be cut at the start.
+	earlier := req.messages[:len(req.messages)-1]
+	i := len(earlier) - 1
+	for i >= 0 && earlier[i] != (message{user, sentence}) {
+		i--
+	}
+	if i < 0 {
+		return false // the app only sends the last sentence
+	}
+	var spoken []string
+	for _, m := range earlier[i:] {
+		if m.role == assistant {
+			spoken = append(spoken, m.text)
+		}
+	}
+	text := strings.Join(spoken, " ")
+	if hasWordsOf(text, strings.Join(c.last.says, " ")) {
+		return false
+	}
+	if len(words(text)) > 0 && !c.warned {
+		c.warned = true
+		e.Log.Warn("the assistant messages have none of the words of the last answer, so it doesn't count as heard: "+
+			"an app has to send back what it said", "session", req.session)
+	}
+	return true
+}
+
+// hasWordsOf says that a text has enough of an answer to show that it was said: its first two words in a row, or any three.
+// Of an answer with fewer than three, it needs all.
+func hasWordsOf(text, answer string) bool {
+	said, want := words(text), words(answer)
+	has := func(part []string) bool {
+		for i := range said {
+			if len(said)-i >= len(part) && slices.Equal(said[i:i+len(part)], part) {
+				return true
+			}
+		}
+		return false
+	}
+	if len(want) < 3 {
+		return len(want) == 0 || has(want)
+	}
+	for i := range len(want) - 2 {
+		if has(want[i : i+3]) {
+			return true
+		}
+	}
+	return has(want[:2])
+}
+
+// words leaves out case and punctuation.
+func words(text string) []string {
+	text = strings.NewReplacer("'", "", "’", "").Replace(strings.ToLower(text))
+	return strings.FieldsFunc(text, func(r rune) bool { return !unicode.In(r, unicode.L, unicode.M, unicode.N) })
 }
 
 // failed logs why a turn failed, without what the caller said: an error of nlu can quote it, so only its kind is logged.

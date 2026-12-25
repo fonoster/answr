@@ -1,0 +1,934 @@
+{
+  "id": "ENG-036",
+  "title": "What the app says itself isn't proof that the caller heard an answer",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {
+    "i want a checkup on friday at two": {"intent": "book_visit", "confidence": 0.99},
+    "i want a checkup on friday at nine": {"intent": "book_visit", "confidence": 0.99},
+    "ana perez": {"intent": "inform", "confidence": 0.99},
+    "bob lee": {"intent": "inform", "confidence": 0.99},
+    "yes": {"intent": "affirm", "confidence": 0.99},
+    "yes friday at two": {"intent": "affirm", "confidence": 0.99},
+    "no tuesday": {"intent": "deny", "confidence": 0.99},
+    "tuesday": {"intent": "inform", "confidence": 0.99},
+    "friday at two": {"intent": "inform", "confidence": 0.99},
+    "bye": {"intent": "goodbye", "confidence": 0.99},
+    "wait": {"intent": "off_map", "confidence": 0.6},
+    "no cancel my visit instead": {"intent": "cancel_visit", "confidence": 0.99},
+    "cancel my visit instead": {"intent": "cancel_visit", "confidence": 0.99},
+    "cancel instead": {"intent": "cancel_visit", "confidence": 0.99},
+    "thanks": {"intent": "thanks", "confidence": 0.99}
+  },
+  "tools": [
+    {"tool": "book_visit", "arguments": {"name": "Bob Lee"}, "status": 500, "body": {}},
+    {
+      "tool": "check_availability",
+      "arguments": {"day": "friday", "time": "09:00"},
+      "outcome": "taken",
+      "fields": {"offer_day": "friday", "offer_time": "10:30"}
+    },
+    {"tool": "check_availability", "outcome": "open"},
+    {"tool": "book_visit", "outcome": "booked"},
+    {"tool": "find_visit", "outcome": "not_found"}
+  ],
+  "steps": [
+    {
+      "session": "filler",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "filler",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "filler",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": "One moment, please."},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "filler",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": "One moment, please."},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": "One moment, please."},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "cut short",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "cut short",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "cut short",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": "So that's"},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "one word",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "one word",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "one word",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": "So"},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "the end of it",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "the end of it",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "the end of it",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": "Shall I book it?"},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "blank",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "blank",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "blank",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": ""},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "blank",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": ""},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": " "},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "blank",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": ""},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": " "},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": null},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "blank",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": ""},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": " "},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": null},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": []},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "blank",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": ""},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": " "},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": null},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": []},
+          {"role": "user", "content": "yes"},
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "t1",
+                "type": "function",
+                "function": {"name": "wait", "arguments": "{}"}
+              }
+            ]
+          },
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "blank",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": ""},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": " "},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": null},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": []},
+          {"role": "user", "content": "yes"},
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "t1",
+                "type": "function",
+                "function": {"name": "wait", "arguments": "{}"}
+              }
+            ]
+          },
+          {"role": "user", "content": "yes"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "changed",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "changed",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "changed",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "SO THAT’S a checkup, on Friday, at two! The name is Ana Perez... Shall I book it"
+          },
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "other words",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "other words",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "other words",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "assistant", "content": "Un chequeo el viernes a las dos."},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "twice for real",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "twice for real",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "twice for real",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "twice for real",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"},
+          {
+            "role": "assistant",
+            "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?"
+          },
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "How can I help you?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "twice for real",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"},
+          {
+            "role": "assistant",
+            "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?"
+          },
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": "How can I help you?"},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "How can I help you?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "same words",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "same words",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "same words",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "same words",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "user", "content": "yes"},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "same words",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "user", "content": "yes"},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": "One moment, please."},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "same words",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "user", "content": "yes"},
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": "One moment, please."},
+          {"role": "user", "content": "yes"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "cut history",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "cut history",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at two"},
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "cut history",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "Good news, two is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "cut history",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "yes"},
+          {"role": "assistant", "content": "One moment, please."},
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "cut history",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "yes"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "only the last",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at two"}]
+      },
+      "status": 200,
+      "content": "Good news, two is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "only the last",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "Ana Perez"}]},
+      "status": 200,
+      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "only the last",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "yes"}]},
+      "status": 200,
+      "content": "You're all set for Friday at two. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "ended",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "Bye"}]},
+      "status": 200,
+      "content": "Thanks for calling. Have a great day!",
+      "answr": {"status": "ended"},
+      "calls": 0
+    },
+    {
+      "session": "ended",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "Bye"},
+          {"role": "assistant", "content": "One moment, please."},
+          {"role": "user", "content": "Wait"}
+        ]
+      },
+      "status": 200,
+      "content": "Thanks for calling. Have a great day!",
+      "answr": {"status": "ended"},
+      "calls": 0
+    },
+    {
+      "session": "ended",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "Bye"},
+          {"role": "assistant", "content": "Thanks for calling. Have a great day!"},
+          {"role": "user", "content": "Wait"}
+        ]
+      },
+      "status": 400,
+      "error": {"code": "session_ended"},
+      "calls": 0
+    }
+  ]
+}
