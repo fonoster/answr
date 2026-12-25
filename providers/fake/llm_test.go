@@ -85,7 +85,6 @@ func TestLLM(t *testing.T) {
 		{"chat, no messages", "/v1/chat/completions", `{"model": "m"}`, nil},
 		{"chat, no model", "/v1/chat/completions", `{` + user + `}`, nil},
 		{"chat, not JSON", "/v1/chat/completions", `{"model": `, nil},
-		{"messages, stream", "/v1/messages", `{"model": "m", "max_tokens": 1, "stream": true, ` + user + `}`, version},
 		{"messages, no messages", "/v1/messages", `{"model": "m", "max_tokens": 1}`, version},
 		{"messages, no model", "/v1/messages", `{"max_tokens": 1, ` + user + `}`, version},
 		{"messages, no max_tokens", "/v1/messages", `{"model": "m", ` + user + `}`, version},

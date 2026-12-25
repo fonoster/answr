@@ -151,8 +151,9 @@ Both wire formats, OpenAI's Chat Completions and Anthropic's Messages, answer fr
 - `Arguments` that are a string go out as they are, to script broken JSON in Chat Completions.
 - Input tokens are the words in all messages, with the system prompt. Output tokens are the words of the reply, or 10 when it
   only calls tools.
-- It refuses with 400 what Answr never means to send: `stream: true`, no `messages` or no `model`. In Messages, also no
-  `max_tokens`, no `anthropic-version` header, or any of `temperature`, `top_p` and `top_k`.
+- With `stream: true`, Messages answers with the events of a stream.
+- It refuses with 400 what Answr never means to send: no `messages` or no `model`. In Chat Completions, also `stream: true`. In
+  Messages, also no `max_tokens`, no `anthropic-version` header, or any of `temperature`, `top_p` and `top_k`.
 
 ### Tools
 

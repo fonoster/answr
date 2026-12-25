@@ -36,7 +36,11 @@ type Live struct {
 }
 
 // ParseLive reads a live.json. For an invalid one the error is Problems.
-func ParseLive(data []byte) (*Live, error) { return parse[Live](data, liveSchema) }
+func ParseLive(data []byte) (*Live, error) {
+	l, err := parse[Live](data, liveSchema)
+	adviseLive(err, "/llm")
+	return l, err
+}
 
 // Speech is speech.json: what hears and speaks in a call over audio.
 type Speech struct {

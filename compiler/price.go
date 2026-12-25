@@ -25,6 +25,9 @@ type Price struct {
 // prices are of the standard tier. Where writing to the provider's cache costs more than plain input, Input is that, because
 // it is the provider who decides what goes there.
 var prices = map[string]Price{
+	// Read on 2026-12-25 at https://platform.claude.com/docs/en/about-claude/pricing, with the context window. Its cache is only
+	// written when a request asks for it.
+	"anthropic/claude-opus-5-6": {Input: 4, Output: 20, MaxInput: 1_000_000},
 	// Read on 2026-12-25 at https://developers.openai.com/api/docs/pricing. Longer requests cost more.
 	"openai/gpt-6.2-astra": {Input: 10, Output: 40, MaxInput: 272_000},
 	"openai/gpt-6.2-sol":   {Input: 2.50, Output: 10, MaxInput: 272_000},

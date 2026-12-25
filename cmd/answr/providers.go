@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -8,13 +9,17 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/fonoster/answr/providers/anthropic"
 	"github.com/fonoster/answr/providers/openai"
 	"github.com/fonoster/answr/providers/secret"
 )
 
+// compilesOnly is the provider that no bundle can ask for during a call.
+const compilesOnly = "anthropic"
+
 // keyNames are the variables with the keys when there is no file.
 var keyNames = map[string]string{
-	"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY",
+	"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", compilesOnly: "ANTHROPIC_API_KEY",
 	"deepgram": "DEEPGRAM_API_KEY", "elevenlabs": "ELEVENLABS_API_KEY",
 }
 
@@ -34,7 +39,7 @@ func (s *serving) connect() error {
 				return err
 			}
 			if a.missing == "" {
-				if err := a.ask(openai.Config{BaseURL: p.address, Key: p.key}); err != nil {
+				if err := s.ask(a, p); err != nil {
 					return s.wrong(providerOf(a.bundle.Live.LLM), err)
 				}
 			}
@@ -66,7 +71,8 @@ func (s *serving) fileKeys() (map[string]secret.Value, error) {
 	keys := map[string]secret.Value{}
 	for _, name := range slices.Sorted(maps.Keys(s.providers)) {
 		p := s.providers[name]
-		if p.APIKey == "" {
+		unused := name == compilesOnly && !slices.ContainsFunc(s.agents, func(a served) bool { return a.needs(name) })
+		if p.APIKey == "" || unused {
 			continue
 		}
 		key, err := resolveKey(p.APIKey)
@@ -115,14 +121,15 @@ func (s *serving) find(a *served, model string) (_ provider, missing string, _ e
 }
 
 // ask connects an agent to the model of its bundle.
-func (a *served) ask(c openai.Config) error {
-	c.Provider, c.Model, _ = strings.Cut(a.bundle.Live.LLM, "/")
-	client, err := openai.New(c)
-	if err != nil {
-		return err
+func (s *serving) ask(a *served, p provider) (err error) {
+	name, model, _ := strings.Cut(a.bundle.Live.LLM, "/")
+	address := cmp.Or(p.address, s.addresses[name])
+	if name == compilesOnly {
+		a.llm, err = anthropic.New(anthropic.Config{Model: model, BaseURL: address, Key: p.key})
+	} else {
+		a.llm, err = openai.New(openai.Config{Provider: name, Model: model, BaseURL: address, Key: p.key})
 	}
-	a.llm = client
-	return nil
+	return err
 }
 
 func providerOf(model string) string {

@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["llm", "systemPrompt"],
   "properties": {
-    "llm": { "$ref": "agent.schema.json#/$defs/model" },
+    "llm": { "$ref": "agent.schema.json#/$defs/liveModel" },
     "systemPrompt": { "type": "string", "minLength": 1 }
   }
 }

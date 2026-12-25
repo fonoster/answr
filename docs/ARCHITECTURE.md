@@ -121,6 +121,7 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `nlu/onnx` | Runs the matching model on this machine with ONNX Runtime, whose telemetry it turns off. The only package with cgo | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
 | `providers/openai` | Asks an LLM over Chat Completions: OpenAI, Gemini, Groq or a server of one's own | providers, providers/secret |
+| `providers/anthropic` | Asks Claude over the Messages API, for the compiler | providers, providers/secret, providers/internal/speech |
 | `providers/live` | Asks the live LLM for one turn: an `ask_live` effect in, a `live_done` out | spec, providers |
 | `providers/deepgram` | Speaks with Deepgram's voices, and hears with its Flux models | providers, providers/secret, providers/internal/speech |
 | `providers/elevenlabs` | Speaks with ElevenLabs' voices | providers, providers/secret, providers/internal/speech |
@@ -516,8 +517,10 @@ It also prints to the log what a service sends after the end of its answer.
 The live voice must be the one in the recordings. The engine refuses to start an agent when it can't provide that voice.
 Whoever wants another pipeline uses the LLM interface and brings their own speech.
 
-**One format for every LLM: OpenAI's Chat Completions.** OpenAI, Gemini and Groq speak it, and so do many servers that people
-run themselves. Package `providers/openai` asks all of them, with tools and without streaming or structured
+**One format for every live LLM: OpenAI's Chat Completions.** The compiler can also ask Claude, through `providers/anthropic`:
+Anthropic's own API, streamed, because an answer can take minutes. Its docs say that its OpenAI-compatible API is for testing.
+
+OpenAI, Gemini and Groq speak Chat Completions, and so do many servers that people run themselves. Package `providers/openai` asks all of them, with tools and without streaming or structured
 output. Among servers with this API, only OpenAI, Gemini and Groq are tested. Until a paid run, "tested" means
 against the fake: no real provider has been asked yet.
 

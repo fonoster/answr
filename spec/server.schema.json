@@ -62,6 +62,9 @@
         "groq": {
           "$ref": "#/$defs/knownProvider"
         },
+        "anthropic": {
+          "$ref": "#/$defs/knownProvider"
+        },
         "deepgram": {
           "$ref": "#/$defs/knownProvider"
         },
