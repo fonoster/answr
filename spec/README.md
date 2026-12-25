@@ -105,6 +105,31 @@ A `COR` case is a graph, the events that go in and the effects that must come ou
 A runner saves and loads the state between every two steps and runs each step twice. A case fails if the state loses
 something or the two runs differ. The keys of the state are private to each runtime.
 
+### Turn cases
+
+A `TRN` case is the notes of one call and the times at which the host asks whether the caller is done. The format is `turn`:
+
+```json
+{
+  "id": "TRN-001",
+  "title": "A complete sentence ends the turn after a short pause",
+  "format": "turn",
+  "steps": [
+    { "note": { "by": "speech", "at": 1000, "words": { "text": "a checkup" } } },
+    { "note": { "by": "intent", "at": 1010, "about": 1, "reading": { "intents": [{ "id": "book", "confidence": 1 }], "complete": true, "aside": false } } },
+    { "now": 1499, "again": 1500 },
+    { "now": 1500, "heard": { "text": "a checkup", "reading": { "intents": [{ "id": "book", "confidence": 1 }], "complete": true, "aside": false } } }
+  ]
+}
+```
+
+| Key | What |
+| :--- | :--- |
+| `note` | Adds a note. `by` is `typed`, `speech` or `intent`, and `at` is when it came, in ms. `about` is how many notes a reading has read. Without it, all before it |
+| `now` | Asks at that time |
+| `heard` | What the caller said, when they are done: the event without its `type`. Without it, the answer must be to wait |
+| `again` | When to ask next if no other note comes. Without it, the answer must be that there is no such time |
+
 ### Tools over HTTP
 
 A case with the format `tool_http` is one call of a tool: the answer of its service, and the result it must give.

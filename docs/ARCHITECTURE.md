@@ -122,6 +122,9 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
 | `providers/openai` | Asks an LLM over Chat Completions: OpenAI, Gemini, Groq or a server of one's own | providers, providers/secret |
 | `providers/live` | Asks the live LLM for one turn: an `ask_live` effect in, a `live_done` out | spec, providers |
+| `providers/deepgram` | Speaks with Deepgram's voices | providers, providers/secret, providers/internal/speech |
+| `providers/elevenlabs` | Speaks with ElevenLabs' voices | providers, providers/secret, providers/internal/speech |
+| `providers/internal/speech` | The request and the audio that the voice clients share | providers, providers/secret |
 | `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | internal/envref |
 | `internal/envref` | The `${NAME}` references of `answr.yaml`, and how a secret may be written | |
@@ -152,13 +155,14 @@ type Understander interface {
 // In package notes. c.Words() gives those of the open turn.
 type Words struct {
 	Text    string
+	Start   int64 // of spoken words: where their audio starts
 	Final   bool
 	Unheard bool
 }
 ```
 
 - The default is the prototype's: a multilingual MiniLM embedding, a linear classifier, and rules for values.
-- A host gives the `Words` to `session`. It adds them to the notes of the call, passes those with `state.Turn()`, and adds
+- A host gives typed `Words` to `session` with `Hear`, and spoken ones with `Listen` and `Next`. It adds them to the notes of the call, passes those with `state.Turn()`, and adds
   the reading. When the turn says that the caller is done, both go to `core` in a `heard` event.
 - **`Final` says that the caller is done**: the text was typed, or the host's own timer ran out. The reading is then always
   complete. Without it, `complete` says whether to wait for more, and `Final` never changes the intents or the values.
@@ -178,8 +182,8 @@ type Words struct {
 
 ## Listening to a call
 
-**Step 1 of [the order below](#in-what-order) is built:** the notes and the turn, for typed words and today's intent. The
-rest isn't. What we learn from a call comes from separate components, each with its own model. They write what they
+**Step 1 of [the order below](#in-what-order) is built:** the notes and the turn, for typed words and today's intent. Of step
+3, the notes, the turn and `session` take spoken words. The rest isn't built. What we learn from a call comes from separate components, each with its own model. They write what they
 find in the notes of the call and never talk to each other. One part, the turn, reads the notes and decides when the agent
 answers.
 
@@ -210,8 +214,19 @@ added, in the order in which they arrive. A later one can replace an earlier one
 corrects a word.
 
 **The turn** is a pure function, like `core`: the notes and the time go in, and "wait" or "the caller is done" comes out. It
-is the only place that combines end of turn, `complete` and the silence timer. The host owns the clock. Today only `complete`
-decides. The time comes in step 3, both in the notes and in the turn.
+is the only place that combines end of turn, `complete` and the silence timer. The host owns the clock.
+
+- **Spoken words end a turn after a pause**, counted from the last new word: 500 ms when the reading is `complete`, 1.5 seconds
+  when it isn't. `complete` alone isn't enough, since a recognizer sends "a checkup" on the way to "a checkup on Friday".
+  Typed words that are `complete` end it at once.
+- **The recognizer has to send what it has so far** while the caller speaks. One that only sends whole sentences comes too late to
+  keep the turn open.
+- **Words with the same `start` correct each other**, and a different `start` adds to the turn. When a turn is over, a
+  correction of its words is ignored, or one "yes" could answer two questions. Only what the recognizer adds after the same
+  words is new: "yes" and then "yes, wait" is a second turn with "wait".
+- **A reading only counts for the words it has read.** The note of intent says how many notes there were.
+
+The `TRN` cases in [`spec/conformance`](../spec/README.md#turn-cases) have these rules.
 
 These rules keep the parts separate:
 
@@ -489,7 +504,7 @@ Cases are numbered, language-neutral files in `spec/conformance/`:
 | :--- | :--- | :--- | :--- | :--- |
 | `SPC-nnn` | Formats and validation | | `CMP-nnn` | Compiler stages, with recorded LLM answers |
 | `COR-nnn` | State machine: events in, effects out | | `ENG-nnn` | HTTP and WebSocket contracts |
-| `NLU-nnn` | Values and matching, per language | | | |
+| `NLU-nnn` | Values and matching, per language | | `TRN-nnn` | The turn: notes and times in, sentences out |
 
 Tests carry their case id. A case number is never reused. An issue names the cases that must fail before it and pass after it.
 

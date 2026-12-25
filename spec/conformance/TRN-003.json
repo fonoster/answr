@@ -1,0 +1,14 @@
+{
+  "id": "TRN-003",
+  "title": "Later words correct those with the same start, and the pause begins again",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "a check"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 1300, "words": {"text": "a checkup"}}},
+    {"now": 1600},
+    {"note": {"by": "intent", "at": 1600, "about": 3, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1600, "again": 1800},
+    {"now": 1800, "heard": {"text": "a checkup", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

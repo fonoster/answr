@@ -288,6 +288,8 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		return refused, nil
 	case t.Waiting == spec.WaitingCompleted: // it agrees to nothing
 		return counts, nil
+	case commits(t) && b.Marked && b.Objects == lang.NoObjection && (!b.Opens || b.Text == "" && !r.lang.Shape(text, r.about(t, values)).Leads):
+		return unclear, nil // "is that right?", "yes, is that right?", but not "yes, can you book it?"
 	case !b.Opens || t.Waiting == spec.WaitingChange:
 		if b.Objects != lang.NoObjection && !(b.Objects == lang.But && b.Asks && r.answers(m)) {
 			return refused, nil

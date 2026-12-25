@@ -1,0 +1,11 @@
+{
+  "id": "TRN-010",
+  "title": "Words that the recognizer takes back end no turn",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "yes"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 1200, "words": {"text": ""}}},
+    {"now": 9000}
+  ]
+}

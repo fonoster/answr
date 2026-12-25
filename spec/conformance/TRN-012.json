@@ -1,0 +1,9 @@
+{
+  "id": "TRN-012",
+  "title": "A reading never makes words that nobody said",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "intent", "at": 1000, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 9000}
+  ]
+}

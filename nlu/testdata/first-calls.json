@@ -128,5 +128,10 @@
 {"text": "give me one sec i'm pulling up my schedule", "kind": "nothing", "at": "Shall I move your visit to Friday at two?", "half": "tuned"},
 {"text": "give me one sec i'm pulling up my schedule", "kind": "nothing", "at": "Shall I cancel it?", "half": "tuned"},
 {"text": "give me one sec i'm pulling up my schedule", "kind": "nothing", "at": "Ten is taken. I have eleven thirty that morning. Would that work?", "half": "tuned"},
-{"text": "give me one sec i'm pulling up my schedule", "kind": "nothing", "at": "Is there anything else I can help you with?", "half": "tuned"}
+{"text": "give me one sec i'm pulling up my schedule", "kind": "nothing", "at": "Is there anything else I can help you with?", "half": "tuned"},
+{"text": "Is that right?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
+{"text": "Is that correct?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
+{"text": "Is it okay?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
+{"text": "Would that be all right?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
+{"text": "Yes, is that right?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"}
 ]

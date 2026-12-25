@@ -1,0 +1,12 @@
+{
+  "id": "TRN-005",
+  "title": "A late correction of the first words keeps the order",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "a check"}}},
+    {"note": {"by": "speech", "at": 1200, "words": {"text": "on Friday", "start": 900}}},
+    {"note": {"by": "speech", "at": 1400, "words": {"text": "a checkup"}}},
+    {"note": {"by": "intent", "at": 1400, "about": 3, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1900, "heard": {"text": "a checkup on Friday", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}
