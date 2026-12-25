@@ -69,7 +69,7 @@ The codes, and the place each one points to:
 | `not_collected` | A `clear` names a slot that no `collect` of its flow fills, so nothing would fill it again. In the agent's `handlers` and in `completed`, one flow that collects it is enough | The entry in `clear` |
 | `newer_format` | The bundle needs a newer runtime. Only in a manifest | `/answr` |
 | `unset_variable` | A `${NAME}` without a default is unset or empty. Only in a server | The value that has it |
-| `bad_secret` | A secret isn't written as a reference, or has a default. Only in a server | The secret |
+| `bad_secret` | In a server, a secret isn't written as a reference, or has a default. In an agent or a graph, the `url` of a tool has a user or a password | The secret, or the `url` |
 
 `syntax` is checked first, then `schema`, then the rest together, sorted by path, code and missing name. Two missing things are two
 problems. In a manifest, `newer_format` is checked right after `syntax`, and then it is the only problem.

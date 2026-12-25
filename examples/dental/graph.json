@@ -211,8 +211,37 @@
         "taken": {
           "description": "The time is taken. This is the closest open time.",
           "fields": {
-            "offer_day": "offer_day",
-            "offer_time": "offer_time"
+            "offer_day": {
+              "slot": "offer_day",
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday"
+              ]
+            },
+            "offer_time": {
+              "slot": "offer_time",
+              "enum": [
+                "09:00",
+                "09:30",
+                "10:00",
+                "10:30",
+                "11:00",
+                "11:30",
+                "12:00",
+                "12:30",
+                "13:00",
+                "13:30",
+                "14:00",
+                "14:30",
+                "15:00",
+                "15:30",
+                "16:00",
+                "16:30"
+              ]
+            }
           }
         },
         "full": {
@@ -250,7 +279,27 @@
         "found": {
           "description": "The first open time that day.",
           "fields": {
-            "first_time": "time"
+            "first_time": {
+              "slot": "time",
+              "enum": [
+                "09:00",
+                "09:30",
+                "10:00",
+                "10:30",
+                "11:00",
+                "11:30",
+                "12:00",
+                "12:30",
+                "13:00",
+                "13:30",
+                "14:00",
+                "14:30",
+                "15:00",
+                "15:30",
+                "16:00",
+                "16:30"
+              ]
+            }
           }
         },
         "full": {
@@ -350,9 +399,45 @@
         "found": {
           "description": "The visit that is booked now.",
           "fields": {
-            "current_service": "current_service",
-            "current_day": "current_day",
-            "current_time": "current_time"
+            "current_service": {
+              "slot": "current_service",
+              "enum": [
+                "cleaning",
+                "checkup",
+                "whitening"
+              ]
+            },
+            "current_day": {
+              "slot": "current_day",
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday"
+              ]
+            },
+            "current_time": {
+              "slot": "current_time",
+              "enum": [
+                "09:00",
+                "09:30",
+                "10:00",
+                "10:30",
+                "11:00",
+                "11:30",
+                "12:00",
+                "12:30",
+                "13:00",
+                "13:30",
+                "14:00",
+                "14:30",
+                "15:00",
+                "15:30",
+                "16:00",
+                "16:30"
+              ]
+            }
           }
         },
         "not_found": {

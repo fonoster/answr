@@ -103,7 +103,7 @@ func find(at any, pointer jsontext.Pointer) (any, bool) {
 	return at, true
 }
 
-// pick takes the declared fields. It fails when one is missing or has another shape, since a reply would need it.
+// pick takes the declared fields. It fails when one is missing, has another shape or a value outside its enum, since a reply would need it.
 func pick(from map[string]any, declared map[string]spec.Field) (map[string]any, error) {
 	if len(declared) == 0 {
 		return nil, nil
@@ -118,6 +118,9 @@ func pick(from map[string]any, declared map[string]spec.Field) (map[string]any, 
 				}
 				return nil, fmt.Errorf("the field %q is missing or isn't a string, number or boolean", name)
 			}
+			if !declared[name].Allows(from[name]) {
+				return nil, fmt.Errorf("the field %q has a value outside its enum", name)
+			}
 			out[name] = from[name]
 			continue
 		}
@@ -129,12 +132,15 @@ func pick(from map[string]any, declared map[string]spec.Field) (map[string]any, 
 		for i, item := range list {
 			members, _ := item.(map[string]any)
 			kept := map[string]any{}
-			for key := range each {
+			for key, field := range each {
 				if !isValue(members[key]) {
 					if members[key] == (inexact{}) {
 						return nil, fmt.Errorf("an item of the field %q has a number too large to keep exact. Send it as a string", name)
 					}
 					return nil, fmt.Errorf("an item of the field %q lacks a declared key, or it isn't a string, number or boolean", name)
+				}
+				if !field.Allows(members[key]) {
+					return nil, fmt.Errorf("an item of the field %q has a value outside its enum", name)
 				}
 				kept[key] = members[key]
 			}

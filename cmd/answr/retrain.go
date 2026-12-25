@@ -12,6 +12,7 @@ import (
 
 	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/internal/files"
 	"github.com/fonoster/answr/internal/limit"
 	"github.com/fonoster/answr/spec"
 )
@@ -62,7 +63,7 @@ func (c command) pack(ctx context.Context, s *compiler.Source, path string) erro
 	if err != nil {
 		return err
 	}
-	if err := replaceFile(path, data); err != nil {
+	if err := files.Replace(path, data); err != nil {
 		return err
 	}
 	phrasings := 0
@@ -121,23 +122,4 @@ func readPart(dir, path string, most int) ([]byte, error) {
 	}
 	defer f.Close()
 	return limit.Read(f, path, most)
-}
-
-// replaceFile writes a file under another name and then renames it, so nobody ever sees half of it.
-func replaceFile(path string, data []byte) (err error) {
-	f, err := os.CreateTemp(filepath.Dir(path), ".answr-*")
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if err != nil {
-			os.Remove(f.Name())
-		}
-	}()
-	_, err = f.Write(data)
-	// CreateTemp lets only its owner read the file.
-	if err := errors.Join(err, f.Chmod(0o644), f.Close()); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
 }

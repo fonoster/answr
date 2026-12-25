@@ -161,6 +161,9 @@ func TestCMP005_Compile(t *testing.T) {
 	if got.code != 1 || got.out != "" || !strings.Contains(got.err, `still wrong after 4 repairs`) || !strings.Contains(got.err, `there is no line "common.give_up"`) {
 		t.Errorf("an LLM that is always wrong: got %+v", got)
 	}
+	if got = compile("--llm", astra); got.code != 1 || !strings.Contains(got.err, "draft.repair.4.json") || !strings.Contains(got.err, "--paid") {
+		t.Errorf("all that is recorded is wrong: got %+v", got)
+	}
 	behaves(fake.Reply{Content: broken, Stop: fake.StopLength})
 	if got = paid("groq/openai/gpt-oss-20b", "50"); got.code != 1 || got.out != "" || !strings.Contains(got.err, "ran out of tokens") ||
 		!strings.Contains(got.err, "asked groq/openai/gpt-oss-20b 1 times: ") {
@@ -172,6 +175,32 @@ func TestCMP005_Compile(t *testing.T) {
 	}
 	if !bytes.Equal(before, readFile(t, out)) {
 		t.Error("the bundle was replaced")
+	}
+}
+
+// What can be wrong before anything is asked.
+func TestCMP022_NothingIsAskedForNothing(t *testing.T) {
+	const url = "http://127.0.0.1:8099/check_availability"
+	source := readFile(t, dentalAgent)
+	login := bytes.Replace(source, []byte(url), []byte("http://ana:hush@127.0.0.1:8099/check_availability"), 1)
+	if bytes.Equal(login, source) {
+		t.Fatal("nothing to replace")
+	}
+	c := compileAgent(t, login)
+	got := c.paid("openai/gpt-6.2-astra", "50")
+	if got.code != 1 || len(c.llm.LLM.Requests()) != 0 || !strings.Contains(got.err, "/tools/0/http/url: a url can't have a user or a password") ||
+		strings.Contains(got.err, "hush") {
+		t.Errorf("a password in a url: got %+v and %d requests", got, len(c.llm.LLM.Requests()))
+	}
+
+	c = compileAgent(t, source)
+	if err := os.Mkdir(filepath.Dir(c.clips), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, c.clips, []byte("a file, where the directory should be"))
+	got = c.paid("openai/gpt-6.2-astra", "50")
+	if got.code != 1 || len(c.llm.LLM.Requests()) != 0 || !strings.Contains(got.err, "couldn't be kept, so nothing was asked") {
+		t.Errorf("nowhere to keep the recordings: got %+v and %d requests", got, len(c.llm.LLM.Requests()))
 	}
 }
 

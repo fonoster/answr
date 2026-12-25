@@ -115,6 +115,9 @@ func (c *checker) walk() {
 		for _, outcome := range tool.Outcomes {
 			c.fields(pointer("tools", id, "outcomes", outcome.Name, "fields"), outcome.Value.Fields)
 		}
+		if tool.HTTP != nil && hasLogin(tool.HTTP.URL) {
+			c.add(CodeBadSecret, pointer("tools", id, "http", "url"), "", loginAdvice)
+		}
 	}
 	inAnyFlow := set{}
 	for _, flow := range g.Flows {
@@ -213,7 +216,11 @@ func (c *checker) call(at string, s Step, known, collected set) set {
 		if branch.From != "" && outcome.Fields[branch.From].Each == nil {
 			c.unknown(place+"/from", "list field", branch.From)
 		}
-		c.branch(place, branch, known.plus(sortedKeys(filled)...), collected, slices.Collect(maps.Values(outcome.Fields[branch.From].Each))...)
+		var given []string
+		for _, field := range outcome.Fields[branch.From].Each {
+			given = append(given, field.Slot)
+		}
+		c.branch(place, branch, known.plus(sortedKeys(filled)...), collected, given...)
 	}
 	if len(onward) == 0 {
 		return known
@@ -315,8 +322,8 @@ func (c *checker) fields(at string, fields map[string]Field) {
 		if field.Each == nil {
 			c.slot(at+pointer(name), field.Slot)
 		}
-		for item, slot := range sorted(field.Each) {
-			c.slot(at+pointer(name, "each", item), slot)
+		for item, field := range sorted(field.Each) {
+			c.slot(at+pointer(name, "each", item), field.Slot)
 		}
 	}
 }

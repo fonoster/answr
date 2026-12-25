@@ -70,7 +70,7 @@ func TestREC012_ATypedCallGivesOneRecordWhenItIsOverOrForgotten(t *testing.T) {
 
 	over := &caller{h: e, id: "over"}
 	over.say(t, "bye")
-	ended := []string{"ended", greeting, "bye", goodbye}
+	ended := []string{"ended", "", "bye", goodbye} // the answer to "bye" didn't have the greeting
 	records.want(t, ended)
 	start(t, e, "idle")
 	now = now.Add(time.Hour)
@@ -78,12 +78,18 @@ func TestREC012_ATypedCallGivesOneRecordWhenItIsOverOrForgotten(t *testing.T) {
 	idle := []string{"open", greeting}
 	records.want(t, ended, idle)
 
+	// This app says the greeting by itself.
+	greeted := &caller{h: e, id: "greeted", messages: []any{said("assistant", greeting)}}
+	greeted.say(t, "bye")
+	said := []string{"ended", greeting, "bye", goodbye}
+	records.want(t, ended, idle, said)
+
 	c := confirming(t, e)
 	e.Close()
-	if got := records.calls(); len(got) != 3 || got[2][0] != "open" {
+	if got := records.calls(); len(got) != 4 || got[3][0] != "open" {
 		t.Errorf("got %q", got)
 	}
-	if e.Close(); len(records.calls()) != 3 {
+	if e.Close(); len(records.calls()) != 4 {
 		t.Error("a second Close gave the same record again")
 	}
 	if log.Len() > 0 {

@@ -70,8 +70,8 @@ func checkFields(a *spec.Agent, g *spec.Graph) spec.Problems {
 				if each := outcome.Fields[name].Each; each != nil {
 					slots = map[string]spec.Schema{}
 					for item, schema := range itemsOf(o.Value.Fields[name]) {
-						if slot, ok := each[item]; ok {
-							slots[slot], _ = schema.(map[string]any)
+						if field, ok := each[item]; ok {
+							slots[field.Slot], _ = schema.(map[string]any)
 						}
 					}
 				}

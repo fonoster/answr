@@ -1,0 +1,28 @@
+{
+  "id": "COR-195",
+  "title": "A value outside its enum is a tool error, and is never said",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "replace", "path": "/tools/check/outcomes/taken/fields/day", "value": {"slot": "offer_day", "enum": ["monday", "friday"]}},
+    {"op": "replace", "path": "/handlers/tool_error", "value": [{"then": "retry"}, {"then": "finish", "say": "common.tool_error"}]}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Ana Diaz", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "taken", "fields": {"day": "blursday", "time": "99:99"}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "taken", "fields": {"day": "blursday", "time": "99:99"}},
+      "effects": [
+        {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

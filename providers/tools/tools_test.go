@@ -449,7 +449,7 @@ func TestLargeNumbers(t *testing.T) {
 		}}
 	}
 	one := field(spec.Field{Slot: "id"})
-	list := field(spec.Field{Each: map[string]string{"n": "id"}})
+	list := field(spec.Field{Each: map[string]spec.Field{"n": {Slot: "id"}}})
 	for _, c := range []struct {
 		name, id string
 		tool     spec.Tool

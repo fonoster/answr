@@ -1,0 +1,13 @@
+{
+  "id": "SPC-083",
+  "title": "A field of an answer can have an enum",
+  "format": "graph",
+  "base": "../../examples/dental/graph.json",
+  "rows": [
+    {"change": [{"op": "replace", "path": "/tools/check_availability/outcomes/taken/fields/offer_day", "value": {"slot": "offer_day", "enum": ["monday", 1, true]}}], "problems": []},
+    {"change": [{"op": "replace", "path": "/tools/check_availability/outcomes/taken/fields/offer_day", "value": "offer_day"}], "problems": []},
+    {"change": [{"op": "replace", "path": "/tools/check_availability/outcomes/taken/fields/offer_day", "value": {"slot": "offer_day", "enum": []}}], "problems": [{"code": "schema", "path": "/tools/check_availability/outcomes/taken/fields/offer_day/enum"}]},
+    {"change": [{"op": "replace", "path": "/tools/check_availability/outcomes/taken/fields/offer_day", "value": {"slot": "offer_day", "enum": [null]}}], "problems": [{"code": "schema", "path": "/tools/check_availability/outcomes/taken/fields/offer_day/enum/0"}]},
+    {"change": [{"op": "replace", "path": "/tools/check_availability/outcomes/taken/fields/offer_day", "value": {"enum": ["monday"]}}], "problems": [{"code": "schema", "path": "/tools/check_availability/outcomes/taken/fields/offer_day"}]}
+  ]
+}

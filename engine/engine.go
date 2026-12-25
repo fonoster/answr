@@ -334,6 +334,13 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 			return nil, e.failed(req, err)
 		}
 	}
+	if greeting := reply.Text(); said && greeting != "" && !slices.Contains(req.messages, message{assistant, greeting}) {
+		// This answer has the reply to the caller and not the greeting, so nobody ever hears it.
+		s.Interrupted("")
+		if rec != nil {
+			rec.Interrupted("")
+		}
+	}
 	if said || c.session != nil {
 		var err error
 		reply, err = s.Hear(ctx, notes.Words{Text: sentence, Final: true, Unheard: unheard})
@@ -425,9 +432,22 @@ func words(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool { return !unicode.In(r, unicode.L, unicode.M, unicode.N) })
 }
 
-// logFailures logs why each tool and each live turn failed.
+// brokeItsWord says that a tool answered, and that the state machine took it for an error. A tool of the client is only
+// checked there.
+func brokeItsWord(step session.Step) bool {
+	return step.Err == nil && len(step.Moves) > 0 && step.Moves[0].Handler == "tool_error"
+}
+
+// logFailures logs why each tool and each live turn failed. It never logs what a tool answered.
 func (e *Engine) logFailures(agent, id string, steps []session.Step) {
 	for _, step := range steps {
+		if result, ok := step.Event.(spec.ToolResult); ok && brokeItsWord(step) {
+			reason := "its outcome or its fields aren't what the agent declares"
+			if result.Outcome == spec.OutcomeError {
+				reason = "it says so"
+			}
+			e.Log.Warn("a tool failed", "agent", agent, "session", id, "call", result.Call, "reason", reason)
+		}
 		if step.Err == nil {
 			continue
 		}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/fonoster/answr/internal/envref"
+	"github.com/fonoster/answr/internal/limit"
 )
 
 // Scheme starts a reference to a secret by its name, as an agent file has it.
@@ -57,7 +58,7 @@ func Resolve(text string) (Value, error) {
 		case "env":
 			out = os.Getenv(target)
 		case "file":
-			data, err := os.ReadFile("/" + target)
+			data, err := readFile("/" + target)
 			if err != nil {
 				if e, ok := errors.AsType[*fs.PathError](err); ok {
 					err = e.Err // the path may come from a variable
@@ -73,6 +74,25 @@ func Resolve(text string) (Value, error) {
 		return Value{}, fmt.Errorf("%s: unset or empty", text)
 	}
 	return Value{func() string { return out }}, nil
+}
+
+const maxFile = 1 << 20
+
+// readFile refuses what may never end, such as /dev/zero or a pipe that nobody writes to.
+func readFile(path string) ([]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("it isn't a regular file")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return limit.Read(f, "the file", maxFile)
 }
 
 // ErrNoName is why a secret://name can't be read.

@@ -165,17 +165,23 @@ func (t *turn) comesFirst(step spec.Step) bool {
 	return t.moreToDo()
 }
 
-// hasFields says that an answer has every field of its outcome, each of the right type.
+// hasFields says that an answer has every field of its outcome, each of the right type and with a value it can have.
 func hasFields(o spec.Outcome, fields map[string]any) bool {
 	for name, field := range o.Fields {
 		switch value := fields[name].(type) {
 		case string, float64, bool:
-			if field.Slot == "" {
+			if field.Slot == "" || !field.Allows(value) {
 				return false
 			}
 		case []any:
-			notObject := func(item any) bool { _, ok := item.(map[string]any); return !ok }
-			if field.Slot != "" || slices.ContainsFunc(value, notObject) {
+			broken := func(item any) bool {
+				members, ok := item.(map[string]any)
+				for key, field := range field.Each {
+					ok = ok && field.Allows(members[key])
+				}
+				return !ok
+			}
+			if field.Slot != "" || slices.ContainsFunc(value, broken) {
 				return false
 			}
 		default:

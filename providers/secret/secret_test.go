@@ -125,7 +125,7 @@ func TestResolve(t *testing.T) {
 	}
 
 	const use = "use ${NAME}, secret://env/NAME or secret://file/<path>"
-	empty := file("empty", "\n")
+	empty, large := file("empty", "\n"), file("large", strings.Repeat("x", 1<<20+1))
 	for text, want := range map[string]string{
 		"Bearer ${ANSWR_TEST_UNSET}":         "${ANSWR_TEST_UNSET}: unset or empty",
 		"${ANSWR_TEST_EMPTY}":                "${ANSWR_TEST_EMPTY}: unset or empty",
@@ -133,6 +133,8 @@ func TestResolve(t *testing.T) {
 		"secret://env/ANSWR_TEST_EMPTY":      "secret://env/ANSWR_TEST_EMPTY: unset or empty",
 		"secret://file/answr/no/such/file":   "secret://file/answr/no/such/file: no such file or directory",
 		empty:                                empty + ": unset or empty",
+		"secret://file/dev/zero":             "secret://file/dev/zero: it isn't a regular file",
+		large:                                large + ": the file is over the limit of 1 MiB",
 		"secret://k8s/clinic#token":          "secret://k8s/clinic#token: not supported yet",
 		"${ANSWR_TEST_KEY:-" + fakeKey + "}": "a secret can't have a default",
 		"${ANSWR_TEST_TO_NOWHERE}":           "${ANSWR_TEST_TO_NOWHERE}: no such file or directory",

@@ -178,6 +178,32 @@ func TestToolLog(t *testing.T) {
 	}
 }
 
+// A tool of the client answers without an error, and only the state machine sees that it can't use the answer.
+func TestToolLogOfBrokenAnswer(t *testing.T) {
+	for reason, answer := range map[string]spec.ToolResult{
+		"its outcome or its fields aren't what the agent declares": {Call: "c1", Outcome: "blursday"},
+		"it says so": {Call: "c1", Outcome: "error"},
+	} {
+		var log bytes.Buffer
+		now := monday.Now()
+		g := readGraph(t, dental+"graph.json")
+		reader, err := nlu.NewReader(g, matches{"i want a checkup on friday at nine": {"book_visit", 1}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := serve(t, logTo(&log, &now), session.New(g, reader, toolsFunc(func() (spec.ToolResult, error) { return answer, nil })))
+		c := caller{h: e, id: "call-1", messages: []any{said("user", booking[0])}}
+		if w := c.send(t, nil); w.Code != http.StatusOK {
+			t.Fatalf("got %d: %s", w.Code, w.Body)
+		}
+		// Once for the call, and once for its retry.
+		want := `msg="a tool failed" agent=front-desk session=call-1 call=c1 reason="` + reason + `"`
+		if got := log.String(); strings.Count(got, want) != 2 || strings.Contains(got, "blursday") {
+			t.Errorf("logged %s", got)
+		}
+	}
+}
+
 // A turn can fail after one of its tools did.
 func TestToolLogOfFailedTurn(t *testing.T) {
 	var log bytes.Buffer
