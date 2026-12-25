@@ -11,6 +11,8 @@ import (
 	"github.com/fonoster/answr/providers"
 )
 
+const confidence = 0.9
+
 // STT is a recognizer that hears its script. Its time is the audio written, not the clock.
 type STT struct {
 	scripted[Heard]
@@ -24,6 +26,15 @@ type Heard struct {
 	Final      *bool  `json:"final,omitzero"`      // nil is true
 	Language   string `json:"language,omitzero"`   // "" is the one asked for
 	OnFinalize bool   `json:"onFinalize,omitzero"` // only on a Finalize after AtMs
+	Words      []Word `json:"words,omitempty"`     // sent as they are, for the times
+}
+
+// Word is a word of a transcript, and when it was said.
+type Word struct {
+	Text       string  `json:"text"`
+	Confidence float64 `json:"confidence,omitzero"` // 0 is 0.9
+	StartMs    int     `json:"startMs,omitzero"`
+	EndMs      int     `json:"endMs,omitzero"`
 }
 
 // Listen opens a stream.
@@ -101,7 +112,11 @@ func (s *stream) hear(bytes int, finalize bool) error {
 		}
 		t := providers.Transcript{
 			Text: h.Text, Final: h.Final == nil || *h.Final, Language: cmp.Or(h.Language, s.listen.Language),
-			Confidence: 0.9, StartMs: s.lastEnd, EndMs: h.AtMs,
+			Confidence: confidence, StartMs: s.lastEnd, EndMs: h.AtMs,
+		}
+		for _, w := range h.Words {
+			w.Confidence = cmp.Or(w.Confidence, confidence)
+			t.Words = append(t.Words, providers.Word(w))
 		}
 		if h.OnFinalize {
 			t.EndMs = heardMs
