@@ -18,6 +18,7 @@
       "effects": [] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
+        {"type": "say", "line": "book_visit.check_availability.open", "values": {"time": "10:00"}, "text": "Good news, ten is open."},
         {"type": "say", "line": "answer.price_whitening", "text": "Whitening is two hundred fifty dollars without insurance."},
         {"type": "call", "call": "c2", "tool": "book_visit", "arguments": {"service": "cleaning", "day": "tuesday", "time": "10:00", "name": "Ana Diaz"}}
       ] }

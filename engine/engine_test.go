@@ -293,7 +293,8 @@ func TestEngine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		extra := map[string]any{"temperature": 0.7, "user": "Ana", "metadata": map[string]any{"campaign": "winter"}}
+		// The time of a log line has three decimals, so it never has this temperature in it.
+		extra := map[string]any{"temperature": 0.71828, "user": "Ana", "metadata": map[string]any{"campaign": "winter"}}
 		for _, model := range []string{"front-desk", "billing"} {
 			c := caller{h: e, id: "to-" + model, messages: []any{said("system", "You are a pirate."), said("user", "yes")}}
 			extra["model"] = model
@@ -303,7 +304,7 @@ func TestEngine(t *testing.T) {
 		for want, times := range map[string]int{
 			"field=temperature": 2, "field=user": 2, "field=metadata.campaign": 2, `field="messages with the role system"`: 2,
 			"agent=billing field=temperature": 1, "the same messages again": 2,
-			"0.7": 0, "Ana": 0, "winter": 0, "pirate": 0, "yes": 0,
+			"0.71828": 0, "Ana": 0, "winter": 0, "pirate": 0, "yes": 0,
 		} {
 			if got := strings.Count(log.String(), want); got != times {
 				t.Errorf("%q is %d times in the log, want %d:\n%s", want, got, times, log.String())
@@ -333,7 +334,7 @@ func TestEngine(t *testing.T) {
 			t.Fatal(err)
 		}
 		fakes.Tools.Set(fake.Behavior[fake.Rule]{FailNext: providers.KindUnavailable, Script: script})
-		const question = "That time is open. Shall I move your visit to Friday at two?"
+		const question = "That time is open. Shall I move the visit of Maria Lopez to Friday at two?"
 		c.messages = append(c.messages, said("user", "Friday at two"))
 		if got := readCompletion(t, c.send(t, nil)).content; got != "One moment, please. "+question {
 			t.Fatalf("got %q", got)

@@ -3,6 +3,7 @@ package core
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/fonoster/answr/spec"
@@ -22,7 +23,7 @@ func TestDentalBook(t *testing.T) {
 		{spec.Start{Date: "2026-12-21", Seed: 1}, []string{"greeting"}},
 		{sentence([]string{"greet", "book_visit"}, value("service", "cleaning")), []string{"book_visit.day"}},
 		{sentence([]string{"inform"}, value("weekday", "tuesday"), value("time", "10:00")), []string{"check_availability"}},
-		{spec.ToolResult{Call: "c1", Outcome: "open"}, []string{"book_visit.name"}},
+		{spec.ToolResult{Call: "c1", Outcome: "open"}, []string{"book_visit.check_availability.open", "book_visit.name"}},
 		{sentence([]string{"inform"}, value("person_name", "Ana Perez")), []string{"book_visit.confirm"}},
 		{sentence([]string{"affirm"}), []string{"book_visit"}},
 	} {
@@ -68,15 +69,59 @@ func TestDentalComplaint(t *testing.T) {
 	})
 }
 
+func TestCOR145_OpenTimeIsSaidOnce(t *testing.T) {
+	asked := []dentalTurn{
+		{spec.Start{Date: "2026-12-21"}, []string{"greeting"}},
+		{sentence([]string{"book_visit"}, hears("service", "cleaning"), hears("weekday", "friday"), hears("time", "09:00")),
+			[]string{"check_availability"}},
+	}
+	for _, c := range []struct {
+		name string
+		then []dentalTurn
+		want string
+	}{
+		{"after a check that finds it open", []dentalTurn{
+			{spec.ToolResult{Call: "c1", Outcome: "open"}, []string{"book_visit.check_availability.open", "book_visit.name"}},
+		}, "Good news, nine is open. What's your first and last name?"},
+		{"not after an accepted offer", []dentalTurn{
+			{spec.ToolResult{Call: "c1", Outcome: "taken", Fields: spec.Values{"offer_day": "friday", "offer_time": "10:30"}},
+				[]string{"book_visit.check_availability.taken"}},
+			{sentence([]string{"affirm"}), []string{"book_visit.name"}},
+		}, "What's your first and last name?"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := said(runDental(t, slices.Concat(asked, c.then))); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestCOR146_NoAtACancel(t *testing.T) {
+	got := said(runDental(t, []dentalTurn{
+		{spec.Start{Date: "2026-12-21"}, []string{"greeting"}},
+		{sentence([]string{"cancel_visit"}, hears("person_name", "John Carter")), []string{"find_visit"}},
+		{spec.ToolResult{Call: "c1", Outcome: "found",
+			Fields: spec.Values{"current_service": "cleaning", "current_day": "friday", "current_time": "09:00"}},
+			[]string{"cancel_visit.find_visit.found", "cancel_visit.confirm"}},
+		{sentence([]string{"deny"}), []string{"cancel_visit.confirm.no", "common.anything_else"}},
+	}))
+	if want := "Okay, I'll leave it as it is. Is there anything else I can help you with?"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 type dentalTurn struct {
 	event spec.Event
 	want  []string // as in names
 }
 
-func runDental(t *testing.T, turns []dentalTurn) {
+// runDental gives the effects of the last turn.
+func runDental(t *testing.T, turns []dentalTurn) []spec.Effect {
 	t.Helper()
 	g := loadGraph(t, dentalGraph)
 	var s spec.State
+	var last []spec.Effect
 	for i, turn := range turns {
 		next, effects, err := pureStep(t, g, s, turn.event)
 		if err != nil {
@@ -85,8 +130,9 @@ func runDental(t *testing.T, turns []dentalTurn) {
 		if got := names(effects); !slices.Equal(got, turn.want) {
 			t.Fatalf("turn %d: got %v, want %v", i, got, turn.want)
 		}
-		s = saveAndLoad(t, next)
+		s, last = saveAndLoad(t, next), effects
 	}
+	return last
 }
 
 func liveFailed() spec.LiveDone {
@@ -100,6 +146,18 @@ func sentence(intents []string, values ...spec.ValueReading) spec.Heard {
 		r.Intents = append(r.Intents, spec.IntentReading{ID: id, Confidence: 1})
 	}
 	return spec.Heard{Reading: r}
+}
+
+func hears(entity, v string) spec.ValueReading { return spec.ValueReading{Entity: entity, Value: v} }
+
+func said(effects []spec.Effect) string {
+	var out []string
+	for _, effect := range effects {
+		if say, ok := effect.(spec.Say); ok {
+			out = append(out, say.Text)
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 // names are the lines and tools of a list of effects, "words" for those of the live model, and "ask_live".
