@@ -32,7 +32,7 @@ go run ./cmd/answr retrain examples/dental -o front-desk.answr
 go run ./cmd/answr serve front-desk.answr
 ```
 ```console
-answr listening on 127.0.0.1:8080, this machine only and without a key
+Answr is running on http://127.0.0.1:8080, for this machine only
 agents: front-desk
 Chat Completions: POST /v1/chat/completions
 off the map: backup lines only. front-desk wants groq/openai/gpt-oss-20b: set GROQ_API_KEY to use it
@@ -137,7 +137,7 @@ echo "$ANSWR_API_KEY"
 go run ./cmd/answr serve
 ```
 ```console
-answr listening on 127.0.0.1:8080, clients need the key
+Answr is running on http://127.0.0.1:8080, clients need the key
 agents: front-desk
 Chat Completions: POST /v1/chat/completions
 off the map: front-desk asks groq/openai/gpt-oss-20b
@@ -266,10 +266,11 @@ http.server.HTTPServer(("127.0.0.1", 9000), Records).serve_forever()
 `answr serve <bundle>` serves one agent on `127.0.0.1:8080`, without a key. Its name is the last part of its path, without
 `.answr`. An `answr.yaml` there isn't read, so a tool that needs a secret can't be called. The key of the live LLM comes from
 `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY`, and those of speech from `DEEPGRAM_API_KEY` and `ELEVENLABS_API_KEY`. Without
-them the server starts anyway, with backup lines or text only.
+them the server starts anyway, with backup lines or text only, and says which key is missing. A ready-made agent with recordings
+needs none, so for that one the start is shorter until you set a key.
 
 **With an `<agent>-tools.json` next to `<agent>.answr`, the tools are fake**: they answer [what the file says](FAKES.md#tools), and no
-real service is called. The last line at the start says so. The ready-made agents have one. An `answr.yaml` doesn't use it.
+real service is called. The start says so. The ready-made agents have one. An `answr.yaml` doesn't use it.
 
 ### A tool that can't be called
 

@@ -158,9 +158,8 @@ func (c command) serve(ctx context.Context, args []string) error {
 		return err
 	}
 	var handler http.Handler = e
-	access := "clients need the key"
 	if s.key.Reveal() == "" {
-		handler, access = engine.LocalOnly(e), "this machine only and without a key"
+		handler = engine.LocalOnly(e)
 	}
 	server := &http.Server{
 		Handler: handler,
@@ -170,16 +169,13 @@ func (c command) serve(ctx context.Context, args []string) error {
 	}
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
-	fmt.Fprintf(c.out, "answr listening on %s, %s\nagents: %s\nChat Completions: POST /v1/chat/completions\noff the map: %s\nspeech: %s\n",
-		listener.Addr(), access, strings.Join(s.agentNames(), ", "), s.offTheMap(), s.overAudio())
-	for _, a := range s.agents {
-		if a.fakes != nil {
-			fmt.Fprintf(c.out, "tools: fake, they answer from %s\n", a.rules)
-		}
-	}
+	start := s.started(listener.Addr().String())
 	if sender != nil {
 		where, _ := url.Parse(s.records.URL) // the spec read it
-		fmt.Fprintf(c.out, "records: sent to %s\n", where.Host)
+		start += fmt.Sprintf("records: sent to %s\n", where.Host)
+	}
+	io.WriteString(c.out, start)
+	if sender != nil {
 		go func() { // or a call that nobody came back to would wait for the next request
 			for tick := time.Tick(time.Minute); ; {
 				select {

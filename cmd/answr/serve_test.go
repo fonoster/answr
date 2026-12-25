@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"cmp"
 	"context"
@@ -57,7 +56,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 `)
 		s := startServe(t, serveCommand(open), "--config", config)
 		if want := []string{
-			"answr listening on " + strings.TrimPrefix(s.url, "http://") + ", clients need the key",
+			"Answr is running on " + s.url + ", clients need the key",
 			"agents: front-desk, billing",
 			"Chat Completions: POST /v1/chat/completions",
 			"off the map: backup lines only",
@@ -117,7 +116,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 		}
 		s := startServe(t, c, path)
 		if want := []string{
-			"answr listening on " + strings.TrimPrefix(s.url, "http://") + ", this machine only and without a key",
+			"Answr is running on " + s.url + ", for this machine only",
 			"agents: front-desk",
 			"Chat Completions: POST /v1/chat/completions",
 			"off the map: backup lines only",
@@ -562,21 +561,13 @@ func startServe(t *testing.T, c command, args ...string) *server {
 		return code
 	}
 	t.Cleanup(func() { s.stop() })
-	want := 5
-	if config, err := os.ReadFile(args[len(args)-1]); err == nil && bytes.Contains(config, []byte("\nrecords:")) {
-		want = 6
+	start := make([]byte, 10_000)
+	n, _ := out.Read(start) // it is written at once
+	if n == 0 {
+		t.Fatalf("it didn't start: %s", s.log)
 	}
-	if _, err := os.Stat(strings.TrimSuffix(args[len(args)-1], ".answr") + "-tools.json"); err == nil {
-		want = 6
-	}
-	for lines := bufio.NewScanner(out); len(s.lines) < want && lines.Scan(); {
-		s.lines = append(s.lines, lines.Text())
-	}
-	if len(s.lines) < want {
-		t.Fatalf("got %q: %s", s.lines, s.log)
-	}
-	address, _, _ := strings.Cut(strings.TrimPrefix(s.lines[0], "answr listening on "), ",")
-	s.url = "http://" + address
+	s.lines = strings.Split(strings.TrimSuffix(string(start[:n]), "\n"), "\n")
+	s.url, _, _ = strings.Cut(strings.TrimPrefix(s.lines[0], "Answr is running on "), ",")
 	return s
 }
 

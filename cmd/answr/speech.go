@@ -30,7 +30,7 @@ func (s *serving) connectSpeech(a *served) error {
 	if hears != "deepgram" || !strings.HasPrefix(model, "flux-") {
 		return refuse("Answr can't hear with " + want.STT + ", only with a Flux model of Deepgram, such as deepgram/flux-general-en-v1.5")
 	}
-	recorded := !canSpeak(want.Voice) && len(a.bundle.Clips) > 0
+	recorded := a.onlyRecordings()
 	if !canSpeak(want.Voice) && !recorded {
 		return refuse(errVoice(want.Voice).Error())
 	}

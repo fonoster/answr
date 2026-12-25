@@ -413,8 +413,10 @@ func TestServeOnlyRecordings(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(source.Files, compiler.GraphPath)
+	source.Files["live.json"] = readFile(t, filepath.Join(repo, "examples/dental/live.json"))
 	source.Files[compiler.SpeechPath] = []byte(`{"stt": "deepgram/flux-general-en-v1.5", "voice": "` + voice + `"}`)
-	path := filepath.Join(t.TempDir(), "front-desk")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "front-desk")
 	if err := os.Rename(unpackWith(t, bundle, source.Files, on(clinicTools(t), nil)...), path); err != nil {
 		t.Fatal(err)
 	}
@@ -422,11 +424,37 @@ func TestServeOnlyRecordings(t *testing.T) {
 	says := make(chan string)
 	command := onAnyPort(serveCommand(open))
 	command.addresses = map[string]string{"deepgram": fakeDeepgram(t, says)}
-	if s := startServe(t, command, path); !strings.HasSuffix(s.lines[4], "set DEEPGRAM_API_KEY to use it") {
-		t.Errorf("without a key: got %q", s.lines[4])
+	for provider, name := range keyNames {
+		if provider != compilesOnly {
+			t.Setenv(name, "")
+		}
+	}
+	t.Chdir(dir)
+	for name, data := range map[string][]byte{"front-desk-tools.json": readFile(t, filepath.Join(repo, "examples/dental/fake-tools.json")), playground: nil} {
+		if err := os.WriteFile(name, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := startServe(t, command, path)
+	if want := []string{
+		"Answr is running on " + s.url + ", for this machine only",
+		"Agent: front-desk. Its bookings are pretend.",
+		"No live LLM: it only knows what was planned. To add one: https://github.com/fonoster/answr#full-experience",
+		"To talk to it, in a second terminal: uv run playground.py",
+	}; !slices.Equal(s.lines, want) {
+		t.Errorf("without a key: got %q", s.lines)
+	}
+	for _, name := range []string{"front-desk-tools.json", playground} {
+		if err := os.Remove(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("OPENAI_API_KEY", "not-the-one-it-needs")
+	if s := startServe(t, command, path); !strings.HasSuffix(s.lines[3], "set GROQ_API_KEY to use it") || !strings.HasSuffix(s.lines[4], "set DEEPGRAM_API_KEY to use it") {
+		t.Errorf("with another key: got %q", s.lines)
 	}
 	t.Setenv("DEEPGRAM_API_KEY", deepgramKey)
-	s := startServe(t, command, path)
+	s = startServe(t, command, path)
 	said := talk(t, s, says, []string{checkup, "yes please", "Ana Perez", "yes"})
 	if len(said) != 5 || !strings.Contains(said[3], "Shall I book it?") || !strings.Contains(said[4], "You're all set") {
 		t.Errorf("the agent said %q: %s", said, s.log)
