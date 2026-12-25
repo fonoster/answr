@@ -46,9 +46,64 @@
         "$ref": "#/$defs/secret"
       }
     },
+    "providers": {
+      "description": "How to reach the models that agents ask for as provider/model",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "properties": {
+        "openai": {
+          "$ref": "#/$defs/knownProvider"
+        },
+        "gemini": {
+          "$ref": "#/$defs/knownProvider"
+        },
+        "groq": {
+          "$ref": "#/$defs/knownProvider"
+        },
+        "deepgram": false,
+        "elevenlabs": false
+      },
+      "additionalProperties": {
+        "description": "A server of your own",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "baseUrl"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "openai"
+            ]
+          },
+          "baseUrl": {
+            "type": "string",
+            "minLength": 1
+          },
+          "apiKey": {
+            "$ref": "#/$defs/secret"
+          }
+        }
+      }
+    },
     "speechToSpeech": false
   },
   "$defs": {
+    "knownProvider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiKey"
+      ],
+      "properties": {
+        "apiKey": {
+          "$ref": "#/$defs/secret"
+        }
+      }
+    },
     "secret": {
       "description": "Text with ${NAME}, or one whole secret://env/NAME or secret://file/<path>. Never the secret itself",
       "type": "string",

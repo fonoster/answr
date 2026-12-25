@@ -50,7 +50,7 @@ func (c command) talk(ctx context.Context, args []string) error {
 		return err
 	}
 	return c.withFakes(b, *rulesPath, func(m cli.Model, t session.Tools) error {
-		agent, err := session.Load(b, m, t)
+		agent, err := session.Load(b, m, t, nil)
 		if err != nil {
 			return err
 		}

@@ -17,6 +17,8 @@ import (
 // LLM is a server that speaks OpenAI's Chat Completions and Anthropic's Messages over one script.
 type LLM struct {
 	scripted[Reply]
+	NoEcho bool // without a script it fails, and doesn't repeat what it was told. Set it before the first request
+
 	url string
 	ids atomic.Int64
 }
@@ -95,7 +97,10 @@ func (l *LLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply, ok := l.next()
-	if !ok {
+	if !ok && l.NoEcho {
+		fail(http.StatusNotFound, "no_script", "no script is left")
+		return
+	} else if !ok {
 		reply = Reply{Content: "Echo: " + req.lastUser()}
 	}
 	out := countWords(reply.Content)

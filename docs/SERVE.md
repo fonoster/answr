@@ -3,7 +3,7 @@
 `answr serve` answers calls over HTTP, as OpenAI's Chat Completions, and calls the real services of its agents. To test an app
 without any service, use [`answr-fake`](FAKES.md#run-it-as-a-server).
 
-There is no live LLM and no speech yet. A sentence that the agent has no answer for gets its backup line, and your app brings
+A sentence that the agent has no answer for goes to [a live LLM](#a-live-llm). There is no speech yet: your app brings
 the voice.
 
 ## Book a visit
@@ -35,7 +35,7 @@ go run ./cmd/answr serve front-desk.answr
 answr listening on 127.0.0.1:8080, this machine only and without a key
 agents: front-desk
 LLM mode: on, POST /v1/chat/completions
-off the map: backup lines
+off the map: backup lines only. front-desk wants groq/openai/gpt-oss-20b: set GROQ_API_KEY to use it
 ```
 
 Call it from a third one. An app picks a new `Answr-Session` for each call, and sends **the whole conversation** each time:
@@ -109,7 +109,8 @@ level=WARN msg="a tool failed" agent=front-desk session=call-3 call=c1 reason="t
 
 ## Write a file
 
-A file has more than one agent, the key that clients need, and the secrets of the services. Stop the server, and write
+A file has more than one agent, the key that clients need, the live LLMs, and the secrets of the services. The dental agent
+asks for a model at [Groq](https://console.groq.com/keys), so this one needs a key from there. Stop the server, and write
 `answr.yaml` next to the bundle:
 
 ```yaml
@@ -122,8 +123,12 @@ agents:
 
 llm:
   enabled: true
+
+providers:
+  groq: { apiKey: "${GROQ_API_KEY}" }
 ```
 ```bash
+export GROQ_API_KEY=...
 export ANSWR_API_KEY=$(openssl rand -hex 32)
 echo "$ANSWR_API_KEY"
 go run ./cmd/answr serve
@@ -132,10 +137,10 @@ go run ./cmd/answr serve
 answr listening on 127.0.0.1:8080, clients need the key
 agents: front-desk
 LLM mode: on, POST /v1/chat/completions
-off the map: backup lines
+off the map: front-desk asks groq/openai/gpt-oss-20b
 ```
 
-The second command prints the key, for the clients. In another terminal, set `ANSWR_API_KEY` to it:
+The third command prints the key, for the clients. In another terminal, set `ANSWR_API_KEY` to it:
 
 ```bash
 curl localhost:8080/v1/chat/completions \
@@ -145,6 +150,33 @@ curl localhost:8080/v1/chat/completions \
 
 [`spec/server.md`](../spec/server.md) has every key of the file. `--config <file>` reads another one. Every mistake is
 found at the start, before the model loads, and stops the server.
+
+### A live LLM
+
+An agent picks its model in `call.llm`, as `provider/model`, and it goes in the bundle as
+[`live.json`](../spec/answr.md#the-live-llm). `providers` says how to reach it:
+
+```yaml
+providers:
+  openai: { apiKey: "${OPENAI_API_KEY}" }
+  gemini: { apiKey: "${GEMINI_API_KEY}" }
+  groq: { apiKey: "${GROQ_API_KEY}" }
+  our-llama: { type: openai, baseUrl: "http://10.0.0.5:11434/v1" }   # apiKey is optional here
+```
+
+- **Any server that speaks OpenAI's Chat Completions works** under a name of your own, such as `our-llama/llama-3.3`. Only
+  OpenAI, Gemini and Groq are tested, and so far only against a fake.
+- **Not every model of OpenAI takes tools there**, and a live turn needs one. See
+  [which do](ARCHITECTURE.md#which-speech-and-models-to-use).
+- A provider that isn't in the file, or a key that is missing, stops the server. Nothing asks a provider at the start, so a
+  wrong key or model shows up in the log of the first live turn.
+- When the model fails, or takes more than 8 seconds, the caller gets the backup line. The log says why:
+  ```text
+  level=WARN msg="the live LLM failed" agent=front-desk session=call-4 provider=groq kind=auth status=401 request=req_1
+  ```
+- **What callers say goes to that provider**, with the values that the agent has so far, such as a name.
+- For backup lines only, leave out `call.llm`. `retrain` doesn't read `agent.yaml` yet, so take `live.json` out of the
+  directory of the agent.
 
 ### A service with a key
 
@@ -168,7 +200,8 @@ secrets:
 ### Without a file
 
 `answr serve <bundle>` serves one agent on `127.0.0.1:8080`, without a key. Its name is the last part of its path, without
-`.answr`. An `answr.yaml` there isn't read, so a tool that needs a secret can't be called.
+`.answr`. An `answr.yaml` there isn't read, so a tool that needs a secret can't be called. The key of the live LLM comes from
+`OPENAI_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY`. Without it the server starts anyway, with backup lines only.
 
 ### A tool that can't be called
 
@@ -228,6 +261,6 @@ level=INFO msg="stopped with 2 open calls"
 
 ## What is logged
 
-The log goes to stderr: tools that can't be called or that failed, turns that failed, fields that were ignored, and the
+The log goes to stderr: tools that can't be called or that failed, live LLMs that failed, turns that failed, fields that were ignored, and the
 `Answr-Session` of each. It never has a key, a secret, or what a caller said. So don't put a caller's name or number in
 `Answr-Session`.

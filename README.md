@@ -62,7 +62,7 @@ Closing that gap is the main job here. We will publish the results for
 > **Only `answr retrain`, `answr run`, `answr eval`, `answr serve` and `answr-fake` work so far.** `retrain` turns a finished
 > graph and its example phrasings into a bundle, with no LLM. `run` talks to it in your terminal. `eval` runs the scripted
 > calls of the agent file. [`answr-fake`](docs/FAKES.md#run-it-as-a-server) serves it over HTTP with fake tools, to test your
-> app against. [`serve`](docs/SERVE.md) does the same with the real services of the agent, without a live LLM or speech yet.
+> app against. [`serve`](docs/SERVE.md) does the same with the real services of the agent and its live LLM, without speech yet.
 > The other commands below show where we are going. To talk to the dental agent, with Go and a C compiler
 > (the first command downloads the matching model, 252 MB, once):
 >

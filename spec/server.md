@@ -15,6 +15,10 @@ agents:
 llm:
   enabled: true
 
+providers:
+  groq: { apiKey: "${GROQ_API_KEY}" }
+  our-llama: { type: openai, baseUrl: "http://10.0.0.5:11434/v1" }
+
 secrets:
   clinic: "Bearer ${CLINIC_TOKEN}"
 ```
@@ -25,9 +29,21 @@ secrets:
 | `apiKey` | no | A secret. What clients send as `Authorization: Bearer` |
 | `agents` | yes | A name and its bundle, one or more. A name has 1 to 64 letters, digits, `.`, `_` or `-`. A relative path starts at the directory of the file |
 | `llm.enabled` | no | Chat Completions. A mode that isn't there is off |
+| `providers` | no | How to reach the models that agents ask for. See [providers](#providers) |
 | `secrets` | no | What each `secret://name` of an [agent file](agent.md) is |
 
-Any other key is an error. `providers` and `speechToSpeech` aren't in the file yet, so they are refused too.
+Any other key is an error. `speechToSpeech` isn't in the file yet, so it is refused too.
+
+## Providers
+
+The name is what `call.llm` of an [agent file](agent.md) starts with: `groq/openai/gpt-oss-20b` asks `groq`. It has lowercase
+letters, digits and `-`.
+
+| Name | Keys |
+| :--- | :--- |
+| `openai`, `gemini`, `groq` | `apiKey`, required. Answr knows the address, so `baseUrl` is refused |
+| One of your own | `type: openai` and `baseUrl`, required: a server that speaks OpenAI's Chat Completions. `apiKey` is optional |
+| `deepgram`, `elevenlabs` | Refused until something uses them |
 
 ## References
 
@@ -47,7 +63,7 @@ They are the same as in Routr and Roomr.
 
 ## Secrets
 
-`apiKey` and the values of `secrets` are secrets. Reading the file only checks how they are written. Their values are read
+`apiKey`, also that of a provider, and the values of `secrets` are secrets. Reading the file only checks how they are written. Their values are read
 later, by `providers/secret`, and no error shows one.
 
 - A secret needs a reference. A key written in the file is an error, and so is a default: `${NAME:-default}`. Routr and Roomr

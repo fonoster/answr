@@ -19,6 +19,7 @@ import (
 
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/notes"
+	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/secret"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
@@ -275,7 +276,7 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 	if said || c.session != nil {
 		var err error
 		reply, err = s.Hear(ctx, notes.Words{Text: sentence, Final: true, Unheard: unheard})
-		e.logTools(req, reply)
+		e.logFailures(req, reply)
 		if err != nil {
 			// A new call that heard nothing never started. One that failed may have sent a booking, so it stays.
 			if s.Status() == session.Failed {
@@ -359,11 +360,23 @@ func words(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool { return !unicode.In(r, unicode.L, unicode.M, unicode.N) })
 }
 
-// logTools logs why each tool failed.
-func (e *Engine) logTools(req *request, r session.Reply) {
+// logFailures logs why each tool and each live turn failed.
+func (e *Engine) logFailures(req *request, r session.Reply) {
 	for _, step := range r.Steps {
-		if result, ok := step.Event.(spec.ToolResult); ok && step.Err != nil {
-			e.Log.Warn("a tool failed", "agent", req.model, "session", req.session, "call", result.Call, "reason", step.Err)
+		if step.Err == nil {
+			continue
+		}
+		switch event := step.Event.(type) {
+		case spec.ToolResult:
+			e.Log.Warn("a tool failed", "agent", req.model, "session", req.session, "call", event.Call, "reason", step.Err)
+		case spec.LiveDone:
+			// The text of the error can repeat the caller.
+			why, ok := errors.AsType[*providers.Error](step.Err)
+			if !ok {
+				why = &providers.Error{}
+			}
+			e.Log.Warn("the live LLM failed", "agent", req.model, "session", req.session,
+				"provider", why.Provider, "kind", why.Kind, "status", why.Status, "request", why.RequestID)
 		}
 	}
 }

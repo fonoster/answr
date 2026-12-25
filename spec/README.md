@@ -176,6 +176,7 @@ A case with the format `chat` is one or more requests to the engine, in order, a
 | `key` | Optional: the key that the engine asks for |
 | `matches` | As in a `reading` case |
 | `tools` | What the tools answer: the rules of [`FAKES.md`](../docs/FAKES.md#tools) |
+| `llm` | Optional: how the live LLM behaves, with the keys of [`FAKES.md`](../docs/FAKES.md#behavior). Only `agent` has it |
 | `steps` | The requests |
 
 The engine serves the same graph twice, as `agent` and as `other`. The keys of a step:

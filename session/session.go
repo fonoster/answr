@@ -6,12 +6,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/fonoster/answr/core"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/notes"
+	"github.com/fonoster/answr/providers"
+	"github.com/fonoster/answr/providers/live"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/spec"
 )
@@ -19,6 +22,9 @@ import (
 // maxResults is how many results can follow one sentence. Two calls whose fields change each other's `with` would
 // never stop otherwise.
 const maxResults = 100
+
+// maxTalk is how many of the last things said the live LLM gets.
+const maxTalk = 40
 
 // ErrOver says that the agent ended the call or handed it off.
 var ErrOver = errors.New("the call is over")
@@ -36,11 +42,15 @@ type Agent struct {
 	graph *spec.Graph
 	nlu   nlu.Understander
 	tools Tools
+
+	llm      providers.LLM // nil for backup lines only
+	liveWith spec.Live
 }
 
 // Load prepares a bundle. The error is nlu.ErrOtherModel when the classifier or the manifest names another model than e.
-// t can be nil for an agent without tools.
-func Load(b *spec.Bundle, e nlu.Embedder, t Tools) (*Agent, error) {
+// t can be nil for an agent without tools. llm answers the turns off the map, as the live.json of the bundle says. Without
+// one of the two, those get their backup lines.
+func Load(b *spec.Bundle, e nlu.Embedder, t Tools, llm providers.LLM) (*Agent, error) {
 	if named, given := b.Manifest.NLU.Model, e.Model(); named != given {
 		return nil, fmt.Errorf("%w: the manifest names %+v, and this is %+v", nlu.ErrOtherModel, named, given)
 	}
@@ -56,11 +66,24 @@ func Load(b *spec.Bundle, e nlu.Embedder, t Tools) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	return New(b.Graph, r, t), nil
+	a := New(b.Graph, r, t)
+	if b.Live != nil && llm != nil {
+		a = a.WithLive(llm, *b.Live)
+	}
+	return a, nil
 }
 
-// New makes an agent from its parts. It keeps g, which must not change.
-func New(g *spec.Graph, u nlu.Understander, t Tools) *Agent { return &Agent{g, u, t} }
+// New makes an agent from its parts, with backup lines only. It keeps g, which must not change.
+func New(g *spec.Graph, u nlu.Understander, t Tools) *Agent {
+	return &Agent{graph: g, nlu: u, tools: t}
+}
+
+// WithLive gives an agent whose turns off the map go to an LLM.
+func (a *Agent) WithLive(llm providers.LLM, l spec.Live) *Agent {
+	out := *a
+	out.llm, out.liveWith = llm, l
+	return &out
+}
 
 // Today is the date in the agent's time zone, or in UTC when it has none.
 func (a *Agent) Today(now time.Time) (string, error) {
@@ -100,6 +123,7 @@ type Session struct {
 	status Status
 	failed error // why the status is Failed
 	notes  notes.Call
+	talk   []live.Said // what the live LLM gets of the call. The replies aren't notes
 }
 
 // Reply is everything that followed one sentence, in order.
@@ -122,7 +146,7 @@ func (r Reply) Text() string {
 type Step struct {
 	Event   spec.Event
 	Effects []spec.Effect
-	Err     error // why the outcome of a tool_result is "error"
+	Err     error // why the outcome of a tool_result is "error", or why a live_done failed. The latter can quote the caller
 }
 
 // Start begins a call. The reply has the greeting.
@@ -141,6 +165,7 @@ func (a *Agent) Start(ctx context.Context, o Options) (*Session, Reply, error) {
 	if err != nil {
 		return nil, r, err
 	}
+	s.talk = said(s.talk, r)
 	return s, r, nil
 }
 
@@ -172,11 +197,26 @@ func (s *Session) Hear(ctx context.Context, w notes.Words) (Reply, error) {
 		s.notes = call
 		return Reply{}, nil
 	}
-	r, err := s.run(ctx, *heard)
-	if len(r.Steps) > 0 { // or the state machine refused the sentence, and the client sends it again
-		s.notes = call
+	before := s.talk
+	if last := len(s.talk) - 1; heard.Unheard && last >= 0 && s.talk[last].Agent {
+		s.talk = s.talk[:last]
 	}
+	r, err := s.run(ctx, *heard)
+	if len(r.Steps) == 0 { // the state machine refused the sentence, and the client sends it again
+		s.talk = before
+		return r, err
+	}
+	s.notes = call
+	s.talk = said(append(slices.Clip(s.talk), live.Said{Text: heard.Text}), r)
 	return r, err
+}
+
+// said adds a reply to the talk, and drops what is too old.
+func said(talk []live.Said, r Reply) []live.Said {
+	if text := r.Text(); text != "" {
+		talk = append(slices.Clip(talk), live.Said{Agent: true, Text: text})
+	}
+	return talk[max(0, len(talk)-maxTalk):]
 }
 
 // run gives an event to the state machine, and then the answer to each call and each ask_live that follows from it.
@@ -201,22 +241,38 @@ func (s *Session) run(ctx context.Context, first spec.Event) (Reply, error) {
 	return r, nil
 }
 
-// answer runs a tool, or answers an ask_live. There is no live model yet, so that one always failed.
+// answer runs a tool, or asks the live LLM.
 func (s *Session) answer(ctx context.Context, asked spec.Effect) Step {
 	call, ok := asked.(spec.Call)
 	if !ok {
-		failed := true
-		return Step{Event: spec.LiveDone{Failed: &failed}}
+		return s.askLive(ctx, asked.(spec.AskLive))
 	}
 	result, err := s.agent.tools.Run(ctx, s.id, call)
 	return Step{Event: result, Err: err}
+}
+
+func (s *Session) askLive(ctx context.Context, asked spec.AskLive) Step {
+	a := s.agent
+	if a.llm == nil {
+		failed := true
+		return Step{Event: spec.LiveDone{Failed: &failed}}
+	}
+	now := s.state.Turn()
+	done, _, err := live.Answer(ctx, a.llm, a.graph, a.liveWith.SystemPrompt, live.Turn{
+		Ask: asked, Date: now.Date, Known: now.Slots, Talk: s.talk,
+	})
+	if e, ok := errors.AsType[*providers.Error](err); ok && e.Provider == "" {
+		e.Provider, _, _ = strings.Cut(a.liveWith.LLM, "/")
+	}
+	return Step{Event: done, Err: err}
 }
 
 // step gives one event to the state machine. It adds the step to the reply, and gives the effects that wait for an answer.
 func (s *Session) step(r *Reply, step Step) (asked []spec.Effect, err error) {
 	next, effects, err := core.Step(s.agent.graph, s.state, step.Event)
 	if err != nil {
-		if step.Err != nil {
+		// Why a live turn failed can quote the caller, and this error is logged.
+		if _, ok := step.Event.(spec.ToolResult); ok && step.Err != nil {
 			err = fmt.Errorf("%w: %w", err, step.Err)
 		}
 		return nil, err

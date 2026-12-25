@@ -121,11 +121,12 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `nlu/onnx` | Runs the matching model on this machine with ONNX Runtime, whose telemetry it turns off. The only package with cgo | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
 | `providers/openai` | Asks an LLM over Chat Completions: OpenAI, Gemini, Groq or a server of one's own | providers, providers/secret |
+| `providers/live` | Asks the live LLM for one turn: an `ask_live` effect in, a `live_done` out | spec, providers |
 | `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | internal/envref |
 | `internal/envref` | The `${NAME}` references of `answr.yaml`, and how a secret may be written | |
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
-| `session` | One call: gives the events to `core` in order, and runs the tools. The loop that every host shares | spec, core, notes, nlu, providers/tools |
+| `session` | One call: gives the events to `core` in order, and runs the tools and the live LLM. The loop that every host shares | spec, core, notes, nlu, providers, providers/live, providers/tools |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
 | `evals` | Scenarios, simulated callers, judge | spec, core, notes, nlu, providers, session |
 | `engine` | The server | spec, core, notes, nlu, providers, providers/secret, providers/tools, session |
@@ -136,6 +137,10 @@ The rule that matters: **`core` and `spec` never import a provider, a model or a
 So `core` only asks for things, and whoever hosts it does them: the terminal, the engine or the evals. A host answers each
 `ask_live` with exactly one `live_done`, in the order they were asked, since they have no id. For a request it canceled, or
 with no live model, it sends `failed`.
+
+**A live turn sends the caller's words to the provider of the LLM**: the prompt of the agent, the last 40 things said, and the
+values so far, names included. The model writes what to say, or calls `hand_back` with an intent or values that it found. It
+gets no other tool, so it can't book: only the graph calls a tool.
 
 ## Understanding
 
@@ -325,7 +330,7 @@ Answr-Session: call-1
   `metadata.answr_session`. A new key starts a call.
 - **`answr.status`** is `open`, `ended` (the agent said goodbye: hang up) or `handoff` (pass the call to a person). After
   `ended` or `handoff`, a new sentence is an error.
-- `usage` is 0: no LLM ran.
+- `usage` is 0. What the live LLM used isn't counted yet.
 
 **With `"stream": true`** the same answer comes as `chat.completion.chunk` events and `[DONE]`, with one chunk for each `say`.
 `answr` is in the last chunk that has a choice, the one with `finish_reason`. Read it from the chunks: the

@@ -76,8 +76,19 @@ generic, such as "One moment, please.": a filler with the agent's own words coun
 `curl localhost:8080/providers/tools/requests` then lists what was asked of the tools. The `Idempotency-Key` tells the calls
 apart: `"call-1/c1"` is the first request of `call-1`. `POST /reset` starts again, with no sessions and no rules.
 
-**Nothing asks the other fakes yet.** `PUT /providers/llm`, `tts` and `stt` are accepted and change nothing. A sentence that
-the agent has no answer for gets its backup line.
+**A sentence that the agent has no answer for goes to the fake LLM**, when the bundle has a `live.json`. Script what it says, or
+what it hands back to the agent:
+
+```bash
+curl -X PUT localhost:8080/providers/llm -d '{"script": [
+  { "content": "Sure, parrots are welcome." },
+  { "tool_calls": [{ "name": "hand_back", "arguments": { "values": { "day": "friday" } } }] }
+]}'
+```
+
+Each live turn takes the next entry. Without a script, or when it runs out, the LLM fails and the caller gets the backup line.
+`GET /providers/llm/requests` has what it was asked. Nothing asks the voice and the recognizer yet: `PUT /providers/tts` and
+`stt` are accepted and change nothing.
 
 ### Read `answr.status`
 
@@ -200,7 +211,7 @@ The same four keys for each fake, in Go and in the control API. Every one is opt
 
 | `script` of | Entries | When it runs out, or nothing fits |
 | :--- | :--- | :--- |
-| `llm` | In order: `content`, `tool_calls` or both. `"stop": "length"` or `"refusal"` ends it that way | `Echo: <last user message>` |
+| `llm` | In order: `content`, `tool_calls` or both. `"stop": "length"` or `"refusal"` ends it that way | `Echo: <last user message>`. In `answr-fake`, 404 `no_script` |
 | `tools` | Rules, never used up: `tool`, `arguments`, then `outcome` and `fields`, or `status` with `body` or `text`, and `headers` | 404 `no_rule` |
 | `stt` | `atMs`, `text`, `final` (default true), `language` (default the one asked for), `onFinalize` (only on a `Finalize()` after `atMs`) | Nothing more is heard |
 
