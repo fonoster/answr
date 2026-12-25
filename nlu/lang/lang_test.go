@@ -144,6 +144,41 @@ func TestRequest(t *testing.T) {
 	}
 }
 
+func TestPointsBack(t *testing.T) {
+	for _, c := range []struct {
+		language, text string
+		task           bool
+		rest           string
+		want           bool
+	}{
+		{"en", "I'd like to book one for Friday", true, "I'd like to for Friday", true},
+		{"en", "Let's do that", false, "", true},
+		{"en", "Okay, great, let's do it", false, "Okay great", true},
+		{"en", "Can I get that one on Monday?", false, "Can I get on Monday", true},
+		{"en", "I'll have the same", false, "I'll have", true},
+		{"en", "So when can I get one?", true, "So when can I get", true},
+		{"en", "When can I get one?", false, "", false},
+		{"en", "I don't want to book one", true, "", false},
+		{"es", "No quiero reservarla", true, "", false},
+		{"en", "I'd like one o'clock", false, "", false},
+		{"en", "I'd like to book that day", true, "", false},
+		{"en", "I have one question", false, "", false},
+		{"en", "Make it Friday", false, "", false},
+		{"en", "I want to cancel it", true, "", false},
+		{"en", "I'd like to book a checkup", true, "", false},
+		{"es", "Quiero una para el viernes", true, "para el viernes", true},
+		{"es", "Me gustaría reservarla", true, "Me gustaría", true},
+		{"es", "Lo mismo para mí", false, "para mí", true},
+		{"es", "Tomo esa", false, "", true},
+		{"es", "Quiero una revisión", true, "", false},
+		{"es", "A la una", false, "", false},
+	} {
+		if rest, ok := languages()[c.language].PointsBack(c.text, c.task); rest != c.rest || ok != c.want {
+			t.Errorf("%q: got %q %v, want %q %v", c.text, rest, ok, c.rest, c.want)
+		}
+	}
+}
+
 func TestPossible(t *testing.T) {
 	for _, c := range []struct {
 		language, text, want string

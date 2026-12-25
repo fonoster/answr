@@ -1,0 +1,12 @@
+{
+  "id": "NLU-139",
+  "title": "A piece that points back, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "service"}, "matches": {"cuánto cuesta una limpieza quiero una para el viernes": {"intent": "hours", "confidence": 0.9}, "cuánto cuesta una limpieza": {"intent": "hours", "confidence": 0.9}, "quiero una para el viernes": {"intent": "inform", "confidence": 0.6}}, "text": "¿Cuánto cuesta una limpieza? Quiero una para el viernes", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "service", "value": "cleaning"}, {"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "service"}, "matches": {"cuánto cuesta una limpieza quiero reservarla": {"intent": "hours", "confidence": 0.9}, "cuánto cuesta una limpieza": {"intent": "hours", "confidence": 0.9}, "quiero reservarla": {"intent": "inform", "confidence": 0.6}}, "text": "¿Cuánto cuesta una limpieza? Quiero reservarla", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "service"}, "matches": {"cuánto cuesta una limpieza lo mismo para mí": {"intent": "hours", "confidence": 0.9}, "cuánto cuesta una limpieza": {"intent": "hours", "confidence": 0.9}, "lo mismo para mí": {"intent": "inform", "confidence": 0.6}}, "text": "¿Cuánto cuesta una limpieza? Lo mismo para mí", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "service"}, "matches": {"cuánto cuesta una limpieza quiero una revisión": {"intent": "hours", "confidence": 0.9}, "cuánto cuesta una limpieza": {"intent": "hours", "confidence": 0.9}, "quiero una revisión": {"intent": "inform", "confidence": 0.6}}, "text": "¿Cuánto cuesta una limpieza? Quiero una revisión", "reading": {"intents": [{"id": "hours", "confidence": 0.9}], "values": [{"entity": "service", "value": "checkup"}], "complete": true, "aside": false}}
+  ]
+}

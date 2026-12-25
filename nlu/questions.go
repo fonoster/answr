@@ -16,7 +16,8 @@ type clause struct {
 	match    Match
 	values   []spec.ValueReading
 	question bool // its values are only what it asks about
-	taken    bool // the next clause takes them: "let's do that"
+	points   bool // it takes them from the question before it: "let's do that"
+	takes    []spec.ValueReading
 }
 
 // maxClauses keeps a long sentence from taking long: each cut hears the rest again, and each clause asks the matcher.
@@ -28,7 +29,7 @@ type said struct {
 	values  []spec.ValueReading
 	match   Match  // of what isn't a question
 	text    string // what isn't a question
-	goesOn  bool   // more comes after a question with a new value
+	goesOn  bool   // more comes after a question with a new value, or points back to it
 }
 
 // apart leaves out the values that are only part of a question: in "make it Monday, and how much is a whitening?" the
@@ -62,11 +63,11 @@ func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, v
 	var kept []clause
 	left := ""
 	for i, c := range clauses {
-		out.goesOn = out.goesOn || c.question && i < len(clauses)-1 && r.fresh(t, c.values)
+		out.goesOn = out.goesOn || c.points || c.question && i < len(clauses)-1 && r.fresh(t, c.values)
 		switch {
-		case c.question && !c.taken:
+		case c.question:
 			continue
-		case i > 0 && len(kept) > 0 && kept[len(kept)-1].to == clauses[i-1].to:
+		case i > 0 && !clauses[i-1].question:
 			left += text[clauses[i-1].to:c.from] + c.text // as it was written
 		case left != "":
 			left += ", " + c.text
@@ -90,8 +91,68 @@ func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, v
 			return said{}, false, err
 		}
 	}
-	out.values = without(out.values, doubted, out.match)
+	out.values = r.take(clauses, without(out.values, doubted, out.match))
 	return out, true, nil
+}
+
+// take adds what the clauses take from a question. It replaces what came before, and a later value replaces it.
+func (r *Reader) take(clauses []clause, values []spec.ValueReading) []spec.ValueReading {
+	var out []spec.ValueReading
+	for _, e := range r.entities {
+		is := func(v spec.ValueReading) bool { return v.Entity == e.id }
+		from := values
+		for _, c := range clauses {
+			if slices.ContainsFunc(c.takes, is) {
+				from = c.takes
+			} else if !c.question && slices.ContainsFunc(c.values, is) {
+				from = values
+			}
+		}
+		for _, v := range from {
+			if is(v) {
+				out = append(out, v)
+			}
+		}
+	}
+	return out
+}
+
+// pointed is what a clause takes from the last question: "I'd like to book one". It is nothing when the question has two of
+// a kind, or the clause its own.
+func (r *Reader) pointed(c clause, asked []clause, t spec.Turn) (takes []spec.ValueReading, ok bool) {
+	rest, ok := r.lang.PointsBack(c.text, r.graph.Intents[c.match.Intent].Kind == spec.KindFlow)
+	if !ok || len(asked) == 0 {
+		return nil, false
+	}
+	own, _, _ := r.values(rest, t, false)
+	for _, v := range c.values {
+		if !slices.ContainsFunc(own, func(o spec.ValueReading) bool { return reflect.DeepEqual(o, v) }) {
+			return nil, false // "I'd like one o'clock"
+		}
+	}
+	var last []spec.ValueReading
+	for _, q := range asked {
+		last = slices.Concat(last, q.values)
+		for i, char := range q.text { // "a cleaning or a whitening" is only the last one
+			if char == ' ' {
+				before, _, _ := r.values(q.text[:i], t, false)
+				last = slices.Concat(last, slices.DeleteFunc(before, func(v spec.ValueReading) bool { return !r.isThing(v) }))
+			}
+		}
+	}
+	for _, v := range last {
+		if !slices.ContainsFunc(slices.Concat(last, c.values), func(o spec.ValueReading) bool {
+			return o.Entity == v.Entity && !reflect.DeepEqual(o, v)
+		}) && !slices.ContainsFunc(takes, func(o spec.ValueReading) bool { return reflect.DeepEqual(o, v) }) {
+			takes = append(takes, v)
+		}
+	}
+	return takes, true
+}
+
+// isThing says that a value is one of a list, such as a service. "One" means it, before a day or a time.
+func (r *Reader) isThing(v spec.ValueReading) bool {
+	return r.graph.Entities[v.Entity].Type == typeChoice
 }
 
 // without drops the names that were heard only because we asked for one, when the words are for something else.
@@ -128,7 +189,7 @@ func (r *Reader) together(clauses []clause, m Match) []spec.IntentReading {
 		return out
 	}
 	for _, c := range clauses {
-		if c.question && r.answers(c.match) {
+		if (c.question || c.points) && r.answers(c.match) {
 			add(c.match)
 		}
 	}
@@ -137,10 +198,12 @@ func (r *Reader) together(clauses []clause, m Match) []spec.IntentReading {
 
 func (r *Reader) markQuestions(text string, clauses []clause, t spec.Turn) {
 	about := map[string]bool{} // the entities of the last question
+	var last []clause          // the last question with a value, or with a thing in it
+	hasThing := func(c clause) bool { return slices.ContainsFunc(c.values, r.isThing) }
 	for i := range clauses {
 		c := &clauses[i]
-		if i > 0 && clauses[i-1].question {
-			clauses[i-1].taken = r.lang.Shape(c.text, r.about(t, nil)).That
+		if c.takes, c.points = r.pointed(*c, last, t); c.points {
+			continue
 		}
 		if r.answers(c.match) {
 			c.question = !r.chooses(*c, c.text, t)
@@ -154,12 +217,18 @@ func (r *Reader) markQuestions(text string, clauses []clause, t spec.Turn) {
 			for _, v := range c.values {
 				about[v.Entity] = true
 			}
+			if c.question && len(c.values) > 0 && (hasThing(*c) || !slices.ContainsFunc(last, hasThing)) {
+				last = []clause{*c}
+			}
 			continue
 		}
 		// "How much is a checkup and a cleaning?"
 		c.question = i > 0 && clauses[i-1].question && !strings.ContainsAny(clauses[i-1].text[len(clauses[i-1].text)-1:], ".?!;") &&
 			(c.match.Intent == inform || c.match.Intent == spec.OffMap) &&
 			!slices.ContainsFunc(c.values, func(v spec.ValueReading) bool { return !about[v.Entity] })
+		if c.question {
+			last = append(last, *c)
+		}
 	}
 }
 

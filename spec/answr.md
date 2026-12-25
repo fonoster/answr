@@ -185,7 +185,10 @@ no key says so: "yes, and how much is a whitening?" has no `service`. What the o
 - Asking if a value is possible gives it when the open question asks for one of its kind, after "what would you like to
   change?" and at an `offer`: "does Friday work?" is Friday when we asked for the day.
 - Asking anything else about a value, such as its price, how long it takes or the opening hours, doesn't give it, unless the
-  caller then takes it: "how much is a whitening? Let's do that."
+  caller then takes it.
+- A piece that asks for something and points back takes the value of the last question with one, unless it names its own:
+  "how much is a cleaning? I'd like to book one for Friday" is a cleaning on Friday. With two of a kind in the question, as
+  in "a cleaning or a whitening? I'll take one", it takes none. A thing, such as a service, goes before a day or a time.
 
 **A new value next to a question is a `deny`** at a `confirm`, after "what would you like to change?" and at an `offer`:
 "Friday. Where do I park?" changes the day. There are two exceptions: a yes that stands stays a yes, and at an `offer` there is no

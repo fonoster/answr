@@ -26,7 +26,9 @@ type Talk struct {
 	Does     Phrases  // come before such a value when Fits comes after it: "does", in "does Friday work?"
 	Fits     Phrases  // ask if the value before them is possible: "work", "okay"
 	Details  Phrases  // ask something else about a value: "how much", "cost"
-	That     Phrases  // mean what was just said, after Wanting too: "let's do that"
+	Takes    Phrases  // choose what comes after them: "book", "go with"
+	That     Phrases  // mean what was just said: "one", in "I'd like to book one for Friday"
+	After    Words    // can come after That, when it means nothing else: "for". Not "o'clock"
 	Articles Words    // can come before what they ask for: "a", "on"
 	Stressed Words    // are another word without their accent, so they need it when a word follows: "sí", "sé"
 
@@ -319,7 +321,6 @@ func (l language) Shape(text string, a About) Shape {
 		i = max(to, i+1)
 	}
 	s.Details = w.Find(0, end, t.Details) >= 0
-	s.That = whole(skip(0, t.Openers, t.Yes, t.Polite, t.Agree, t.Joins, t.Wanting, t.Wants), t.That)
 	if asks(text) {
 		return s
 	}
@@ -609,6 +610,31 @@ func (l language) Possible(text string) string {
 		}
 	}
 	return ""
+}
+
+func (l language) PointsBack(text string, task bool) (rest string, ok bool) {
+	t, w := l.grammar.Talk(), l.written(text)
+	end := len(w.Sentence)
+	opening := true // "okay, can I get"
+	for i := 0; i < end; {
+		from := t.at(w, i, t.Takes)
+		to := t.at(w, from, t.That)
+		if to > from && (opening || from > i) && (to == end || w.Stop(to) != 0 || t.After[w.Text(to)]) {
+			return strings.Join(slices.Concat(w.Raw[:i], w.Raw[to:]), " "), true
+		}
+		next := i
+		for _, ps := range []Phrases{t.Yes, t.Polite, t.Agree, t.Joins, t.Wanting, t.Wants, t.Leads} {
+			next = max(next, t.at(w, i, ps))
+		}
+		if next == i && max(t.at(w, i, t.No), t.at(w, i, t.TurnsFirst)) > i { // "I don't want to book one"
+			break
+		}
+		if opening = next > i || opening && t.Openers[w.Text(i)]; !opening && !task {
+			break
+		}
+		i = max(next, i+1)
+	}
+	return "", false
 }
 
 // after is what comes after the openings, or "" when the text has none of them.
