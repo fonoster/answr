@@ -56,7 +56,6 @@ evals:
   `openai/gpt-oss-20b` at Groq. It is never a credential. `call.llm` goes in the bundle, with the prompt, as
   [`live.json`](answr.md#the-live-llm). The live LLM gets the prompt, the day, the task, the values so far, the open question
   and the last 40 things said. It answers the caller, or hands the turn back with an intent or values.
-  [`live.json`](answr.md#the-live-llm).
 - **`call.voice`** is `deepgram/<voice>`, or `elevenlabs/<model>/<voice id>`, such as `elevenlabs/eleven_flash_v2_5/<voice id>`:
   any voice of ElevenLabs can speak with any of its models. Without the model it is an error.
 - **`outcomes`**: everything a tool can answer. The compiler writes a reply for each one before any call happens, so an

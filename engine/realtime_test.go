@@ -27,6 +27,7 @@ import (
 	"github.com/fonoster/answr/providers/secret"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
+	"github.com/fonoster/answr/spec"
 	"github.com/fonoster/answr/speech"
 )
 
@@ -288,6 +289,33 @@ func TestRealtimeEvents(t *testing.T) {
 		first := []string{"session.created", "error"}
 		if got := p.kinds(); !slices.Equal(got[:2], first) || got[len(got)-1] != "response.done" {
 			t.Errorf("got the events %v", got)
+		}
+	})
+}
+
+type parrots struct{ asked *string }
+
+func (p parrots) Complete(_ context.Context, r providers.Request) (providers.Completion, error) {
+	*p.asked = r.System + fmt.Sprint(r.Messages)
+	return providers.Completion{Text: "Sure, parrots are welcome."}, nil
+}
+
+// TestRealtimeLive speaks over the offer with a sentence that is off the map. The live LLM gets only what the caller heard.
+func TestRealtimeLive(t *testing.T) {
+	agent, fakes := listeningAgent(t)
+	var asked string
+	agent = agent.WithLive(parrots{&asked}, spec.Live{LLM: "groq/m", SystemPrompt: "You are a clinic."})
+	fakes.STT.Set(fake.Behavior[fake.Heard]{Script: []fake.Heard{
+		untilConfirm[0], {AtMs: 6500, Text: "can I bring my parrot?"}, {AtMs: 11000, Text: "bye"},
+	}})
+	synctest.Test(t, func(t *testing.T) {
+		p := connect(t, serveSpeech(t, agent, fakes, nil, nil)).call(t, formatPCM)
+		p.wait(t)
+		if got := p.heard(); len(got) < 3 || got[1] != "Sorry, that time is |" || got[2] != "Sure, parrots are welcome." {
+			t.Errorf("the caller heard %q", got)
+		}
+		if !strings.Contains(asked, "Agent: Sorry, that time is\nCaller: can I bring my parrot?") {
+			t.Errorf("the live LLM got %s", asked)
 		}
 	})
 }
