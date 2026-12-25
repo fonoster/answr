@@ -88,6 +88,7 @@ var names = lang.Names{
 	Particles: lang.NewWords("de del la las los di da van von der"),
 	Given:     lang.NewWords("van"),
 	Titles:    lang.NewWords("senor senora senorita sr sra srta don dona doctor doctora dr dra licenciado licenciada lic ingeniero ingeniera ing"),
+	Doctors:   lang.NewWords("doctor doctora dr dra"),
 	Short:     lang.NewWords("sr sra srta dr dra lic ing"),
 	Apart:     lang.NewWords("llamó"),
 	Articles:  lang.NewWords("el la mi su"),

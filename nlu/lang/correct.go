@@ -632,12 +632,26 @@ func (n namer) wrongPart(w Written, from, to int, expected bool) bool {
 	return about && (mistake && !withheld || bare) || expected && mistake && pointing
 }
 
-// spared says that the caller names what is wrong, and that it isn't the name at i: "the day, not the name". In "that's not
-// the name" it is, and so it is in "no el nombre" alone, where Spanish only lacks a comma.
+// spared says that the name at i isn't what is wrong, because the caller names something else that is: "the day, not the
+// name". In "that's not the name" and "the day is right, but not the name", it is.
 func (n namer) spared(w Written, i int) bool {
 	from := w.start(i+1, n.Spares, true)
-	if from < 0 || w.Stop(from) == 0 && n.Pointing[w.Text(from-1)] {
+	if from < 0 || w.Stop(i+1) == 0 || w.Stop(from) == 0 && (n.Pointing[w.Text(from-1)] || n.Breaks[w.Text(from-1)]) ||
+		slices.ContainsFunc(w.Sentence, func(word Word) bool { return n.Fine[word.Text] }) {
 		return false
 	}
-	return !w.opens(from) || !n.Filler[w.Text(from)] || w.Stop(i+1) == ','
+	for j := range w.Sentence { // a clause that is only "the day", "it's the day" or "the day is wrong"
+		if !n.Articles[w.Text(j)] || w.Stop(j+1) != 0 || n.About[w.Text(j+1)] || n.Bare[w.Text(j+1)] ||
+			w.Stop(j) == 0 && !n.Pointing[w.Text(j-1)] && !n.Filler[w.Text(j-1)] {
+			continue
+		}
+		to := j + 2
+		for w.Stop(to) == 0 && to != from && (n.Pointing[w.Text(to)] || n.Mistake[w.Text(to)]) {
+			to++
+		}
+		if to == from || w.Stop(to) != 0 {
+			return true
+		}
+	}
+	return false
 }

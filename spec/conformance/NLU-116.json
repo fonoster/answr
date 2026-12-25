@@ -39,7 +39,16 @@
       { "text": "Move Night Guard to Friday", "value": null },
       { "text": "Cancel Delta Dental's appointment", "value": null },
       { "text": "Cancel April Stone's appointment", "value": "April Stone" },
-      { "text": "Change Blue Cross to Monday", "value": null }
+      { "text": "Change Blue Cross to Monday", "value": null },
+      { "text": "I need to cancel Dr. Amanda Reyes' appointment", "value": null },
+      { "text": "Move Doctor Emily Stone to Monday", "value": null },
+      { "text": "Ana Diaz, cancel Dr. Emily Stone's appointment", "expected": true, "value": "Ana Diaz" },
+      { "text": "Cancel Mrs. Emily Stone's appointment", "value": "Emily Stone" },
+      { "text": "Cancel Emily Stone's daughter's appointment", "value": null },
+      { "text": "Cancel James Willis' wife's appointment", "value": null },
+      { "text": "can you try searching Rahman", "expected": true, "value": null },
+      { "text": "try searching nadia rahman", "expected": true, "value": null },
+      { "text": "let me try switching phones", "expected": true, "value": null }
     ],
     "es": [
       { "text": "Prueba con María López", "expected": true, "value": "María López" },
@@ -70,7 +79,13 @@
       { "text": "mueve mi limpieza al lunes", "expected": true, "value": null },
       { "text": "mueve a maría lópez al lunes", "value": null },
       { "text": "cancela la cita de limpieza dental", "expected": true, "value": null },
-      { "text": "Cambie a Pedro Gómez por María López", "value": null }
+      { "text": "Cambie a Pedro Gómez por María López", "value": null },
+      { "text": "Quiero cancelar la cita del doctor Juan Pérez", "value": null },
+      { "text": "Cancela la cita de la doctora Amanda Reyes", "value": null },
+      { "text": "Mueve a la Dra. Amanda Reyes al lunes", "value": null },
+      { "text": "Ana Díaz, cancela la cita del doctor Juan Pérez", "expected": true, "value": "Ana Díaz" },
+      { "text": "Cancela la cita de la señora Amanda Reyes", "value": "Amanda Reyes" },
+      { "text": "Cancela la cita de la hija de Juan Pérez", "value": null }
     ]
   }
 }

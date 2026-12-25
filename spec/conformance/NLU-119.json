@@ -26,7 +26,20 @@
       { "text": "not the name, it's Sofia", "before": "Safia Bennett", "value": "Sofia Bennett" },
       { "text": "The name, not the day", "before": "Safia Bennett", "problem": "invalid" },
       { "text": "That's not the name", "before": "Safia Bennett", "problem": "invalid" },
-      { "text": "it's not Bennett", "before": "Safia Bennett", "problem": "invalid" }
+      { "text": "it's not Bennett", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "The day is wrong, not the name", "before": "Safia Bennett", "value": null },
+      { "text": "No, not the name. The day.", "before": "Safia Bennett", "value": null },
+      { "text": "yes, but not the name", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "the day is right, not the name", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "The day works, not the name", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "the day, but not the name", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "that's all correct, but not the last name", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "It's not the name on my insurance card", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "Not the name.", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "not the last name, the first", "before": "Safia Bennett", "problem": "invalid" },
+      { "text": "Yes, and I need to cancel Leo Bennett's appointment too", "before": "Safia Bennett", "value": null },
+      { "text": "Can you move Leo Bennett to Monday too?", "before": "Safia Bennett", "value": null },
+      { "text": "Try Sofia Bennett", "before": "Safia Bennett", "expected": true, "value": "Sofia Bennett" }
     ],
     "es": [
       { "text": "Sí, gracias María", "before": "Safia Benítez", "value": null },
@@ -51,7 +64,15 @@
       { "text": "no el nombre", "before": "Safia Benítez", "problem": "invalid" },
       { "text": "Ese no es el nombre", "before": "Safia Benítez", "problem": "invalid" },
       { "text": "No es el nombre correcto", "before": "Safia Benítez", "problem": "invalid" },
-      { "text": "no es Benítez", "before": "Safia Benítez", "problem": "invalid" }
+      { "text": "no es Benítez", "before": "Safia Benítez", "problem": "invalid" },
+      { "text": "El día está mal, no el nombre", "before": "Safia Benítez", "value": null },
+      { "text": "sí, pero no el nombre", "before": "Safia Benítez", "problem": "invalid" },
+      { "text": "el día está bien, no el nombre", "before": "Safia Benítez", "problem": "invalid" },
+      { "text": "el día sí, no el nombre", "before": "Safia Benítez", "problem": "invalid" },
+      { "text": "No, no es el nombre correcto", "before": "Safia Benítez", "problem": "invalid" },
+      { "text": "Sí, y quiero cancelar la cita de Leo Benítez", "before": "Safia Benítez", "value": null },
+      { "text": "¿Puede mover a Leo Benítez al lunes también?", "before": "Safia Benítez", "value": null },
+      { "text": "Prueba con Sofía Benítez", "before": "Safia Benítez", "expected": true, "value": "Sofía Benítez" }
     ]
   }
 }

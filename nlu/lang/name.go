@@ -15,6 +15,7 @@ type Names struct {
 	Put                  Phrases // like Middle, for anything and not only names: "you can put". Unless we asked, a name is two words with capitals, none everyday
 	Reach                Phrases // like Middle, but it can also ask for a call back: "me puede llamar". Unless we asked, a name has a capital
 	Try                  Phrases // only before a first and a last name, none everyday. Unless we asked, they have capitals: "try"
+	Doing                string  // the end of a verb after Try, or "": "try searching"
 	Moves                Phrases // like Try, when a Visit or a day or a time follows the name: "cancel", "move"
 	Visit                Phrases // after a possessive: "appointment"
 	Towards              Words   // before the new day or time: "to"
@@ -29,6 +30,7 @@ type Names struct {
 	Particles            Words   // join the word after them: "de la Cruz"
 	Given                Words   // of those, the ones that are also a first name: "Van"
 	Titles               Words   // are not part of the name: "Dr."
+	Doctors              Words   // of those, the ones of who the visit is with: "cancel Dr. Reyes' appointment"
 	Short                Words   // are written with a dot
 	Apart                Words   // are another word without their accent, so they keep it: "llamó"
 	Articles             Words   // can go before a title: "la señora"
@@ -361,7 +363,8 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 		switch {
 		case strong:
 		case try, moves:
-			ok = full(name) > 1 && !open && (n.asked || caps) && (try || n.moved(w, to)) &&
+			// In a correction, a request can be about somebody else's visit.
+			ok = full(name) > 1 && !open && (n.asked || !expected && caps) && (moves && n.moved(w, to) || try && !n.doing(w, start)) && !n.doctor(w, start) &&
 				!slices.ContainsFunc(name, func(p piece) bool { return n.everyday(plain(p.word)) && !n.First[plain(p.word)] })
 		case before == nil && name[0].particles != "" && !w.upper(start): // "soy de Santo Domingo" is where they are from
 			ok = false
@@ -381,7 +384,7 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 
 // moved says that the name before i is of a visit that the caller changes: "Ana Diaz's appointment", or "Ana Diaz to Monday".
 func (n namer) moved(w Written, i int) bool {
-	if n.Own != "" && w.After(i, n.Visit) {
+	if n.Own != "" && w.After(i, n.Visit) && !n.kin(w, i) {
 		return strings.HasSuffix(w.Raw[i-1], n.Own) || w.upper(i-1) && strings.HasSuffix(w.Text(i-1), "s") // "James Willis' visit"
 	}
 	if w.Stop(i) != 0 || !n.Towards[w.Text(i)] {
@@ -391,6 +394,22 @@ func (n namer) moved(w Written, i int) bool {
 	days := n.grammar.Days(to, newCalendar(time.DateOnly)) // any date will do: it only matters that there is a day
 	moments := append(days, n.grammar.Times(to, days)...)
 	return slices.ContainsFunc(moments, func(m Mention) bool { return m.From <= 2 }) // "to the 5th"
+}
+
+// kin says that somebody else comes after a possessive: "mother", or "daughter's appointment".
+func (n namer) kin(w Written, i int) bool {
+	return w.Stop(i) == 0 && (n.Kin[w.Text(i)] || n.Kin[strings.TrimSuffix(w.Text(i), "s")])
+}
+
+// doing says that the word at i is a verb: "searching".
+func (n namer) doing(w Written, i int) bool {
+	return n.Doing != "" && !w.upper(i) && strings.HasSuffix(w.Text(i), n.Doing)
+}
+
+// doctor says that the title of a doctor is at i.
+func (n namer) doctor(w Written, i int) bool {
+	to, _ := n.skipTitles(w, i)
+	return slices.ContainsFunc(w.Sentence[i:to], func(word Word) bool { return n.Doctors[word.Text] })
 }
 
 // thanked says that the name at i is who the caller talks to: "yes, thanks Maria".
@@ -535,7 +554,7 @@ func (n namer) at(w Written, i int, alone lone) (name []piece, to int, open bool
 		j = k + 1
 		to = j
 		if own {
-			if w.Stop(j) == 0 && n.Kin[w.Text(j)] {
+			if n.kin(w, j) {
 				return nil, to, false // "Ingrid's mother"
 			}
 			break
