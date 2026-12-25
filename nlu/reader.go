@@ -155,7 +155,7 @@ func (r *Reader) Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, 
 			return spec.Reading{}, err
 		}
 		if !ok {
-			s = said{[]spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}, without(values, doubted, m), m, h.Text, false}
+			s = said{[]spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}, without(values, doubted, m), m, h.Text, false, s.long, false}
 		}
 		if intents, values, err = r.intents(ctx, h.Text, t, m, s.values, s.intents); err != nil {
 			return spec.Reading{}, err
@@ -473,8 +473,9 @@ func (r *Reader) replaces(s said, t spec.Turn, values []spec.ValueReading, inten
 		return false
 	}
 	about := r.about(t, values)
-	possible := t.Waiting != spec.WaitingConfirm && r.chooses(clause{text: s.text, values: values}, s.text, t)
-	if !s.goesOn && !possible && r.lang.Behind(s.text, about).Asks && !r.lang.Shape(s.text, about).Changes {
+	shape := r.lang.Shape(s.text, about)
+	asks := t.Waiting == spec.WaitingConfirm && r.lang.Behind(s.text, about).Asks && !shape.Changes && !(s.apart && shape.Leads)
+	if s.long || asks || r.asksAbout(s.text, t) {
 		return false
 	}
 	// Next to a deny, it also ignores a value that repeats the offer. It is safer to ask again.

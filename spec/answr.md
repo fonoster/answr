@@ -176,23 +176,22 @@ Three more follow from the open question:
   value. At an `offer`, so does "make it Thursday".
 
 **The `values` of a reading are the ones the caller gives.** A value that is only part of a question isn't one of them, and
-no key says so: "yes, and how much is a whitening?" has no `service`. What the open question asks for decides:
+no key says so: "yes, and how much is a whitening?" has no `service`. In doubt a value stays.
 
-- A request or a correction gives its value, also in the shape of a question: "can you do Monday?", "I said Friday". It wins
-  over the value of a question in the same sentence: "I'd like a cleaning, and how much is a whitening?" is a cleaning.
-- A piece that starts a task gives its values to it, whatever the open question is: "do you have any openings on Friday?"
-  searches on Friday. The kind of its intent says so: `flow`, and not `answer`. At a `confirm` it is no yes.
-- Asking if a value is possible gives it when the open question asks for one of its kind, after "what would you like to
-  change?" and at an `offer`: "does Friday work?" is Friday when we asked for the day.
-- Asking anything else about a value, such as its price, how long it takes or the opening hours, doesn't give it, unless the
-  caller then takes it.
-- A piece that asks for something and points back takes the value of the last question with one, unless it names its own:
-  "how much is a cleaning? I'd like to book one for Friday" is a cleaning on Friday. With two of a kind in the question, as
-  in "a cleaning or a whitening? I'll take one", it takes none. A thing, such as a service, goes before a day or a time.
+- A piece of a sentence drops its value only when the matcher hears an `answer` and the piece has the form of a question about
+  something, such as "how much", "do you close" or "are you open". Each language has its list. "Can I just get a cleaning?",
+  "do you have anything on Friday?" and "is Monday at nine open?" ask for the value, so they give it. The value of another
+  piece stays: "I'd like a cleaning, and how much is a whitening?" is a cleaning.
+- A piece that chooses and points back takes the thing, such as a service, of the last question with one: "how much is a
+  cleaning? I'd like to book one for Friday" is a cleaning on Friday. It never takes a day or a time. It takes nothing when it
+  names its own, or when the question has two: "a cleaning or a whitening? I'll take one".
+- When it isn't clear that a piece chooses, the thing stays if the open flow has none yet: "how much is a cleaning? Fine, sign
+  me up". It never replaces one that way, and it doesn't stay when the caller refuses, stops or says goodbye.
+- A sentence with more than 8 pieces is matched as a whole, and nothing of this section applies to it.
 
 **A new value next to a question is a `deny`** at a `confirm`, after "what would you like to change?" and at an `offer`:
-"Friday. Where do I park?" changes the day. There are two exceptions: a yes that stands stays a yes, and at an `offer` there is no
-`deny` when another value repeats what is offered. A yes doesn't stand when more follows a question about a new value: "yes,
+"Friday. Where do I park?" changes the day. There are two exceptions: a yes that stands stays a yes, and at an `offer` there is
+no `deny` when another value repeats what is offered. A yes doesn't stand when more follows a question about a new value: "yes,
 and how much is a whitening? Let's do that" is a `deny` with whitening.
 
 ### Entities

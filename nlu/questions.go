@@ -29,6 +29,8 @@ type said struct {
 	values  []spec.ValueReading
 	match   Match  // of what isn't a question
 	text    string // what isn't a question
+	apart   bool   // it has a question
+	long    bool   // it has too many clauses
 	goesOn  bool   // more comes after a question with a new value, or points back to it
 }
 
@@ -36,7 +38,10 @@ type said struct {
 // caller chooses Monday and no service. False: the sentence has no value, no question, or too many clauses.
 func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, values []spec.ValueReading) (said, bool, error) {
 	clauses := r.cut(text, t)
-	if clauses == nil || len(values) == 0 && !slices.ContainsFunc(clauses, func(c clause) bool { return len(c.values) > 0 }) {
+	if clauses == nil {
+		return said{long: true}, false, nil
+	}
+	if len(values) == 0 && !slices.ContainsFunc(clauses, func(c clause) bool { return len(c.values) > 0 }) {
 		return said{}, false, nil
 	}
 	for i := range clauses {
@@ -49,12 +54,12 @@ func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, v
 			}
 		}
 	}
-	r.markQuestions(text, clauses, t)
+	r.markQuestions(clauses, t)
 	if !slices.ContainsFunc(clauses, func(c clause) bool { return c.question }) {
 		return said{}, false, nil
 	}
 
-	out := said{match: m, intents: []spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}}
+	out := said{apart: true, match: m, intents: []spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}}
 	if len(clauses) == 1 {
 		return out, true, nil
 	}
@@ -118,22 +123,17 @@ func (r *Reader) take(clauses []clause, values []spec.ValueReading) []spec.Value
 }
 
 // pointed is what a clause takes from the last question: "I'd like to book one". It is nothing when the question has two of
-// a kind, or the clause its own.
-func (r *Reader) pointed(c clause, asked []clause, t spec.Turn) (takes []spec.ValueReading, ok bool) {
-	rest, ok := r.lang.PointsBack(c.text, r.graph.Intents[c.match.Intent].Kind == spec.KindFlow)
-	if !ok || len(asked) == 0 {
+// a kind, or the clause its own. Doubt lets a clause take it that doesn't surely choose.
+func (r *Reader) pointed(c clause, asked []clause, t spec.Turn, doubt bool) (takes []spec.ValueReading, ok bool) {
+	if len(asked) == 0 {
 		return nil, false
 	}
-	own, _, _ := r.values(rest, t, false)
-	for _, v := range c.values {
-		if !slices.ContainsFunc(own, func(o spec.ValueReading) bool { return reflect.DeepEqual(o, v) }) {
-			return nil, false // "I'd like one o'clock"
-		}
+	if !r.lang.PointsBack(c.text, r.graph.Intents[c.match.Intent].Kind == spec.KindFlow) && !(doubt && r.stays(c, asked, t)) {
+		return nil, false
 	}
 	var last []spec.ValueReading
 	for _, q := range asked {
-		last = slices.Concat(last, q.values)
-		for i, char := range q.text { // "a cleaning or a whitening" is only the last one
+		for i, char := range q.text + " " { // "a cleaning or a whitening" is only the last one
 			if char == ' ' {
 				before, _, _ := r.values(q.text[:i], t, false)
 				last = slices.Concat(last, slices.DeleteFunc(before, func(v spec.ValueReading) bool { return !r.isThing(v) }))
@@ -153,6 +153,17 @@ func (r *Reader) pointed(c clause, asked []clause, t spec.Turn) (takes []spec.Va
 // isThing says that a value is one of a list, such as a service. "One" means it, before a day or a time.
 func (r *Reader) isThing(v spec.ValueReading) bool {
 	return r.graph.Entities[v.Entity].Type == typeChoice
+}
+
+// stays says that a clause may take what was asked about, in words we don't know: "how much is a cleaning? Fine, sign me up".
+// In doubt it does, where it can't replace another value.
+func (r *Reader) stays(c clause, asked []clause, t spec.Turn) bool {
+	starts := r.graph.Intents[c.match.Intent].Kind == spec.KindFlow
+	return (starts || len(c.values) == 0) && !r.asksAbout(c.text, t) && !slices.ContainsFunc(asked, func(q clause) bool {
+		return slices.ContainsFunc(q.values, func(v spec.ValueReading) bool {
+			return slices.ContainsFunc(r.collected(t, v), func(slot string) bool { return t.Slots[slot] != nil })
+		})
+	})
 }
 
 // without drops the names that were heard only because we asked for one, when the words are for something else.
@@ -196,28 +207,23 @@ func (r *Reader) together(clauses []clause, m Match) []spec.IntentReading {
 	return out
 }
 
-func (r *Reader) markQuestions(text string, clauses []clause, t spec.Turn) {
+func (r *Reader) markQuestions(clauses []clause, t spec.Turn) {
 	about := map[string]bool{} // the entities of the last question
 	var last []clause          // the last question with a value, or with a thing in it
+	doubt := !slices.ContainsFunc(clauses, func(c clause) bool { return slices.Contains([]string{deny, stopTask, goodbye}, c.match.Intent) })
 	hasThing := func(c clause) bool { return slices.ContainsFunc(c.values, r.isThing) }
 	for i := range clauses {
 		c := &clauses[i]
-		if c.takes, c.points = r.pointed(*c, last, t); c.points {
+		if c.takes, c.points = r.pointed(*c, last, t, doubt); c.points {
 			continue
 		}
 		if r.answers(c.match) {
-			c.question = !r.chooses(*c, c.text, t)
-			if i > 0 && c.question && len(clauses[i-1].values) == 0 { // "actually, a checkup"
-				c.question = !r.chooses(*c, text[clauses[i-1].from:c.to], t)
-			}
-			if c.question && (i == 0 || !clauses[i-1].question) {
-				c.question = !r.opens(*c, t)
-			}
+			c.question = r.asksAbout(c.text, t) || len(c.values) == 0 && r.lang.Behind(c.text, r.about(t, nil)).Asks
 			about = map[string]bool{}
 			for _, v := range c.values {
 				about[v.Entity] = true
 			}
-			if c.question && len(c.values) > 0 && (hasThing(*c) || !slices.ContainsFunc(last, hasThing)) {
+			if c.question && hasThing(*c) {
 				last = []clause{*c}
 			}
 			continue
@@ -228,35 +234,18 @@ func (r *Reader) markQuestions(text string, clauses []clause, t spec.Turn) {
 			!slices.ContainsFunc(c.values, func(v spec.ValueReading) bool { return !about[v.Entity] })
 		if c.question {
 			last = append(last, *c)
+		} else if hasThing(*c) { // "how much is a checkup? A cleaning, please"
+			doubt = false
 		}
 	}
 }
 
-// opens says that a clause begins with its value and asks nothing, whatever it matches: "a checkup instead".
-func (r *Reader) opens(c clause, t spec.Turn) bool {
-	first := strings.Fields(c.text)
-	values, _, _ := r.values(strings.Join(first[:min(2, len(first))], " "), t, false)
-	return len(values) > 0 && !r.lang.Behind(c.text, r.about(t, c.values)).Asks && !r.lang.Shape(c.text, r.about(t, nil)).Details
-}
-
-// chooses says that a clause gives its value, although it matches an answer: "Saturday", or "can I get a cleaning?". To ask
-// if a value is possible gives it only when we asked for one like it: "does Friday work?"
-func (r *Reader) chooses(c clause, text string, t spec.Turn) bool {
-	if len(words(c.text)) == 1 {
-		return len(c.values) > 0
-	}
-	gives := func(what string) bool {
-		first := strings.Fields(what)
-		values, _, _ := r.values(strings.Join(first[:min(2, len(first))], " "), t, false)
-		return len(values) > 0 || len(first) > 0 && len(first) <= 2 && len(c.values) > 0 // "Fridays" is only a day in its sentence
-	}
-	asked := slices.ContainsFunc(c.values, func(v spec.ValueReading) bool {
-		if t.Waiting == spec.WaitingSlot {
-			return r.graph.Slots[t.Slot].Entity == v.Entity
-		}
-		return (t.Waiting == spec.WaitingOffer || t.Waiting == spec.WaitingChange) && len(r.collected(t, v)) > 0
-	})
-	return gives(r.lang.Request(text)) || asked && gives(r.lang.Possible(text))
+// asksAbout says that a clause surely asks something about its value. In doubt it doesn't: "I'd like a cleaning if it
+// doesn't cost too much" gives the value before it asks, but "a cleaning, how much" has little more than the value there.
+func (r *Reader) asksAbout(text string, t spec.Turn) bool {
+	before, ok := r.lang.AsksAbout(text)
+	values, _, _ := r.values(before, t, false)
+	return ok && (len(values) == 0 || len(words(before)) <= 3)
 }
 
 // cut splits a sentence at its signs and joining words, except where that loses or changes a value: "las nueve y media".

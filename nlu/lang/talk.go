@@ -21,15 +21,12 @@ type Talk struct {
 	Links    Phrases  // join two parts of a sentence, so an answer can come after them: "and", "I mean"
 	Joins    Phrases  // those that add: "and"
 	Cuts     []string // can cut a sentence in two: "and", "but"
-	Wanting  Phrases  // come before what the caller asks for, corrects or is done with: "can I get", "I meant"
-	Maybe    Phrases  // come before a value that may not be possible: "what about", "do you have anything"
-	Does     Phrases  // come before such a value when Fits comes after it: "does", in "does Friday work?"
-	Fits     Phrases  // ask if the value before them is possible: "work", "okay"
-	Details  Phrases  // ask something else about a value: "how much", "cost"
+	Details  Phrases  // ask about a value, anywhere: "how much", "cost"
+	About    Phrases  // the same, where a clause starts: "do you"
+	Maybe    Phrases  // start like About, and ask for a value: "do you have"
 	Takes    Phrases  // choose what comes after them: "book", "go with"
 	That     Phrases  // mean what was just said: "one", in "I'd like to book one for Friday"
 	After    Words    // can come after That, when it means nothing else: "for". Not "o'clock"
-	Articles Words    // can come before what they ask for: "a", "on"
 	Stressed Words    // are another word without their accent, so they need it when a word follows: "sí", "sé"
 
 	Objects    Phrases // object to something, anywhere after a yes: "wrong", "another day"
@@ -320,7 +317,8 @@ func (l language) Shape(text string, a About) Shape {
 		}
 		i = max(to, i+1)
 	}
-	s.Details = w.Find(0, end, t.Details) >= 0
+	leads := skip(0, t.Openers, t.Yes, t.No, t.Polite, t.Agree, t.Joins)
+	s.Leads = t.at(w, leads, t.Leads) > leads
 	if asks(text) {
 		return s
 	}
@@ -593,26 +591,7 @@ func (l language) written(text string) Written { return l.grammar.Names().write(
 
 func (l language) Joins() []string { return l.grammar.Talk().Cuts }
 
-func (l language) Request(text string) string { return l.after(text, l.grammar.Talk().Wanting) }
-
-func (l language) Possible(text string) string {
-	t := l.grammar.Talk()
-	if what := l.after(text, t.Maybe); what != "" {
-		return what
-	}
-	if what := l.after(text, t.Does); what != "" {
-		text = what
-	}
-	w := l.written(text)
-	for i := range w.Sentence {
-		if w.Whole(Clause{From: i, To: len(w.Sentence)}, t.Fits) {
-			return strings.Join(w.Raw[:i], " ")
-		}
-	}
-	return ""
-}
-
-func (l language) PointsBack(text string, task bool) (rest string, ok bool) {
+func (l language) PointsBack(text string, task bool) bool {
 	t, w := l.grammar.Talk(), l.written(text)
 	end := len(w.Sentence)
 	opening := true // "okay, can I get"
@@ -620,10 +599,10 @@ func (l language) PointsBack(text string, task bool) (rest string, ok bool) {
 		from := t.at(w, i, t.Takes)
 		to := t.at(w, from, t.That)
 		if to > from && (opening || from > i) && (to == end || w.Stop(to) != 0 || t.After[w.Text(to)]) {
-			return strings.Join(slices.Concat(w.Raw[:i], w.Raw[to:]), " "), true
+			return true
 		}
 		next := i
-		for _, ps := range []Phrases{t.Yes, t.Polite, t.Agree, t.Joins, t.Wanting, t.Wants, t.Leads} {
+		for _, ps := range []Phrases{t.Yes, t.Polite, t.Agree, t.Joins, t.Wants, t.Leads} {
 			next = max(next, t.at(w, i, ps))
 		}
 		if next == i && max(t.at(w, i, t.No), t.at(w, i, t.TurnsFirst)) > i { // "I don't want to book one"
@@ -634,29 +613,31 @@ func (l language) PointsBack(text string, task bool) (rest string, ok bool) {
 		}
 		i = max(next, i+1)
 	}
-	return "", false
+	return false
 }
 
-// after is what comes after the openings, or "" when the text has none of them.
-func (l language) after(text string, openings Phrases) string {
+func (l language) AsksAbout(text string) (before string, ok bool) {
 	t, w := l.grammar.Talk(), l.written(text)
-	i, asks := 0, false
-	for i < len(w.Sentence) {
-		if to := t.at(w, i, openings); to > i { // "sorry, I meant"
-			i, asks = to, true
-		} else if t.Openers[w.Text(i)] || slices.Contains(t.Cuts, w.Text(i)) {
-			i++
-		} else {
+	i := 0
+	for next := 0; next < len(w.Sentence); i = next {
+		for _, ps := range []Phrases{t.Yes, t.No, t.Polite, t.Agree, t.Links} {
+			next = max(next, t.at(w, i, ps))
+		}
+		if next == i && (t.Openers[w.Text(i)] || slices.Contains(t.Cuts, w.Text(i))) {
+			next++
+		}
+		if next == i {
 			break
 		}
 	}
-	if !asks {
-		return ""
+	from := t.at(w, i, t.Maybe) // "how early can I"
+	if from == i && t.at(w, i, t.About) > i {
+		return "", true
 	}
-	for i < len(w.Sentence) && t.Articles[w.Text(i)] {
-		i++
+	if i = w.Find(from, len(w.Sentence), t.Details); i < 0 {
+		return "", false
 	}
-	return strings.Join(w.Raw[i:], " ")
+	return strings.Join(w.Raw[:i], " "), true
 }
 
 // at is where the longest of the phrases ends when it starts at i, with no punctuation inside. It is i when there is none.

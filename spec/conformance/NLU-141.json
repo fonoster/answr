@@ -1,0 +1,12 @@
+{
+  "id": "NLU-141",
+  "title": "A greeting or another piece before a request doesn't lose the task",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"hi do you have room for a cleaning this week": {"intent": "off_map", "confidence": 0.4132}, "hi": {"intent": "greet", "confidence": 0.9679}, "do you have room for a cleaning this week": {"intent": "duration_cleaning", "confidence": 0.4883}}, "text": "Hi, do you have room for a cleaning this week?", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"good morning when could i come in for a cleaning": {"intent": "book_visit", "confidence": 0.5646}, "good morning": {"intent": "greet", "confidence": 0.9814}, "when could i come in for a cleaning": {"intent": "duration_cleaning", "confidence": 0.7166}}, "text": "Good morning, when could I come in for a cleaning?", "reading": {"intents": [{"id": "book_visit", "confidence": 0.5646}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"hi i'm a new patient and do you have a slot for a whitening on thursday": {"intent": "off_map", "confidence": 0.3163}, "hi": {"intent": "greet", "confidence": 0.9679}, "i'm a new patient": {"intent": "new_patients", "confidence": 0.9941}, "and do you have a slot for a whitening on thursday": {"intent": "off_map", "confidence": 0.188}}, "text": "Hi, I'm a new patient, and do you have a slot for a whitening on Thursday?", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "whitening"}, {"entity": "weekday", "value": "thursday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"do you have parking and i'd like a cleaning on thursday": {"intent": "book_visit", "confidence": 0.461}, "do you have parking": {"intent": "parking", "confidence": 0.9962}, "and i'd like a cleaning on thursday": {"intent": "book_visit", "confidence": 0.7675}}, "text": "Do you have parking? And I'd like a cleaning on Thursday", "reading": {"intents": [{"id": "book_visit", "confidence": 0.7675}, {"id": "parking", "confidence": 0.9962}], "values": [{"entity": "service", "value": "cleaning"}, {"entity": "weekday", "value": "thursday"}], "complete": true, "aside": false}}
+  ]
+}
