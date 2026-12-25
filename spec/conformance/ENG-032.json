@@ -1,0 +1,282 @@
+{
+  "id": "ENG-032",
+  "title": "The same request again is heard once, and gets the same answer",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {
+    "i want a checkup on friday at nine": {"intent": "book_visit", "confidence": 0.99},
+    "yes": {"intent": "affirm", "confidence": 0.99},
+    "ana perez": {"intent": "inform", "confidence": 0.99},
+    "bye": {"intent": "goodbye", "confidence": 0.99}
+  },
+  "tools": [
+    {
+      "tool": "check_availability",
+      "arguments": {"day": "friday", "time": "09:00"},
+      "outcome": "taken",
+      "fields": {"offer_day": "friday", "offer_time": "10:30"}
+    },
+    {"tool": "check_availability", "outcome": "open"},
+    {"tool": "book_visit", "outcome": "booked"}
+  ],
+  "steps": [
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at nine"}]
+      },
+      "status": 200,
+      "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"}
+        ]
+      },
+      "status": 200,
+      "content": "Good news, ten thirty is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"}
+        ]
+      },
+      "status": 200,
+      "content": "Good news, ten thirty is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "Good news, ten thirty is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"}
+        ]
+      },
+      "status": 200,
+      "content": "So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "Good news, ten thirty is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "Yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "system", "content": "Be brief."},
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "Good news, ten thirty is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "Yes"}
+        ]
+      },
+      "status": 200,
+      "content": "You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "Good news, ten thirty is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "Yes"}
+        ],
+        "stream": true
+      },
+      "status": 200,
+      "content": "You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "Good news, ten thirty is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?"
+          },
+          {"role": "user", "content": "Yes"}
+        ]
+      },
+      "status": 200,
+      "content": "How can I help you?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "Good news, ten thirty is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?"
+          },
+          {"role": "user", "content": "Yes"},
+          {"role": "assistant", "content": "How can I help you?"},
+          {"role": "user", "content": "Bye"}
+        ]
+      },
+      "status": 200,
+      "content": "Thanks for calling. Have a great day!",
+      "answr": {"status": "ended"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "Good news, ten thirty is open. What's your first and last name?"
+          },
+          {"role": "user", "content": "Ana Perez"},
+          {
+            "role": "assistant",
+            "content": "So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?"
+          },
+          {"role": "user", "content": "Yes"},
+          {
+            "role": "assistant",
+            "content": "You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?"
+          },
+          {"role": "user", "content": "Yes"},
+          {"role": "assistant", "content": "How can I help you?"},
+          {"role": "user", "content": "Bye"}
+        ]
+      },
+      "status": 200,
+      "content": "Thanks for calling. Have a great day!",
+      "answr": {"status": "ended"}
+    }
+  ]
+}

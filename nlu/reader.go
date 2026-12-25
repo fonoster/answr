@@ -23,8 +23,9 @@ type Understander interface {
 
 // Heard is what the caller said.
 type Heard struct {
-	Text  string
-	Final bool // the host knows that the caller is done: typed text, or its own timer. The reading is then always complete
+	Text    string
+	Final   bool // the host knows that the caller is done: typed text, or its own timer. The reading is then always complete
+	Unheard bool // the host knows that the last reply never reached the caller. It changes nothing in the reading
 }
 
 // The intents that the reader treats apart.
@@ -499,7 +500,7 @@ func (r *Reader) answers(m Match) bool { return r.graph.Intents[m.Intent].Kind =
 func (r *Reader) match(ctx context.Context, text string, without ...string) (Match, error) {
 	m, err := r.matcher.Match(ctx, text)
 	if err != nil {
-		return Match{}, fmt.Errorf("matching the sentence: %w", err)
+		return Match{}, fmt.Errorf("%w: %w", ErrModel, err)
 	}
 	least := r.graph.Intents[m.Intent].Confidence
 	if least != nil && m.Confidence < *least && !slices.Contains(without, m.Intent) {

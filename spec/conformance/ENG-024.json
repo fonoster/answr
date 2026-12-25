@@ -1,0 +1,56 @@
+{
+  "id": "ENG-024",
+  "title": "A request must say which call it is",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {},
+  "tools": [],
+  "steps": [
+    {
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "I'd like to book a cleaning"}]},
+      "status": 400,
+      "error": {"code": "missing_session"}
+    },
+    {
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "metadata": {}
+      },
+      "status": 400,
+      "error": {"code": "missing_session"}
+    },
+    {
+      "session": "",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "I'd like to book a cleaning"}]},
+      "status": 400,
+      "error": {"code": "bad_session"}
+    },
+    {
+      "session": "a\"b",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "I'd like to book a cleaning"}]},
+      "status": 400,
+      "error": {"code": "bad_session"}
+    },
+    {
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "metadata": {"answr_session": "llamada-ñ"}
+      },
+      "status": 400,
+      "error": {"code": "bad_session"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I'd like to book a cleaning"}],
+        "metadata": {"answr_session": "s2"}
+      },
+      "status": 400,
+      "error": {"code": "bad_session"}
+    }
+  ]
+}

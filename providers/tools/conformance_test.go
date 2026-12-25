@@ -50,15 +50,24 @@ func TestConformance(t *testing.T) {
 		t.Fatal("no ENG cases in spec/conformance")
 	}
 	for _, file := range files {
-		t.Run(strings.TrimSuffix(filepath.Base(file), ".json"), func(t *testing.T) { runCase(t, file) })
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var header struct {
+			Format string `json:"format"`
+		}
+		if err := json.Unmarshal(data, &header); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		if header.Format == "chat" { // for engine
+			continue
+		}
+		t.Run(strings.TrimSuffix(filepath.Base(file), ".json"), func(t *testing.T) { runCase(t, file, data) })
 	}
 }
 
-func runCase(t *testing.T, file string) {
-	data, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
+func runCase(t *testing.T, file string, data []byte) {
 	var c conformanceCase
 	if err := json.Unmarshal(data, &c, json.RejectUnknownMembers(true)); err != nil {
 		t.Fatal(err)

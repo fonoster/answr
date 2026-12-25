@@ -1,0 +1,114 @@
+{
+  "id": "ENG-028",
+  "title": "Fields that mean nothing to Answr change nothing",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {
+    "i'd like to book a cleaning": {"intent": "book_visit", "confidence": 0.99},
+    "monday": {"intent": "inform", "confidence": 0.97}
+  },
+  "tools": [],
+  "steps": [
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "system", "content": "You are a pirate."},
+          {"role": "developer", "content": "Be brief."},
+          {"role": "user", "content": "I'd like to book a cleaning"}
+        ],
+        "temperature": 0.7,
+        "top_p": 0.9,
+        "frequency_penalty": 0.1,
+        "presence_penalty": 0.1,
+        "logit_bias": {"50256": -100},
+        "seed": 7,
+        "stop": ["\n"],
+        "max_tokens": 5,
+        "max_completion_tokens": 5,
+        "reasoning_effort": "low",
+        "verbosity": "low",
+        "prediction": {"type": "content", "content": "Hello"},
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "end_call",
+              "parameters": {"type": "object", "properties": {}}
+            }
+          }
+        ],
+        "functions": [{"name": "end_call"}],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "function_call": "none",
+        "store": true,
+        "service_tier": "auto",
+        "user": "u1",
+        "safety_identifier": "u1",
+        "prompt_cache_key": "k",
+        "prompt_cache_options": {"mode": "implicit"},
+        "prompt_cache_retention": "24h",
+        "stream_options": {"include_obfuscation": false},
+        "metadata": {"campaign": "winter"},
+        "call": {"id": "c-1", "type": "webCall"},
+        "customer": {"number": "+15550100"},
+        "phoneNumber": {"number": "+15550101"},
+        "n": 1,
+        "response_format": {"type": "text"},
+        "modalities": ["text"],
+        "logprobs": false,
+        "top_logprobs": 0,
+        "audio": null,
+        "web_search_options": null,
+        "moderation": null
+      },
+      "status": 200,
+      "content": "What day works for you?",
+      "answr": {"status": "open"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "system", "content": "You are a pirate."},
+          {"role": "user", "content": "I'd like to book a cleaning"},
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "t1",
+                "type": "function",
+                "function": {"name": "end_call", "arguments": "{}"}
+              }
+            ]
+          },
+          {"role": "tool", "tool_call_id": "t1", "content": "done"},
+          {"role": "function", "name": "end_call", "content": "done"},
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "image_url",
+                "image_url": {"url": "https://example.com/a.png"}
+              },
+              {"type": "text", "text": "Hello"}
+            ]
+          },
+          {"role": "assistant", "content": "What day works for you?"},
+          {
+            "role": "user",
+            "content": [{"type": "text", "text": "Mon"}, {"type": "text", "text": "day"}]
+          }
+        ]
+      },
+      "status": 200,
+      "content": "And what time would you like?",
+      "answr": {"status": "open"}
+    }
+  ]
+}

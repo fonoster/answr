@@ -1,0 +1,31 @@
+{
+  "id": "ENG-026",
+  "title": "After a goodbye the call is over",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {"bye": {"intent": "goodbye", "confidence": 0.99}},
+  "tools": [],
+  "steps": [
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "Bye"}]},
+      "status": 200,
+      "content": "Thanks for calling. Have a great day!",
+      "answr": {"status": "ended"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "Bye"},
+          {"role": "assistant", "content": "Thanks for calling. Have a great day!"},
+          {"role": "user", "content": "Bye"}
+        ]
+      },
+      "status": 400,
+      "error": {"code": "session_ended"}
+    }
+  ]
+}

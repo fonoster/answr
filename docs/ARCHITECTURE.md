@@ -124,7 +124,7 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `session` | One call: gives the events to `core` in order, and runs the tools. The loop that every host shares | spec, core, nlu, providers/tools |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
 | `evals` | Scenarios, simulated callers, judge | spec, core, nlu, providers, session |
-| `engine` | The server | spec, core, nlu, providers, session |
+| `engine` | The server | spec, core, nlu, providers, providers/tools, session |
 | `cmd/answr`, `cmd/answr-fake` | The commands | all |
 
 The rule that matters: **`core` and `spec` never import a provider, a model or a network**.
@@ -141,8 +141,9 @@ type Understander interface {
 }
 
 type Heard struct {
-	Text  string
-	Final bool
+	Text    string
+	Final   bool
+	Unheard bool
 }
 ```
 
@@ -150,6 +151,7 @@ type Heard struct {
 - A host passes what the caller said with `state.Turn()`, and puts the reading in a `heard` event.
 - **`Final` says that the caller is done**: the text was typed, or the host's own timer ran out. The reading is then always
   complete. Without it, `complete` says whether to wait for more, and `Final` never changes the intents or the values.
+- **`Unheard` says that the last reply never reached the caller.** The reading is the same, and the `heard` event carries it.
 - **At a `confirm` or an `offer`, a yes with more behind it has to earn it**, because a yes that counts can write. The words
   behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone. That is the only second
   call of the matcher.
@@ -190,11 +192,100 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 
 ### LLM interface
 
-`POST /v1/chat/completions`, streaming, because Pipecat, LiveKit and most voice frameworks can already point to one.
+Package `engine`. `POST /v1/chat/completions`, streamed or not, because Pipecat, LiveKit and most voice frameworks can
+already point to one. `GET /v1/models` lists the agents. `POST /v1/responses` comes later.
 
-Chat Completions is stateless and Answr is not. Running the history again would repeat tool calls, and the history changes
-when a caller interrupts. So a request **must carry a session key** (`metadata.answr_session` or an `Answr-Session` header),
-and one without it gets a clear error. `POST /v1/responses` follows, where `previous_response_id` does this natively.
+```http
+POST /v1/chat/completions
+Content-Type: application/json
+Answr-Session: call-1
+
+{"model": "front-desk", "messages": [{"role": "user", "content": "I want a checkup on Friday at nine"}]}
+```
+```json
+{
+  "id": "chatcmpl-call-1-1",
+  "object": "chat.completion",
+  "created": 1766600000,
+  "model": "front-desk",
+  "choices": [{
+    "index": 0,
+    "message": { "role": "assistant", "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?", "refusal": null },
+    "logprobs": null,
+    "finish_reason": "stop"
+  }],
+  "usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 },
+  "answr": { "status": "open" }
+}
+```
+
+- **`model`** is the name of the agent.
+- **The session.** Chat Completions is stateless and Answr is not. Running the history again would repeat tool calls, and the
+  history changes when a caller interrupts. So a request **must say which call it is**, in the `Answr-Session` header or in
+  `metadata.answr_session`. A new key starts a call.
+- **`answr.status`** is `open`, `ended` (the agent said goodbye: hang up) or `handoff` (pass the call to a person). After
+  `ended` or `handoff`, a new sentence is an error.
+- `usage` is 0: no LLM ran.
+
+**With `"stream": true`** the same answer comes as `chat.completion.chunk` events and `[DONE]`, with one chunk for each `say`.
+`answr` is in the last chunk that has a choice, the one with `finish_reason`. Read it from the chunks: the
+`stream()` helper of OpenAI's Python library leaves it out of its final completion. `stream_options.include_usage` works as in
+OpenAI's API. The turn runs first and is sent when it is over, so an error is always a normal HTTP error.
+
+**What counts as the caller's sentence.** Of the `user` and `assistant` messages, in this order:
+
+| The messages | The session | What happens |
+| :--- | :--- | :--- |
+| Equal to those of the last request that was heard | Started | The same request again: the same answer, with the same `id`. Nothing is heard |
+| The last one isn't from the `user`, or there is none | Started | Nothing new was said. Also the last answer again |
+| The last one isn't from the `user`, or there is none | New | The call starts, and the answer is the agent's first message |
+| The last one is from the `user` | New | The call starts and hears it. The first message isn't said: the app has greeted already, or doesn't want to |
+| The last one is from the `user`, and the last answer wasn't heard (below) | Started | It hears the last message, but a yes, a no or a thanks in it answers nothing, and the question is asked again. If the call is over, the last answer again |
+| The last one is from the `user` | Started | It hears that message. Those before it are ignored |
+
+**So an app sends the whole conversation, as Chat Completions asks.** Clients send a request again when it takes long, and a
+"yes" heard twice could book what nobody confirmed. Only the messages tell those requests from a new sentence. With only the
+last sentence in each request, a second "yes" in a row gets the first answer again.
+
+**An answer counts as heard when the request shows it.** The caller can speak again before a slow answer reaches them,
+and their "yes" is then for something else. So Answr looks for the last sentence that it answered, from the end of the
+request. After it, the `assistant` messages must have some words of that answer: its first two in a row, or any three in
+a row, whatever the case and the punctuation. A part that was cut short counts. "One moment, please.", from the app
+itself, doesn't, and neither does a blank message. The line that the agent says before it tries a tool again is no proof
+either. When the sentence isn't there, as with only the last one in each request, the answer counts as heard. **So an
+app sends back the words that it got.** One that changes them, or leaves them out, hears each question again, and the
+log says so once for each session when it changes them.
+
+Requests of one session run one after the other. A client that leaves doesn't stop its turn.
+
+**The other fields.** An ignored one is logged the first time that an agent gets it, by name and without its value.
+
+| Field | What we do |
+| :--- | :--- |
+| `temperature`, `top_p`, `frequency_penalty`, `presence_penalty`, `logit_bias`, `seed`, `stop`, `max_tokens`, `max_completion_tokens`, `reasoning_effort`, `verbosity`, `prediction` | Ignored: they steer an LLM |
+| `tools`, `functions`, `parallel_tool_calls`; `tool_choice` and `function_call` that are `auto` or `none` | Ignored: the agent has its own tools |
+| `system`, `developer`, `tool` and `function` messages | Ignored: the bundle has the instructions |
+| `store`, `service_tier`, `user`, `safety_identifier`, `prompt_cache_key`, `prompt_cache_options`, `prompt_cache_retention`, `stream_options.include_obfuscation`, other keys of `metadata` | Ignored: they are about OpenAI's service |
+| Any field that isn't OpenAI's | Ignored |
+| `n` over 1, `response_format` other than `text`, `modalities` with `audio`, `audio`, a `tool_choice` or `function_call` that asks for a call, `logprobs`, `top_logprobs`, `web_search_options`, `moderation` | Error: the client waits for something that never comes |
+
+A field that is `null` counts as not there. A `content` is a string or a list of `text` parts, which are joined.
+
+**Errors** have the shape of OpenAI, `{"error": {"message", "type", "param", "code"}}`:
+
+| Status | `code` | When |
+| :--- | :--- | :--- |
+| 400 | `missing_session` | No session key |
+| 400 | `bad_session` | It is empty, isn't printable ASCII, has `"` or `\`, or the header and `metadata` differ |
+| 400 | `session_ended` | The call is over, and the caller said something new |
+| 400 | `other_model` | The session started with another agent |
+| 400 | `unsupported_parameter` | See the fields above. `param` names it: `n`, `messages[2].content[0]` |
+| 400 | `bad_request` | Not JSON, over 1 MiB, no `model` or `messages`, an unknown `role`, a wrong type in a field we use, a sentence with no text |
+| 404 | `model_not_found` | No agent has that name. The message lists those there are |
+| 500 | `engine_error` | The turn failed. The reason goes to the log, without what the caller said |
+
+A refused request changes nothing and starts no session. Every error has the header `x-should-retry: false`, because OpenAI's
+libraries send a 500 twice more by themselves.
 
 ### Speech interface
 

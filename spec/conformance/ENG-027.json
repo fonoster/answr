@@ -1,0 +1,56 @@
+{
+  "id": "ENG-027",
+  "title": "A handoff says so",
+  "format": "chat",
+  "graph": "graphs/trips.json",
+  "change": [{"op": "replace", "path": "/lines/greeting", "value": {"text": "Hello."}}],
+  "date": "2026-12-21",
+  "matches": {
+    "i need a trip from austin to boston": {"intent": "trip", "confidence": 0.99},
+    "nine": {"intent": "inform", "confidence": 0.99}
+  },
+  "tools": [{"tool": "check_route", "outcome": "none"}],
+  "steps": [
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I need a trip from Austin to Boston"}]
+      },
+      "status": 200,
+      "content": "What time?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I need a trip from Austin to Boston"},
+          {"role": "assistant", "content": "What time?"},
+          {"role": "user", "content": "Nine"}
+        ]
+      },
+      "status": 200,
+      "content": "No bus goes there. Let me get someone.",
+      "answr": {"status": "handoff"},
+      "calls": 1
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I need a trip from Austin to Boston"},
+          {"role": "assistant", "content": "What time?"},
+          {"role": "user", "content": "Nine"},
+          {"role": "assistant", "content": "No bus goes there. Let me get someone."},
+          {"role": "user", "content": "Okay"}
+        ]
+      },
+      "status": 400,
+      "error": {"code": "session_ended"}
+    }
+  ]
+}
