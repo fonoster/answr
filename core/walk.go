@@ -12,11 +12,14 @@ func (t *turn) walk() error {
 	step, ok := t.next()
 	switch {
 	case !ok:
+		t.pass("")
 		return t.finish()
 	case t.comesFirst(step):
 		t.hold()
 		return nil
 	case step.Collect != "":
+		t.pass(step.ID)
+		t.move(step.ID, Next)
 		t.ask(t.slotQuestion(step), step.Ask)
 		return nil
 	case t.isWrite(step) && t.state.Task.Refused > 0:
@@ -24,6 +27,12 @@ func (t *turn) walk() error {
 	case t.isWrite(step) && t.puzzled:
 		t.hold()
 		return nil
+	}
+	t.pass(step.ID)
+	if _, before := t.state.Task.Done[step.ID]; before {
+		t.move(step.ID, Changed)
+	} else {
+		t.move(step.ID, Next)
 	}
 	delete(t.state.Task.Done, step.ID)
 	if step.Confirm != "" {
@@ -78,6 +87,9 @@ func (t *turn) walkAnyway() error {
 // confirmAgain makes the closest confirm before a step not done. It says if there is one.
 func (t *turn) confirmAgain(step spec.Step) bool {
 	confirm := t.confirmBefore(step)
+	if _, ok := t.state.Task.Done[confirm]; ok {
+		t.move(confirm, Undone)
+	}
 	delete(t.state.Task.Done, confirm)
 	return confirm != ""
 }

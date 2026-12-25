@@ -19,6 +19,7 @@ func (t *turn) count(handler string, own, graph []spec.Branch) ([]spec.Branch, i
 		t.state.Handled = map[string]int{}
 	}
 	t.state.Handled[handler]++
+	t.moves = append(t.moves, Move{Flow: t.state.Task.Flow, Handler: handler, Time: t.state.Handled[handler]})
 	if len(own) == 0 {
 		own = graph
 	}
