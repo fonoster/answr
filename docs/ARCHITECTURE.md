@@ -327,11 +327,12 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 4. Phrase | LLM | How callers say each intent, and what is off the map |
 | 5. Word | LLM | Several wordings per line, taken from whole calls, then checked |
 | 6. Train | | Classifier and thresholds |
+| 6a. Improve | LLM | More phrases for the intents that are taken for others, until the target, a round that doesn't help or the cost limit |
 | 6b. Mend | LLM | With `--tools`: plays the scripted calls of the agent file, and the LLM mends what fails. At most 2 rounds |
 | 7. Record | TTS | Clips |
-| 8. Pack | | The bundle and its report |
+| 8. Pack | | The bundle, the score of the test, and a summary |
 
-**Stages 1 to 4 and 6 to 8 are built**, and `answr compile` runs them, without the report. The sentences
+**Stages 1 to 4 and 6 to 8 are built**, and `answr compile` runs them. The sentences
 of stage 4 are repaired like the draft. After 4 repairs the compiler stops, and writes no
 bundle. The next `--paid` run asks for that step from the start, and one without it names the files to delete.
 
@@ -342,6 +343,12 @@ bundle. The next `--paid` run asks for that step from the start, and one without
   asked. The same question isn't asked again, so a second build is free. With another prompt, agent or model it is, and only
   with `--paid`. In `examples/`, those files are in the repository, and the tests build every agent from them.
   Half a file counts as not there, and nothing is asked when the directory can't be written.
+- **Every fifth phrase of an intent is for the test**, from the moment it is written. Neither the training, nor the thresholds, nor
+  a prompt has it, and it is scored once, for the summary. The LLM that wrote the others wrote it too, so it says how well the agent
+  understands what that LLM thinks of, and real callers can be harder.
+- **Improving** needs no scripted calls. Each phrase to train on is also tried by a classifier that didn't learn it, which shows the
+  weak intents and what they are taken for. The LLM gets those with some of the misses, and only adds phrases. The target is 90%
+  right and at most 2% wrong. Every round is measured on the phrases of before the first one, and one that isn't better is taken back.
 - **Mending** gives the LLM the calls that failed, with how each sentence was understood and what the tools answered. It answers
   with the entries of the graph and the sentences that change. A version is kept only when more calls pass than with the best one
   before it, so mending never makes an agent worse by its own calls. When the LLM fails or the limit is reached, the best one is
