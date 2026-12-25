@@ -1,0 +1,12 @@
+{
+  "id": "SPC-073",
+  "title": "live.json has a model and a prompt, and nothing else",
+  "format": "live",
+  "base": "../../examples/dental/live.json",
+  "rows": [
+    { "change": [], "problems": [] },
+    { "change": [{ "op": "add", "path": "/apiKey", "value": "env://GROQ_API_KEY" }], "problems": [{ "code": "schema", "path": "" }] },
+    { "change": [{ "op": "remove", "path": "/llm" }], "problems": [{ "code": "schema", "path": "" }] },
+    { "change": [{ "op": "add", "path": "/systemPrompt", "value": "" }], "problems": [{ "code": "schema", "path": "/systemPrompt" }] }
+  ]
+}
