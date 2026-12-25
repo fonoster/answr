@@ -96,7 +96,7 @@ A key of `expected` that isn't there isn't checked:
 | `text` with `CONTAINS` | The reply contains it, whatever the case of the letters |
 | `text` with `EXACT` | The reply is exactly that, without spaces at the ends |
 | `text` with `SIMILAR` | A judge finds that it means the same. Not supported yet |
-| `tools` | Every call in the list was made in this turn, in that order. A `read` that isn't listed is fine, and a `write` never is. `parameters` must be equal to the arguments; without them, any will do. A call that was sent again counts once |
+| `tools` | Every call in the list was made in this turn, in that order. A `read` that isn't listed is fine, and a `write` never is. `parameters` must be equal to the arguments; without them, any will do. A call that was sent again counts once. `result` is what the tool answers to that call, instead of `--tools` |
 | `offMap` | `true`: the turn left the map. `false`: it didn't |
 | `ended` | `true`: the agent said goodbye and ended the call in this turn. `false`: it didn't |
 
@@ -111,8 +111,9 @@ The agent file and the bundle must have the same `name`.
 
 **A call names a day, never "tomorrow".** Scenarios run with today's date, and must give the same result on any day.
 
-`evals.toolResults` and `result` in an expected tool aren't supported yet: `answr eval` takes what the tools answer from
-`--tools`, with the rules of [the fake tools](../docs/FAKES.md#tools).
+`answr eval` takes what the tools answer from `--tools`, with the rules of [the fake tools](../docs/FAKES.md#tools). `result`
+answers one call in another way, as when nobody picks up: `{ tool: call_manager, result: { outcome: no_answer } }`.
+`evals.toolResults` isn't supported yet.
 
 ### A tool over HTTP
 

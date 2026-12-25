@@ -223,6 +223,9 @@ More follow from the open question:
   is whether it's right: "is that right?", "yes, is that right?". "Yes, and where are you?" and "yes, can you book it?" are.
   In English the order of the words is enough, since speech to text can leave out the mark: "is that right" is a question, and
   "that is right" a yes. In Spanish "está bien" is both, so without its mark it is a yes.
+- A yes with the verb of the question is a yes, in every form that the language gives it: "yes, cancel it", or "sí, cancélela"
+  and "cancélala, por favor", at "¿Cancelo la cita?". A question or a no with that verb never is: "¿sí la cancela?", "sí, pero
+  no la cancele todavía". In Spanish, a verb for booking agrees to nothing at a cancel: "sí, resérvela".
 - "Change it" is never an `affirm`, with a yes in front either. "Move it" is one at a `confirm` to move something.
 - "Okay, see you then" is no `affirm` when the open flow settles no day or time, as at a cancel: the caller is coming.
 - "Okay, thanks" is no `affirm` there either, since it can be only a thank-you. "Okay" and "yes, thanks" are.
@@ -232,6 +235,7 @@ More follow from the open question:
 - A whole answer to "what's your name?" that reads as a name is one, whatever the matcher hears: "Linda Park".
 - A no with more after it, at `completed`, is read without the no: "no, cancel it" is a cancellation. When that is nothing
   the matcher knows, it is `off_map`, since "no, that's the wrong day" doesn't end the call. "No, that's all" is a `deny`.
+- A goodbye with a thank-you in front is a `goodbye`, when no yes is asked for: "thanks, bye".
 - "No, that's all, thanks" in reply to a question of a flow is a `goodbye`.
 - A question about openings with a time the lookup can't use, "are you free Tuesday at two?", is about that time: an `inform`
   for the active flow, or else a request for the flow that asks for it soonest.

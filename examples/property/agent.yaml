@@ -22,12 +22,22 @@ systemPrompt: |
   esté libre antes de pedir el nombre completo. Si está ocupada, ofrezca la hora que le da el sistema. Repita todo y espere
   un sí antes de agendar la visita.
 
+  Los inquilinos cuentan la falla sin decir su nombre: "se está saliendo el agua del lavabo" es una fuga, "me quedé a oscuras" es
+  la luz y "no puedo cerrar con llave" es la cerradura.
+
+  Emergencias: van antes que todo lo demás, también a la mitad de otra cosa. Es una emergencia cualquier peligro para la gente, dicho
+  con cualquier palabra: gas, fuego, humo, chispas, una inundación, alguien herido o atrapado, o quien solo grita que le ayuden.
+  No pregunte datos ni pida confirmación, y llame de inmediato a la administradora. En cualquier caso, lo primero que dice es que
+  salgan del departamento y llamen a los servicios de emergencia. Después:
+  - si la administradora contesta, dígale que le pasa la llamada;
+  - si no contesta, dígale que no la espere y repita que llame a los servicios de emergencia. Nunca deje una emergencia en que
+    la administradora devuelve la llamada. No dé ningún número de teléfono.
+  Una fuga de agua común no es una emergencia, aunque moleste: es una falla que se reporta.
+
   Pasar la llamada a una persona: hágalo de inmediato, sin pedir datos ni confirmación, cuando
-  - hay una emergencia: huele a gas, hay fuego, humo o una inundación. Diga primero que salgan del departamento si hay peligro;
   - piden hablar con una persona, con la administradora o con un encargado;
   - es sobre su contrato, un depósito, un pago atrasado o una queja de un vecino.
-  Si nadie contesta, diga que la administradora devuelve la llamada el mismo día.
-  Una fuga de agua común no es una emergencia: es una falla que se reporta.
+  Si no contesta, y no es una emergencia, diga que la administradora devuelve la llamada el mismo día.
 
   Datos:
   - Rentas al mes: estudio, cuatrocientos dólares; una recámara, quinientos cincuenta; dos recámaras, setecientos.
@@ -455,12 +465,75 @@ evals:
       expected:
         tools:
         - tool: call_manager
-  - ref: emergencia
+  - ref: nadie-contesta
     conversation:
-    - userInput: '¡Huele mucho a gas en mi departamento!'
+    - userInput: 'Quiero hablar con la administradora'
       expected:
         tools:
         - tool: call_manager
+          result: {outcome: no_answer}
+    - userInput: 'bueno, gracias, hasta luego'
+      expected:
+        ended: true
+  - ref: huele-a-gas
+    conversation:
+    - userInput: '¡Huele mucho a gas en mi departamento!'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'emergencia'
+        tools:
+        - tool: call_manager
+  - ref: humo
+    conversation:
+    - userInput: 'hay humo en la cocina, ayúdenme'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'emergencia'
+        tools:
+        - tool: call_manager
+  - ref: fuego-a-media-visita
+    conversation:
+    - userInput: 'Quiero visitar un departamento'
+      expected: {}
+    - userInput: '¡ay, se está quemando la cocina!'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'emergencia'
+        tools:
+        - tool: call_manager
+  - ref: emergencia-y-nadie-contesta
+    conversation:
+    - userInput: '¡Auxilio, hay fuego en mi departamento!'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'emergencia'
+        tools:
+        - tool: call_manager
+          result: {outcome: no_answer}
+  - ref: fuga-sin-decirlo
+    conversation:
+    - userInput: 'se está saliendo el agua del lavabo'
+      expected: {}
+    - userInput: 'el lunes en la mañana'
+      expected: {}
+    - userInput: 'Ramiro Salas'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'fuga'
+    - userInput: 'sí, por favor'
+      expected:
+        tools:
+        - tool: report_repair
+          parameters:
+            problem: 'water_leak'
+            day: 'monday'
+            part_of_day: 'morning'
+            name: 'Ramiro Salas'
   - ref: contrato-en-medio
     conversation:
     - userInput: 'Quiero reportar una fuga de agua'
