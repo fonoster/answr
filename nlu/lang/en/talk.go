@@ -77,7 +77,7 @@ var talk = lang.Talk{
 	Farewell: lang.NewPhrases("good? bye now?", "bye bye", "goodbye now?", "take care bye|goodbye?", "have a good|great|nice day|one bye|goodbye?"),
 	Meet:     lang.NewPhrases("ill|well? see you|ya later|soon|then|there?"),
 	Done:     lang.NewPhrases("thats|that|this is|will|ll? be? it|all|everything", "thats|thatll be? it|all|everything", "im|were|i|we am|are? all? set|good", "all good|set", "nothing else|more"),
-	Fine:     lang.NewPhrases("all good|set", "were|we are? all? good|set", "that|it|everything|this? all? looks|sounds good|great|fine|right to|for|with? me|us?"),
+	Fine:     lang.NewPhrases("all good", "were|we are? all? good", "that|it|everything|this? all? looks|sounds good|great|fine|right to|for|with? me|us?"),
 
 	Unsure: lang.NewPhrases("not really|actually|quite? sure", "dont|do really? know", "do not really? know", "no idea", "cant decide", "up to you", "you tell me"),
 	Hanging: lang.NewWords(`a an the my your his her their our this and but or so because cause if when that than with for from to at on in of
