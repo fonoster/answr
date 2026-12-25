@@ -180,6 +180,8 @@ no key says so: "yes, and how much is a whitening?" has no `service`. What the o
 
 - A request or a correction gives its value, also in the shape of a question: "can you do Monday?", "I said Friday". It wins
   over the value of a question in the same sentence: "I'd like a cleaning, and how much is a whitening?" is a cleaning.
+- A piece that starts a task gives its values to it, whatever the open question is: "do you have any openings on Friday?"
+  searches on Friday. The kind of its intent says so: `flow`, and not `answer`. At a `confirm` it is no yes.
 - Asking if a value is possible gives it when the open question asks for one of its kind, after "what would you like to
   change?" and at an `offer`: "does Friday work?" is Friday when we asked for the day.
 - Asking anything else about a value, such as its price, how long it takes or the opening hours, doesn't give it, unless the
