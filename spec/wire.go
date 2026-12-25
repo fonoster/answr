@@ -11,6 +11,7 @@ import (
 
 // Event is what goes into the state machine: Start, Heard, ToolResult, LiveDone, Interrupted or Silence.
 // Marshaling one adds its "type". An optional string is a pointer, so an empty one is not an absent one.
+// The exception is the Line of a Say, which can't be empty.
 type Event interface{ event() }
 
 // Effect is what comes out of the state machine: Say, Call, AskLive, Handoff or End. Marshaling one adds its "type".
@@ -84,9 +85,9 @@ type Interrupted struct {
 // Silence is the host's idle timer.
 type Silence struct{}
 
-// Say speaks a line. Text is final, with its values filled in.
+// Say speaks a line. Text is final, with its values filled in. The words of the live model have no Line.
 type Say struct {
-	Line   string `json:"line"`
+	Line   string `json:"line,omitzero"`
 	Values Values `json:"values,omitzero"`
 	Text   string `json:"text"`
 }
@@ -98,11 +99,11 @@ type Call struct {
 	Arguments Values `json:"arguments"`
 }
 
-// AskLive gives the turn to the live model, with the question the graph is waiting on.
+// AskLive gives a sentence to the live model. The host answers each one with one LiveDone, in order.
 type AskLive struct {
 	Text     string  `json:"text"`
-	Flow     *string `json:"flow,omitzero"`
-	Question *string `json:"question,omitzero"`
+	Flow     *string `json:"flow,omitzero"`     // the active one
+	Question *string `json:"question,omitzero"` // the line that first asked the open question
 }
 
 // Handoff passes the call to a person.
@@ -139,12 +140,26 @@ func UnmarshalEvent(data []byte) (Event, error) {
 // UnmarshalEffect reads one effect. An unknown type, an unknown key or a missing key fails.
 func UnmarshalEffect(data []byte) (Effect, error) {
 	return unmarshalTyped(data, "effect", map[string]func([]byte) (Effect, error){
-		"say":      decodeAs[Effect, Say],
+		"say":      decodeSay,
 		"call":     decodeAs[Effect, Call],
 		"ask_live": decodeAs[Effect, AskLive],
 		"handoff":  decodeAs[Effect, Handoff],
 		"end":      decodeAs[Effect, End],
 	})
+}
+
+// decodeSay refuses an empty line, which isn't an absent one.
+func decodeSay(data []byte) (Effect, error) {
+	var keys struct {
+		Line *string `json:"line"`
+	}
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return nil, err
+	}
+	if keys.Line != nil && *keys.Line == "" {
+		return nil, errors.New(`"line" is empty`)
+	}
+	return decodeAs[Effect, Say](data)
 }
 
 func unmarshalTyped[I any](data []byte, what string, decoders map[string]func([]byte) (I, error)) (I, error) {

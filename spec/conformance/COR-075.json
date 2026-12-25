@@ -1,0 +1,51 @@
+{
+  "id": "COR-075",
+  "title": "An unknown intent, off_map or blank words count as a failure",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book a visit", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.day", "text": "What day?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+      ] },
+    { "event": {"type": "live_done", "intent": "sell_house"},
+      "effects": [
+        {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
+        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+      ] },
+    { "event": {"type": "live_done", "intent": "off_map"},
+      "effects": [
+        {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
+        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+      ] },
+    { "event": {"type": "live_done", "text": " "},
+      "effects": [
+        {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
+        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+      ] },
+    { "event": {"type": "live_done", "values": [{"entity": "city", "value": "boston"}]},
+      "effects": [
+        {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
+        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
+      ] }
+  ]
+}

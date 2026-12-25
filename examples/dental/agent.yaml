@@ -497,7 +497,7 @@ evals:
           response: name
   - ref: change-of-mind
     conversation:
-    - userInput: I want a whitening tomorrow at 4
+    - userInput: I want a whitening Thursday at 4
       expected:
         text:
           type: CONTAINS

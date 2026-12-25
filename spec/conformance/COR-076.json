@@ -1,0 +1,24 @@
+{
+  "id": "COR-076",
+  "title": "\"Goodbye\" during a live turn ends the call, and the late answer is ignored",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?"}
+      ] },
+    { "event": {"type": "heard", "text": "never mind, bye", "reading": {"intents": [{"id": "goodbye", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "goodbye", "text": "Goodbye."},
+        {"type": "end"}
+      ] },
+    { "event": {"type": "live_done", "text": "It can wait outside."},
+      "effects": [] },
+    { "event": {"type": "live_done", "failed": true},
+      "error": true }
+  ]
+}

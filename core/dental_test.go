@@ -14,16 +14,17 @@ const dentalGraph = "../examples/dental/graph.json"
 // TestDentalBook walks the `book` scenario of examples/dental/agent.yaml, with readings written by hand.
 func TestDentalBook(t *testing.T) {
 	g := loadGraph(t, dentalGraph)
+	value := func(entity, v string) spec.ValueReading { return spec.ValueReading{Entity: entity, Value: v} }
 	var s spec.State
 	for _, turn := range []struct {
 		event spec.Event
 		want  []string // lines and tools
 	}{
 		{spec.Start{Date: "2026-12-21", Seed: 1}, []string{"greeting"}},
-		{sentence([]string{"greet", "book_visit"}, hears("service", "cleaning")), []string{"book_visit.day"}},
-		{sentence([]string{"inform"}, hears("weekday", "tuesday"), hears("time", "10:00")), []string{"check_availability"}},
+		{sentence([]string{"greet", "book_visit"}, value("service", "cleaning")), []string{"book_visit.day"}},
+		{sentence([]string{"inform"}, value("weekday", "tuesday"), value("time", "10:00")), []string{"check_availability"}},
 		{spec.ToolResult{Call: "c1", Outcome: "open"}, []string{"book_visit.check_availability.open", "book_visit.name"}},
-		{sentence([]string{"inform"}, hears("person_name", "Ana Perez")), []string{"book_visit.confirm"}},
+		{sentence([]string{"inform"}, value("person_name", "Ana Perez")), []string{"book_visit.confirm"}},
 		{sentence([]string{"affirm"}), []string{"book_visit"}},
 	} {
 		next, effects, err := pureStep(t, g, s, turn.event)
@@ -48,17 +49,79 @@ func TestDentalBook(t *testing.T) {
 	t.Fatal("the visit was never booked")
 }
 
-// dentalTurn is an event, with the lines, the tools and the text that must come of it.
-type dentalTurn struct {
-	event spec.Event
-	want  []string
-	text  string // all that is said, when it matters
+// TestDentalOffMap runs the `off-map` scenario, with a live model that fails.
+func TestDentalOffMap(t *testing.T) {
+	runDental(t, []dentalTurn{
+		{spec.Start{Date: "2026-12-21"}, []string{"greeting"}},
+		{sentence([]string{"off_map"}), []string{"ask_live"}},
+		{liveFailed(), []string{"common.not_understood", "common.how_help"}},
+		{sentence([]string{"book_visit"}, spec.ValueReading{Entity: "service", Value: "cleaning"}), []string{"book_visit.day"}},
+	})
 }
 
-func playDental(t *testing.T, turns []dentalTurn) {
+// TestDentalComplaint runs the `a-complaint-is-not-goodbye` scenario, with a live model that fails.
+func TestDentalComplaint(t *testing.T) {
+	runDental(t, []dentalTurn{
+		{spec.Start{Date: "2026-12-21"}, []string{"greeting"}},
+		{sentence([]string{"price_checkup"}, spec.ValueReading{Entity: "service", Value: "checkup"}), []string{"answer.price_checkup", "common.anything_else"}},
+		{sentence([]string{"off_map"}), []string{"ask_live"}},
+		{liveFailed(), []string{"common.not_understood", "common.anything_else"}},
+	})
+}
+
+func TestCOR145_OpenTimeIsSaidOnce(t *testing.T) {
+	asked := []dentalTurn{
+		{spec.Start{Date: "2026-12-21"}, []string{"greeting"}},
+		{sentence([]string{"book_visit"}, hears("service", "cleaning"), hears("weekday", "friday"), hears("time", "09:00")),
+			[]string{"check_availability"}},
+	}
+	for _, c := range []struct {
+		name string
+		then []dentalTurn
+		want string
+	}{
+		{"after a check that finds it open", []dentalTurn{
+			{spec.ToolResult{Call: "c1", Outcome: "open"}, []string{"book_visit.check_availability.open", "book_visit.name"}},
+		}, "Good news, nine is open. What's your first and last name?"},
+		{"not after an accepted offer", []dentalTurn{
+			{spec.ToolResult{Call: "c1", Outcome: "taken", Fields: spec.Values{"offer_day": "friday", "offer_time": "10:30"}},
+				[]string{"book_visit.check_availability.taken"}},
+			{sentence([]string{"affirm"}), []string{"book_visit.name"}},
+		}, "What's your first and last name?"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := said(runDental(t, slices.Concat(asked, c.then))); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestCOR146_NoAtACancel(t *testing.T) {
+	got := said(runDental(t, []dentalTurn{
+		{spec.Start{Date: "2026-12-21"}, []string{"greeting"}},
+		{sentence([]string{"cancel_visit"}, hears("person_name", "John Carter")), []string{"find_visit"}},
+		{spec.ToolResult{Call: "c1", Outcome: "found",
+			Fields: spec.Values{"current_service": "cleaning", "current_day": "friday", "current_time": "09:00"}},
+			[]string{"cancel_visit.find_visit.found", "cancel_visit.confirm"}},
+		{sentence([]string{"deny"}), []string{"cancel_visit.confirm.no", "common.anything_else"}},
+	}))
+	if want := "Okay, I'll leave it as it is. Is there anything else I can help you with?"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+type dentalTurn struct {
+	event spec.Event
+	want  []string // as in names
+}
+
+// runDental gives the effects of the last turn.
+func runDental(t *testing.T, turns []dentalTurn) []spec.Effect {
 	t.Helper()
 	g := loadGraph(t, dentalGraph)
 	var s spec.State
+	var last []spec.Effect
 	for i, turn := range turns {
 		next, effects, err := pureStep(t, g, s, turn.event)
 		if err != nil {
@@ -67,43 +130,14 @@ func playDental(t *testing.T, turns []dentalTurn) {
 		if got := names(effects); !slices.Equal(got, turn.want) {
 			t.Fatalf("turn %d: got %v, want %v", i, got, turn.want)
 		}
-		if got := said(effects); turn.text != "" && got != turn.text {
-			t.Fatalf("turn %d: got %q, want %q", i, got, turn.text)
-		}
-		s = saveAndLoad(t, next)
+		s, last = saveAndLoad(t, next), effects
 	}
+	return last
 }
 
-func TestCOR145_OpenTimeIsSaidOnce(t *testing.T) {
-	book := []dentalTurn{
-		{event: spec.Start{Date: "2026-12-21", Seed: 1}, want: []string{"greeting"}},
-		{event: sentence([]string{"book_visit"}, hears("service", "cleaning"), hears("weekday", "friday"), hears("time", "09:00")),
-			want: []string{"check_availability"}},
-	}
-	t.Run("after a check that finds it open", func(t *testing.T) {
-		playDental(t, append(slices.Clone(book),
-			dentalTurn{event: spec.ToolResult{Call: "c1", Outcome: "open"},
-				want: []string{"book_visit.check_availability.open", "book_visit.name"},
-				text: "Good news, nine is open. What's your first and last name?"}))
-	})
-	t.Run("not after an accepted offer", func(t *testing.T) {
-		playDental(t, append(slices.Clone(book),
-			dentalTurn{event: spec.ToolResult{Call: "c1", Outcome: "taken", Fields: spec.Values{"offer_day": "friday", "offer_time": "10:30"}},
-				want: []string{"book_visit.check_availability.taken"}},
-			dentalTurn{event: sentence([]string{"affirm"}), want: []string{"book_visit.name"}, text: "What's your first and last name?"}))
-	})
-}
-
-func TestCOR146_NoAtACancel(t *testing.T) {
-	playDental(t, []dentalTurn{
-		{event: spec.Start{Date: "2026-12-21", Seed: 1}, want: []string{"greeting"}},
-		{event: sentence([]string{"cancel_visit"}, hears("person_name", "John Carter")), want: []string{"find_visit"}},
-		{event: spec.ToolResult{Call: "c1", Outcome: "found",
-			Fields: spec.Values{"current_service": "cleaning", "current_day": "friday", "current_time": "09:00"}},
-			want: []string{"cancel_visit.find_visit.found", "cancel_visit.confirm"}},
-		{event: sentence([]string{"deny"}), want: []string{"cancel_visit.confirm.no", "common.anything_else"},
-			text: "Okay, I'll leave it as it is. Is there anything else I can help you with?"},
-	})
+func liveFailed() spec.LiveDone {
+	failed := true
+	return spec.LiveDone{Failed: &failed}
 }
 
 func sentence(intents []string, values ...spec.ValueReading) spec.Heard {
@@ -126,12 +160,18 @@ func said(effects []spec.Effect) string {
 	return strings.Join(out, " ")
 }
 
+// names are the lines and tools of a list of effects, "words" for those of the live model, and "ask_live".
 func names(effects []spec.Effect) []string {
 	var out []string
 	for _, effect := range effects {
 		switch e := effect.(type) {
 		case spec.Say:
+			if e.Line == "" {
+				e.Line = "words"
+			}
 			out = append(out, e.Line)
+		case spec.AskLive:
+			out = append(out, "ask_live")
 		case spec.Call:
 			out = append(out, e.Tool)
 		}

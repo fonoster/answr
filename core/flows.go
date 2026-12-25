@@ -38,6 +38,7 @@ func (t *turn) startFlow(flow string) {
 		}
 	}
 	t.state.Carried = nil
+	t.startOver(refusal)
 }
 
 // isLookup says that a flow changes nothing outside, so it can run in the middle of another.
@@ -54,7 +55,7 @@ func (t *turn) isLookup(flow string) bool {
 func (t *turn) finish() error {
 	t.state.Helped = true
 	done := t.state.Task
-	t.forgetRequests(done.Flow)
+	t.markOver(done.Flow)
 	if t.state.Aside != nil {
 		return t.goOn(t.goBack(done.Slots, done.Accepted))
 	}
@@ -71,6 +72,7 @@ func (t *turn) finish() error {
 // replace, only empty slots take a value.
 func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
 	t.state.Task, t.state.Aside = *t.state.Aside, nil
+	t.startOver(refusal)
 	question := t.state.Task.Waiting
 	t.state.Task.Before = &question
 	changed := map[string]bool{}
@@ -78,11 +80,15 @@ func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
 		if !t.collects(slot) && !t.isLasting(slot) {
 			continue
 		}
+		if replace && !t.isLasting(slot) {
+			t.state.Task.Refused = false // they took an offer about this flow
+		}
 		if kept, filled := t.state.Task.Slots[slot]; filled && (!replace || kept == value) {
 			continue
 		}
 		t.fill(slot, value)
 		changed[slot] = true
+		t.valuesChanged()
 	}
 	return changed
 }
@@ -91,6 +97,7 @@ func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
 func (t *turn) drop() {
 	t.state.Task = spec.Task{Slots: t.lasting(t.state.Task.Slots)}
 	t.state.Aside = nil
+	t.startOver(refusal)
 }
 
 func (t *turn) lasting(slots spec.Values) spec.Values {

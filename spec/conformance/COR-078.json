@@ -1,0 +1,40 @@
+{
+  "id": "COR-078",
+  "title": "Sentences during a live turn run after it in order, and one off the map asks again",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book a visit", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.day", "text": "What day?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+      ] },
+    { "event": {"type": "heard", "text": "Friday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "heard", "text": "or a goldfish?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "heard", "text": "at nine", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "live_done", "text": "It can wait outside."},
+      "effects": [
+        {"type": "say", "text": "It can wait outside."},
+        {"type": "say", "line": "book.day.again", "text": "So, what day?"},
+        {"type": "say", "line": "book.time", "text": "What time?"},
+        {"type": "ask_live", "text": "or a goldfish?", "flow": "book", "question": "book.time"}
+      ] },
+    { "event": {"type": "live_done", "failed": true},
+      "effects": [
+        {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"},
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "live_done", "failed": true},
+      "error": true }
+  ]
+}

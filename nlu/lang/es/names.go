@@ -71,7 +71,7 @@ var names = lang.Names{
 		miembro cliente clientes clienta roto rota rotos partido flojo floja infectado infectada implante implantes dentadura carilla
 		carillas retenedor gingivitis sensible sensibles sensibilidad extraccion valoracion presupuesto reembolso recibo expediente
 		registro pagina internet mensaje buzon llamadas conexion senal volumen ruido lluvia feriado feriados vacaciones cumpleanos
-		cancelela cancelelo cancelada cancelado confirmado entendido enterado trato listos bienvenido felicidades bendiciones regular
+		cancelela cancelelo cancelala cancelalo cancelada cancelado confirmado entendido enterado trato listos bienvenido felicidades bendiciones regular
 		basico completo completa cargo cargos tarifa poliza deducible red idioma lengua oyendo escuchando intentando tratando
 		pensando planeando considerando estando siendo teniendo caminando estacionado confuso agotador atrasado pendiente dicen
 		decimos servirle servirles gusto mande mandeme factura empresa compania negocio parientes vecino vecina jefa secretaria

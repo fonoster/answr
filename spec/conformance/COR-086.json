@@ -1,0 +1,47 @@
+{
+  "id": "COR-086",
+  "title": "An outcome the tool does not declare, and a field that is missing, null or of the wrong type, are errors",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "first opening on Friday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "closed"},
+      "effects": [
+        {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "first opening on Friday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "found"},
+      "effects": [
+        {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "first opening on Friday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c3", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c3", "outcome": "found", "fields": {"time": null}},
+      "effects": [
+        {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "first opening on Friday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c4", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c4", "outcome": "found", "fields": {"time": ["09:00"]}},
+      "effects": [
+        {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}
