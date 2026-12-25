@@ -6,8 +6,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
+	"math"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 
 	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/internal/cli"
@@ -15,19 +19,40 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-const compileUsage = `Usage: answr compile <agent file> -o <file> [--llm <provider/model>] [--paid]
+const compileUsage = `Usage: answr compile <agent file> -o <file> [--llm <provider/model>]
+       answr compile <agent file> -o <file> --paid --max-cost <dollars> [--llm <provider/model>] [--config <file>]
 
 Makes a bundle from an agent file. An LLM writes the conversation, and how callers say each thing. Its answers are kept in
 the directory recorded/ next to the agent file. While nothing they depend on changes, compiling again asks for nothing.
 
+With --paid it asks the LLM for the answers that aren't recorded. Each one is recorded as soon as it arrives, so you don't pay
+for it twice. The key of the LLM comes from the same place as in answr serve: the providers of answr.yaml in the current
+directory, or without that file OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY.
+
 Flags:
   -o <file>                The .answr file to write. One that is already there is replaced
   --llm <provider/model>   The LLM to ask, instead of build.llm in the agent file
-  --paid                   Ask the LLM for the answers that aren't recorded. It costs money. Not supported yet
+  --paid                   Ask the LLM for the answers that aren't recorded. It costs money, and needs --max-cost
+  --max-cost <dollars>     The most that this run may spend, such as 5. It stops before a request that could go over it
+  --config <file>          The file with the providers, instead of answr.yaml in the current directory
 `
 
-func noLLM(string) (providers.LLM, error) {
-	return nil, errors.New("--paid isn't supported yet: compile only works with the answers in recorded/")
+// compilerLLM finds the LLM as serve does for an agent that asks for it live.
+func compilerLLM(config, agent, model string) (providers.LLM, error) {
+	s := &serving{agents: []served{{name: agent, bundle: &spec.Bundle{Live: &spec.Live{LLM: model}}}}}
+	path, file, err := readServer(config)
+	if err == nil {
+		s.file, s.providers = path, file.Providers
+	} else if config != "" || !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if err := s.connect(); err != nil {
+		return nil, err
+	}
+	if missing := s.agents[0].missing; missing != "" {
+		return nil, fmt.Errorf("%s wants %s: %s", agent, model, missing)
+	}
+	return s.agents[0].llm, nil
 }
 
 func (c command) compile(ctx context.Context, args []string) error {
@@ -36,6 +61,8 @@ func (c command) compile(ctx context.Context, args []string) error {
 	out := flags.String("o", "", "")
 	model := flags.String("llm", "", "")
 	paid := flags.Bool("paid", false, "")
+	maxCost := flags.Float64("max-cost", 0, "")
+	config := flags.String("config", "", "")
 	paths, err := cli.Parse(flags, args)
 	switch {
 	case err != nil:
@@ -44,6 +71,10 @@ func (c command) compile(ctx context.Context, args []string) error {
 		return cli.Misuse(fmt.Errorf("compile takes one agent file, not %d arguments", len(paths)), compileUsage)
 	case *out == "":
 		return cli.Misuse(errors.New("-o is needed: the file to write"), compileUsage)
+	case *paid && !(*maxCost > 0 && *maxCost <= math.MaxFloat64): // NaN is neither
+		return cli.Misuse(errors.New("--paid needs --max-cost: the most that it may spend, in dollars and over 0"), compileUsage)
+	case !*paid && (*maxCost != 0 || *config != ""):
+		return cli.Misuse(errors.New("--max-cost and --config are for --paid"), compileUsage)
 	}
 	data, err := os.ReadFile(paths[0])
 	if err != nil {
@@ -61,17 +92,27 @@ func (c command) compile(ctx context.Context, args []string) error {
 		return fmt.Errorf("%s has no build.llm. Add it, or name an LLM with --llm", filepath.Base(paths[0]))
 	}
 	if *paid {
-		if llm.Ask, err = c.llm(llm.Model); err != nil {
+		if llm.Price, err = compiler.PriceOf(llm.Model); err != nil {
 			return err
 		}
+		if llm.Ask, err = c.llm(*config, filepath.Base(paths[0]), llm.Model); err != nil {
+			return err
+		}
+		llm.MaxCost = *maxCost
 	}
 
-	source, err := compiler.Write(ctx, agent, &llm)
+	asking, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) // so that it still says what it spent
+	source, err := compiler.Write(asking, agent, &llm)
+	stop()
 	if llm.Asked > 0 {
-		fmt.Fprintf(c.err, "asked %s %d times: %d tokens in, %d out\n", llm.Model, llm.Asked, llm.Used.InputTokens, llm.Used.OutputTokens)
+		fmt.Fprintf(c.err, "asked %s %d times: %d tokens in, %d out. It cost at most $%.4f\n",
+			llm.Model, llm.Asked, llm.Used.InputTokens, llm.Used.OutputTokens, llm.Spent)
+	}
+	if errors.Is(err, compiler.ErrOverLimit) {
+		return fmt.Errorf("%w. What was answered is recorded: go on with another --paid run, or a higher --max-cost", err)
 	}
 	if errors.Is(err, compiler.ErrNotRecorded) {
-		return fmt.Errorf("%w. Asking the LLM costs money and needs --paid", err)
+		return fmt.Errorf("%w. Asking the LLM costs money and needs --paid and --max-cost", err)
 	} else if err != nil {
 		return err
 	}
