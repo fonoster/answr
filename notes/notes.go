@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/fonoster/answr/spec"
 )
 
@@ -230,7 +232,7 @@ func lastAlike(now, before []string) (end, left int) {
 
 // alike says how much two words are the same: a recognizer corrects "Four" to "For", and "check" to "checkup".
 func alike(a, b string) int {
-	a, b = strings.ToLower(bare(a)), strings.ToLower(bare(b))
+	a, b = plain(a), plain(b)
 	const start = 2
 	x, y := []rune(a), []rune(b)
 	switch {
@@ -240,6 +242,16 @@ func alike(a, b string) int {
 		return 2
 	}
 	return 0
+}
+
+// plain is a word in lower case without punctuation and accents. A recognizer can correct "si" to "Sí".
+func plain(word string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(strings.ToLower(bare(word))))
 }
 
 func sameWords(a, b string) bool {
