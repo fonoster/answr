@@ -1,0 +1,10 @@
+{
+  "id": "NLU-096",
+  "title": "A question answers nothing, and a single word does",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "service"}, "matches": {"how much is a whitening": {"intent": "price_whitening", "confidence": 0.9959}}, "text": "How much is a whitening?", "reading": {"intents": [{"id": "price_whitening", "confidence": 0.9959}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day"}, "matches": {"saturday": {"intent": "weekends", "confidence": 0.5147}}, "text": "Saturday", "reading": {"intents": [{"id": "weekends", "confidence": 0.5147}], "values": [{"entity": "weekday", "problem": "invalid"}], "complete": true, "aside": false}}
+  ]
+}

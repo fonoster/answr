@@ -1,0 +1,11 @@
+{
+  "id": "NLU-100",
+  "title": "A time with \"y\" stays whole, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "change": [{"op": "add", "path": "/entities/time/values/09:30", "value": {}}],
+  "turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "time"},
+  "matches": {"a las nueve y media y cuánto cuesta": {"intent": "hours", "confidence": 0.7}, "a las nueve y media": {"intent": "off_map", "confidence": 0.4}, "y cuánto cuesta": {"intent": "hours", "confidence": 0.9}},
+  "text": "A las nueve y media, ¿y cuánto cuesta?",
+  "reading": {"intents": [{"id": "hours", "confidence": 0.7}], "values": [{"entity": "time", "value": "09:30"}], "complete": true, "aside": false}
+}

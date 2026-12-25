@@ -5,6 +5,6 @@
   "graph": "../../examples/dental/graph.json",
   "items": [
     {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name"}, "matches": {"marco": {"intent": "inform", "confidence": 0.7326}}, "text": "Marco", "reading": {"intents": [{"id": "inform", "confidence": 0.7326}], "values": [{"entity": "person_name", "value": "Marco", "problem": "partial"}], "complete": false, "aside": false}},
-    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name"}, "matches": {"first name marco": {"intent": "inform", "confidence": 0.9899}}, "text": "First name, Marco.", "reading": {"intents": [{"id": "inform", "confidence": 0.9899}], "values": [{"entity": "person_name", "value": "Marco", "problem": "partial"}], "complete": true, "aside": false}}
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name"}, "matches": {"first name marco": {"intent": "inform", "confidence": 0.9899}, "first name": {"intent": "inform", "confidence": 0.9893}, "marco": {"intent": "inform", "confidence": 0.7326}}, "text": "First name, Marco.", "reading": {"intents": [{"id": "inform", "confidence": 0.9899}], "values": [{"entity": "person_name", "value": "Marco", "problem": "partial"}], "complete": true, "aside": false}}
   ]
 }

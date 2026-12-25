@@ -1,0 +1,10 @@
+{
+  "id": "NLU-099",
+  "title": "A name and a question",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name"},
+  "matches": {"santos and where are you located": {"intent": "address", "confidence": 0.8975}, "santos": {"intent": "inform", "confidence": 0.7975}, "and where are you located": {"intent": "address", "confidence": 0.9917}},
+  "text": "Santos, and where are you located?",
+  "reading": {"intents": [{"id": "address", "confidence": 0.8975}], "values": [{"entity": "person_name", "value": "Santos", "problem": "partial"}], "complete": true, "aside": false}
+}

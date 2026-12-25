@@ -4,7 +4,7 @@
   "format": "reading",
   "graph": "graphs/clinica.json",
   "turn": {"date": "2026-12-21"},
-  "matches": {"mañana por la mañana a las nueve": {"intent": "inform", "confidence": 0.6}},
+  "matches": {"mañana por la mañana a las nueve": {"intent": "inform", "confidence": 0.6}, "mañana por la mañana": {"intent": "inform", "confidence": 0.8929}, "a las nueve": {"intent": "inform", "confidence": 0.9601}},
   "text": "Mañana por la mañana, a las nueve",
   "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "time", "value": "09:00"}, {"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}
 }

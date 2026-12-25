@@ -13,14 +13,17 @@ var blank = regexp.MustCompile(`\{[^}]*\}`)
 
 // Talk is what a language says to answer, to think aloud or to talk to someone else. Each language writes its own.
 type Talk struct {
-	Openers  Words   // can come before an answer: "oh", "well"
-	Yes, No  Phrases // an answer when a sentence opens with one
-	Agree    Phrases // a yes only when the sentence has nothing else: "sounds good"
-	Polite   Phrases // can be with those: "please"
-	Neither  Phrases // open like an answer and aren't one: "no problem"
-	Links    Phrases // join two parts of a sentence, so an answer can come after them: "and", "I mean"
-	Joins    Phrases // those that add: "and"
-	Stressed Words   // are another word without their accent, so they need it when a word follows: "sí", "sé"
+	Openers  Words    // can come before an answer: "oh", "well"
+	Yes, No  Phrases  // an answer when a sentence opens with one
+	Agree    Phrases  // a yes only when the sentence has nothing else: "sounds good"
+	Polite   Phrases  // can be with those: "please"
+	Neither  Phrases  // open like an answer and aren't one: "no problem"
+	Links    Phrases  // join two parts of a sentence, so an answer can come after them: "and", "I mean"
+	Joins    Phrases  // those that add: "and"
+	Cuts     []string // can cut a sentence in two: "and", "but"
+	Wanting  Phrases  // come before what the caller asks for, corrects or is done with: "can I get", "I meant"
+	Articles Words    // can come before what they ask for: "a", "on"
+	Stressed Words    // are another word without their accent, so they need it when a word follows: "sí", "sé"
 
 	Objects    Phrases // object to something, anywhere after a yes: "wrong", "another day"
 	When       Phrases // the same, only when the yes settles a day or a time: "do you have a later time"
@@ -579,6 +582,29 @@ func (l language) FirstNameOnly(text string) bool {
 
 // written keeps the accents, which tell "sí" from "si".
 func (l language) written(text string) Written { return l.grammar.Names().write(text) }
+
+func (l language) Joins() []string { return l.grammar.Talk().Cuts }
+
+func (l language) Request(text string) string {
+	t, w := l.grammar.Talk(), l.written(text)
+	i, asks := 0, false
+	for i < len(w.Sentence) {
+		if to := t.at(w, i, t.Wanting); to > i { // "sorry, I meant"
+			i, asks = to, true
+		} else if t.Openers[w.Text(i)] || slices.Contains(t.Cuts, w.Text(i)) {
+			i++
+		} else {
+			break
+		}
+	}
+	if !asks {
+		return ""
+	}
+	for i < len(w.Sentence) && t.Articles[w.Text(i)] {
+		i++
+	}
+	return strings.Join(w.Raw[i:], " ")
+}
 
 // at is where the longest of the phrases ends when it starts at i, with no punctuation inside. It is i when there is none.
 func (t *Talk) at(w Written, i int, ps Phrases) int {

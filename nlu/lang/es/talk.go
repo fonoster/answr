@@ -3,9 +3,13 @@ package es
 import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
-	Openers: lang.NewWords("ah oh ay uy eh em este bueno pues mm okay ok vale hola perdon disculpe"),
-	Yes:     lang.NewPhrases("si", "claro", "claro que si", "correcto", "asi es", "por supuesto", "por supuesto que si"),
-	No:      lang.NewPhrases("no", "claro que no", "por supuesto que no"),
+	Cuts: []string{"y", "pero"},
+	Wanting: lang.NewPhrases("me da|das", "deme|dame", "quiero|quisiera|necesito", "puede|podria ser", "podemos", "puedo|podria tener|reservar|ir",
+		"lo? que? quise|queria decir", "quiero decir", "ahora", "dije", "es|era", "en realidad", "perdon"),
+	Articles: lang.NewWords("un una unos unas el la los las"),
+	Openers:  lang.NewWords("ah oh ay uy eh em este bueno pues mm okay ok vale hola perdon disculpe"),
+	Yes:      lang.NewPhrases("si", "claro", "claro que si", "correcto", "asi es", "por supuesto", "por supuesto que si"),
+	No:       lang.NewPhrases("no", "claro que no", "por supuesto que no"),
 	Agree: lang.NewPhrases("okay|ok", "vale", "dale", "de acuerdo", "esta bien", "perfecto", "adelante",
 		"por mi esta? bien|perfecto", "esta? bien|perfecto por|para mi", "me parece bien|perfecto", "me? suena bien|perfecto"),
 	Polite: lang.NewPhrases("por favor", "muchas? gracias"),

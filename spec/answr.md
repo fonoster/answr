@@ -175,6 +175,11 @@ Three more follow from the open question:
 - "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
   value. At an `offer`, so does "make it Thursday".
 
+**The `values` of a reading are the ones the caller gives.** A value that is only part of a question isn't one of them, and
+no key says so: "yes, and how much is a whitening?" has no `service`.
+A new value next to a question is a `deny` at a `confirm` and after "what would you like to change?", and at an `offer`
+unless another value repeats what is offered: "Friday. Where do I park?" changes the day.
+
 ### Entities
 
 `choice`, `boolean`, `integer`, `number`, `digits`, `date`, `weekday`, `time`, `phone`, `email`, `person_name`, `text`.

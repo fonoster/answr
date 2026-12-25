@@ -5,7 +5,7 @@
   "graph": "../../examples/dental/graph.json",
   "items": [
     {"turn": {"date": "2026-12-21"}, "matches": {"a whitening tomorrow at four": {"intent": "inform", "confidence": 0.9013}}, "text": "a whitening tomorrow at four", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "whitening"}, {"entity": "time", "value": "16:00"}, {"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
-    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"yes a cleaning": {"intent": "inform", "confidence": 0.6}}, "text": "yes, a cleaning", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"yes a cleaning": {"intent": "inform", "confidence": 0.6}, "yes": {"intent": "affirm", "confidence": 0.9912}, "a cleaning": {"intent": "inform", "confidence": 0.5542}}, "text": "yes, a cleaning", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
     {"turn": {"date": "2026-12-21"}, "matches": {"a cleaning on saturday": {"intent": "inform", "confidence": 0.5877}}, "text": "a cleaning on Saturday", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "cleaning"}, {"entity": "weekday", "problem": "invalid"}], "complete": true, "aside": false}}
   ]
 }

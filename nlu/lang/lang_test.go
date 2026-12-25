@@ -105,3 +105,41 @@ func FuzzHear(f *testing.F) {
 		}
 	})
 }
+
+func TestRequest(t *testing.T) {
+	for _, c := range []struct {
+		language, text, want string
+	}{
+		{"en", "Can I get a cleaning?", "cleaning"},
+		{"en", "And could we do Friday at nine", "Friday at nine"},
+		{"en", "I'd like the whitening, please", "whitening please"},
+		{"en", "I'll take Friday", "Friday"},
+		{"en", "Okay, I need a checkup", "checkup"},
+		{"en", "Give me ten thirty", "ten thirty"},
+		{"en", "Let's do on Monday", "Monday"},
+		{"en", "Sorry, I meant a checkup", "checkup"},
+		{"en", "I said Friday", "Friday"},
+		{"en", "It's a checkup", "checkup"},
+		{"en", "Actually, nine", "nine"},
+		{"en", "Sorry, how much is a cleaning?", "how much is a cleaning"},
+		{"en", "How much is a cleaning?", ""},
+		{"en", "Can I park there?", ""},
+		{"en", "A cleaning", ""},
+		{"es", "¿Me da una limpieza?", "limpieza"},
+		{"es", "Deme el lunes", "lunes"},
+		{"es", "Pues quiero una revisión", "revisión"},
+		{"es", "¿Puede ser el jueves?", "jueves"},
+		{"es", "¿Podemos el viernes?", "viernes"},
+		{"es", "Y ¿puedo tener una limpieza?", "limpieza"},
+		{"es", "Perdón, quise decir el lunes", "lunes"},
+		{"es", "Dije el jueves", "jueves"},
+		{"es", "En realidad, es una limpieza", "limpieza"},
+		{"es", "¿Cuánto cuesta una limpieza?", ""},
+		{"es", "¿Puedo pagar con tarjeta?", ""},
+		{"es", "El lunes", ""},
+	} {
+		if got := languages()[c.language].Request(c.text); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.text, got, c.want)
+		}
+	}
+}

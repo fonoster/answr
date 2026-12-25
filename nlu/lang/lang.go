@@ -28,6 +28,10 @@ type Language interface {
 	Behind(text string, a About) Behind
 	// Shape is what a whole sentence does as an answer. One word that doesn't belong to it, and it does nothing.
 	Shape(text string, a About) Shape
+	// Joins are the words where a sentence can be cut in two: "and", "but".
+	Joins() []string
+	// Request is what comes after an opening that asks for something or corrects it: "cleaning" in "can I get a cleaning". Else it is "".
+	Request(text string) string
 	// Unfinished says that a sentence stops in the middle ("I'd like to"), or thinks aloud ("let me see").
 	Unfinished(text string) bool
 	// Unsure says that a sentence has no answer, and that no more is coming: "I don't know".

@@ -3,9 +3,13 @@ package en
 import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
-	Openers: lang.NewWords("oh ah um uh er hmm well so okay ok alright hi hello hey actually sorry"),
-	Yes:     lang.NewPhrases("yes", "yeah", "yep", "yup", "sure thing?", "absolutely", "definitely", "correct", "of course"),
-	No:      lang.NewPhrases("no", "nope", "nah", "of course not", "absolutely|definitely not"),
+	Cuts: []string{"and", "but"},
+	Wanting: lang.NewPhrases("can|could|may i|we get|have|do|book|take", "id like|take", "i would like", "i want|need", "ill take|have", "give me", "lets do",
+		"what? i meant|mean|said was|is?", "its", "actually", "sorry", "now", "thats it|all for"),
+	Articles: lang.NewWords("a an the some on"),
+	Openers:  lang.NewWords("oh ah um uh er hmm well so okay ok alright hi hello hey actually sorry"),
+	Yes:      lang.NewPhrases("yes", "yeah", "yep", "yup", "sure thing?", "absolutely", "definitely", "correct", "of course"),
+	No:       lang.NewPhrases("no", "nope", "nah", "of course not", "absolutely|definitely not"),
 	Agree: lang.NewPhrases("okay|ok|alright", "all right", "sounds good|great", "go ahead", "great", "perfect", "good", "fine", "uh huh", "uhhuh",
 		"works for me", "do it", "lets do it", "fine|okay|ok|alright by|with|for me|us", "all right by|with|for me|us", "good|great|perfect with|for me|us", "sounds good|great|fine to me|us"),
 	Polite: lang.NewPhrases("please", "thanks", "thank you"),

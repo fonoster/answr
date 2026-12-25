@@ -12,6 +12,7 @@
     "yes": {"intent": "affirm", "confidence": 0.99},
     "yes friday at two": {"intent": "affirm", "confidence": 0.99},
     "no tuesday": {"intent": "deny", "confidence": 0.99},
+    "no": {"intent": "deny", "confidence": 0.99},
     "tuesday": {"intent": "inform", "confidence": 0.99},
     "friday at two": {"intent": "inform", "confidence": 0.99},
     "bye": {"intent": "goodbye", "confidence": 0.99},
