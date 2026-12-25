@@ -183,8 +183,10 @@ is an `affirm`: "cancel it, please". So is one that only says that a value suits
 change what was just said is a `deny`, not another flow: "can we change it to Thursday?". A yes followed by a goodbye is
 both. Each of these is the whole sentence, besides words like "okay" and "please".
 
-Three more follow from the open question:
+Four more follow from the open question:
 
+- A question is no `affirm` at a `confirm` or an `offer` when it doesn't open with a yes, or when all that comes behind the yes
+  is whether it's right: "is that right?", "yes, is that right?". "Yes, and where are you?" and "yes, can you book it?" are.
 - "Change it" is never an `affirm`, with a yes in front either. "Move it" is one at a `confirm` to move something.
 - "Okay, see you then" is no `affirm` when the open flow settles no day or time, as at a cancel: the caller is coming.
 - "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the

@@ -110,7 +110,7 @@ func (l language) Answer(text string) string {
 func (l language) Behind(text string, a About) Behind {
 	t, w := l.grammar.Talk(), l.written(text)
 	first := t.opening(w)
-	b := Behind{Opens: first > 0, Asks: asks(text)}
+	b := Behind{Opens: first > 0, Asks: asks(text), Marked: asks(text)}
 	approved := false
 	b.Objects, approved = l.objection(w, first, a)
 	i := first
