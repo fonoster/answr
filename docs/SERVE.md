@@ -301,7 +301,7 @@ answr.example.com {
   heard the answer.
 - **Use a new `Answr-Session` for each call**, and read [`answr.status`](FAKES.md#read-answrstatus) to know when to hang up.
 
-[Pipecat](FAKES.md#pipecat) connects as it does to `answr-fake`, with the key as `api_key`.
+[Connect Pipecat](../README.md#connect-pipecat) has a bot that does all three.
 
 ## Stop it
 

@@ -107,18 +107,7 @@ curl -X PUT localhost:8080/providers/stt -d '{"script": [{"atMs": 5000, "text": 
 
 ### Pipecat
 
-```python
-llm = OpenAILLMService(
-    api_key="unused",
-    base_url="http://localhost:8080/v1",
-    default_headers={"Answr-Session": call_id},  # a new one for each call
-    settings=OpenAILLMService.Settings(model="front-desk"),
-)
-```
-
-- Don't use `EagerUserTurnStrategies`. It asks for a reply before the caller is done and may throw it away, and a booking
-  can't be thrown away.
-- Pipecat drops `answr.status`, so an app that must hang up has to read it another way.
+[Connect Pipecat](../README.md#connect-pipecat) has a bot that works with `answr-fake` as it does with `answr serve`.
 
 ## Start them from a Go test
 
