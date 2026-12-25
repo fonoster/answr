@@ -62,7 +62,7 @@ func newerFormat(doc any) (Problem, bool) {
 		return Problem{}, false
 	}
 	return Problem{CodeNewerFormat, "/answr", fmt.Sprintf("this bundle is format %s, and this runtime reads up to %d.%d",
-		version, formatMajor, formatMinor)}, true
+		short(version), formatMajor, formatMinor)}, true
 }
 
 // marshal writes the manifest as it goes in a bundle, always with the same bytes.

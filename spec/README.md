@@ -28,7 +28,7 @@
 | `base` | The document to start from, relative to the case file |
 | `change` | JSON Patch operations on it. Only `add`, `remove` and `replace` |
 | `text` | Instead of `base` and `change`, when the case is about raw text, such as a repeated YAML key |
-| `problems` | The exact list, in order. Empty for a valid document. Messages are not compared |
+| `problems` | The exact list, in order. Empty for a valid document. Messages are not compared. In a `path`, a name of more than 80 characters is cut there and ends in `…` |
 | `more` | `true` when the graph has more than the 100 problems listed, and the error must say so. Otherwise left out |
 
 The format `bundle` has only `rows`, about the size of its files:

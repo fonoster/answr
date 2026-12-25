@@ -114,9 +114,14 @@ func leaves(e *jsonschema.ValidationError, misfit int) []leaf {
 		if len(e.Causes) > 0 {
 			return nil // the library's own, see names
 		}
-		return []leaf{newLeaf(e, misfit, fmt.Sprintf("bad name %q", k.Property))}
+		return []leaf{newLeaf(e, misfit, fmt.Sprintf("bad name %q", short(k.Property)))}
 	case *kind.AdditionalProperties:
 		slices.Sort(k.Properties)
+		for i, name := range k.Properties {
+			k.Properties[i] = short(name)
+		}
+	case *kind.Pattern:
+		k.Got = short(k.Got)
 	case *kind.OneOf:
 		var all []leaf
 		for _, cause := range e.Causes {

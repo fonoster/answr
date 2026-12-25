@@ -403,6 +403,20 @@ func TestHostileBundles(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Each of the 100 problems shown is under one name of 2 MB, which the graph has twice.
+	g = nil
+	if err := json.Unmarshal(files["graph.json"], &g); err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("f", 2_000_000)
+	step := map[string]any{"id": "same", "collect": "service", "ask": "greeting", "invalid": "greeting", "again": "greeting"}
+	g["flows"].(map[string]any)[long] = map[string]any{"steps": slices.Repeat([]any{step}, 200)}
+	g["intents"].(map[string]any)[long] = map[string]any{"kind": "flow", "description": "x"}
+	longPlaces, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	withGraph := func(graph []byte) []entry {
 		m := Manifest{Answr: "0.1", Files: map[string]string{"graph.json": digest(graph)}, NLU: ManifestNLU{testModel}}
 		entries := []entry{{"graph.json", graph}}
@@ -427,7 +441,8 @@ func TestHostileBundles(t *testing.T) {
 		{"a manifest full of objects", objects(64 << 20), "manifest.json is over the limit of 4 MiB"},
 		{"a manifest of 4 MiB full of objects", objects(4 << 20), "manifest.json: document"},
 		{"a graph with a problem for every pair", withGraph(manyProblems), "Only the first 100 are shown"},
-		{"a graph with a long name over many problems", withGraph(longName), "graph.json: /flows/fff"},
+		{"a graph with a long name over many bad steps", withGraph(longName), "graph.json: /flows/" + strings.Repeat("f", 80) + "…/steps/"},
+		{"a graph with a long name in 100 problems", withGraph(longPlaces), "Only the first 100 are shown"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			bundle := pack(t, c.entries)
@@ -437,6 +452,8 @@ func TestHostileBundles(t *testing.T) {
 			runtime.ReadMemStats(&after)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("no error with %q", c.want) // the error itself can be long
+			} else if len(err.Error()) > 100_000 {
+				t.Errorf("the error has %d bytes", len(err.Error()))
 			}
 			if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used >= 512 {
 				t.Errorf("it took %d MiB", used)

@@ -41,6 +41,7 @@ failure is the error:
 4. Every digest is right.
 5. `graph.json` is valid. At most **100 problems** are reported. With more, checking stops there and the error says that only
    the first 100 are shown. They are the same ones every time, but another runtime can find others first.
+   A problem shows at most the first 80 characters of a name or value of the file, then `…`, in its place too.
 6. The intents of `nlu/examples.json` are those of the graph and `off_map`, none missing and none extra.
 
 To change a bundle by hand, unzip it, edit a file, and run `answr retrain` on the directory.

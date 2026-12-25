@@ -189,3 +189,38 @@ func TestComparePointers(t *testing.T) {
 		}
 	}
 }
+
+func TestProblemsCutLongNames(t *testing.T) {
+	whole, long := strings.Repeat("ñ", 80), strings.Repeat("ñ", 81)
+	ascii, asciiCut := strings.Repeat("a", 81), strings.Repeat("a", 80)+"…"
+	cut := whole + "…"
+	intent := map[string]any{"kind": "answer", "description": "x", "line": ascii}
+	replace := func(path jsontext.Pointer, value any) patch { return patch{"add", path, value} }
+	for _, c := range []struct {
+		name   string
+		format string
+		data   []byte
+		want   Problem
+	}{
+		{"a name that fits", "graph", change(t, dental(t), replace("/slots/day/"+jsontext.Pointer(whole), 1)),
+			Problem{CodeSchema, "/slots/day", "additional properties '" + whole + "' not allowed"}},
+		{"an unknown key", "graph", change(t, dental(t), replace("/slots/day/"+jsontext.Pointer(long), 1)),
+			Problem{CodeSchema, "/slots/day", "additional properties '" + cut + "' not allowed"}},
+		{"a bad name", "graph", change(t, dental(t), replace("/tools/find_visit/outcomes/"+jsontext.Pointer(long), map[string]any{})),
+			Problem{CodeSchema, "/tools/find_visit/outcomes", `bad name "` + cut + `"`}},
+		{"a bad value", "graph", change(t, dental(t), replace("/flows/book_visit/steps/0/id", long)),
+			Problem{CodeSchema, "/flows/book_visit/steps/0/id", "'" + cut + "' does not match pattern '^[a-z][a-z0-9_]*$'"}},
+		{"a line that isn't there", "graph", change(t, dental(t), replace("/intents/"+jsontext.Pointer(ascii), intent)),
+			Problem{CodeUnknownRef, "/intents/" + asciiCut + "/line", `there is no line "` + asciiCut + `"`}},
+		{"a repeated key", "graph", []byte(`{"` + long + `": 1, "` + long + `": 2}`),
+			Problem{CodeSyntax, "", `jsontext: duplicate object member name "` + cut + `"`}},
+		{"a newer format", "manifest", []byte(`{"answr": "1.` + strings.Repeat("0", 80) + `"}`),
+			Problem{CodeNewerFormat, "/answr", "this bundle is format 1." + strings.Repeat("0", 78) + "…, and this runtime reads up to 0.1"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := parseProblems(t, c.format, c.data); len(got) != 1 || got[0] != c.want {
+				t.Errorf("got\n%v\nwant\n%v", got, Problems{c.want})
+			}
+		})
+	}
+}

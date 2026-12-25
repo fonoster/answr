@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -54,7 +55,7 @@ func parse[T any](data []byte, schema string) (*T, error) {
 		// The schema sets no limit on integers, so one can still be too big for Go.
 		problem := Problem{Code: CodeSchema, Message: err.Error()}
 		if place, ok := errors.AsType[*json.SemanticError](err); ok {
-			problem.Path = string(place.JSONPointer)
+			problem.Path = pointer(slices.Collect(place.JSONPointer.Tokens())...)
 		}
 		return nil, Problems{problem}
 	}
@@ -75,6 +76,11 @@ func readInt(dec *jsontext.Decoder, i *int) error {
 }
 
 func syntaxProblem(err error) Problems {
+	if syntax, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
+		cut := *syntax // its message has the whole of a repeated name
+		cut.JSONPointer = jsontext.Pointer(pointer(slices.Collect(syntax.JSONPointer.Tokens())...))
+		err = &cut
+	}
 	return Problems{{Code: CodeSyntax, Message: strings.Join(strings.Fields(err.Error()), " ")}}
 }
 
