@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fonoster/answr/spec/0.1/manifest.schema.json",
+  "title": "Answr manifest (manifest.json in a .answr bundle)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "answr",
+    "files",
+    "nlu"
+  ],
+  "properties": {
+    "answr": {
+      "const": "0.1"
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "graph.json",
+        "nlu/examples.json",
+        "nlu/head.safetensors"
+      ],
+      "properties": {
+        "graph.json": {
+          "$ref": "#/$defs/digest"
+        },
+        "nlu/examples.json": {
+          "$ref": "#/$defs/digest"
+        },
+        "nlu/head.safetensors": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "nlu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model"
+      ],
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/model"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "digest",
+        "tokenizer",
+        "dimensions",
+        "maxTokens",
+        "pooling",
+        "cleaning"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "tokenizer": {
+          "$ref": "#/$defs/digest"
+        },
+        "dimensions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pooling": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cleaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

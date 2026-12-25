@@ -1,0 +1,10 @@
+{
+  "id": "SPC-053",
+  "title": "A path outside the bundle fails",
+  "format": "manifest",
+  "base": "manifests/text.json",
+  "change": [
+    { "op": "add", "path": "/files/..~1graph.json", "value": "sha256:0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c0f1c" }
+  ],
+  "problems": [{ "code": "schema", "path": "/files" }]
+}
