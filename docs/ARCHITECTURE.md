@@ -432,6 +432,11 @@ providers.
 A tool with `http` is called by the engine. A tool without it will go to the client as a function call, and the client will
 return the outcome. Until then its outcome is `error`. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says what is sent and how the answer is read.
 
+**Each call opens its own connection, over HTTP/1.1**, which costs one or two round trips. Don't turn reuse or HTTP/2 on to save
+them. On a connection that it keeps, Go's HTTP client sends a call again by itself when the connection drops. Over HTTP/2 it
+also does when the server says that it did nothing with the call, and a proxy can be wrong about that. A visit could be booked twice.
+It also prints to the log what a service sends after the end of its answer.
+
 ### Which speech and models to use
 
 | What | Where | Example |

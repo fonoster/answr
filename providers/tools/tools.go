@@ -49,9 +49,18 @@ var ErrNoHTTP = errors.New("it has no http")
 // New resolves every secret, so a mistake is found before the first call. A tool that Uncallable lists is no mistake here:
 // whoever runs the agent decides what to do about it.
 func New(g *spec.Graph, s secret.Names) (*Runner, error) {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	// On a connection that it keeps, net/http sends a call again by itself when the connection drops, so a visit could be
+	// booked twice. It also prints what a service sends after its answer, which can have a caller's details.
+	transport.DisableKeepAlives = true
+	// Over HTTP/2 it also sends a call again when the server says that it did nothing with it, which a proxy can get wrong.
+	// It takes both settings: the transport that we clone offers HTTP/2 in its TLSClientConfig.
+	transport.Protocols = new(http.Protocols)
+	transport.Protocols.SetHTTP1(true)
+	transport.TLSClientConfig = &tls.Config{NextProtos: []string{"http/1.1"}}
 	r := &Runner{
 		client: &http.Client{
-			Transport:     http.DefaultTransport.(*http.Transport).Clone(),
+			Transport:     transport,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		tools: map[string]tool{},
@@ -179,6 +188,8 @@ func (r *Runner) run(ctx context.Context, session string, c spec.Call) (string, 
 	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther,
 		http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
 		return "", nil, fmt.Errorf("HTTP %d: redirects are not followed", resp.StatusCode)
+	case http.StatusSwitchingProtocols: // ctx has no power over what comes after it
+		return "", nil, errors.New("HTTP 101: the service wants another protocol")
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	if err != nil {
@@ -241,8 +252,17 @@ func (t tool) request(ctx context.Context, arguments spec.Values) (*http.Request
 
 var errUnsendable = errors.New("an argument can't be written as JSON")
 
+// How a service that only speaks HTTP/2 looks to net/http, which has no error of its own for either.
+const (
+	noProtocol = "tls: no application protocol"
+	http2Frame = `malformed HTTP response "\x00\x00`
+)
+
 // cause says why a request failed. An error of net/http may quote the URL or the answer, so only known ones are shown.
 func cause(err error) string {
+	if text := err.Error(); strings.Contains(text, noProtocol) || strings.Contains(text, http2Frame) {
+		return "the service doesn't take HTTP/1.1"
+	}
 	if e, ok := errors.AsType[net.Error](err); ok && e.Timeout() {
 		return "no answer in time"
 	}

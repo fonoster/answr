@@ -1,0 +1,19 @@
+{
+  "id": "ENG-044",
+  "title": "A declared field with a number too large to keep exact is an error, though a later outcome fits",
+  "format": "tool_http",
+  "tool": {
+    "description": "Find a visit.",
+    "effect": "read",
+    "parameters": { "type": "object", "properties": { "name": { "type": "string" } } },
+    "outcomes": {
+      "found": { "fields": { "visit_id": "visit_id" }, "when": { "match": { "/status": "found" } } },
+      "not_found": { "when": { "status": [200] } }
+    },
+    "http": { "method": "POST", "url": "/tools/find" }
+  },
+  "session": "s1",
+  "call": { "call": "c1", "tool": "find", "arguments": { "name": "Ana Perez" } },
+  "answer": { "status": 200, "body": { "status": "found", "visit_id": 9007199254740993 } },
+  "result": { "call": "c1", "outcome": "error" }
+}
