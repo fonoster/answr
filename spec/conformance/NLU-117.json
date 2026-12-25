@@ -1,0 +1,40 @@
+{
+  "id": "NLU-117",
+  "title": "A bare hour is a time when the whole clause proposes it",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "like four", "value": "16:00" },
+      { "text": "like four", "expected": true, "value": "16:00" },
+      { "text": "can we do three instead", "value": "15:00" },
+      { "text": "Can we do 3?", "value": "15:00" },
+      { "text": "could we do ten", "value": "10:00" },
+      { "text": "No, can we do three instead?", "value": "15:00" },
+      { "text": "Friday's good but can we do three", "value": "15:00" },
+      { "text": "how about three instead", "value": "15:00" },
+      { "text": "can we do two visits", "value": null },
+      { "text": "Can we do two visits instead?", "value": null },
+      { "text": "I'd like four cleanings", "value": null },
+      { "text": "I'd like four", "value": null },
+      { "text": "it looks like one of those days", "value": null },
+      { "text": "like three people", "value": null },
+      { "text": "like three or four", "value": null },
+      { "text": "like 20", "value": null }
+    ],
+    "es": [
+      { "text": "como a las cuatro", "value": "16:00" },
+      { "text": "como a las cuatro", "expected": true, "value": "16:00" },
+      { "text": "¿podemos a las tres?", "value": "15:00" },
+      { "text": "¿Podemos a las tres mejor?", "value": "15:00" },
+      { "text": "¿podríamos a las diez?", "value": "10:00" },
+      { "text": "No, ¿podemos a las tres?", "value": "15:00" },
+      { "text": "¿podemos hacer dos visitas?", "value": null },
+      { "text": "quisiera cuatro limpiezas", "value": null },
+      { "text": "parece uno de esos días", "value": null },
+      { "text": "como cuatro personas", "value": null }
+    ]
+  }
+}

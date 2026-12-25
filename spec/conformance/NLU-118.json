@@ -1,0 +1,29 @@
+{
+  "id": "NLU-118",
+  "title": "The earliest they have on a day is about that day",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "day",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "the earliest you have on Friday", "value": "friday" },
+      { "text": "What's the earliest you have on Friday?", "value": "friday" },
+      { "text": "the soonest you have on Friday", "value": "friday" },
+      { "text": "the soonest you've got on Friday", "value": "friday" },
+      { "text": "the first thing you have on Friday", "value": "friday" },
+      { "text": "the first appointment you have on Friday", "value": "friday" },
+      { "text": "what do you have on Friday", "value": "friday" },
+      { "text": "the earliest you have, but not on Friday", "value": null },
+      { "text": "The earliest you have on Friday is too late", "value": null }
+    ],
+    "es": [
+      { "text": "lo más pronto que tenga el viernes", "value": "friday" },
+      { "text": "lo más temprano que tenga el viernes", "value": "friday" },
+      { "text": "lo primero que tenga el viernes", "value": "friday" },
+      { "text": "¿qué es lo más pronto que tiene el viernes?", "value": "friday" },
+      { "text": "¿qué tiene el viernes?", "value": "friday" },
+      { "text": "lo más pronto que tenga, pero no el viernes", "value": null }
+    ]
+  }
+}
