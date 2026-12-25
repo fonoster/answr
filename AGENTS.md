@@ -43,6 +43,9 @@ ANSWR_MODEL_TESTS=1 go test -race -v -run TestModelConcurrent ./nlu/
 
 # The bundle of the dental agent, with the same model. No LLM and no network.
 go run ./cmd/answr retrain examples/dental -o dental.answr
+
+# Talk to it. Each line you type is a sentence of the caller. The tools are fake, so nothing real is booked.
+go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 ```
 Building needs cgo and a C compiler, because of `nlu/onnx`.
 

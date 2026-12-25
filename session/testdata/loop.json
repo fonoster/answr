@@ -1,0 +1,60 @@
+{
+  "answr": "0.1",
+  "agent": { "name": "Two calls that change each other's values", "language": "en-US" },
+  "entities": { "number": { "type": "digits" } },
+  "slots": {
+    "a": { "entity": "number", "filledBy": "context" },
+    "b": { "entity": "number", "filledBy": "tool" }
+  },
+  "tools": {
+    "one": {
+      "description": "Takes a and changes b.",
+      "effect": "read",
+      "parameters": { "type": "object", "properties": { "a": { "type": "string" } }, "required": ["a"] },
+      "outcomes": { "done": { "fields": { "value": "b" } } }
+    },
+    "two": {
+      "description": "Takes b and changes a.",
+      "effect": "read",
+      "parameters": { "type": "object", "properties": { "b": { "type": "string" } }, "required": ["b"] },
+      "outcomes": { "done": { "fields": { "value": "a" } } }
+    }
+  },
+  "intents": { "loop": { "kind": "flow", "description": "Start." } },
+  "flows": {
+    "loop": {
+      "steps": [
+        { "id": "one", "call": "one", "with": { "a": "a" }, "on": { "done": { "then": "next" } } },
+        { "id": "two", "call": "two", "with": { "b": "b" }, "on": { "done": { "then": "next" } } },
+        { "id": "one_again", "call": "one", "with": { "a": "a" }, "on": { "done": { "then": "finish" } } }
+      ]
+    }
+  },
+  "handlers": {
+    "tool_error": [{ "then": "finish", "say": "common.tool_error" }],
+    "no": [{ "then": "ask", "say": "common.what_change" }],
+    "off_map": [{ "then": "live", "say": "common.not_understood" }],
+    "silence": [{ "then": "stay", "say": "common.still_there" }]
+  },
+  "completed": {
+    "say": "common.anything_else",
+    "on": {
+      "deny": { "then": "end", "say": "goodbye" },
+      "thanks": { "then": "end", "say": "goodbye" },
+      "affirm": { "then": "stay", "say": "common.how_help" }
+    }
+  },
+  "lines": {
+    "greeting": { "text": "Hello." },
+    "goodbye": { "text": "Goodbye." },
+    "common.how_help": { "text": "How can I help?" },
+    "common.stopped": { "text": "Okay, I dropped it." },
+    "common.welcome": { "text": "You're welcome." },
+    "common.anything_else": { "text": "Anything else?" },
+    "common.what_change": { "text": "What would you like to change?" },
+    "common.tool_error": { "text": "I can't reach our system." },
+    "common.not_understood": { "text": "Sorry, I didn't catch that." },
+    "common.still_there": { "text": "Are you still there?" }
+  },
+  "policy": { "variety": 0 }
+}
