@@ -51,7 +51,7 @@ ANSWR_REKEY=1 go test -run TestCMP001 ./compiler   # after a change to a prompt,
 # Talk to it. Each line you type is a sentence of the caller. The tools are fake, so nothing real is booked.
 go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 
-# Its 21 scripted calls. The exit code is 1 when one fails.
+# Its 35 scripted calls. The exit code is 1 when one fails.
 go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
 
 # Serve it over HTTP on 127.0.0.1:8080, to test an app against. docs/FAKES.md says how to script its tools.
@@ -94,4 +94,11 @@ control API of `answr-fake`.
 - 2026-12-24: Telephony stays out of the agent file. Roomr is the media edge.
 - 2026-12-24: Where a runtime rule could go either way, do what a typical LLM agent would do. An accepted offer is trusted,
   not checked again. Only a write call that was refused is sent again.
-- 2026-12-24: Libraries that may ship: santhosh-tekuri/jsonschema, go.yaml.in/yaml/v3, golang.org/x/text, yalue/onnxruntime_go with ONNX Runtime, and sugarme/tokenizer behind our own interface. The matching model is downloaded, never in the repo.
+- 2026-12-24: Libraries that may ship: santhosh-tekuri/jsonschema, go.yaml.in/yaml/v3, golang.org/x/text, yalue/onnxruntime_go with ONNX Runtime, and sugarme/tokenizer behind our own interface. Since 2026-12-25 also coder/websocket. The matching model is downloaded, never in the repo.
+- 2026-12-25: `answr serve` reads one file, `answr.yaml`, or only environment variables, never a mix. One key for the server. Without
+  it, only this machine can connect.
+- 2026-12-25: Live LLMs are OpenAI, Gemini, Groq or a server of one's own. Claude only compiles. Speech to text is Deepgram; voices are
+  Deepgram and ElevenLabs, the latter as `elevenlabs/<model>/<voice id>`.
+- 2026-12-25: A bundle names its live LLM in `live.json`, and its recognizer and voice in `speech.json`. Never a key.
+- 2026-12-25: `--paid` needs `--max-cost`, in dollars.
+- 2026-12-25: What is known of a call are notes, written by separate components. Only the caller's words can agree to something.
