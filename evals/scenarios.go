@@ -131,6 +131,9 @@ func compare(g *spec.Graph, r session.Reply, x spec.EvalExpected) (expected, got
 	if x.OffMap != nil && leftMap(r) != *x.OffMap {
 		return fmt.Sprintf("offMap %t", *x.OffMap), fmt.Sprintf("offMap %t", !*x.OffMap), false
 	}
+	if x.Ended != nil && ended(r) != *x.Ended {
+		return fmt.Sprintf("ended %t", *x.Ended), fmt.Sprintf("ended %t", !*x.Ended), false
+	}
 	return "", "", true
 }
 
@@ -203,6 +206,12 @@ func leftMap(r session.Reply) bool {
 		}
 	}
 	return false
+}
+
+func ended(r session.Reply) bool {
+	return slices.ContainsFunc(r.Steps, func(s session.Step) bool {
+		return slices.ContainsFunc(s.Effects, func(e spec.Effect) bool { _, ok := e.(spec.End); return ok })
+	})
 }
 
 func shown(tool string, arguments map[string]any) string {

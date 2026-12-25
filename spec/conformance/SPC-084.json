@@ -1,0 +1,10 @@
+{
+  "id": "SPC-084",
+  "title": "A turn of a scripted call can say whether it ends the call",
+  "format": "agent",
+  "base": "../../examples/dental/agent.yaml",
+  "rows": [
+    { "change": [{ "op": "add", "path": "/evals/scenarios/0/conversation/0/expected/ended", "value": false }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/evals/scenarios/0/conversation/0/expected/ended", "value": "yes" }], "problems": [{ "code": "schema", "path": "/evals/scenarios/0/conversation/0/expected/ended" }] }
+  ]
+}
