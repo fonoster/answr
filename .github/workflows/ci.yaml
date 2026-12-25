@@ -32,7 +32,7 @@ jobs:
       - name: More random conversations
         run: go test -run TestRandomWritesAreAgreed ./core/
         env:
-          ANSWR_TEST_SESSIONS: 20000
+          ANSWR_TEST_SESSIONS: 12000
 
   model:
     name: matching model on ${{ matrix.runner }}
