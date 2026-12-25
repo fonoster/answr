@@ -15,6 +15,9 @@ func TestRest(t *testing.T) {
 		{"yes yes", "yes wait no", "wait no"},
 		{"Friday or Monday", "Friday", ""},
 		{"Uh huh", "Cancel my visit", ""}, // the recognizer gives another start to a sentence that is really new
+		{"si", "Sí, el viernes a las nueve", "el viernes a las nueve"},
+		{"sí", "Si, el viernes", "el viernes"},
+		{"dia", "Día lunes", "lunes"},
 		{"", "Cancel my visit", "Cancel my visit"},
 	} {
 		if got := rest(c[1], c[0]); got != c[2] {
