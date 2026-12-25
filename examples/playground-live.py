@@ -31,6 +31,7 @@ from pipecat.workers.runner import WorkerRunner
 
 ANSWR = "http://127.0.0.1:8080/v1"
 PAGE = "http://localhost:7860"
+SERVE = "    ./answr serve my-agent.answr"
 
 
 def tell(line):
@@ -77,7 +78,7 @@ def check_port():
         socket.create_connection(("localhost", int(PAGE.rpartition(":")[2])), timeout=1).close()
     except OSError:
         return  # free
-    sys.exit(f"Another program uses {PAGE}, which this needs. Stop it first.")
+    sys.exit(f"Another program is using {PAGE}, where the page of this one goes. Stop it, and run this again.")
 
 
 def check_speech():
@@ -85,7 +86,10 @@ def check_speech():
         urllib.request.urlopen(f"{ANSWR}/realtime?model={agent}")
     except urllib.error.HTTPError as err:  # always, because this isn't a WebSocket
         if b"no_speech" in err.read():
-            sys.exit(f"{agent} can't hear or speak yet. Stop Answr, set DEEPGRAM_API_KEY, and start it again.")
+            sys.exit(
+                f"{agent} can't hear or speak yet: Answr needs a Deepgram key for that. Stop Answr, set the key in its terminal, "
+                "start it again, and run this again:\n\n    export DEEPGRAM_API_KEY=...\n"
+            )
 
 
 def find_agent():
@@ -93,7 +97,7 @@ def find_agent():
     try:
         return json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"][0]["id"]
     except (OSError, ValueError):
-        sys.exit("Answr isn't running. In another terminal: ./answr serve my-agent.answr")
+        sys.exit(f"Answr isn't running yet. Start it in another terminal, in this folder, and run this again:\n\n{SERVE}\n")
 
 
 def open_page():
@@ -103,8 +107,8 @@ def open_page():
             urllib.request.urlopen(PAGE)
         except OSError:
             continue  # not yet
-        if not webbrowser.open(PAGE):
-            tell(f"Open {PAGE} in your browser.")
+        opens = "Your browser opens." if webbrowser.open(PAGE) else f"Open {PAGE} in your browser."
+        tell(f"\n{opens} Allow the microphone, press Connect, and talk.\n")
         return
 
 
@@ -114,7 +118,7 @@ if __name__ == "__main__":
     check_port()
     agent = find_agent()
     check_speech()
-    tell(f"Calling {agent}.")
+    tell(f"You are about to call your agent {agent}. Speak the language that it was made for.")
     threading.Thread(target=open_page, daemon=True).start()
     sys.argv += ["-t", "webrtc"]
     logging.disable(logging.WARNING)

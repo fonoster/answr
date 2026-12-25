@@ -50,6 +50,7 @@ PAGE = "http://localhost:7860"
 HERE = pathlib.Path(__file__).parent
 AGENT = HERE / "agents" / "dental.answr"
 WHISPER = HERE / "whisper"
+SERVE = "    ./answr serve agents/dental.answr"
 RATE = 24000  # samples per second of the recordings
 
 
@@ -60,7 +61,7 @@ def tell(line):
 # ---- Hear: Whisper
 
 QUESTION = """
-Which Whisper should I download, to hear you?
+To hear you, it needs a speech recognizer, Whisper, which runs on this computer. Which one should I download?
   1  base.en    148 MB  the fastest, and enough for this example
   2  small.en   486 MB  hears better, and is slower without an NVIDIA graphics card
   3  medium.en  1.5 GB  hears best, and is much slower without one
@@ -76,7 +77,7 @@ def get_whisper():
     if WHISPER.exists():
         return
     if not sys.stdin.isatty():
-        sys.exit("Whisper isn't here yet, and nobody can say which one to download. Run this once in a terminal.")
+        sys.exit("It needs to ask which speech recognizer to download. Run this once in a terminal.")
     names = {"": "base.en", "1": "base.en", "2": "small.en", "3": "medium.en"}
     no_token = logging.getLogger("huggingface_hub.utils._http")
     no_token.addFilter(lambda warning: "HF_TOKEN" not in warning.getMessage())  # it needs none
@@ -87,7 +88,7 @@ def get_whisper():
     name = names[answer]
     snapshot_download(f"Systran/faster-whisper-{name}", revision=REVISIONS[name], local_dir=part)
     part.rename(WHISPER)
-    tell(f"To choose another one, delete {WHISPER}")
+    tell(f"To choose another one later, delete {WHISPER}")
 
 
 def hear(sound):
@@ -202,16 +203,16 @@ def check_port():
         socket.create_connection(("localhost", int(PAGE.rpartition(":")[2])), timeout=1).close()
     except OSError:
         return  # free
-    sys.exit(f"Another program uses {PAGE}, which this needs. Stop it first.")
+    sys.exit(f"Another program is using {PAGE}, where the page of this one goes. Stop it, and run this again.")
 
 
 def check_answr():
     try:
         agents = [agent["id"] for agent in json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"]]
     except (OSError, ValueError):
-        sys.exit("Answr isn't running. In another terminal: ./answr serve agents/dental.answr")
+        sys.exit(f"Answr isn't running yet. Start it in another terminal, in this folder, and run this again:\n\n{SERVE}\n")
     if AGENT.stem not in agents:
-        sys.exit(f"Answr serves {', '.join(agents)}. This calls dental: stop it, and run ./answr serve agents/dental.answr")
+        sys.exit(f"Answr is running with another agent. Stop it, start it with this one, and run this again:\n\n{SERVE}\n")
 
 
 def open_page():
@@ -221,17 +222,17 @@ def open_page():
             urllib.request.urlopen(PAGE)
         except OSError:
             continue  # not yet
-        if not webbrowser.open(PAGE):
-            tell(f"Open {PAGE} in your browser.")
+        opens = "Your browser opens." if webbrowser.open(PAGE) else f"Open {PAGE} in your browser."
+        tell(f'\n{opens} Allow the microphone, press Connect, and say: "I need a checkup on Friday at nine."\n')
         return
 
 
 if __name__ == "__main__":
     from pipecat.runner.run import main
 
-    tell("English only.")
     check_port()
     check_answr()
+    tell("You are about to call a dental clinic. Speak English: it doesn't understand other languages yet.")
     get_whisper()
     whisper = WhisperModel(str(WHISPER), compute_type="int8")
     hear(np.zeros(16000, np.float32))  # the first time is slow
