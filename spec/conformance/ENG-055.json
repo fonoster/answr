@@ -1,6 +1,6 @@
 {
-  "id": "ENG-052",
-  "title": "A declared field with a value of its enum is kept",
+  "id": "ENG-055",
+  "title": "A declared field with a value outside its enum is an error, though a later outcome fits",
   "format": "tool_http",
   "tool": {
     "description": "Check a time.",
@@ -14,6 +14,6 @@
   },
   "session": "s1",
   "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
-  "answer": { "status": 200, "body": { "status": "taken", "offer_day": "friday", "offer_time": "10:30" } },
-  "result": { "call": "c1", "outcome": "taken", "fields": { "offer_day": "friday", "offer_time": "10:30" } }
+  "answer": { "status": 200, "body": { "status": "taken", "offer_day": "blursday", "offer_time": "10:30" } },
+  "result": { "call": "c1", "outcome": "error" }
 }

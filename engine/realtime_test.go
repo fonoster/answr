@@ -7,7 +7,9 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"log/slog"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -42,6 +44,7 @@ const (
 	allSet   = "You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form."
 	anything = "Is there anything else I can help you with?"
 	goodbye  = "Thanks for calling. Have a great day!"
+	sorry    = "Sorry, I can't reach our system right now."
 
 	visit = `{"day":"friday","name":"Bob Smith","service":"checkup","time":"10:30"}`
 )
@@ -232,6 +235,244 @@ func runRealtimeCase(t *testing.T, id string, data []byte) {
 	})
 }
 
+// TestENG051_Silence has a caller who says nothing. The greeting plays until 3.54 s.
+func TestENG051_Silence(t *testing.T) {
+	const there, again = "Are you still there?", "Shall I book the checkup on Friday at ten thirty?" // the first plays for 1.2 s
+	guess := new(false)
+	for name, c := range map[string]struct {
+		says   []fake.Heard
+		at     map[int][]string // what was heard by then, in ms
+		booked []string
+	}{
+		"nobody speaks": {
+			at: map[int][]string{13500: {greeting}, 13600: {greeting, there}, 24700: {greeting, there}, 24800: {greeting, there, goodbye}},
+		},
+		"not while the caller speaks": {
+			says: []fake.Heard{
+				{AtMs: 13000, Text: "I want", Final: guess}, {AtMs: 14400, Text: "I want a checkup", Final: guess},
+				{AtMs: 15800, Text: "I want a checkup on Friday at nine"}, {AtMs: 24000, Text: "bye"},
+			},
+			at: map[int][]string{23000: {greeting, offer}, 25000: {greeting, offer, goodbye}},
+		},
+		"a yes after it books once": {
+			says: append(slices.Clone(untilConfirm), fake.Heard{AtMs: 38500, Text: "yep"}, fake.Heard{AtMs: 50000, Text: "bye"}),
+			at: map[int][]string{
+				30000: {greeting, offer, askName, confirm},
+				31000: {greeting, offer, askName, confirm, there, again},
+				51000: {greeting, offer, askName, confirm, there, again, allSet, anything, goodbye},
+			},
+			booked: []string{visit},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, fakes := listeningAgent(t)
+			fakes.STT.Set(fake.Behavior[fake.Heard]{Script: c.says})
+			synctest.Test(t, func(t *testing.T) {
+				p := connect(t, serveSpeech(t, agent, fakes, nil, nil)).call(t, formatPCM)
+				began := time.Now()
+				for _, ms := range slices.Sorted(maps.Keys(c.at)) {
+					time.Sleep(time.Until(began.Add(time.Duration(ms) * time.Millisecond)))
+					if got := p.heard(); !slices.Equal(got, c.at[ms]) {
+						t.Errorf("by %d ms the caller heard\n%s\nwant\n%s", ms, strings.Join(got, "\n"), strings.Join(c.at[ms], "\n"))
+					}
+				}
+				if status := p.wait(t); status != websocket.StatusNormalClosure {
+					t.Errorf("the connection closed with %v", status)
+				}
+				if got := visits(fakes); !slices.Equal(got, c.booked) {
+					t.Errorf("booked %v, want %v", got, c.booked)
+				}
+			})
+		})
+	}
+}
+
+// stuckVoice hangs at a text: the first time that it has to say it, after some of its sound. always is for every time.
+type stuckVoice struct {
+	providers.TTS
+	at     string
+	after  int // bytes
+	always bool
+	hung   *int
+}
+
+func (v stuckVoice) Speak(ctx context.Context, s providers.Speech) (io.ReadCloser, error) {
+	pcm, err := v.TTS.Speak(ctx, s)
+	if err != nil || s.Text != v.at || *v.hung > 0 && !v.always {
+		return pcm, err
+	}
+	*v.hung++
+	if v.after == 0 {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(io.LimitReader(pcm, int64(v.after)), untilDone{ctx}), pcm}, nil
+}
+
+type untilDone struct{ ctx context.Context }
+
+func (u untilDone) Read([]byte) (int, error) { <-u.ctx.Done(); return 0, u.ctx.Err() }
+
+// TestENG052_AVoiceThatHangs never leaves the caller in silence, and nothing it didn't say counts as heard.
+func TestENG052_AVoiceThatHangs(t *testing.T) {
+	recorded := recordings{spec.ClipID("fake/anna", sorry): make([]byte, 2*24000)} // 1 s
+	yes := func(ms int) fake.Heard { return fake.Heard{AtMs: ms, Text: "yep"} }
+	bye := func(ms int) fake.Heard { return fake.Heard{AtMs: ms, Text: "bye"} }
+	for name, c := range map[string]struct {
+		voice  stuckVoice
+		clips  recordings
+		says   []fake.Heard
+		heard  []string
+		booked []string
+		status websocket.StatusCode
+		by     time.Duration // the call is over
+	}{
+		"at the goodbye the call still ends": {
+			voice: stuckVoice{at: goodbye}, clips: recorded, says: []fake.Heard{bye(5000)},
+			heard: []string{greeting}, status: websocket.StatusNormalClosure, by: 11 * time.Second,
+		},
+		"with nothing to say the call ends with an error": {
+			voice: stuckVoice{at: offer}, says: untilConfirm[:1],
+			heard: []string{greeting}, status: websocket.StatusInternalError, by: 11 * time.Second,
+		},
+		"a yes to a question that wasn't said books nothing": {
+			voice: stuckVoice{at: confirm}, clips: recorded, says: append(slices.Clone(untilConfirm), yes(22500), yes(30000), bye(41000)),
+			heard:  []string{greeting, offer, askName, sorry, confirm, allSet, anything, goodbye},
+			booked: []string{visit}, status: websocket.StatusNormalClosure, by: 50 * time.Second,
+		},
+		"in the middle of a question": { // 1 s of it, and the caller answers over the apology
+			voice: stuckVoice{at: confirm, after: 48000}, clips: recorded, says: append(slices.Clone(untilConfirm), yes(21000), yes(30000), bye(41000)),
+			heard:  []string{greeting, offer, askName, confirm, "Sorry, I can't reach |", confirm, allSet, anything, goodbye},
+			booked: []string{visit}, status: websocket.StatusNormalClosure, by: 50 * time.Second,
+		},
+		"after the booking it isn't booked again": {
+			voice: stuckVoice{at: allSet}, clips: recorded, says: append(slices.Clone(untilConfirm), yes(21500), yes(30000), bye(41000)),
+			heard:  []string{greeting, offer, askName, confirm, sorry, allSet, anything, goodbye},
+			booked: []string{visit}, status: websocket.StatusNormalClosure, by: 50 * time.Second,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, fakes := listeningAgent(t)
+			fakes.STT.Set(fake.Behavior[fake.Heard]{Script: c.says})
+			synctest.Test(t, func(t *testing.T) {
+				var log strings.Builder
+				e := serveSpeech(t, agent, fakes, c.clips, &log)
+				c.voice.TTS, c.voice.hung = fakes.TTS, new(0)
+				e.agents[0].Speech.Voice.TTS = c.voice
+				began := time.Now()
+				p := connect(t, e).call(t, formatPCM)
+				if status := p.wait(t); status != c.status || time.Since(began) > c.by {
+					t.Errorf("the connection closed with %v after %v", status, time.Since(began))
+				}
+				if got := p.heard(); !slices.Equal(got, c.heard) {
+					t.Errorf("the caller heard\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(c.heard, "\n"))
+				}
+				if got := visits(fakes); !slices.Equal(got, c.booked) {
+					t.Errorf("booked %v, want %v", got, c.booked)
+				}
+				if want := c.status == websocket.StatusInternalError; (p.count("error") == 1) != want {
+					t.Errorf("got %d errors", p.count("error"))
+				}
+				if out := log.String(); !strings.Contains(out, "the voice failed") || !strings.Contains(out, "provider_timeout") {
+					t.Errorf("the log has %q", out)
+				}
+			})
+		})
+	}
+}
+
+// slowEars takes a while to connect.
+type slowEars struct {
+	providers.STT
+	takes time.Duration
+}
+
+func (s slowEars) Listen(ctx context.Context, l providers.Listen) (providers.Stream, error) {
+	select {
+	case <-time.After(s.takes):
+		return s.STT.Listen(ctx, l)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestENG053_ARecognizerThatIsSlowToConnect(t *testing.T) {
+	for name, c := range map[string]struct {
+		takes  time.Duration
+		heard  []string
+		status websocket.StatusCode
+		by     time.Duration
+	}{
+		"what the caller said meanwhile isn't lost": {4 * time.Second, []string{greeting, goodbye}, websocket.StatusNormalClosure, 10 * time.Second},
+		"too slow": {time.Hour, []string{greeting}, websocket.StatusInternalError, 6 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, fakes := listeningAgent(t)
+			fakes.STT.Set(fake.Behavior[fake.Heard]{Script: []fake.Heard{{AtMs: 2000, Text: "bye"}}})
+			synctest.Test(t, func(t *testing.T) {
+				e := serveSpeech(t, agent, fakes, nil, nil)
+				e.agents[0].Speech.STT = slowEars{fakes.STT, c.takes}
+				began := time.Now()
+				p := connect(t, e).call(t, formatPCM)
+				if status := p.wait(t); status != c.status || time.Since(began) > c.by {
+					t.Errorf("the connection closed with %v after %v", status, time.Since(began))
+				}
+				if got := p.heard(); !slices.Equal(got, c.heard) {
+					t.Errorf("the caller heard %q", got)
+				}
+				if failed, _ := p.last("error")["error"].(event); (failed["code"] == "engine_error") != (c.status == websocket.StatusInternalError) {
+					t.Errorf("got the error %v", failed)
+				}
+			})
+		})
+	}
+}
+
+// TestENG054_OneMoment runs the tools in the client, which can take its time. The agent says that it tries again before it does.
+func TestENG054_OneMoment(t *testing.T) {
+	agent, fakes := clientAgent(t)
+	synctest.Test(t, func(t *testing.T) {
+		p := connect(t, serveSpeech(t, agent, fakes, nil, nil)).call(t, formatPCM)
+		time.Sleep(5 * time.Second)
+		say := func(text string) {
+			p.send(t, `{"type":"conversation.item.create","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"`+text+`"}]}}`)
+			p.send(t, `{"type":"response.create"}`)
+			time.Sleep(time.Second)
+		}
+		answer := func(output string) {
+			output = strings.ReplaceAll(output, `"`, `\"`)
+			p.send(t, `{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"`+
+				p.last("response.function_call_arguments.done")["call_id"].(string)+`","output":"`+output+`"}}`)
+			time.Sleep(5 * time.Second)
+		}
+		const calls = "response.function_call_arguments.done"
+		say("I want a checkup on Friday at nine")
+		if got := p.heard(); p.count(calls) != 1 || !slices.Equal(got, []string{greeting}) {
+			t.Fatalf("after %d calls the caller heard %q", p.count(calls), got)
+		}
+		answer(`{"outcome":"error"}`)
+		if got := p.heard(); p.count(calls) != 2 || len(got) != 2 || got[1] != "One moment, please." {
+			t.Fatalf("while the tool runs again, after %d calls, the caller heard %q", p.count(calls), got)
+		}
+		answer(`{"outcome":"taken","fields":{"offer_day":"friday","offer_time":"10:30"}}`)
+		if got := p.heard(); len(got) != 3 || got[2] != offer {
+			t.Fatalf("the caller heard %q", got)
+		}
+		if done := p.last("response.output_audio_transcript.done")["transcript"]; done != "One moment, please. "+offer {
+			t.Errorf("the reply is %q", done)
+		}
+		time.Sleep(2 * time.Second)
+		say("yeah that works")
+		if got := p.heard(); got[len(got)-1] != askName {
+			t.Errorf("the offer was heard, and then %q", got)
+		}
+		p.conn.CloseNow()
+	})
+}
+
 // TestRealtimeDropped loses the connection before and during a booking, and then hangs up from the server.
 func TestRealtimeDropped(t *testing.T) {
 	for name, c := range map[string]struct {
@@ -277,19 +518,25 @@ func TestRealtimeDropped(t *testing.T) {
 	})
 }
 
-// TestRealtimeEvents types to the agent, runs its tools in the client, and gets an error for all that Answr can't do.
-func TestRealtimeEvents(t *testing.T) {
+// clientAgent has tools that the client runs.
+func clientAgent(t *testing.T) (*session.Agent, *fake.Providers) {
+	t.Helper()
 	reader, _, fakes := dentalParts(t, nlutest.Embedder(t))
 	for name, tool := range reader.graph.Tools {
-		tool.HTTP = nil // so they are for the client
+		tool.HTTP = nil
 		reader.graph.Tools[name] = tool
 	}
 	runner, err := tools.New(reader.graph, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent := session.New(reader.graph, reader, runner)
 	warmUp(t, fakes)
+	return session.New(reader.graph, reader, runner), fakes
+}
+
+// TestRealtimeEvents types to the agent, runs its tools in the client, and gets an error for all that Answr can't do.
+func TestRealtimeEvents(t *testing.T) {
+	agent, fakes := clientAgent(t)
 	clips := recordings{spec.ClipID("fake/anna", greeting): make([]byte, 2*24000)}
 	synctest.Test(t, func(t *testing.T) {
 		p := connect(t, serveSpeech(t, agent, fakes, clips, nil)).dial(t)
@@ -343,6 +590,11 @@ func TestRealtimeEvents(t *testing.T) {
 		asked := p.last("response.function_call_arguments.done")
 		if asked["name"] != "check_availability" || asked["arguments"] != `{"day":"friday","time":"09:00"}` {
 			t.Fatalf("got the call %v in %v, %v", asked, p.kinds(), p.last("error"))
+		}
+		before := len(p.heard())
+		time.Sleep(12 * time.Second)
+		if got := p.heard()[before:]; len(got) != 0 {
+			t.Errorf("ENG-051: while a tool runs, the agent said %q", got)
 		}
 		p.send(t, `{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"`+asked["call_id"].(string)+
 			`","output":"{\"outcome\":\"taken\",\"fields\":{\"offer_day\":\"friday\",\"offer_time\":\"10:30\"}}"}}`)
@@ -403,7 +655,7 @@ func TestRealtimeFails(t *testing.T) {
 		fakes.TTS.Set(fake.Behavior[struct{}]{FailNext: "provider_unavailable"})
 		p := connect(t, e).call(t, formatPCM)
 		time.Sleep(12 * time.Second)
-		if got := p.heard(); len(got) == 0 || got[0] != offer {
+		if got := p.heard(); len(got) < 2 || got[0] != sorry || got[1] != offer {
 			t.Errorf("without its greeting, the call went on with %q", got)
 		}
 		p.conn.CloseNow()

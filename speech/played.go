@@ -25,6 +25,8 @@ type utterance struct {
 	stopped   bool  // the caller spoke over it, or the client canceled it
 	stop      int64 // when
 	cut       int64 // how much the client says it played, in ms. -1 when it didn't say
+	spare     bool  // it took the place of a reply whose voice failed
+	after     int64 // when what came before it has played
 }
 
 type sentence struct {
@@ -37,22 +39,14 @@ type sentence struct {
 // part is sound with no gap.
 type part struct{ from, to int64 }
 
-func newUtterance(id int, steps []session.Step) *utterance {
-	u := &utterance{id: id, cut: -1}
+func sentencesOf(steps []session.Step) []sentence {
+	var out []sentence
 	for _, step := range steps {
 		for _, effect := range step.Effects {
 			if say, ok := effect.(spec.Say); ok {
-				u.sentences = append(u.sentences, sentence{text: say.Text, retry: step.IsRetry()})
+				out = append(out, sentence{text: say.Text, retry: step.IsRetry()})
 			}
 		}
-	}
-	return u
-}
-
-func (u *utterance) texts() []string {
-	var out []string
-	for _, s := range u.sentences {
-		out = append(out, s.text)
 	}
 	return out
 }
@@ -63,7 +57,8 @@ func (u *utterance) add(sentence int, ms, now int64) {
 		u.parts[n-1].to += ms
 		return
 	}
-	u.parts = append(u.parts, part{now, now + ms})
+	from := max(now, u.after)
+	u.parts = append(u.parts, part{from, from + ms})
 }
 
 // played is how much had played at a time, in ms.
@@ -81,9 +76,20 @@ func (u *utterance) played(at int64) int64 {
 	return ms
 }
 
+// end is when the last of its sound stopped, or 0 without any.
+func (u *utterance) end() int64 {
+	switch {
+	case u.stopped:
+		return u.stop
+	case len(u.parts) == 0:
+		return 0
+	}
+	return u.parts[len(u.parts)-1].to
+}
+
 // playing says that some of it is still to be heard.
 func (u *utterance) playing(now int64) bool {
-	return !u.stopped && (!u.sent || len(u.parts) > 0 && now < u.parts[len(u.parts)-1].to)
+	return !u.stopped && (!u.sent || now < u.end())
 }
 
 // words are those of each sentence that had played at a time.
@@ -114,8 +120,11 @@ func (u *utterance) text(at int64) string {
 }
 
 // heard says that the caller had heard enough at a time to answer: the last sentence, all but its last words. That is where the
-// question is.
+// question is. After a voice that failed, the question is still not heard.
 func (u *utterance) heard(at int64) bool {
+	if u.spare {
+		return false
+	}
 	words := u.words(at)
 	for i := len(u.sentences) - 1; i >= 0; i-- {
 		if !u.sentences[i].retry {

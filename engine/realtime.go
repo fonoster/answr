@@ -541,6 +541,7 @@ func (c *realtime) begin() (*speech.Call, error) {
 	voice.Rate, voice.Language = c.out.Rate, c.agent.Agent.Language()
 	return speech.Start(c.ctx, speech.Options{
 		Session: s, Greeting: greeting, STT: c.agent.Speech.STT, Voice: voice, Out: c.happened,
+		Sorry:  c.agent.Agent.Wordings("common.tool_error"),
 		Listen: providers.Listen{Model: c.agent.Speech.Model, Language: voice.Language, Rate: c.in.Rate},
 	})
 }
@@ -641,7 +642,11 @@ func (c *realtime) happened(e speech.Event) {
 		c.userItem = c.newItem()
 		c.send("input_audio_buffer.speech_started", event{"audio_start_ms": e.AtMs, "item_id": c.userItem})
 	case speech.Turn:
+		c.engine.logFailures(c.agent.Name, c.id, e.Steps)
 		c.took(e)
+	case speech.TurnGoesOn:
+		c.engine.logFailures(c.agent.Name, c.id, e.Steps[len(c.turn.Steps):])
+		c.turn = e.Turn
 	case speech.Audio:
 		if e.Sentence > c.sentence {
 			c.sentence = e.Sentence
@@ -657,6 +662,9 @@ func (c *realtime) happened(e speech.Event) {
 	case speech.Said:
 		c.answer("completed", c.said)
 	case speech.Interrupted:
+		if e.Err != nil { // not for the client: Pipecat leaves a call at any error
+			c.log("the voice failed in a call over audio", e.Err)
+		}
 		if c.record != nil {
 			c.record.Interrupted(e.Heard)
 		}
@@ -671,7 +679,9 @@ func (c *realtime) happened(e speech.Event) {
 
 // took tells the client about a turn of the caller, and begins the response.
 func (c *realtime) took(t speech.Turn) {
-	c.engine.logFailures(c.agent.Name, c.id, t.Steps)
+	if t.Spare && c.record != nil {
+		c.record.Said(says(t.Steps)[0])
+	}
 	if t.Text != "" && !t.Typed {
 		c.send("input_audio_buffer.speech_stopped", event{"audio_end_ms": t.AtMs, "item_id": c.userItem})
 		c.send("input_audio_buffer.committed", event{"item_id": c.userItem})
