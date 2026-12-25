@@ -14,14 +14,18 @@ import (
 	"syscall"
 
 	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/evals"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/files"
 	"github.com/fonoster/answr/providers"
+	"github.com/fonoster/answr/providers/fake"
+	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
 
-const compileUsage = `Usage: answr compile <agent file> -o <file> [--llm <provider/model>]
-       answr compile <agent file> -o <file> --paid --max-cost <dollars> [--llm <provider/model>] [--config <file>]
+const compileUsage = `Usage: answr compile <agent file> -o <file> [--tools <file>] [--llm <provider/model>]
+       answr compile <agent file> -o <file> --paid --max-cost <dollars> [--tools <file>] [--llm <provider/model>]
+                     [--config <file>]
 
 Makes a bundle from an agent file. An LLM writes the conversation, and how callers say each thing. Its answers are kept in
 the directory recorded/ next to the agent file. While nothing they depend on changes, compiling again asks for nothing.
@@ -31,12 +35,17 @@ for it twice. Only when an answer and its 4 repairs are all wrong does the next 
 The key of the LLM comes from the same place as in answr serve: the providers of answr.yaml in the current directory, or
 without that file ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY.
 
+With --tools it also plays the scripted calls in the evals.scenarios of the agent file, as answr eval does. The LLM gets those
+that fail, and mends the agent, at most twice. A change is only kept when more calls pass with it. In the end it says which
+calls still fail. Without --paid, that takes what is recorded.
+
 An agent with call.stt and call.voice also gets recordings of what it says, in recorded/clips/. --paid makes the ones that
 aren't there, with the key of the voice: the same file, or DEEPGRAM_API_KEY or ELEVENLABS_API_KEY.
 
 Flags:
   -o <file>                The .answr file to write. One that is already there is replaced
   --llm <provider/model>   The LLM to ask, instead of build.llm in the agent file
+  --tools <file>           What the tools answer in the scripted calls, as in docs/FAKES.md. Without it, none is played
   --paid                   Ask for the answers and the recordings that aren't there. It costs money, and needs --max-cost
   --max-cost <dollars>     The most that this run may spend, such as 5. It stops before a request that could go over it
   --config <file>          The file with the providers, instead of answr.yaml in the current directory
@@ -65,6 +74,7 @@ func (c command) compile(ctx context.Context, args []string) error {
 	flags.SetOutput(io.Discard) // run shows the error and the usage
 	out := flags.String("o", "", "")
 	model := flags.String("llm", "", "")
+	rulesPath := flags.String("tools", "", "")
 	paid := flags.Bool("paid", false, "")
 	maxCost := flags.Float64("max-cost", 0, "")
 	config := flags.String("config", "", "")
@@ -88,6 +98,15 @@ func (c command) compile(ctx context.Context, args []string) error {
 	agent, err := spec.ParseAgent(data)
 	if err != nil {
 		return fmt.Errorf("%s: %w", filepath.Base(paths[0]), err)
+	}
+	var rules []fake.Rule
+	if *rulesPath != "" {
+		if err := evals.Check(agent.Evals); err != nil {
+			return fmt.Errorf("%s: %w", filepath.Base(paths[0]), err)
+		}
+		if rules, err = readRules(*rulesPath, compiler.ToolsOf(agent)); err != nil {
+			return err
+		}
 	}
 	llm := compiler.LLM{Model: agent.Build.LLM, Dir: filepath.Join(filepath.Dir(paths[0]), "recorded")}
 	if *model != "" {
@@ -124,6 +143,12 @@ func (c command) compile(ctx context.Context, args []string) error {
 
 	asking, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) // so that it still says what it spent
 	source, err := compiler.Write(asking, agent, &llm)
+	var mended *compiler.Mended
+	if err == nil && *rulesPath != "" {
+		if mended, err = c.mend(asking, agent, &llm, source, rules); err == nil {
+			source = mended.Source
+		}
+	}
 	stop()
 	if llm.Asked > 0 {
 		fmt.Fprintf(c.err, "asked %s %d times: %d tokens in, %d out. It cost at most $%.4f\n",
@@ -140,6 +165,9 @@ func (c command) compile(ctx context.Context, args []string) error {
 	} else if err != nil {
 		return err
 	}
+	if mended != nil {
+		c.reportMended(mended, *paid)
+	}
 	if err := c.record(ctx, voice, source, llm.MaxCost-llm.Spent); err != nil {
 		return err
 	}
@@ -149,4 +177,51 @@ func (c command) compile(ctx context.Context, args []string) error {
 	fmt.Fprintf(c.out, "recordings: %d of %d texts. %d lines have a value that can be anything, or too many of them, and are always spoken live\n",
 		voice.Recorded, voice.Texts, voice.Live)
 	return nil
+}
+
+// callsOn is the day of the scripted calls while compiling. With the date of today, a call that fails could go another way
+// tomorrow, and what the LLM answered to it would be asked again. It is a Monday.
+const callsOn = "2026-01-05"
+
+func (c command) mend(ctx context.Context, a *spec.Agent, l *compiler.LLM, s *compiler.Source, rules []fake.Rule) (*compiler.Mended, error) {
+	m, err := c.open()
+	if err != nil {
+		return nil, err
+	}
+	defer m.Close()
+	return compiler.Mend(ctx, a, l, s, func(ctx context.Context, s *compiler.Source) (results []evals.Result, err error) {
+		data, err := s.Pack(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		b, err := spec.ReadBundle(data)
+		if err != nil {
+			return nil, err
+		}
+		err = onFakes(b.Graph, rules, func(t session.Tools) error {
+			results, err = evals.Scenarios(ctx, b, m, t, a.Evals, callsOn)
+			return err
+		})
+		return results, err
+	})
+}
+
+func (c command) reportMended(m *compiler.Mended, paid bool) {
+	for _, r := range m.Results {
+		if r.Failure != nil {
+			c.failed(r)
+		}
+	}
+	fmt.Fprintf(c.out, "scripted calls: %d of %d passed", compiler.Passed(m.Results), len(m.Results))
+	if first := compiler.Passed(m.First); first < compiler.Passed(m.Results) {
+		fmt.Fprintf(c.out, ", and %d before the LLM mended the agent", first)
+	}
+	fmt.Fprintln(c.out)
+	switch {
+	case m.Stopped == nil:
+	case errors.Is(m.Stopped, compiler.ErrNotRecorded) && !paid:
+		fmt.Fprintln(c.err, "the LLM can mend those that fail with --paid and --max-cost")
+	default:
+		fmt.Fprintf(c.err, "the LLM didn't mend the rest: %v\n", m.Stopped)
+	}
 }

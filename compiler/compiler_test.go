@@ -57,6 +57,8 @@ func recorded(t *testing.T, dir string) (paths, answers []string) {
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("no recorded answers in %s: %v", dir, err)
 	}
+	// Mend asks for its own, and Write never does.
+	paths = slices.DeleteFunc(paths, func(path string) bool { return strings.HasPrefix(filepath.Base(path), "mend.") })
 	for _, path := range paths {
 		r, err := readRecord(path)
 		if err != nil {

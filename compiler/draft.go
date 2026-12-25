@@ -67,17 +67,17 @@ var (
 		"thanks":{"then":"end","say":"goodbye"},"affirm":{"then":"stay","say":"common.how_help"}}}`)
 )
 
-func draft(ctx context.Context, a *spec.Agent, l *LLM) ([]byte, error) {
+func draft(ctx context.Context, a *spec.Agent, l *LLM) (graph []byte, written jsontext.Value, err error) {
 	question, err := about(a)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var graph []byte
 	err = l.answer(ctx, "draft", draftPrompt, question, func(answer jsontext.Value) (err error) {
+		written = answer
 		graph, err = assemble(a, answer)
 		return err
 	})
-	return graph, err
+	return graph, written, err
 }
 
 // assemble makes a graph.json out of what the LLM wrote, and checks it.
@@ -218,4 +218,14 @@ func allowed(schema spec.Schema) []any {
 		}
 	}
 	return out
+}
+
+// ToolsOf has only the tools of an agent file, for who needs to know them before there is a graph.
+func ToolsOf(a *spec.Agent) *spec.Graph {
+	tools, _ := toolsOf(a, nil)
+	g := &spec.Graph{Tools: map[string]spec.Tool{}}
+	for _, t := range tools {
+		g.Tools[t.Name] = t.Value
+	}
+	return g
 }

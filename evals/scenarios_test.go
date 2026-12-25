@@ -197,7 +197,13 @@ func TestScenarios(t *testing.T) {
 			x := agentFile(t, small+"evals: {scenarios: [{ref: one, conversation: ["+c.turns+"]}, "+
 				"{ref: two, conversation: [{userInput: bye, expected: {}}]}]}")
 			got, err := Scenarios(t.Context(), d.bundle, d.embedder, runner, x, monday)
-			if want := []Result{{"one", c.want}, {"two", nil}}; err != nil || !reflect.DeepEqual(got, want) {
+			for i := range got {
+				if call := got[i].Call; len(call) < 1 || !strings.HasPrefix(call[0], "Agent: ") {
+					t.Errorf("the call has %q", call)
+				}
+				got[i].Call = nil
+			}
+			if want := []Result{{Ref: "one", Failure: c.want}, {Ref: "two"}}; err != nil || !reflect.DeepEqual(got, want) {
 				t.Errorf("got %v, and in the first %+v, and %v", got, got[0].Failure, err)
 			}
 		})

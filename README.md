@@ -123,7 +123,8 @@ tools:
 
 You compile it, which is when the LLM works. That costs money, never more than `--max-cost`, and needs `ANTHROPIC_API_KEY`. Then
 you talk to it in your terminal, with [the answers of its tools](docs/FAKES.md#tools) in `rules.json`, and serve it to your app.
-`answr eval` runs scripted calls, once the agent file has some, as [the dental agent](examples/dental/agent.yaml) does.
+`answr eval` runs scripted calls, once the agent file has some, as [the dental agent](examples/dental/agent.yaml) does. With
+`--tools rules.json`, `answr compile` plays them too, and the LLM mends what fails.
 
 ```sh
 answr compile agent.yaml -o front-desk.answr --paid --max-cost 5

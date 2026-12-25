@@ -78,7 +78,7 @@ evals:
   goodbye on a no or a thank-you. To change it, say so in the prompt: "when they need nothing else, remind them to
   arrive ten minutes early and say goodbye". It becomes [`completed`](answr.md#when-a-task-is-over) in the bundle.
 - **A list of options** is an outcome field of type `array` whose items are objects, such as the open times of a day.
-- **`evals.scenarios`**: scripted calls, which `answr eval` runs. See [a scripted call](#a-scripted-call).
+- **`evals.scenarios`**: scripted calls, which `answr eval` runs, and `answr compile --tools` to mend what fails. See [a scripted call](#a-scripted-call).
 - **`evals.simulations`**: a model plays the caller. Scenarios catch regressions; simulations find new failures.
 
 ### A scripted call
