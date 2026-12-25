@@ -208,7 +208,7 @@ func TestCMP016_CompiledCall(t *testing.T) {
 		t.Errorf("it kept %d of %d recordings", len(files), len(first))
 	}
 	got = agent.paid(sol, "5")
-	if rest := agent.voices.asked(); got.code != 0 || len(first)+len(rest) != texts || !strings.Contains(got.out, "recordings: 808 of 808 texts. 5 lines") {
+	if rest := agent.voices.asked(); got.code != 0 || len(first)+len(rest) != texts || !strings.Contains(got.out, "Recorded      808 of 808 texts\n                5 lines always spoken live\n") {
 		t.Fatalf("the rest: got %+v after %d and %d recordings", got, len(first), len(rest))
 	}
 	bundle := readFile(t, agent.out)

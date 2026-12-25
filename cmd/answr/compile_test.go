@@ -108,6 +108,13 @@ func (c compiling) paid(llm, limit string) result {
 	return c.run("--llm", llm, "--paid", "--max-cost", limit, "--config", c.config)
 }
 
+// size is the size of the bundle, in the first line of the summary.
+func size(r result) string {
+	_, rest, _ := strings.Cut(r.out, "(")
+	size, _, _ := strings.Cut(rest, ",")
+	return size
+}
+
 func TestCMP005_Compile(t *testing.T) {
 	c := compileAgent(t, readFile(t, dentalAgent))
 	p, out, compile, paid := c.llm, c.out, c.run, c.paid
@@ -126,7 +133,8 @@ func TestCMP005_Compile(t *testing.T) {
 		t.Errorf("the first request could go over the limit: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
 	got := compile("--paid", "--max-cost", "5", "--config", c.config)
-	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 9 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+": 34 intents, 170 phrasings, ") {
+	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 9 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+" is ready (") ||
+		!strings.Contains(got.out, "33 intents, from 132 phrases") || !strings.Contains(got.out, "LLM           9 questions, ") {
 		t.Fatalf("got %+v", got)
 	}
 	_, b := readBundle(t, out)
@@ -146,7 +154,7 @@ func TestCMP005_Compile(t *testing.T) {
 			t.Errorf("a request with %q", r.Headers.Get("Authorization"))
 		}
 	}
-	if again := compile(); again.code != 0 || again.err != "" || again.out != got.out || len(p.LLM.Requests()) != 9 {
+	if again := compile(); again.code != 0 || again.err != "" || size(again) != size(got) || !strings.Contains(again.out, "LLM           saved answers") || len(p.LLM.Requests()) != 9 {
 		t.Errorf("the second time: got %+v and %d requests", again, len(p.LLM.Requests()))
 	}
 	if other := compile("--llm", astra); other.code != 1 || !strings.Contains(other.err, "has changed since") {
@@ -216,12 +224,12 @@ evals:
     conversation: [{ userInput: bye, expected: {} }]
 `)...))
 	const opus = "anthropic/claude-opus-5-6"
-	if got := c.paid(opus, "5"); got.code != 0 || strings.Contains(got.out, "scripted calls") {
+	if got := c.paid(opus, "5"); got.code != 0 || strings.Contains(got.out, "scripted call") {
 		t.Fatalf("without --tools: got %+v", got)
 	}
 	before := readFile(t, c.out)
 	if got := c.run("--tools", dentalRules); got.code != 0 || !strings.Contains(got.out, "FAIL  parrot") ||
-		!strings.Contains(got.out, "scripted calls: 1 of 2 passed\n") || !strings.Contains(got.err, "--paid") {
+		!strings.Contains(got.out, "Calls         1 of 2 scripted calls passed\n") || !strings.Contains(got.err, "--paid") {
 		t.Errorf("without --paid: got %+v", got)
 	}
 	if !bytes.Equal(before, readFile(t, c.out)) {
@@ -231,14 +239,14 @@ evals:
 		{Content: `{"why": "It never says so.", "graph": {"lines": {"common.not_understood": {"text": "I beg your pardon?"}}}}`},
 	}})
 	got := c.run("--paid", "--max-cost", "5", "--config", c.config, "--tools", dentalRules)
-	const passed = "scripted calls: 2 of 2 passed, and 1 before the LLM mended the agent\n"
+	const passed = "Calls         2 of 2 scripted calls passed\n                1 before the LLM mended the agent\n"
 	if got.code != 0 || !strings.Contains(got.out, passed) || strings.Contains(got.out, "FAIL") || !strings.HasPrefix(got.err, "asked "+opus+" 1 times: ") {
 		t.Errorf("with --paid: got %+v", got)
 	}
 	if _, b := readBundle(t, c.out); b.Graph.Lines["common.not_understood"].Text != "I beg your pardon?" {
 		t.Error("the bundle isn't the mended one")
 	}
-	if again := c.run("--tools", dentalRules); again.code != 0 || again.out != got.out || again.err != "" {
+	if again := c.run("--tools", dentalRules); again.code != 0 || !strings.Contains(again.out, passed) || again.err != "" {
 		t.Errorf("from what is recorded: got %+v", again)
 	}
 	requests := len(c.llm.LLM.Requests())

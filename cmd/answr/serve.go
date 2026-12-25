@@ -220,7 +220,7 @@ func count(n int, what string) string {
 	if n != 1 {
 		what += "s"
 	}
-	return fmt.Sprintf("%d %s", n, what)
+	return number(n) + " " + what
 }
 
 func withoutFile(path string) (*serving, error) {

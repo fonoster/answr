@@ -1,0 +1,105 @@
+package main
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/spec"
+)
+
+// built is what a run did, besides the bundle. All but start is only for compile.
+type built struct {
+	start    time.Time
+	improved *compiler.Improved
+	mended   *compiler.Mended
+	llm      *compiler.LLM
+}
+
+// maxWeak is how many weak intents the summary names.
+const maxWeak = 5
+
+// summary shows what is in a bundle, and how well it understands. Every number comes from the bundle or the run.
+func (c command) summary(path string, s *compiler.Source, p *compiler.Packed, b *spec.Bundle, run built) {
+	fmt.Fprintf(c.out, "%s is ready (%s, %d s)\n\n", path, megabytes(len(p.Bundle)), int(time.Since(run.start).Seconds()+0.5))
+	row := func(name, format string, args ...any) {
+		fmt.Fprintf(c.out, "  %-13s %s\n", name, fmt.Sprintf(format, args...))
+	}
+
+	phrases := 0
+	for intent, x := range s.Examples {
+		if intent != spec.OffMap {
+			phrases += len(x.Train)
+		}
+	}
+	row("Understands", "%s, from %s", count(len(s.Examples)-1, "intent"), count(phrases, "phrase"))
+	row("", "%s more for what it should not act on", number(len(s.Examples[spec.OffMap].Train)))
+	if i := run.improved; i != nil && i.Rounds > 0 {
+		row("Improved", "in %s: %d%% right before, and %d%% after", count(i.Rounds, "round"), percent(i.First.Right, i.First), percent(i.Last.Right, i.Last))
+	}
+	tested := nlu.ScoreOf(p.Tested)
+	if tested.Total() > 0 {
+		right, wrong := percent(tested.Right, tested), percent(tested.Wrong, tested)
+		row("Tested on", "%s: %d%% right, %d%% unsure, %d%% wrong", count(tested.Total(), "other phrase"), right, 100-right-wrong, wrong)
+	}
+	weak := compiler.Weak(p.Learned)
+	name := "Weakest"
+	for _, w := range weak[:min(maxWeak, len(weak))] {
+		text := fmt.Sprintf("%s, %d%% right", w.Name, percent(w.Score.Right, w.Score))
+		if w.Taken != "" {
+			text += ", taken for " + w.Taken
+		}
+		row(name, "%s", text)
+		name = ""
+	}
+
+	row("Does", "%s, with %s", count(len(b.Graph.Flows), "task"), count(len(b.Graph.Tools), "tool"))
+	wordings := 0
+	for _, line := range b.Graph.Lines {
+		wordings += 1 + len(line.Ways) + len(line.Closing)
+	}
+	row("Says", "%s, in %s", count(len(b.Graph.Lines), "line"), count(wordings, "wording"))
+	if b.Speech != nil {
+		texts, live := compiler.CountTexts(b.Graph)
+		row("Recorded", "%s of %s", number(len(b.Clips)), count(texts, "text"))
+		if live > 0 {
+			row("", "%s always spoken live", count(live, "line"))
+		}
+	}
+	if m := run.mended; m != nil {
+		row("Calls", "%d of %s passed", compiler.Passed(m.Results), count(len(m.Results), "scripted call"))
+		if first := compiler.Passed(m.First); first < compiler.Passed(m.Results) {
+			row("", "%d before the LLM mended the agent", first)
+		}
+	}
+	if l := run.llm; l != nil && l.Asked == 0 {
+		row("LLM", "saved answers, which cost nothing")
+	} else if l != nil {
+		row("LLM", "%s, %s tokens in, %s out, at most $%.2f",
+			count(l.Asked, "question"), number(l.Used.InputTokens), number(l.Used.OutputTokens), l.Spent)
+	}
+	if !compiler.Good(tested) {
+		fmt.Fprintf(c.err, "warning: it understands less than the target, which is %d%% right and at most %d%% wrong\n",
+			compiler.MinRight, compiler.MaxWrong)
+	}
+}
+
+func percent(n int, of nlu.Score) int { return (200*n + of.Total()) / (2 * of.Total()) }
+
+func megabytes(size int) string { return fmt.Sprintf("%.1f MB", float64(size)/1e6) }
+
+// number writes 1607 as 1,607.
+func number(n int) string {
+	digits := strconv.Itoa(n)
+	var b strings.Builder
+	for i, d := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(d)
+	}
+	return b.String()
+}
