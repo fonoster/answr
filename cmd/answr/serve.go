@@ -39,12 +39,12 @@ const (
 const serveUsage = `Usage: answr serve [--config <file>]
        answr serve <bundle>
 
-Serves agents over HTTP, as OpenAI's Chat Completions. See docs/SERVE.md.
+Serves agents over HTTP, as OpenAI's Chat Completions, and over audio at GET /v1/realtime. See docs/SERVE.md.
 
 With no arguments, it reads answr.yaml in the current directory: the agents, where to listen, and the key that clients
 need. With a bundle it needs no file: it serves that agent on 127.0.0.1:8080, to this machine only and without a key. The
-keys of its live LLM then come from OPENAI_API_KEY, GEMINI_API_KEY and GROQ_API_KEY. A bundle is a .answr file, or a directory with
-its files. The name of its agent is the last part of its path, without .answr.
+keys of its models then come from OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, DEEPGRAM_API_KEY and ELEVENLABS_API_KEY.
+A bundle is a .answr file, or a directory with its files. The name of its agent is the last part of its path, without .answr.
 
 Ctrl-C or SIGTERM stops it once the turns that are running end. A second Ctrl-C stops it at once.
 
@@ -61,14 +61,18 @@ type serving struct {
 	agents []served
 
 	providers map[string]spec.Provider
+	keys      map[string]secret.Value // of providers
+	addresses map[string]string       // of command
 }
 
 type served struct {
 	name, path string
 	bundle     *spec.Bundle
 	tools      *tools.Runner
-	llm        providers.LLM // nil for backup lines only
-	missing    string        // what to do to get the live LLM that the bundle asks for
+	llm        providers.LLM  // nil for backup lines only
+	missing    string         // what to do to get the live LLM that the bundle asks for
+	speech     *engine.Speech // nil for text only
+	mute       string         // what to do to get the speech that the bundle asks for
 }
 
 func (c command) serve(ctx context.Context, args []string) error {
@@ -107,6 +111,7 @@ func (c command) serve(ctx context.Context, args []string) error {
 			return err
 		}
 	}
+	s.addresses = c.addresses
 	if err := s.connect(); err != nil {
 		return err
 	}
@@ -147,8 +152,8 @@ func (c command) serve(ctx context.Context, args []string) error {
 	}
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
-	fmt.Fprintf(c.out, "answr listening on %s, %s\nagents: %s\nLLM mode: on, POST /v1/chat/completions\noff the map: %s\n",
-		listener.Addr(), access, strings.Join(s.agentNames(), ", "), s.offTheMap())
+	fmt.Fprintf(c.out, "answr listening on %s, %s\nagents: %s\nLLM mode: on, POST /v1/chat/completions\noff the map: %s\nspeech: %s\n",
+		listener.Addr(), access, strings.Join(s.agentNames(), ", "), s.offTheMap(), s.overAudio())
 	select {
 	case err = <-failed:
 	case <-ctx.Done():
@@ -157,8 +162,10 @@ func (c command) serve(ctx context.Context, args []string) error {
 
 	patient, cancel := context.WithTimeout(context.Background(), c.patience)
 	defer cancel()
-	server.Shutdown(patient) // a turn goes on when its client leaves, and this waits for it too
+	server.Shutdown(patient)        // a turn goes on when its client leaves, and this waits for it too
+	audio, cut := e.HangUp(patient) // Shutdown doesn't know them
 	open, running := e.Calls()
+	open, running = open+audio, running+cut
 	log.Info(fmt.Sprintf("stopped with %s", count(open, "open call")))
 	if running > 0 {
 		// The model stays open, since a turn may be using it. The process ends now.
@@ -304,7 +311,7 @@ func (s *serving) engine(m cli.Model, log *slog.Logger) (*engine.Engine, error) 
 		if err != nil {
 			return nil, fmt.Errorf("agent %q: %s: %w", a.name, a.path, err)
 		}
-		agents = append(agents, engine.Agent{Name: a.name, Agent: agent})
+		agents = append(agents, engine.Agent{Name: a.name, Agent: agent, Speech: a.speech})
 	}
 	return engine.New(agents, engine.Options{
 		Seed: time.Now().UnixNano(), Log: log, Key: s.key,

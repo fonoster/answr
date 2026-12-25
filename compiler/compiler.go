@@ -19,13 +19,14 @@ import (
 const (
 	GraphPath    = "graph.json"
 	LivePath     = "live.json"
+	SpeechPath   = "speech.json"
 	ExamplesPath = "nlu/examples.json"
 	headPath     = "nlu/head.safetensors"
 )
 
 // Source is what a bundle is made of before its classifier is trained.
 type Source struct {
-	Files    map[string][]byte // graph.json, nlu/examples.json and maybe live.json
+	Files    map[string][]byte // graph.json, nlu/examples.json and maybe live.json and speech.json
 	Examples nlu.Examples
 }
 
@@ -60,6 +61,11 @@ func Write(ctx context.Context, a *spec.Agent, l *LLM) (*Source, error) {
 			return nil, err
 		}
 	}
+	if a.Call.STT != "" && a.Call.Voice != "" {
+		if s.Files[SpeechPath], err = write(spec.Speech{STT: a.Call.STT, Voice: a.Call.Voice}); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
 }
 
@@ -86,6 +92,11 @@ func Read(files map[string][]byte) (*Source, error) {
 	if live, ok := files[LivePath]; ok {
 		if _, err := spec.ParseLive(live); err != nil {
 			return nil, fmt.Errorf("%s: %w", LivePath, err)
+		}
+	}
+	if speech, ok := files[SpeechPath]; ok {
+		if _, err := spec.ParseSpeech(speech); err != nil {
+			return nil, fmt.Errorf("%s: %w", SpeechPath, err)
 		}
 	}
 	return &Source{files, x}, nil

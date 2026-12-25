@@ -10,17 +10,59 @@ import (
 
 	"github.com/fonoster/answr/providers/openai"
 	"github.com/fonoster/answr/providers/secret"
-	"github.com/fonoster/answr/spec"
 )
 
 // keyNames are the variables with the keys when there is no file.
-var keyNames = map[string]string{"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}
+var keyNames = map[string]string{
+	"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY",
+	"deepgram": "DEEPGRAM_API_KEY", "elevenlabs": "ELEVENLABS_API_KEY",
+}
 
-// connect gives each agent the live LLM that its bundle asks for. It makes no request.
+// connect gives each agent the live LLM, the recognizer and the voice that its bundle asks for. It makes no request.
 func (s *serving) connect() error {
-	if s.file == "" {
-		return s.connectFromEnv()
+	var err error
+	if s.file != "" {
+		if s.keys, err = s.fileKeys(); err != nil {
+			return err
+		}
 	}
+	for i := range s.agents {
+		a := &s.agents[i]
+		if a.bundle.Live != nil {
+			var p provider
+			if p, a.missing, err = s.find(a, a.bundle.Live.LLM); err != nil {
+				return err
+			}
+			if a.missing == "" {
+				if err := a.ask(openai.Config{BaseURL: p.address, Key: p.key}); err != nil {
+					return s.wrong(providerOf(a.bundle.Live.LLM), err)
+				}
+			}
+		}
+		if a.bundle.Speech != nil {
+			if err := s.connectSpeech(a); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// provider is how to reach one. The address is "" for a provider that Answr knows.
+type provider struct {
+	address string
+	key     secret.Value
+}
+
+func (s *serving) wrong(name string, err error) error {
+	if s.file == "" {
+		return err
+	}
+	return fmt.Errorf("%s: /providers/%s: %w", s.file, name, err)
+}
+
+// fileKeys reads the key of each provider of the file.
+func (s *serving) fileKeys() (map[string]secret.Value, error) {
 	keys := map[string]secret.Value{}
 	for _, name := range slices.Sorted(maps.Keys(s.providers)) {
 		p := s.providers[name]
@@ -30,60 +72,46 @@ func (s *serving) connect() error {
 		key, err := resolveKey(p.APIKey)
 		if err != nil {
 			err = fmt.Errorf("%s: /providers/%s/apiKey: %w", s.file, name, err)
-			if i := slices.IndexFunc(s.agents, func(a served) bool { return a.bundle.Live != nil && providerOf(a.bundle.Live) == name }); i >= 0 {
+			if i := slices.IndexFunc(s.agents, func(a served) bool { return a.needs(name) }); i >= 0 {
 				err = fmt.Errorf("%w. The agent %q needs it", err, s.agents[i].name)
 			}
-			return err
+			return nil, err
 		}
 		keys[name] = key
 	}
-	for i := range s.agents {
-		a := &s.agents[i]
-		if a.bundle.Live == nil {
-			continue
-		}
-		name := providerOf(a.bundle.Live)
+	return keys, nil
+}
+
+func (a served) needs(name string) bool {
+	live, speech := a.bundle.Live, a.bundle.Speech
+	return live != nil && providerOf(live.LLM) == name ||
+		speech != nil && (providerOf(speech.STT) == name || providerOf(speech.Voice) == name)
+}
+
+// find gives the provider of a model. With a file, one that isn't there is an error. Without one, missing says what to do.
+func (s *serving) find(a *served, model string) (_ provider, missing string, _ error) {
+	name := providerOf(model)
+	variable, known := keyNames[name]
+	if s.file != "" {
 		p, ok := s.providers[name]
 		if !ok {
 			with := "type: openai and a baseUrl"
-			if keyNames[name] != "" {
+			if known {
 				with = "its apiKey"
 			}
-			return fmt.Errorf("agent %q asks %s, and %s has no provider %q. Add providers.%s with %s",
-				a.name, a.bundle.Live.LLM, s.file, name, name, with)
+			return provider{}, "", fmt.Errorf("agent %q asks %s, and %s has no provider %q. Add providers.%s with %s",
+				a.name, model, s.file, name, name, with)
 		}
-		if err := a.ask(openai.Config{BaseURL: p.BaseURL, Key: keys[name]}); err != nil {
-			return fmt.Errorf("%s: /providers/%s: %w", s.file, name, err)
-		}
+		return provider{p.BaseURL, s.keys[name]}, "", nil
 	}
-	return nil
-}
-
-func (s *serving) connectFromEnv() error {
-	for i := range s.agents {
-		a := &s.agents[i]
-		if a.bundle.Live == nil {
-			continue
-		}
-		name := providerOf(a.bundle.Live)
-		variable, known := keyNames[name]
-		switch {
-		case !known:
-			a.missing = "write answr.yaml with providers." + name + " to use it"
-			continue
-		case os.Getenv(variable) == "":
-			a.missing = "set " + variable + " to use it"
-			continue
-		}
-		key, err := resolveKey("${" + variable + "}")
-		if err != nil {
-			return err
-		}
-		if err := a.ask(openai.Config{Key: key}); err != nil {
-			return err
-		}
+	switch {
+	case !known:
+		return provider{}, "write answr.yaml with providers." + name + " to use it", nil
+	case os.Getenv(variable) == "":
+		return provider{}, "set " + variable + " to use it", nil
 	}
-	return nil
+	key, err := resolveKey("${" + variable + "}")
+	return provider{key: key}, "", err
 }
 
 // ask connects an agent to the model of its bundle.
@@ -97,8 +125,8 @@ func (a *served) ask(c openai.Config) error {
 	return nil
 }
 
-func providerOf(l *spec.Live) string {
-	name, _, _ := strings.Cut(l.LLM, "/")
+func providerOf(model string) string {
+	name, _, _ := strings.Cut(model, "/")
 	return name
 }
 

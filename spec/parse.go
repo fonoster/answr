@@ -22,8 +22,22 @@ func ParseAgent(data []byte) (*Agent, error) {
 	if err != nil {
 		return nil, syntaxProblem(err)
 	}
-	return parse[Agent](data, agentSchema)
+	a, err := parse[Agent](data, agentSchema)
+	adviseVoice(err, "/call/voice")
+	return a, err
 }
+
+func adviseVoice(err error, path string) {
+	problems, _ := errors.AsType[Problems](err)
+	for i := range problems {
+		if problems[i].Path == path {
+			problems[i].Message = voiceAdvice
+		}
+	}
+}
+
+const voiceAdvice = "write provider/voice, such as deepgram/aura-2-thalia-en. ElevenLabs needs its model too: " +
+	"elevenlabs/<model>/<voice id>, such as elevenlabs/eleven_flash_v2_5/<voice id>"
 
 // ParseGraph reads a graph.json. For an invalid one the error is Problems, or wraps the first 100 of them when there are
 // more.

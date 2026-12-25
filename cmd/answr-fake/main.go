@@ -24,6 +24,7 @@ import (
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
+	"github.com/fonoster/answr/speech"
 )
 
 const usage = `Usage: answr-fake <bundle>... [--listen <address>]
@@ -111,7 +112,9 @@ func (c command) serve(ctx context.Context, args []string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
-		agents = append(agents, engine.Agent{Name: s.name, Agent: agent})
+		agents = append(agents, engine.Agent{
+			Name: s.name, Agent: agent, Speech: &engine.Speech{STT: fakes.STT, Voice: speech.Voice{TTS: fakes.TTS}},
+		})
 	}
 	e, err := engine.New(agents, engine.Options{Seed: 1, Log: slog.New(slog.NewTextHandler(c.err, nil))})
 	if err != nil {

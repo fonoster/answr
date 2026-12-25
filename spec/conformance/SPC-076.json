@@ -1,0 +1,12 @@
+{
+  "id": "SPC-076",
+  "title": "A voice of ElevenLabs needs its model",
+  "format": "agent",
+  "base": "../../examples/dental/agent.yaml",
+  "rows": [
+    { "change": [{ "op": "add", "path": "/call/voice", "value": "elevenlabs/eleven_flash_v2_5/abc123" }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/call/voice", "value": "elevenlabs/abc123" }], "problems": [{ "code": "schema", "path": "/call/voice" }] },
+    { "change": [{ "op": "add", "path": "/call/voice", "value": "elevenlabs/eleven_flash_v2_5/" }], "problems": [{ "code": "schema", "path": "/call/voice" }] },
+    { "change": [{ "op": "add", "path": "/call/voice", "value": "deepgram/aura-2-thalia-en" }], "problems": [] }
+  ]
+}

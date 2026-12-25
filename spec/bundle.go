@@ -23,9 +23,10 @@ type Bundle struct {
 	Manifest Manifest
 	Digest   string // "sha256:..." of manifest.json, so it covers every file
 	Graph    *Graph
-	Examples []byte // nlu/examples.json, for nlu.ReadExamples
-	Head     []byte // nlu/head.safetensors, for nlu.ReadHead
-	Live     *Live  // nil for backup lines only
+	Examples []byte  // nlu/examples.json, for nlu.ReadExamples
+	Head     []byte  // nlu/head.safetensors, for nlu.ReadHead
+	Live     *Live   // nil for backup lines only
+	Speech   *Speech // nil for text only
 }
 
 // Live is live.json: what a live LLM needs to answer the turns off the map.
@@ -36,6 +37,19 @@ type Live struct {
 
 // ParseLive reads a live.json. For an invalid one the error is Problems.
 func ParseLive(data []byte) (*Live, error) { return parse[Live](data, liveSchema) }
+
+// Speech is speech.json: what hears and speaks in a call over audio.
+type Speech struct {
+	STT   string `json:"stt"`   // provider/model
+	Voice string `json:"voice"` // provider/voice, or elevenlabs/<model>/<voice id>
+}
+
+// ParseSpeech reads a speech.json. For an invalid one the error is Problems.
+func ParseSpeech(data []byte) (*Speech, error) {
+	s, err := parse[Speech](data, speechSchema)
+	adviseVoice(err, "/voice")
+	return s, err
+}
 
 // ReadBundle reads and checks a .answr file. A ZIP from any tool will do.
 func ReadBundle(data []byte) (*Bundle, error) {
@@ -128,6 +142,11 @@ func readBundle(found map[string][]opener) (*Bundle, error) {
 	if data, ok := files[livePath]; ok {
 		if b.Live, err = ParseLive(data); err != nil {
 			return nil, fmt.Errorf("%s: %w", livePath, err)
+		}
+	}
+	if data, ok := files[speechPath]; ok {
+		if b.Speech, err = ParseSpeech(data); err != nil {
+			return nil, fmt.Errorf("%s: %w", speechPath, err)
 		}
 	}
 	return b, nil

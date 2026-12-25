@@ -1,0 +1,15 @@
+{
+  "id": "SPC-077",
+  "title": "speech.json has a recognizer and a voice, and nothing else",
+  "format": "speech",
+  "base": "../../examples/dental/speech.json",
+  "rows": [
+    { "change": [], "problems": [] },
+    { "change": [{ "op": "add", "path": "/voice", "value": "elevenlabs/eleven_flash_v2_5/abc123" }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/voice", "value": "elevenlabs/abc123" }], "problems": [{ "code": "schema", "path": "/voice" }] },
+    { "change": [{ "op": "add", "path": "/apiKey", "value": "secret://env/DEEPGRAM_API_KEY" }], "problems": [{ "code": "schema", "path": "" }] },
+    { "change": [{ "op": "add", "path": "/baseUrl", "value": "https://example.com" }], "problems": [{ "code": "schema", "path": "" }] },
+    { "change": [{ "op": "remove", "path": "/stt" }], "problems": [{ "code": "schema", "path": "" }] },
+    { "change": [{ "op": "remove", "path": "/voice" }], "problems": [{ "code": "schema", "path": "" }] }
+  ]
+}

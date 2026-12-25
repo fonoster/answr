@@ -191,6 +191,8 @@ func parseDocument(t *testing.T, format string, data []byte) (_ Problems, more b
 		_, err = ParseManifest(data)
 	case "live":
 		_, err = ParseLive(data)
+	case "speech":
+		_, err = ParseSpeech(data)
 	default:
 		t.Fatalf("unknown format %q", format)
 	}

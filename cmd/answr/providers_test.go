@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json/v2"
-	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -46,7 +45,6 @@ func TestServeLive(t *testing.T) {
 			{own + `providers: { our-llama: { type: openai, baseUrl: nowhere } }`, "the base URL must be an absolute http or https one"},
 			{agents + `providers: { groq: { apiKey: "${ANSWR_TEST_KEY}", baseUrl: "http://127.0.0.1/v1" } }`,
 				"answr.yaml: /providers/groq: groq has its own address. Give a server of yours another name"},
-			{agents + `providers: { deepgram: { apiKey: "${ANSWR_TEST_KEY}" } }`, "/providers/deepgram: nothing uses this provider yet"},
 		} {
 			t.Chdir(filepath.Dir(writeConfig(t, c.config)))
 			if got := failServe(t, "serve"); got.code != 1 || !strings.Contains(got.err, c.want) || strings.Contains(got.err, serverKey) {
@@ -55,14 +53,14 @@ func TestServeLive(t *testing.T) {
 		}
 	})
 
-	lastLine := func(s *server) string { return s.lines[len(s.lines)-1] }
+	offTheMap := func(s *server) string { return s.lines[3] }
 
 	t.Run("with a file", func(t *testing.T) {
 		clinic.LLM.Set(fake.Behavior[fake.Reply]{Script: []fake.Reply{{Content: "Sure, parrots are welcome."}}})
 		s := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+modeOn+
 			"agents:\n  front-desk: "+asks(llama)+"\n  billing: "+unpack(t, bundle, on(clinic, nil)...)+
 			"\nproviders: { our-llama: { type: openai, baseUrl: \""+clinic.LLM.URL()+"/v1\", apiKey: \"${ANSWR_TEST_KEY}\" } }\n"))
-		if got, want := lastLine(s), "off the map: front-desk asks "+llama+", billing has backup lines only"; got != want {
+		if got, want := offTheMap(s), "off the map: front-desk asks "+llama+", billing has backup lines only"; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
 		(&conversation{server: s, model: "billing", session: "call-1"}).says(t, parrot, "Sorry, I didn't")
@@ -93,10 +91,8 @@ func TestServeLive(t *testing.T) {
 			if err := os.Rename(asks(c.llm), path); err != nil {
 				t.Fatal(err)
 			}
-			cmd := serveCommand(open)
-			cmd.listen = func(network, _ string) (net.Listener, error) { return net.Listen(network, "127.0.0.1:0") }
-			s := startServe(t, cmd, path)
-			if got := lastLine(s); got != "off the map: "+c.want {
+			s := startServe(t, onAnyPort(serveCommand(open)), path)
+			if got := offTheMap(s); got != "off the map: "+c.want {
 				t.Errorf("got %q, want %q", got, c.want)
 			}
 			s.stop()

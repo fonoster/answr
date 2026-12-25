@@ -149,7 +149,7 @@ func runCase(t *testing.T, id string, data []byte) {
 			t.Fatal(err)
 		}
 	}
-	e, err := New([]Agent{{"agent", agent}, {"other", other}}, options)
+	e, err := New([]Agent{{Name: "agent", Agent: agent}, {Name: "other", Agent: other}}, options)
 	if err != nil {
 		t.Fatal(err)
 	}
