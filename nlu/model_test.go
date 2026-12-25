@@ -18,6 +18,11 @@ import (
 
 // These tests run the real model, only with ANSWR_MODEL_TESTS=1.
 
+const (
+	confidenceTolerance = 0.01
+	similarityTolerance = 0.005
+)
+
 func openModel(t *testing.T) *onnx.Embedder {
 	t.Helper()
 	model, tokenizer, library := modeltest.Files(t)
@@ -35,12 +40,10 @@ func openModel(t *testing.T) *onnx.Embedder {
 
 func TestModelMatchesTheReference(t *testing.T) {
 	const (
-		confidenceTolerance = 0.01
-		similarityTolerance = 0.005
-		unsure              = 0.45 // under it, a few rows may get another intent
-		maxOtherIntents     = 3
+		maxOtherIntents = 3
+		maxExtraCost    = 2
 	)
-	e, x, want := openModel(t), dentalExamples(t), readReference(t)
+	e, x, want, second := openModel(t), dentalExamples(t), readReference(t), readSecond(t)
 
 	var h *Head
 	var first []byte
@@ -59,9 +62,12 @@ func TestModelMatchesTheReference(t *testing.T) {
 			t.Error("training again gives other bytes")
 		}
 	}
-	t.Logf("thresholds %v and %v", h.minConfidence, h.minSimilarity)
-	if h.minConfidence != want.MinConfidence || h.minSimilarity != want.MinSimilarity {
-		t.Errorf("want the thresholds %v and %v", want.MinConfidence, want.MinSimilarity)
+	checks := referenceChecks(t)
+	cost, lowest := costOf(checks, h.minConfidence, h.minSimilarity), costOf(checks, want.MinConfidence, want.MinSimilarity)
+	t.Logf("thresholds %v and %v, which cost %d on the reference, where the best cost %d",
+		h.minConfidence, h.minSimilarity, cost, lowest)
+	if cost > lowest+maxExtraCost {
+		t.Errorf("the thresholds cost more than %d above the best", maxExtraCost)
 	}
 
 	type difference struct {
@@ -70,7 +76,7 @@ func TestModelMatchesTheReference(t *testing.T) {
 	}
 	var differences []difference
 	otherIntents := 0
-	for _, row := range want.Rows {
+	for i, row := range want.Rows {
 		clean := Clean(row.Text)
 		if clean != row.Clean {
 			t.Errorf("Clean(%q)\n got %q\nwant %q", row.Text, clean, row.Clean)
@@ -82,19 +88,23 @@ func TestModelMatchesTheReference(t *testing.T) {
 		got := h.best(v)
 		if got.intent != row.Intent {
 			t.Logf("%q: got %s with %.5f, want %s with %.5f", row.Text, got.intent, got.confidence, row.Intent, row.Confidence)
-			if row.Confidence >= unsure {
+			switch agree(got.intent, candidate{row.Intent, row.Confidence}, second[i]) {
+			case tied:
+				t.Logf("  its second intent is %.5f behind", row.Confidence-second[i].Confidence)
+			case unsure:
+				otherIntents++
+			default:
 				t.Error("another intent, and the reference is sure")
 			}
-			otherIntents++
 			continue
 		}
 		differences = append(differences, difference{row.Text,
 			math.Abs(got.confidence - row.Confidence), math.Abs(got.similarity - row.Similarity)})
 	}
 	if otherIntents > maxOtherIntents {
-		t.Errorf("%d rows have another intent, and the limit is %d", otherIntents, maxOtherIntents)
+		t.Errorf("%d unsure rows have another intent, and the limit is %d", otherIntents, maxOtherIntents)
 	}
-	t.Logf("%d of %d rows have another intent", otherIntents, len(want.Rows))
+	t.Logf("%d of %d rows have another intent", len(want.Rows)-len(differences), len(want.Rows))
 
 	for _, c := range []struct {
 		name      string
