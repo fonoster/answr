@@ -275,12 +275,18 @@ func (e english) timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 	if h, minute, isClock := s.Clock(i); isClock {
 		hour, m.Minute, ok, minutes = h, minute, true, true
 	}
+	compact := false
+	if h, minute, isCompact := s.Compact(i, "in", "since"); isCompact {
+		hour, m.Minute, ok, compact = h, minute, true, true
+	}
 	if !ok {
 		return lang.Mention{}, false
 	}
 	marked := s.Stop(i) == 0 && (s.Is(i-1, "at", "around", "about", "say") || s.Is(i-1, "it") && s.Is(i-2, "make") ||
 		s.Is(i-1, "to", "for") && slices.ContainsFunc(s[:i], moves))
-	if !minutes {
+	if compact {
+		marked = s.Stop(i) == 0 && s.Is(i-1, "at") // "about 1200" is an amount
+	} else if !minutes {
 		if minute, to := minuteAfter(s, m.To, marked); to > 0 {
 			m.Minute, m.To, minutes = minute, to, true
 		}

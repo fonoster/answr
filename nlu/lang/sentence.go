@@ -199,6 +199,19 @@ func (s Sentence) Clock(i int) (hour, minute int, ok bool) {
 	return hour, minute, errHour == nil && errMinute == nil && minute < 60
 }
 
+// Compact is the word at i when it is a time in digits without its colon, as speech recognition can write it: "930", "0930" or
+// "1600". A year isn't one, nor a piece of a longer number.
+func (s Sentence) Compact(i int, year ...string) (hour, minute int, ok bool) {
+	n, isNumber := s.Number(i)
+	size := len(s.Text(i))
+	hour, minute = n/100, n%100
+	if !isNumber || size < 3 || size > 4 || hour < 1 || hour > 23 || minute > 59 || s.Stop(i) == 0 && s.Is(i-1, year...) ||
+		s.Extra(i, i+1, func(string) bool { return false }) > 0 {
+		return 0, 0, false
+	}
+	return hour, minute, true
+}
+
 // Phrases are patterns of words. In a pattern, "a|b" is either word, "a|b?" may be missing, "travel*" is any word that starts
 // so, "*ed" any that ends so, and "_" is any word.
 type Phrases [][]slot
