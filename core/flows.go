@@ -12,7 +12,9 @@ func (t *turn) enter(r reading) error {
 		changed := t.goBack(t.lasting(t.state.Task.Slots), 0)
 		return t.takeFirst(r, changed)
 	}
-	t.takeRequest(&r)
+	if t.waitsForTask(r.flow) {
+		return t.startRequest(t.addRequest(r), r)
+	}
 	if r.has(stopTask) {
 		t.drop() // or a lookup would come back to the task the caller stopped
 	}
@@ -85,11 +87,17 @@ func (t *turn) finish() error {
 }
 
 // goBack returns to the flow set aside with what was learned since, and tells which of its slots changed. Unless the caller
-// accepted an offer, only empty slots take a value.
+// accepted an offer, only empty slots take a value, and that doesn't end a no: it was said for the lookup, as may be a value in
+// a sentence that still waits.
 func (t *turn) goBack(learned spec.Values, accepted int) map[string]bool {
 	replace := accepted > 0
-	given := t.state.Task.Given
+	lookup := t.state.Task.Flow
 	t.state.Task, t.state.Aside = *t.state.Aside, nil
+	if slices.ContainsFunc(t.state.Kept, func(k spec.Kept) bool {
+		return slices.ContainsFunc(k.Heard.Reading.Values, func(v spec.ValueReading) bool { return t.canUse(lookup, v) })
+	}) {
+		t.state.Task.Unclear = t.state.Heard
+	}
 	t.startOver(refusal)
 	question := t.state.Task.Waiting
 	t.state.Task.Before = &question
@@ -107,11 +115,6 @@ func (t *turn) goBack(learned spec.Values, accepted int) map[string]bool {
 		}
 		t.fill(slot, value)
 		changed[slot] = true
-		no := t.state.Task.Refused
-		t.valuesChanged()
-		if given[t.graph.Slots[slot].Entity] < no {
-			t.state.Task.Refused = no // it was said after this value
-		}
 	}
 	return changed
 }

@@ -1,7 +1,6 @@
 package core
 
 import (
-	"maps"
 	"slices"
 
 	"github.com/fonoster/answr/spec"
@@ -16,21 +15,47 @@ func (t *turn) hasTask() bool {
 // waitsForTask says that a flow can't just run in the middle of the task: it is neither a lookup nor that task.
 func (t *turn) waitsForTask(flow string) bool { return !t.isLookup(flow) && !t.isAside(flow) }
 
-// canStart says that the first request can start. One said during a lookup that interrupted nothing doesn't wait for more
-// than its call.
-func (t *turn) canStart() bool {
-	flow := t.state.Task.Flow
-	return len(t.state.Requests) > 0 && (flow == "" || flow == t.freed && !t.hasTask())
+// nextRequest finds the request that can start, or -1: one that doesn't wait, else the first once no task is open. One said
+// during a lookup that interrupted nothing doesn't wait for more than its call.
+func (t *turn) nextRequest() int {
+	next, flow := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.Now > 0 }), t.state.Task.Flow
+	if next < 0 && len(t.state.Requests) > 0 && (flow == "" || flow == t.freed && !t.hasTask()) {
+		return 0
+	}
+	return next
 }
 
-func (t *turn) startRequest() error {
-	q := t.state.Requests[0]
-	t.state.Requests = slices.Delete(t.state.Requests, 0, 1)
-	return t.begin(reading{Reading: spec.Reading{Values: q.Values}, flow: q.Flow, kept: true, at: q.At})
+// startRequest makes a request the task. A name of its own isn't passed on to those that waited with it.
+func (t *turn) startRequest(i int, r reading) error {
+	q := t.state.Requests[i]
+	t.state.Requests = slices.Delete(t.state.Requests, i, i+1)
+	r.flow, r.Values = q.Flow, q.Values
+	for j := range t.state.Requests {
+		t.state.Requests[j].Now = 0 // they didn't wait for the task before it, and wait for this one
+	}
+	for slot, heard := range t.state.Owned {
+		if q.At <= heard {
+			delete(t.state.Task.Slots, slot)
+		}
+	}
+	for _, v := range t.fitIn(q.Flow, q.Values) {
+		put(&t.state.Owned, v.slot, t.state.Heard)
+	}
+	return t.begin(r)
 }
 
-// toRequests gives the list of requests what a sentence that waited has for it, and leaves the rest of the sentence.
-func (t *turn) toRequests(r *reading) bool {
+// toRequests gives the list of requests what a sentence has for it, and leaves the rest of the sentence. With now, or a no
+// or a stop, the request doesn't wait.
+func (t *turn) toRequests(r *reading, now bool) bool {
+	task := t.state.Task.Flow
+	if t.state.Aside != nil {
+		task = t.state.Aside.Flow
+	}
+	if (r.flow == "" || r.flow == task) && r.has(task) && !t.isLookup(task) && t.isTakenBack(r.at) {
+		r.flow = task // the task they had isn't there any more, so this is another
+	} else if r.flow != "" && !t.waitsForTask(r.flow) {
+		return false
+	}
 	switch {
 	case r.flow == "":
 		i := t.requestFor(*r)
@@ -38,27 +63,48 @@ func (t *turn) toRequests(r *reading) bool {
 			return false
 		}
 		t.addValues(i, *r)
-	case !t.waitsForTask(r.flow) || r.has(stopTask) || r.now:
-		return false
-	case r.has(deny):
-		i := t.lastRequest(r.flow)
-		if i < 0 || within(t.fitIn(r.flow, r.Values), t.fitIn(r.flow, t.state.Requests[i].Values)) {
-			return false // "no, cancel my visit instead" doesn't wait
-		}
-		t.addValues(i, *r)
-	case t.state.Pending == nil && t.state.Live == nil && !t.hasTask() && len(t.state.Requests) == 0:
+	case !now && t.state.Pending == nil && t.state.Live == nil && !t.hasTask() && len(t.state.Requests) == 0:
 		return false // it only comes out of the live model now, and has nothing to wait for
 	default:
-		t.addRequest(*r)
+		insists := !r.has(offMap) && (r.has(deny) || r.has(stopTask)) || r.corrects
+		if insists && (t.lastRequest(r.flow) < 0 || t.sameRequest(*r) >= 0) {
+			now = true // "no, cancel my visit instead". With another name it corrects the one that waits
+		}
+		i := t.addRequest(*r)
+		if now && t.state.Requests[i].Now == 0 {
+			t.state.Requests[i].Now = r.at
+			t.moveLater(r.at) // "book" after it isn't about the task any more
+		}
 	}
-	r.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool { return !slices.Contains(r.answers, i.ID) })
+	r.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool {
+		return !slices.Contains(r.answers, i.ID) && !(r.has(offMap) && (i.ID == offMap || i.ID == deny))
+	})
 	r.flow, r.Values = "", nil
 	return true
 }
 
-// addRequest adds a request to the list where its sentence was said, with the values said for it since.
-func (t *turn) addRequest(r reading) {
-	i := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.At > r.at })
+// isTakenBack says that the caller gave the task up before a sentence, for a request that starts as soon as it can.
+func (t *turn) isTakenBack(at int) bool {
+	return slices.ContainsFunc(t.state.Requests, func(q spec.Request) bool { return q.Now > 0 && q.Now < at })
+}
+
+// addRequest puts the request of a sentence in the list, where the sentence was said, and returns its index. The values said
+// for it since go with it. A flow is there twice only when a slot has another value, and with a no that corrects the last one.
+func (t *turn) addRequest(r reading) int {
+	if r.has(offMap) {
+		r.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool {
+			return v.Problem != nil && *v.Problem == spec.ProblemInvalid
+		})
+	}
+	i := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.Flow == r.flow && askedIn(q, r.at) })
+	if i < 0 && r.has(deny) && !r.has(offMap) && t.requestThat(r, agree) < 0 {
+		i = t.lastRequest(r.flow)
+	}
+	if i >= 0 {
+		t.addValues(i, r)
+		return i
+	}
+	i = slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.At > r.at })
 	if i < 0 {
 		i = len(t.state.Requests)
 	}
@@ -66,30 +112,32 @@ func (t *turn) addRequest(r reading) {
 	t.addValues(i, r)
 	t.state.Requests[i].Own = len(r.Values)
 	t.moveLater(r.at)
-	t.joinRepeated()
+	return t.join(i)
 }
 
-// joinRepeated makes one of two requests when the caller only repeated the first: one was made with values the other has.
-func (t *turn) joinRepeated() {
-	for i := 0; i < len(t.state.Requests); i++ {
-		for j := i + 1; j < len(t.state.Requests); {
-			first, again := &t.state.Requests[i], t.state.Requests[j]
-			had, own := t.fitIn(first.Flow, first.Values), t.fitIn(again.Flow, again.Values[:again.Own])
-			if first.Flow != again.Flow || !within(own, had) && !within(had, own) {
-				j++
-				continue
-			}
-			if !within(own, had) {
-				first.Own = len(first.Values) + again.Own
-			}
-			first.Values = slices.Concat(first.Values, again.Values)
-			for entity, at := range again.Given {
-				put(&first.Given, entity, max(first.Given[entity], at))
-			}
-			first.Again = append(slices.Concat(first.Again, again.Again), again.At)
-			t.state.Requests = slices.Delete(t.state.Requests, j, j+1)
-		}
+// join makes one request of two that don't differ, and returns its index. One that was made later may have been corrected
+// since.
+func (t *turn) join(i int) int {
+	mine := t.state.Requests[i]
+	values := t.fitIn(mine.Flow, mine.Values)
+	j := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool {
+		return q.At != mine.At && q.Flow == mine.Flow && (agree(values, t.fitIn(q.Flow, q.Values)) ||
+			q.At > mine.At && within(values, t.fitIn(q.Flow, q.Values[:q.Own])))
+	})
+	if j < 0 {
+		return i
 	}
+	i, j = min(i, j), max(i, j)
+	first, again := &t.state.Requests[i], t.state.Requests[j]
+	first.Own = len(first.Values) + again.Own
+	first.Values = slices.Concat(first.Values, again.Values)
+	for entity, at := range again.Given {
+		put(&first.Given, entity, max(first.Given[entity], at))
+	}
+	first.Again = append(slices.Concat(first.Again, again.Again), again.At)
+	first.Now = max(first.Now, again.Now)
+	t.state.Requests = slices.Delete(t.state.Requests, j, j+1)
+	return i
 }
 
 // addValues gives a request more values. The last ones said win, also over some that come out of the live model later.
@@ -103,64 +151,13 @@ func (t *turn) addValues(i int, r reading) {
 	for _, v := range r.Values {
 		put(&q.Given, v.Entity, max(q.Given[v.Entity], r.at))
 	}
-}
-
-// addKnown gives the list the request in a sentence off the map. The live model only looks for what else is in it, and a name
-// said meanwhile is for that request.
-func (t *turn) addKnown(r *reading) {
-	known := *r
-	known.Intents = without(r.Intents, offMap, deny)
-	known.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool {
-		return v.Problem != nil && *v.Problem == spec.ProblemInvalid
-	})
-	if r.flow == "" || !t.toRequests(&known) {
-		return
+	if !askedIn(*q, r.at) && r.flow != "" {
+		q.Again = append(slices.Clone(q.Again), r.at)
 	}
-	r.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool {
-		return i.ID != offMap && i.ID != deny && !slices.Contains(r.answers, i.ID)
-	})
-	r.flow, r.Values = "", nil
 }
 
 // askedIn says that a sentence asked for a request, by its number.
 func askedIn(q spec.Request, at int) bool { return q.At == at || slices.Contains(q.Again, at) }
-
-// takeBack returns the request of a sentence to it, when the live model finds that the caller won't wait: "no, cancel it".
-func (t *turn) takeBack(k *spec.Kept) {
-	i := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return askedIn(q, k.At) })
-	if r := t.read(k.Heard); i < 0 || !r.has(deny) && !r.has(stopTask) {
-		return
-	}
-	q := t.state.Requests[i]
-	t.state.Requests = slices.Delete(t.state.Requests, i, i+1)
-	said := &k.Heard.Reading
-	said.Intents = append(slices.Clone(said.Intents), spec.IntentReading{ID: q.Flow, Confidence: 1})
-	said.Values = slices.Concat(said.Values, q.Values)
-}
-
-// moveLater looks again at the sentences said after a request that only came out of the live model now. One that moves no
-// longer counts as said about the task.
-func (t *turn) moveLater(at int) {
-	var kept []spec.Kept
-	moved := map[int]bool{}
-	for _, k := range t.state.Kept {
-		if k.At > at && k.Given != nil {
-			k.Given = maps.Clone(k.Given)
-			maps.DeleteFunc(k.Given, func(_ string, at int) bool { return moved[at] })
-		}
-		r := t.read(k.Heard)
-		r.at, r.given = k.At, k.Given
-		if k.At > at && r.flow == "" && !r.has(offMap) && t.toRequests(&r) {
-			moved[k.At] = true
-			if len(r.answers) == 0 {
-				continue
-			}
-			k.Heard.Reading = r.Reading
-		}
-		kept = append(kept, k)
-	}
-	t.state.Kept = kept
-}
 
 // requestFor finds the request that the values of a sentence without a flow are for, or -1 when they are for the active flow.
 // What was said last wins: "no, Sam Lee" goes where the name before it went, since the last request was made.
@@ -224,7 +221,7 @@ func (t *turn) waitsAgain(r reading) bool {
 // for the same again after the question already came back for it.
 func (t *turn) insists(r reading) bool {
 	question := t.state.Task.Waiting
-	if r.has(deny) || r.has(stopTask) || r.now || question.For == spec.WaitingChange {
+	if r.has(deny) || r.has(stopTask) || question.For == spec.WaitingChange {
 		return true
 	}
 	i := t.sameRequest(r)
@@ -243,30 +240,6 @@ func (t *turn) noteQuestion(r reading) {
 	}
 }
 
-// takeRequest ends the wait of a request that starts now, and gives the sentence the values it had. The last ones said win.
-func (t *turn) takeRequest(r *reading) {
-	values := t.fitIn(r.flow, r.Values)
-	i := t.sameRequest(*r)
-	if i < 0 {
-		i = slices.IndexFunc(t.state.Requests, func(q spec.Request) bool {
-			return q.Flow == r.flow && !conflict(values, t.fitIn(q.Flow, q.Values))
-		})
-	}
-	if i < 0 && r.has(deny) {
-		i = t.lastRequest(r.flow)
-	}
-	if i < 0 {
-		return
-	}
-	q := t.state.Requests[i]
-	t.state.Requests = slices.Delete(t.state.Requests, i, i+1)
-	if q.At > r.at {
-		r.Values = slices.Concat(r.Values, q.Values)
-	} else {
-		r.Values = slices.Concat(q.Values, r.Values)
-	}
-}
-
 // dropRequests drops the requests for a flow that has all their values.
 func (t *turn) dropRequests(flow string, has []slotValue) {
 	t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool {
@@ -274,12 +247,30 @@ func (t *turn) dropRequests(flow string, has []slotValue) {
 	})
 }
 
-// sameRequest finds a request for the same flow that has all the values of this one, or -1. One that was made later may have
-// been corrected since.
-func (t *turn) sameRequest(r reading) int {
+// forgetUnconfirmed takes back the requests that have no confirm before their write, with what was said for them. The caller
+// said "no" or "forget it", and a write must not follow that by itself. It is the same when the task fails, with at 0. What
+// they asked for in that sentence, or after it, stays: "forget it, just cancel that visit".
+func (t *turn) forgetUnconfirmed(at int) {
+	t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool {
+		steps := t.graph.Flows[q.Flow].Steps
+		unconfirmed := slices.ContainsFunc(steps, func(s spec.Step) bool { return t.isWrite(s) && closestConfirm(steps, s) == "" })
+		asked := slices.Max(append([]int{q.At}, q.Again...))
+		if !unconfirmed || at > 0 && asked >= at || at == 0 && q.Now > 0 {
+			return false
+		}
+		t.state.Kept = slices.DeleteFunc(t.state.Kept, func(k spec.Kept) bool { return askedIn(q, k.At) })
+		return true
+	})
+}
+
+// sameRequest finds a request for the same flow that already has all the values of this one, or -1.
+func (t *turn) sameRequest(r reading) int { return t.requestThat(r, within) }
+
+// requestThat finds the first request for the same flow whose values fit with those of this one, or -1.
+func (t *turn) requestThat(r reading, fit func(values, others []slotValue) bool) int {
 	values := t.fitIn(r.flow, r.Values)
 	return slices.IndexFunc(t.state.Requests, func(q spec.Request) bool {
-		return q.Flow == r.flow && (within(values, t.fitIn(q.Flow, q.Values)) || q.At > r.at && within(values, t.fitIn(q.Flow, q.Values[:q.Own])))
+		return q.Flow == r.flow && fit(values, t.fitIn(q.Flow, q.Values))
 	})
 }
 
@@ -313,9 +304,9 @@ func within(values, others []slotValue) bool {
 	return !slices.ContainsFunc(values, func(v slotValue) bool { return !slices.Contains(others, v) })
 }
 
-// conflict says that a slot has another value in the others.
-func conflict(values, others []slotValue) bool {
-	return slices.ContainsFunc(values, func(v slotValue) bool {
+// agree says that no slot has another value in the others.
+func agree(values, others []slotValue) bool {
+	return !slices.ContainsFunc(values, func(v slotValue) bool {
 		return slices.ContainsFunc(others, func(o slotValue) bool { return o.slot == v.slot && o != v })
 	})
 }

@@ -28,7 +28,6 @@ type reading struct {
 
 	kept     bool           // said during a call or a live turn, so before the open question was asked
 	corrects bool           // kept, and it had a no
-	now      bool           // the flow it asks for doesn't wait for the task
 	over     []string       // kept: flows that finished since
 	at       int            // its number
 	given    map[string]int // kept: what the task got before it, as in spec.Kept
@@ -59,6 +58,14 @@ func (r reading) has(id string) bool {
 	return slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == id })
 }
 
+// takeBack takes back what waits, on a no or a stop, except what the sentence itself asks for.
+func (t *turn) takeBack(r reading) {
+	if r.flow != "" && t.waitsForTask(r.flow) {
+		t.addRequest(r)
+	}
+	t.forgetUnconfirmed(r.at)
+}
+
 // only says that the reading has no intent besides these.
 func (r reading) only(ids ...string) bool {
 	return !slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return !slices.Contains(ids, i.ID) })
@@ -73,7 +80,7 @@ func (t *turn) heard(h spec.Heard) error {
 	r.at = t.state.Heard
 	meanwhile := t.state.Pending != nil || t.state.Live != nil
 	if r.has(stopTask) || (meanwhile || h.Unheard) && r.isBareNo() {
-		t.forgetUnconfirmed(&r)
+		t.takeBack(r)
 	}
 	take := t.reply
 	switch {
@@ -96,6 +103,9 @@ func (r reading) isBareNo() bool { return r.has(deny) && r.flow == "" && len(r.V
 func (t *turn) reply(r reading) error {
 	t.at = r.at
 	t.noteNo(r)
+	if r.has(t.state.Task.Flow) && r.at > t.state.Task.Refused {
+		t.state.Task.Refused = 0 // they ask for it again, after the no
+	}
 	if t.isHeld() && r.only(greet, repeat, inform) && (r.has(greet) || r.has(repeat)) && len(r.Values) == 0 {
 		t.puzzled = true // they haven't heard us yet
 	}
@@ -258,7 +268,7 @@ func (t *turn) backToQuestion() {
 		ask()
 	case t.state.Task.Waiting.Unasked != "":
 		line := t.state.Task.Waiting.Unasked
-		t.state.Task.Waiting.Unasked, t.state.Task.Refused = "", 0
+		t.state.Task.Waiting.Unasked = ""
 		t.say(line)
 	case t.state.Task.Flow != "":
 		t.state.Task.Before = nil

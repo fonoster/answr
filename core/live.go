@@ -15,7 +15,8 @@ func (t *turn) offMap(r reading) error {
 	step := t.step(t.state.Task.Waiting.Step)
 	list, n := t.count(offMap, step.Handlers.OffMap, t.graph.Handlers.OffMap)
 	b := list[min(n, len(list))-1]
-	rest := spec.Kept{Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}, Over: r.over, At: r.at, Given: r.given, Task: r.forTask, Now: r.now}
+	waits := t.askOffMap(&r)
+	rest := spec.Kept{Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}, Over: r.over, At: r.at, Given: r.given, Task: r.forTask}
 	live := spec.LiveTurn{Rest: rest, Backup: b.Say, Waited: r.kept}
 	if b.Then == spec.ThenLive {
 		t.state.Live = &live
@@ -45,10 +46,25 @@ func (t *turn) offMap(r reading) error {
 	if ran, err := t.runRest(live); ran || err != nil {
 		return err
 	}
-	if b.Say == "" || b.Then == spec.ThenFinish || t.asksYes() {
+	if b.Say == "" || b.Then == spec.ThenFinish || t.asksYes() || waits {
 		t.backToQuestion()
 	}
 	return nil
+}
+
+// askOffMap puts the request of a sentence off the map in the list. It says if it goes on waiting there.
+func (t *turn) askOffMap(r *reading) bool {
+	if r.flow == "" || !t.waitsForTask(r.flow) || r.has(affirm) && t.asksYes() {
+		return false
+	}
+	asked := *r
+	asked.Intents = without(r.Intents, deny, stopTask)
+	waits := t.waitsAgain(asked)
+	t.toRequests(r, !waits)
+	if waits {
+		t.noteQuestion(asked)
+	}
+	return waits
 }
 
 func (t *turn) askLive(text string) {
@@ -94,9 +110,9 @@ func (t *turn) runRest(live spec.LiveTurn) (bool, error) {
 		return true, nil
 	}
 	r := t.read(live.Rest.Heard)
-	r.rest, r.kept, r.at, r.given, r.now = true, live.Waited, live.Rest.At, live.Rest.Given, live.Rest.Now
+	r.rest, r.kept, r.at, r.given = true, live.Waited, live.Rest.At, live.Rest.Given
 	if live.Waited && !(live.Rest.Task && r.flow == "") {
-		t.toRequests(&r)
+		t.toRequests(&r, false)
 	}
 	if r.flow == "" && len(r.answers) == 0 && !slices.ContainsFunc(t.fit(r), t.isNew) {
 		return false, nil
@@ -169,13 +185,12 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 		said.Intents = slices.Concat([]spec.IntentReading{{ID: *e.Intent, Confidence: 1}}, said.Intents)
 	}
 	said.Values = slices.Clone(said.Values)
-	t.takeBack(&k)
+	t.askAgain(&k, live.Waited)
 	before := len(said.Intents) + len(said.Values)
 	r := t.read(k.Heard)
 	r.kept, r.at = live.Waited, k.At
 	if r.has(stopTask) || r.isBareNo() {
-		t.forgetUnconfirmed(&r)
-		said.Values = r.Values
+		t.takeBack(r)
 	}
 	t.noteNo(r)
 
@@ -188,16 +203,27 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	}
 	corrects := live.Waited && r.has(deny)
 	r = t.read(k.Heard)
-	r.at, r.given, r.now = k.At, k.Given, corrects || k.Now
-	if live.Waited && !(k.Task && r.flow == "" && len(e.Values) == 0) && t.toRequests(&r) {
+	r.at, r.given, r.corrects = k.At, k.Given, corrects
+	if live.Waited && !(k.Task && r.flow == "" && len(e.Values) == 0) && t.toRequests(&r, false) {
 		t.startOver(offMap)
 	}
 	if len(r.Intents)+len(r.Values) < before && saysNothing(r.Reading) {
 		t.backToQuestion()
 		return nil
 	}
-	r.live, r.kept, r.corrects, r.unnamed = &live, live.Waited, corrects, len(e.Values) == 0
+	r.live, r.kept, r.unnamed = &live, live.Waited, len(e.Values) == 0
 	return t.reply(r)
+}
+
+// askAgain names the request of a sentence in it again, when what the live model found can change when it starts: a yes to the
+// open question, or a no.
+func (t *turn) askAgain(k *spec.Kept, waited bool) {
+	i := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return askedIn(q, k.At) })
+	if r := t.read(k.Heard); i >= 0 && r.flow == "" && (!waited || r.has(deny) || r.has(stopTask)) {
+		t.state.Requests[i].Now = 0
+		said := &k.Heard.Reading
+		said.Intents = append(slices.Clone(said.Intents), spec.IntentReading{ID: t.state.Requests[i].Flow, Confidence: 1})
+	}
 }
 
 // asSaidBefore leaves out what a sentence that waited can't mean any more: a request that was carried out since, and a reply

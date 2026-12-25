@@ -23,7 +23,8 @@ type State struct {
 	Heard   int          `json:"heard,omitzero"` // how many sentences we heard, for their numbers
 	Kept    []Kept       `json:"kept,omitzero"`  // sentences that wait for the pending call, the live model, or the flow set aside
 
-	Requests []Request `json:"requests,omitzero"` // what the caller asked for that waits for the task, in order
+	Requests []Request      `json:"requests,omitzero"` // what the caller asked for and hasn't started, in order
+	Owned    map[string]int `json:"owned,omitzero"`    // slot to how many sentences we had heard when a request with this value of its own started
 
 	Live    *LiveTurn      `json:"live,omitzero"`    // the sentence the live model has
 	Stale   int            `json:"stale,omitzero"`   // answers of the live model that still come and no longer matter
@@ -47,6 +48,7 @@ type Task struct {
 	Rejected Values            `json:"rejected,omitzero"`
 	Accepted int               `json:"accepted,omitzero"` // the number of the sentence that took an offer
 	Refused  int               `json:"refused,omitzero"`  // the number of a sentence with a no that the next write has to answer
+	Unclear  int               `json:"unclear,omitzero"`  // up to this sentence, a value could be for a lookup, so it doesn't end a no
 	Given    map[string]int    `json:"given,omitzero"`    // by entity: the number of the last sentence that gave this flow a value
 }
 
@@ -81,17 +83,16 @@ type PendingCall struct {
 	Objected  bool   `json:"objected,omitzero"` // the caller said no, stop or another value while it was pending
 }
 
-// Kept is a sentence that waits.
+// Kept is a sentence that waits. A request in it is in State.Requests, unless it is for a lookup or about the task.
 type Kept struct {
 	Heard Heard          `json:"heard"`
 	At    int            `json:"at"`             // its number
 	Given map[string]int `json:"given,omitzero"` // Task.Given when it was said, with the sentences that waited then
 	Task  bool           `json:"task,omitzero"`  // its values are for the task, and not for a request that waits
-	Now   bool           `json:"now,omitzero"`   // the flow it asks for doesn't wait for the task
 	Over  []string       `json:"over,omitzero"`  // flows that finished or failed since it was said
 }
 
-// Request is a flow that the caller asked for, and that starts once the task is over.
+// Request is a flow that the caller asked for, until it starts. Then it is the Task.
 type Request struct {
 	Flow   string         `json:"flow"`
 	Values []ValueReading `json:"values,omitzero"`
@@ -99,6 +100,7 @@ type Request struct {
 	Given  map[string]int `json:"given,omitzero"`  // by entity: the number of the last sentence that gave it a value
 	Own    int            `json:"own,omitzero"`    // how many of the values came with the sentence that asked for it
 	Again  []int          `json:"again,omitzero"`  // the other sentences that asked for it
+	Now    int            `json:"now,omitzero"`    // the number of the sentence that said not to wait for the task
 	Behind *Waiting       `json:"behind,omitzero"` // the question that came back when it was asked for again
 }
 
@@ -129,6 +131,7 @@ func (s State) Clone() State {
 	s.Unsure = slices.Clone(s.Unsure)
 	s.Late = slices.Clone(s.Late)
 	s.Kept = slices.Clone(s.Kept)
+	s.Owned = maps.Clone(s.Owned)
 	s.Requests = slices.Clone(s.Requests)
 	for i := range s.Requests {
 		s.Requests[i].Given = maps.Clone(s.Requests[i].Given)

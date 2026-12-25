@@ -109,12 +109,12 @@ func (t *turn) result(e spec.ToolResult) error {
 func (t *turn) goAhead() error {
 	for t.state.Pending == nil && t.state.Live == nil && !t.state.Ended {
 		var err error
-		next := slices.IndexFunc(t.state.Kept, t.canRun)
+		next, request := slices.IndexFunc(t.state.Kept, t.canRun), t.nextRequest()
 		switch {
-		case next >= 0:
+		case next >= 0 && !(request >= 0 && t.isTakenBack(t.state.Kept[next].At)):
 			err = t.runKept(next)
-		case t.canStart():
-			err = t.startRequest()
+		case request >= 0:
+			err = t.startRequest(request, reading{kept: true, at: t.state.Requests[request].At})
 		case t.isHeld():
 			if err = t.walk(); err == nil && t.isHeld() && t.puzzled {
 				if len(t.effects) == 0 {
@@ -137,7 +137,7 @@ func (t *turn) goAhead() error {
 
 // moreToDo says that something the caller said can run now, so nothing is asked before it.
 func (t *turn) moreToDo() bool {
-	return t.afterYes != nil || slices.ContainsFunc(t.state.Kept, t.canRun) || t.canStart()
+	return t.afterYes != nil || slices.ContainsFunc(t.state.Kept, t.canRun) || t.nextRequest() >= 0
 }
 
 // comesFirst says that what the caller said runs before a step. What they asked for next to a yes lets the call go first.

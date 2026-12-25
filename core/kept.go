@@ -18,14 +18,18 @@ func (t *turn) heardMeanwhile(r reading) error {
 		t.beginReply(r)
 		t.goodbye()
 	case r.has(stopTask) && t.writePending():
-		stop := r.Reading
-		stop.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool {
+		t.state.Kept = nil
+		if r.flow != "" && t.toRequests(&r, true) && saysNothing(r.Reading) {
+			return nil
+		}
+		r.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool {
 			return i.ID != stopTask && i.ID != r.flow && !slices.Contains(r.answers, i.ID)
 		})
-		t.state.Kept = []spec.Kept{{Heard: spec.Heard{Text: r.text, Reading: stop}, At: r.at}}
+		t.state.Kept = []spec.Kept{{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at}}
 	case r.has(stopTask):
 		if !t.hasTask() {
-			t.state.Requests = nil // they were asked for next to what the caller stops
+			// They were asked for next to what the caller stops.
+			t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool { return !askedIn(q, r.at) })
 		}
 		forAside := slices.DeleteFunc(slices.Clone(t.state.Kept), t.canRun)
 		t.forgetCall()
@@ -70,12 +74,11 @@ func (t *turn) unheard(r reading) error {
 	}
 	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished.
 	// "Yes, and cancel the other one" waits: the yes needs the question first.
-	r.now = r.flow != "" && !r.has(affirm)
-	tooLate := finished && r.has(stopTask)
-	if tooLate {
-		r.Intents = without(r.Intents, stopTask)
+	handled := r.flow != "" && !r.has(affirm) && t.toRequests(&r, true)
+	if finished && r.has(stopTask) {
+		r.Intents, handled = without(r.Intents, stopTask), true
 	}
-	if !tooLate || !saysNothing(r.Reading) {
+	if !handled || !saysNothing(r.Reading) {
 		if err := t.heardMeanwhile(r); err != nil {
 			return err
 		}
@@ -130,7 +133,11 @@ func (t *turn) keepForLater(r reading) {
 		t.state.Live.Denied = true
 	}
 	left := without(r.Intents, append(meaningless, deny)...)
-	if len(left) < len(r.Intents) && saysNothing(spec.Reading{Intents: left, Values: r.Values}, t.state.Task.Flow) {
+	own := t.state.Task.Flow
+	if t.isTakenBack(r.at) {
+		own = "" // so it is asked for again
+	}
+	if len(left) < len(r.Intents) && saysNothing(spec.Reading{Intents: left, Values: r.Values}, own) {
 		if !r.has(deny) {
 			return
 		}
@@ -139,21 +146,16 @@ func (t *turn) keepForLater(r reading) {
 	objects := t.state.Pending != nil && t.changesCall(r)
 	r.given = t.givenSoFar()
 	r.forTask = r.flow == "" && len(r.Values) > 0 && t.requestFor(r) < 0
-	if r.has(offMap) {
-		t.addKnown(&r)
-	} else if t.toRequests(&r) {
-		if r.flow == "" && len(r.answers) == 0 {
-			return
-		}
+	if (!r.has(offMap) || r.flow != "") && t.toRequests(&r, false) && saysNothing(r.Reading) {
+		return
 	}
 	if objects && len(r.Values) > 0 {
 		t.state.Pending.Objected = true
 	}
-	r.now = r.now || r.flow != "" && r.has(deny) && t.waitsForTask(r.flow)
 	if r.flow != "" { // the active flow's own intent says nothing next to it, and would once another flow is active
 		r.Intents = without(r.Intents, t.state.Task.Flow)
 	}
-	t.state.Kept = append(t.state.Kept, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at, Given: r.given, Task: r.forTask, Now: r.now})
+	t.state.Kept = append(t.state.Kept, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at, Given: r.given, Task: r.forTask})
 }
 
 // givenSoFar is what the task got, and will get from the sentences that still wait.
@@ -178,10 +180,7 @@ func (t *turn) runKept(i int) error {
 	r := t.read(k.Heard)
 	t.state.Kept = slices.Delete(t.state.Kept, i, i+1)
 	r.kept, r.corrects, r.over, r.at = true, r.has(deny), k.Over, k.At
-	r.given, r.forTask, r.now = k.Given, k.Task, k.Now
-	if k.Now && !t.waitsForTask(r.flow) { // what they asked for has started since
-		r.corrects, r.Intents = false, without(r.Intents, deny)
-	}
+	r.given, r.forTask = k.Given, k.Task
 	t.noteNo(r)
 	left := without(r.Intents, append(meaningless, deny)...)
 	stripped := len(left) < len(r.Intents)
@@ -216,6 +215,9 @@ func (t *turn) keepForAside(r *reading) bool {
 		return false
 	}
 	values := spec.Reading{Intents: []spec.IntentReading{{ID: inform, Confidence: 1}}, Values: forAside, Complete: true}
+	if r.has(t.state.Task.Flow) {
+		t.state.Aside.Unclear = r.at
+	}
 	i := slices.IndexFunc(t.state.Kept, func(k spec.Kept) bool { return k.At > r.at })
 	if i < 0 {
 		i = len(t.state.Kept)
@@ -313,54 +315,32 @@ func (t *turn) withoutOver(h spec.Heard, over ...string) spec.Reading {
 	return r
 }
 
-// forgetUnconfirmed drops the requests that wait and have no confirm before their write, with what was said for them. The
-// caller said "no" or "forget it", or something failed, and a write must not follow that by itself. Only the one that the
-// caller names with it stays: "forget it, just cancel that visit".
-func (t *turn) forgetUnconfirmed(r *reading) {
-	t.gather(func(flow string) bool {
-		return t.isUnconfirmed(flow) || r != nil && flow == r.flow && t.waitsForTask(flow)
-	})
-	if r != nil && r.flow != "" {
-		t.takeRequest(r)
-	}
-	t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool {
-		if !t.isUnconfirmed(q.Flow) {
-			return false
-		}
-		t.state.Kept = slices.DeleteFunc(t.state.Kept, func(k spec.Kept) bool { return askedIn(q, k.At) })
-		return true
-	})
-}
-
-// gather moves the requests that still wait inside a sentence to the list, where the values said for them later are.
-func (t *turn) gather(picks func(flow string) bool) {
-	var waits []reading
-	move := func(k *spec.Kept) bool {
-		r := t.read(k.Heard)
-		if r.flow == "" || !picks(r.flow) {
-			return false
-		}
-		r.at, r.given = k.At, k.Given
-		waits = append(waits, r)
-		k.Heard.Reading.Intents, k.Heard.Reading.Values = without(r.Intents, r.flow), nil
-		return true
-	}
-	if t.state.Live != nil {
-		move(&t.state.Live.Rest)
-	}
-	t.state.Kept = slices.DeleteFunc(t.state.Kept, func(k spec.Kept) bool { return move(&k) })
-	for _, r := range waits {
-		t.addRequest(r)
-	}
-}
-
-func (t *turn) isUnconfirmed(flow string) bool {
-	steps := t.graph.Flows[flow].Steps
-	return slices.ContainsFunc(steps, func(s spec.Step) bool { return t.isWrite(s) && closestConfirm(steps, s) == "" })
-}
-
 func without(intents []spec.IntentReading, ids ...string) []spec.IntentReading {
 	return slices.DeleteFunc(slices.Clone(intents), func(i spec.IntentReading) bool { return slices.Contains(ids, i.ID) })
+}
+
+// moveLater looks again at the sentences said after a request that only came out of the live model now. One that moves no
+// longer counts as said about the task.
+func (t *turn) moveLater(at int) {
+	var kept []spec.Kept
+	moved := map[int]bool{}
+	for _, k := range t.state.Kept {
+		if k.At > at && k.Given != nil {
+			k.Given = maps.Clone(k.Given)
+			maps.DeleteFunc(k.Given, func(_ string, at int) bool { return moved[at] })
+		}
+		r := t.read(k.Heard)
+		r.at, r.given = k.At, k.Given
+		if k.At > at && !r.has(offMap) && t.toRequests(&r, false) {
+			moved[k.At] = true
+			if len(r.answers) == 0 {
+				continue
+			}
+			k.Heard.Reading = r.Reading
+		}
+		kept = append(kept, k)
+	}
+	t.state.Kept = kept
 }
 
 // saysNothing says that a reading has no value, and no intent besides inform and these.

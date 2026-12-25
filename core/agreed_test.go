@@ -6,7 +6,6 @@ import (
 	"maps"
 	"math/rand/v2"
 	"os"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,7 +19,8 @@ import (
 // caller gave, and for a request that wasn't carried out yet. With a confirm before each write, it also needs the caller to
 // agree to its values, by a yes to a confirm or an offer they had heard, and one yes sends one write. And a write the caller
 // is owed does go out: once they agreed, or without a confirm gave every value, and then neither changed nor dropped it. After
-// a no, none goes out until there is a later value, yes, request or question about the same flow. What the live model reads in a
+// a no, none goes out until there is a yes, a request or a new value for the same flow, and one that could be for a lookup
+// doesn't count. What the live model reads in a
 // sentence counts from when the sentence was said. A write that failed is retried when the handler says so and nobody objected.
 func TestRandomWritesAreAgreed(t *testing.T) {
 	visits, trips := cases+"/graphs/visits.json", cases+"/graphs/trips.json"
@@ -137,6 +137,7 @@ type canceler struct {
 	unnamed bool     // they asked for one and didn't say the name yet
 	hidden  bool     // and only the live model will find that they asked
 	sealed  bool     // one of them starts next, so names said now could be for that one
+	another bool     // they said no, and then asked for another visit for themselves
 	names   int
 }
 
@@ -182,7 +183,12 @@ func (c *canceler) session(t *testing.T) (sent int) {
 				sent++
 			}
 		}
+		c.another = c.another && (s.Task.Flow != "cancel" || next.Task.Flow != "book")
 		s = next
+		if c.another && s.Task.Flow == "" {
+			t.Errorf("the other visit is forgotten\n%s", strings.Join(log, "\n"))
+			return sent
+		}
 		c.sealed = c.sealed && s.Task.Flow != "cancel" && s.Task.Flow != ""
 		if s.Ended {
 			t.Errorf("the call is over\n%s", strings.Join(log, "\n"))
@@ -199,11 +205,14 @@ func (c *canceler) next(s spec.State, asks bool) spec.Event {
 	case busy(s) && (c.unnamed || c.hidden && c.random.IntN(2) == 0):
 		return c.sayName()
 	case busy(s) && booking && asks && c.random.IntN(3) > 0:
-		return c.meanwhile()
+		return c.meanwhile(s.Pending != nil && s.Pending.Tool == "book")
 	case s.Live != nil:
 		if request := "cancel"; s.Stale == 0 && s.Live.Rest.Heard.Text == "hidden" { // and no older answer is due
 			c.hidden = false
 			return spec.LiveDone{Intent: &request}
+		}
+		if no := deny; s.Stale == 0 && s.Live.Rest.Heard.Text == "no" && (booking || s.Aside != nil && s.Aside.Flow == "book") {
+			return spec.LiveDone{Intent: &no} // it was "no, cancel that visit"
 		}
 		text := "Parrots can wait outside."
 		return spec.LiveDone{Text: &text}
@@ -220,6 +229,9 @@ func (c *canceler) next(s spec.State, asks bool) spec.Event {
 	case s.Task.Flow == "", waiting.For == spec.WaitingChange && booking:
 		c.last = "Ana Diaz"
 		return sentence([]string{"book"}, c.value("day"), c.value("time"), called("Ana Diaz"))
+	case waiting.For == spec.WaitingSlot && waiting.Slot == "name":
+		c.last = "Ana Diaz"
+		return sentence([]string{inform}, called("Ana Diaz"))
 	case waiting.For == spec.WaitingSlot:
 		return sentence([]string{inform}, c.value(waiting.Slot))
 	}
@@ -258,8 +270,8 @@ func (c *canceler) sayName() spec.Event {
 	return sentence([]string{inform}, name)
 }
 
-// meanwhile is something said during a call or a live turn of the booking.
-func (c *canceler) meanwhile() spec.Event {
+// meanwhile is something said during a call or a live turn of the booking. "Book it" while that is being written is about it.
+func (c *canceler) meanwhile(writing bool) spec.Event {
 	last := len(c.waits) - 1
 	switch n := c.random.IntN(14); {
 	case n == 0 && last < 0 && !c.sealed: // "cancel my other visit", and the name comes later
@@ -276,7 +288,9 @@ func (c *canceler) meanwhile() spec.Event {
 	case n <= 5:
 		return c.asksFor()
 	case n == 6:
-		return c.asksFor(offMap)
+		h := c.asksFor(offMap)
+		h.Text = pick([]string{"", "no"}, c.random)
+		return h
 	case n == 7 && last >= 0: // the same again
 		c.last = pick(c.waits, c.random)
 		return sentence([]string{"cancel"}, called(c.last))
@@ -292,6 +306,10 @@ func (c *canceler) meanwhile() spec.Event {
 			c.waits = nil
 		}
 		return sentence([]string{deny})
+	case c.sealed && !c.another && !c.hidden && !writing && n >= 11: // "no, cancel that visit. And book Monday"
+		c.another = true
+		return pick([]spec.Heard{sentence([]string{"book"}, c.value("day")), sentence([]string{"book"}),
+			sentence([]string{"book"}, c.value("day"), c.value("time"), called("Ana Diaz"))}, c.random)
 	case n == 11 && last >= 0 && !c.hidden:
 		c.sealed = true
 		return sentence([]string{deny, "cancel"})
@@ -308,7 +326,8 @@ func (c *canceler) meanwhile() spec.Event {
 		}
 		return h
 	}
-	return pick([]spec.Heard{sentence([]string{"hours"}), sentence([]string{"opening"}, c.value("day")), sentence([]string{offMap})}, c.random)
+	return pick([]spec.Heard{sentence([]string{"hours"}), sentence([]string{"opening"}, c.value("day")), sentence([]string{offMap}),
+		sentence([]string{"book"})}, c.random)
 }
 
 // atQuestion asks for a cancellation at an open question of the booking.
@@ -383,10 +402,9 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 	}
 	var agreed spec.Values    // nil when there is no yes to spend
 	var earlier []spec.Values // each yes since the last write, which still counts for a value the caller goes back to
-	said := caller{given: spec.Values{}, forAside: spec.Values{}, got: map[string]int{}, asked: map[string]int{}, lastSaid: map[string]int{}, saidAt: map[string]int{}, overAt: map[string]int{}}
+	said := caller{given: spec.Values{}, forAside: spec.Values{}, got: map[string]int{}, asked: map[string]int{}, lastSaid: map[string]int{}, saidAt: map[string]int{}, asks: map[string][]spec.IntentReading{}, overAt: map[string]int{}}
 	var log []string
 	calls := map[string]string{}
-	questions := questionsOf(g)
 	purposeful := random.IntN(2) == 0
 	for range 40 {
 		if !busy(s) && random.IntN(5) == 0 { // a yes to a reply that never reached the caller, which agrees to nothing
@@ -414,7 +432,7 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 		said.now++
 		if h, ok := e.(spec.Heard); ok {
 			h.Text = strconv.Itoa(said.now)
-			said.saidAt[h.Text] = said.now
+			said.saidAt[h.Text], said.asks[h.Text] = said.now, h.Reading.Intents
 			e = h
 		}
 		next, effects, err := Step(g, s, e)
@@ -456,11 +474,6 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			return writes
 		}
 		for _, effect := range effects {
-			if line, ok := effect.(spec.Say); ok {
-				if flows := questions[line.Line]; slices.Contains(flows, said.no) || slices.Contains(flows, "") && (s.Task.Flow == said.no || next.Task.Flow == said.no) {
-					said.no = ""
-				}
-			}
 			call, ok := effect.(spec.Call)
 			if !ok {
 				continue
@@ -494,9 +507,6 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			if next.Task.Flow == said.owed {
 				said.owed = ""
 			}
-		}
-		if aside := s.Aside; aside != nil && aside.Flow == said.no && next.Task.Flow == said.no && !reflect.DeepEqual(aside.Slots, next.Task.Slots) {
-			said.no = "" // the lookup gave it another value
 		}
 		if s = next; s.Ended {
 			return writes
@@ -588,33 +598,6 @@ func handedAgreement(g *spec.Graph, s spec.State, done spec.LiveDone, before spe
 
 func hasIntent(r spec.Reading, id string) bool {
 	return slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == id })
-}
-
-// questionsOf are the lines that ask something, with the flows they ask it for. For a line any flow can say, that is "".
-func questionsOf(g *spec.Graph) map[string][]string {
-	questions := map[string][]string{}
-	add := func(flow string, lines ...string) {
-		for _, line := range lines {
-			questions[line] = append(questions[line], flow)
-		}
-	}
-	branches := func(flow string, list []spec.Branch) {
-		for _, b := range list {
-			if b.Then == spec.ThenAsk || b.Then == spec.ThenOffer {
-				add(flow, b.Say, b.Again)
-			}
-		}
-	}
-	add("", g.Completed.Say)
-	branches("", slices.Concat(g.Handlers.No, g.Handlers.ToolError))
-	for id, flow := range g.Flows {
-		for _, step := range flow.Steps {
-			add(id, step.Ask, step.Confirm, step.Again, step.Invalid, step.Partial)
-			branches(id, slices.Concat(step.Handlers.No, step.Handlers.ToolError))
-			branches(id, slices.Collect(maps.Values(step.On)))
-		}
-	}
-	return questions
 }
 
 // stepOf is the step whose call is pending.
@@ -732,6 +715,7 @@ type caller struct {
 	saidAt map[string]int // by the text of a sentence, which is unique
 	overAt map[string]int // when a flow was last carried out, or failed
 	later  []meanwhile
+	asks   map[string][]spec.IntentReading // by the text of a sentence
 }
 
 // request is a flow that waits, with the values that are certain.
@@ -862,16 +846,13 @@ func (c *caller) live(g *spec.Graph, s spec.State, done spec.LiveDone) {
 			waits = *done.Intent
 		}
 	}
-	for _, m := range c.later { // its request may already be in the list
-		if m.at == c.saidAt[s.Live.Rest.Heard.Text] {
-			r.Intents = append(r.Intents, slices.DeleteFunc(slices.Clone(m.r.Intents), func(i spec.IntentReading) bool {
-				return i.ID == s.Task.Flow || g.Intents[i.ID].Kind != spec.KindFlow || hasIntent(r, i.ID)
-			})...)
-		}
-	}
+	r.Intents = append(r.Intents, slices.DeleteFunc(slices.Clone(c.asks[s.Live.Rest.Heard.Text]), func(i spec.IntentReading) bool {
+		return i.ID == s.Task.Flow || g.Intents[i.ID].Kind != spec.KindFlow || hasIntent(r, i.ID) // it is in the list already
+	})...)
 	c.owed = ""
+	said := c.saidAt[s.Live.Rest.Heard.Text]
 	if hasIntent(r, stopTask) || isBareNo(g, s, r) {
-		c.dropUnconfirmed(g, s)
+		c.dropUnconfirmed(g, s, said)
 	}
 	for _, intent := range r.Intents {
 		if g.Intents[intent.ID].Kind == spec.KindFlow && !c.isOver(intent.ID, s.Live.Rest.Heard.Text) {
@@ -901,14 +882,14 @@ func (c *caller) live(g *spec.Graph, s spec.State, done spec.LiveDone) {
 	for slot := range s.Task.Waiting.Offer {
 		delete(c.given, slot) // they may have accepted it
 	}
-	said := c.saidAt[s.Live.Rest.Heard.Text]
 	if s.Aside != nil && !s.Live.Waited {
 		s.Live = nil // "no, Friday" answers the question of the lookup
 	}
 	c.answer(g, s, r)
 	for _, m := range c.later {
-		if m.at > said && len(m.r.Values) > 0 {
-			c.no = "" // a value said after the no can answer it
+		aboutLookup := slices.ContainsFunc(m.r.Intents, func(i spec.IntentReading) bool { return g.Intents[i.ID].Kind == spec.KindFlow && !writesIn(g, i.ID) })
+		if m.at > said && (len(m.r.Values) > 0 && !aboutLookup || hasIntent(m.r, c.no) && !hasIntent(m.r, deny)) {
+			c.no = "" // a value or a request said after the no can answer it
 		}
 	}
 }
@@ -917,8 +898,7 @@ func (c *caller) live(g *spec.Graph, s spec.State, done spec.LiveDone) {
 // the first opening?" isn't.
 func (c *caller) answer(g *spec.Graph, s spec.State, r spec.Reading) {
 	active, no, lookup := s.Task.Flow, hasIntent(r, deny), false
-	held := s.Task.Waiting.For == ""
-	if no && writesIn(g, active) && (busy(s) || held || hasIntent(r, offMap)) {
+	if no && writesIn(g, active) {
 		c.no = active
 	}
 	if aside := s.Aside; no && busy(s) && aside != nil && writesIn(g, aside.Flow) {
@@ -926,16 +906,32 @@ func (c *caller) answer(g *spec.Graph, s spec.State, r spec.Reading) {
 	}
 	request := slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool {
 		lookup = lookup || i.ID != active && g.Intents[i.ID].Kind == spec.KindFlow && !writesIn(g, i.ID)
-		return writesIn(g, i.ID) && (!no || i.ID != active)
+		return i.ID == c.no && !no
 	})
-	value := (active == c.no || busy(s) || s.Aside != nil && s.Aside.Flow == c.no) && !lookup && slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool {
-		mine := active == c.no || busy(s) || !collects(g, active, []spec.ValueReading{v}) // or it is for the lookup
-		return c.no != "" && mine && collects(g, c.no, []spec.ValueReading{v})
+	value := !lookup && slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool {
+		return c.no != "" && collects(g, c.no, []spec.ValueReading{v}) && (hasIntent(r, c.no) || !forLookup(g, s, c.no, v))
 	})
 	if request || value || hasIntent(r, affirm) && (active == c.no || s.Task.Waiting.For == spec.WaitingOffer) {
 		c.no = ""
 	}
 	c.objected = c.objected || no || hasIntent(r, stopTask)
+}
+
+// forLookup says that a value could be for a lookup that is active or waits, and not only for the flow, which the caller
+// didn't go back to since.
+func forLookup(g *spec.Graph, s spec.State, flow string, v spec.ValueReading) bool {
+	lookups := []string{s.Task.Flow}
+	for _, k := range s.Kept {
+		if hasIntent(k.Heard.Reading, flow) {
+			lookups = nil
+		}
+		for _, i := range k.Heard.Reading.Intents {
+			lookups = append(lookups, i.ID)
+		}
+	}
+	return slices.ContainsFunc(lookups, func(id string) bool {
+		return g.Intents[id].Kind == spec.KindFlow && !writesIn(g, id) && collects(g, id, []spec.ValueReading{v})
+	})
 }
 
 // forget drops what we knew about the slots these values can go to.
@@ -1047,10 +1043,11 @@ func isBareNo(g *spec.Graph, s spec.State, r spec.Reading) bool {
 }
 
 // dropUnconfirmed takes back the requests that wait and wouldn't ask before they write: after a stop, a failure or a no that
-// can be about them, they need to be asked for again.
-func (c *caller) dropUnconfirmed(g *spec.Graph, s spec.State) {
+// can be about them, they need to be asked for again. That may have been done already, when only the live model finds the no.
+func (c *caller) dropUnconfirmed(g *spec.Graph, s spec.State, said int) {
 	c.waits = slices.DeleteFunc(c.waits, func(q request) bool {
-		if slices.ContainsFunc(g.Flows[q.flow].Steps, func(s spec.Step) bool { return s.Confirm != "" }) {
+		since := slices.ContainsFunc(c.later, func(m meanwhile) bool { return m.at > said && hasIntent(m.r, q.flow) })
+		if since || slices.ContainsFunc(g.Flows[q.flow].Steps, func(s spec.Step) bool { return s.Confirm != "" }) {
 			return false
 		}
 		if c.asked[q.flow] = 0; q.flow == s.Task.Flow || s.Aside != nil && q.flow == s.Aside.Flow {
@@ -1139,9 +1136,10 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 					}
 				}
 			}
-			c.dropUnconfirmed(g, before)
+			c.dropUnconfirmed(g, before, c.now)
 		}
-		stopped := slices.ContainsFunc(before.Kept, func(k spec.Kept) bool { return hasIntent(k.Heard.Reading, stopTask) })
+		stopped := slices.ContainsFunc(before.Kept, func(k spec.Kept) bool { return hasIntent(k.Heard.Reading, stopTask) }) ||
+			slices.ContainsFunc(before.Requests, func(q spec.Request) bool { return q.Now > 0 })
 		for _, intent := range e.Reading.Intents {
 			if g.Intents[intent.ID].Kind == spec.KindFlow && (intent.ID != before.Task.Flow || !busy(before) || stopped) {
 				c.asked[intent.ID]++
@@ -1224,7 +1222,7 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 			}
 			if failed && !stopped {
 				c.asked[before.Task.Flow]--
-				c.dropUnconfirmed(g, after)
+				c.dropUnconfirmed(g, after, c.now)
 			}
 			for _, step := range g.Flows[before.Task.Flow].Steps {
 				if step.ID == p.Step && g.Tools[step.Call].Effect == spec.EffectWrite && step.On[e.Outcome].Then == spec.ThenFinish {

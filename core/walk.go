@@ -118,9 +118,6 @@ func (t *turn) wait(w spec.Waiting) {
 	}
 	t.state.Task.Waiting, t.state.Task.Before = w, nil
 	t.owed = nil
-	if w.For != "" {
-		t.state.Task.Refused = 0
-	}
 }
 
 // ask opens the question of a step. When it was already open before a detour, it is asked with its `again`.

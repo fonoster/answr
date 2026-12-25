@@ -110,7 +110,7 @@ func (t *turn) accept(chosen map[string]bool) {
 	waiting := t.state.Task.Waiting
 	step := t.step(waiting.Step)
 	t.startOver(refusal)
-	t.state.Task.Waiting = spec.Waiting{}
+	t.state.Task.Waiting, t.state.Task.Refused = spec.Waiting{}, 0
 	if waiting.For == spec.WaitingConfirm {
 		t.remember(step)
 		return
@@ -210,16 +210,15 @@ func (t *turn) take(r reading, values []slotValue, changed map[string]bool) erro
 	if changed == nil {
 		changed = map[string]bool{}
 	}
-	refused := t.state.Task.Refused
 	for _, v := range values {
 		if t.isNew(v) {
 			changed[v.slot] = true
 			t.keep(v)
-			t.valuesChanged()
+			t.startOver(refusal)
+			if v.problem == "" && r.at >= t.state.Task.Refused && r.at > t.state.Task.Unclear {
+				t.state.Task.Refused = 0 // the caller said it for this flow, after the no or with it
+			}
 		}
-	}
-	if r.at < refused {
-		t.state.Task.Refused = refused // the no came after these values
 	}
 	if t.askAboutProblem(r, values) {
 		return nil
@@ -269,12 +268,10 @@ func (t *turn) askAboutProblem(r reading, values []slotValue) bool {
 	return false
 }
 
-// askNow opens a question with a line of its own, which is said once nothing waits. Until then, a no still counts.
+// askNow opens a question with a line of its own, which is said once nothing waits.
 func (t *turn) askNow(w spec.Waiting, line string) {
-	refused := t.state.Task.Refused
 	w.Unasked = line
 	t.wait(w)
-	t.state.Task.Refused = refused
 	t.backToQuestion()
 }
 
