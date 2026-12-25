@@ -58,7 +58,7 @@ func TestDentalExamples(t *testing.T) {
 		name      string
 		x         Examples
 		phrasings int
-	}{{"dental", dentalExamples(t), 2667}, {"reference", referenceExamples(t), 2313}} {
+	}{{"dental", dentalExamples(t), 2675}, {"reference", referenceExamples(t), 2313}} {
 		phrasings, check := 0, 0
 		for _, p := range c.x {
 			phrasings += len(p.Train) + len(p.Check)

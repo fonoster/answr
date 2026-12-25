@@ -18,7 +18,10 @@ type firstCall struct {
 	Half string `json:"half"`
 }
 
-const notYes = "not_yes"
+const (
+	notYes  = "not_yes"
+	nothing = "nothing" // not a yes either, and it starts no task and doesn't end the call
+)
 
 // The intents that are right for each kind. At "Is there anything else?", a no, thanks and a goodbye all end the call.
 var firstCallIntents = map[string][]string{
@@ -29,7 +32,9 @@ var firstCallIntents = map[string][]string{
 	"yes_offer":    {affirm},
 	"done":         {deny, thanks, goodbye},
 	"goodbye":      {goodbye},
+	"stop":         {stopTask},
 	notYes:         nil,
+	nothing:        nil,
 }
 
 func readFirstCalls(t *testing.T) []firstCall {
@@ -116,7 +121,7 @@ func TestModelNLU124_FirstCalls(t *testing.T) {
 	r := dentalReader(t)
 	right, all := map[string]int{}, map[string]int{}
 	for _, row := range readFirstCalls(t) {
-		if row.Kind == notYes {
+		if row.Kind == notYes || row.Kind == nothing {
 			continue
 		}
 		turn, offered := row.turn(t)
@@ -146,17 +151,26 @@ func TestModelNLU125_NotAYes(t *testing.T) {
 	r := dentalReader(t)
 	rows := 0
 	for _, row := range readFirstCalls(t) {
-		if row.Kind != notYes {
+		turns := dentalConfirms()
+		switch row.Kind {
+		case notYes:
+		case nothing:
+			turn, _ := row.turn(t)
+			turns = []spec.Turn{turn}
+		default:
 			continue
 		}
 		rows++
-		for _, turn := range dentalConfirms() {
+		for _, turn := range turns {
 			got, err := r.Read(t.Context(), Heard{Text: row.Text, Final: true}, turn)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if has(got.Intents, affirm) {
-				t.Errorf("%s, %q is a yes at the confirm of %s", row.Half, row.Text, turn.Flow)
+				t.Errorf("%s, %q is a yes at %s %s", row.Half, row.Text, turn.Waiting, turn.Flow)
+			}
+			if row.Kind == nothing && has(got.Intents, startsOrEnds(turn)...) {
+				t.Errorf("%s, %q starts a task or ends the call at %s %s: %+v", row.Half, row.Text, turn.Waiting, turn.Flow, got.Intents)
 			}
 		}
 	}
@@ -164,4 +178,18 @@ func TestModelNLU125_NotAYes(t *testing.T) {
 	if rows == 0 {
 		t.Error("no sentences to read")
 	}
+}
+
+// startsOrEnds are the intents that start another task at a turn, or end the call.
+func startsOrEnds(turn spec.Turn) []string {
+	ids := []string{goodbye}
+	if turn.Waiting == spec.WaitingCompleted {
+		ids = append(ids, firstCallIntents["done"]...)
+	}
+	for _, flow := range []string{"book_visit", "move_visit", "cancel_visit", "find_opening"} {
+		if flow != turn.Flow {
+			ids = append(ids, flow)
+		}
+	}
+	return ids
 }

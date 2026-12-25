@@ -246,7 +246,7 @@ func TestModelRetrain(t *testing.T) {
 	var first []byte
 	for range 2 {
 		got := run(t, openModel, "retrain", "../../examples/dental", "-o", out)
-		if got.code != 0 || !regexp.MustCompile(`: 34 intents, 2667 phrasings, sha256:[0-9a-f]{64}\n$`).MatchString(got.out) {
+		if got.code != 0 || !regexp.MustCompile(`: 34 intents, 2675 phrasings, sha256:[0-9a-f]{64}\n$`).MatchString(got.out) {
 			t.Fatalf("got %+v", got)
 		}
 		data, b := readBundle(t, out)
