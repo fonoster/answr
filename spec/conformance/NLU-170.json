@@ -1,0 +1,43 @@
+{
+  "id": "NLU-170",
+  "title": "Three or four digits that are a time of the clock are one when we asked for a time, or after \"at\"",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "time",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "Oh my god, 930.", "value": "09:30", "expected": true },
+      { "text": "930", "value": "09:30", "expected": true },
+      { "text": "0930", "value": "09:30", "expected": true },
+      { "text": "how about 1030", "value": "10:30", "expected": true },
+      { "text": "1600", "value": "16:00", "expected": true },
+      { "text": "930, no, 1030", "value": "10:30", "expected": true },
+      { "text": "Friday at 930", "value": "09:30" },
+      { "text": "930", "value": null },
+      { "text": "I paid about 1200", "value": null },
+      { "text": "at 930 Main Street", "value": null },
+      { "text": "it was 930 dollars", "value": null, "expected": true },
+      { "text": "$930", "value": null, "expected": true },
+      { "text": "555 930 1600", "value": null, "expected": true },
+      { "text": "930 1600", "value": null, "expected": true },
+      { "text": "555-930-1600", "value": null, "expected": true },
+      { "text": "10930", "value": null, "expected": true },
+      { "text": "since 2019", "value": null, "expected": true },
+      { "text": "975", "value": null, "expected": true }
+    ],
+    "es": [
+      { "text": "Ay Dios, 930.", "value": "09:30", "expected": true },
+      { "text": "0930", "value": "09:30", "expected": true },
+      { "text": "mejor 1030", "value": "10:30", "expected": true },
+      { "text": "1600", "value": "16:00", "expected": true },
+      { "text": "el viernes a las 930", "value": "09:30" },
+      { "text": "930", "value": null },
+      { "text": "me costó 930", "value": null },
+      { "text": "son 930 pesos", "value": null, "expected": true },
+      { "text": "555 930 1600", "value": null, "expected": true },
+      { "text": "desde 2019", "value": null, "expected": true },
+      { "text": "975", "value": null, "expected": true }
+    ]
+  }
+}

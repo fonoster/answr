@@ -231,6 +231,8 @@ More follow from the open question:
 - "Okay, thanks" is no `affirm` there either, since it can be only a thank-you. "Okay" and "yes, thanks" are.
 - "Great, see you Thursday" gives Thursday, when the flow has another day. It is no `goodbye`.
 - A bare number is a time at a `confirm` of a flow that collects one, when nothing else is said: "no, eleven".
+- Three or four digits are a time when the clock has it and we asked for one, since speech to text can leave out the colon:
+  "930", "0930", "1600". After "at", or "a las", they are one anywhere. An amount, a year or a piece of a longer number isn't.
 - "The same day at four" gives the day that the flow has, or else the one that a tool gave.
 - A whole answer to "what's your name?" that reads as a name is one, whatever the matcher hears: "Linda Park".
 - A no with more after it, at `completed`, is read without the no: "no, cancel it" is a cancellation. When that is nothing

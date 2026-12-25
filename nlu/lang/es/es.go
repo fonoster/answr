@@ -274,7 +274,8 @@ func timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 	marked := s.Stop(lead) == 0 && (article && s.Is(lead-1, "a", "para", "sobre", "hacia", "tipo", "como") || s.Is(lead-1, "tipo") ||
 		s.Is(lead-1, "a") && slices.ContainsFunc(s[:lead], moves))
 	said := strings.Contains(s.Text(i), ":") // more than a bare number
-	if minute, to, sure := minuteAfter(s, m.To, article); to > 0 && !said && !s.Before(m.From, between) {
+	_, _, compact := s.Compact(i, "en", "desde")
+	if minute, to, sure := minuteAfter(s, m.To, article); to > 0 && !said && !compact && !s.Before(m.From, between) {
 		if minute < 0 {
 			minute += 60
 			m.Hour = (hour+10)%12 + 1
@@ -325,6 +326,9 @@ var (
 // hourAt reads an hour in words or digits at i. When there is none, to is 0.
 func hourAt(s lang.Sentence, i int) (hour, minute, to int) {
 	if h, m, ok := s.Clock(i); ok {
+		return h, m, i + 1
+	}
+	if h, m, ok := s.Compact(i, "en", "desde"); ok {
 		return h, m, i + 1
 	}
 	if n, ok := s.Number(i); ok {
