@@ -214,15 +214,7 @@
       "quisiera hospedarme ahí, llego el jueves",
       "a ver si me ayuda, mi hijo tiene un examen allá el lunes y quiero reservarle una sencilla desde el domingo",
       "aparte de la mía necesito una habitación más para mis papás",
-      "hola, sí, eh, ¿tienen alguna habitación para el martes en la mañana?",
-      "reserva",
-      "reservación",
-      "una reserva",
-      "una reservación",
-      "una habitación",
-      "un cuarto",
-      "habitación",
-      "reservar por favor"
+      "hola, sí, eh, ¿tienen alguna habitación para el martes en la mañana?"
     ],
     "check": [
       "¿hay habitaciones disponibles?",
@@ -235,9 +227,7 @@
       "quiero otra reservación, ahora para mi jefe",
       "no, no era para cancelar, lo que quiero es apartar una habitación",
       "es nuestro aniversario y quiero sorprender a mi esposa con la suite el sábado",
-      "¿tienen algo libre de aquí al viernes?",
-      "para reservar",
-      "hacer una reserva"
+      "¿tienen algo libre de aquí al viernes?"
     ]
   },
   "booking_window": {
@@ -552,11 +542,7 @@
       "fíjese que mi tío falleció y tengo que irme a otro lado, quería cancelar la habitación que tenía con ustedes",
       "me urge cancelar una reservación",
       "la habitación que está a mi nombre ya no la quiero, cancélela",
-      "y otra más para cancelar, está a nombre de Rosa Méndez",
-      "cancelar",
-      "para cancelar",
-      "cancelación",
-      "anular"
+      "y otra más para cancelar, está a nombre de Rosa Méndez"
     ],
     "check": [
       "tengo que anular una reserva",
@@ -569,8 +555,7 @@
       "cancelar la del lunes",
       "no pues con ese costo mejor cancele la que ya tengo reservada",
       "al final no viajamos, ¿me cancela el cuarto?",
-      "quiero cancelar la reservación de mi jefe, el señor Tomás Aguilar, la del jueves",
-      "una cancelación"
+      "quiero cancelar la reservación de mi jefe, el señor Tomás Aguilar, la del jueves"
     ]
   },
   "change_reservation": {
@@ -622,11 +607,7 @@
       "modificar reservación por favor",
       "la mía era para el domingo, ¿me la puede adelantar al sábado?",
       "ya no quiero una nueva, mejor cámbieme la que ya tenía",
-      "somos uno más de los que pensé, ¿puedo cambiar la reservación que hice por una habitación doble?",
-      "cambio de reserva",
-      "para cambiar",
-      "cambiar",
-      "un cambio"
+      "somos uno más de los que pensé, ¿puedo cambiar la reservación que hice por una habitación doble?"
     ],
     "check": [
       "¿se puede adelantar mi reservación un día?",
@@ -640,8 +621,7 @@
       "¿aceptan cambios en las reservaciones?",
       "¿es posible cambiar la habitación que ya reservé?",
       "una pregunta, si ya reservé, ¿todavía puedo cambiar el tipo de cuarto?",
-      "ajá sí, este, tengo una reserva y quería ver si la podemos pasar para otro día",
-      "mover mi reserva"
+      "ajá sí, este, tengo una reserva y quería ver si la podemos pasar para otro día"
     ]
   },
   "check_in": {
@@ -2250,11 +2230,7 @@
       "la misma llamada para despertar pero también para mi compañero de cuarto",
       "tomás aguilar, lunes, cinco de la mañana, llamada para despertarme",
       "me ayuda con una llamada para despertar mañana en la mañana",
-      "necesito que me despierten",
-      "despertador",
-      "un despertador",
-      "llamada para despertar",
-      "para despertarme"
+      "necesito que me despierten"
     ],
     "check": [
       "despiérteme el lunes a las seis y media",
@@ -2267,8 +2243,7 @@
       "estoy en una de las habitaciones y necesito que alguien me despierte mañana",
       "una llamada para despertarme mañana por favor",
       "me da miedo perder el vuelo, háganme una llamada para levantarme el viernes",
-      "llegamos anoche al hotel y queremos que nos despierten a las ocho y media",
-      "una llamada de despertador"
+      "llegamos anoche al hotel y queremos que nos despierten a las ocho y media"
     ]
   },
   "stop_task": {

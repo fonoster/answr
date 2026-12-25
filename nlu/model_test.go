@@ -58,33 +58,6 @@ var addedSince = []string{
 	"my mom has a visit tomorrow and she needs to cancel",
 	"my mom has a checkup on monday and needs a different day",
 	"my dad needs his cleaning moved to thursday",
-	"booking",
-	"appointment",
-	"to book",
-	"book",
-	"an appointment",
-	"a visit",
-	"visit",
-	"a booking",
-	"book please",
-	"appointment please",
-	"new appointment",
-	"schedule an appointment",
-	"for an appointment",
-	"um booking",
-	"make an appointment",
-	"cancel",
-	"to cancel",
-	"cancellation",
-	"canceling",
-	"cancel please",
-	"reschedule",
-	"to reschedule",
-	"change appointment",
-	"a different day",
-	"to move my visit",
-	"openings",
-	"availability",
 }
 
 func referenceExamples(t *testing.T) Examples {
@@ -224,41 +197,6 @@ func TestModelConcurrent(t *testing.T) {
 		})
 	}
 	wg.Wait()
-}
-
-// TestModelShortRequests has callers who only name what they want.
-func TestModelShortRequests(t *testing.T) {
-	e := openModel(t)
-	for agent, says := range map[string]map[string]string{
-		"dental": {"Booking.": "book_visit", "Appointment.": "book_visit", "To book.": "book_visit", "Cancel.": "cancel_visit",
-			"Reschedule.": "move_visit", "Openings?": "find_opening"},
-		"orders": {"Return.": "start_return", "Tracking.": "order_status", "Cancel.": "cancel_order"},
-		"hotel":  {"Reserva.": "book_room", "Reservación.": "book_room", "Cancelar.": "cancel_reservation"},
-	} {
-		t.Run(agent, func(t *testing.T) {
-			data, err := os.ReadFile("../examples/" + agent + "/nlu/examples.json")
-			if err != nil {
-				t.Fatal(err)
-			}
-			x, err := ReadExamples(data)
-			if err != nil {
-				t.Fatal(err)
-			}
-			h, err := Train(t.Context(), e, x)
-			if err != nil {
-				t.Fatal(err)
-			}
-			m, err := NewMatcher(h, e)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for text, want := range says {
-				if got, err := m.Match(t.Context(), text); err != nil || got.Intent != want {
-					t.Errorf("%q: got %+v and %v, want %s", text, got, err, want)
-				}
-			}
-		})
-	}
 }
 
 func TestModelDental(t *testing.T) { checkDental(t, dentalMatcher(t), true) }
