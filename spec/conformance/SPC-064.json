@@ -1,0 +1,31 @@
+{
+  "id": "SPC-064",
+  "title": "A server has one agent or more, with names that a client can send",
+  "format": "server",
+  "items": [
+    {
+      "text": "llm: { enabled: true }\n",
+      "problems": [{"code": "schema", "path": ""}]
+    },
+    {
+      "text": "agents: {}\n",
+      "problems": [{"code": "schema", "path": "/agents"}]
+    },
+    {
+      "text": "agents: { front desk: a.answr }\n",
+      "problems": [{"code": "schema", "path": "/agents"}]
+    },
+    {
+      "text": "agents: { \"\": a.answr }\n",
+      "problems": [{"code": "schema", "path": "/agents"}]
+    },
+    {
+      "text": "agents: { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: a.answr }\n",
+      "problems": []
+    },
+    {
+      "text": "agents: { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: a.answr }\n",
+      "problems": [{"code": "schema", "path": "/agents"}]
+    }
+  ]
+}

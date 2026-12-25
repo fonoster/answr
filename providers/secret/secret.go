@@ -8,10 +8,12 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+
+	"github.com/fonoster/answr/internal/envref"
 )
 
 // Scheme starts a reference to a secret by its name, as an agent file has it.
-const Scheme = "secret://"
+const Scheme = envref.Scheme
 
 const hidden = "[secret]"
 
@@ -35,35 +37,41 @@ func (Value) Format(f fmt.State, _ rune) { io.WriteString(f, hidden) }
 // MarshalText hides the secret from JSON and slog.
 func (Value) MarshalText() ([]byte, error) { return []byte(hidden), nil }
 
-// It doesn't say what it got, which may be a key pasted by mistake.
-var errNotReference = errors.New("use env://NAME or file:///path")
-
-// Resolve reads the secret of an env://NAME or file:///path reference. One line break at the end of a file is dropped.
-func Resolve(ref string) (Value, error) {
-	var text string
-	if name, ok := strings.CutPrefix(ref, "env://"); ok && name != "" {
-		text = os.Getenv(name)
-	} else if path, ok := strings.CutPrefix(ref, "file://"); ok && strings.HasPrefix(path, "/") {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			if e, ok := errors.AsType[*fs.PathError](err); ok {
-				err = e.Err // the reference has the path already
+// Resolve reads the secret that a text of answr.yaml refers to: "Bearer ${NAME}", secret://env/NAME or
+// secret://file/<path>, as in Routr and Roomr. One line break at the end of a file is dropped.
+func Resolve(text string) (Value, error) {
+	if err := envref.CheckSecret(text); err != nil {
+		return Value{}, err
+	}
+	out, missing := envref.Expand(text, os.LookupEnv)
+	if len(missing) > 0 {
+		return Value{}, fmt.Errorf("${%s}: unset or empty", missing[0])
+	}
+	if strings.HasPrefix(text, Scheme) {
+		kind, target, _ := strings.Cut(strings.TrimPrefix(out, Scheme), "/")
+		switch kind {
+		case "env":
+			out = os.Getenv(target)
+		case "file":
+			data, err := os.ReadFile("/" + target)
+			if err != nil {
+				if e, ok := errors.AsType[*fs.PathError](err); ok {
+					err = e.Err // the reference has the path already
+				}
+				return Value{}, fmt.Errorf("%s: %w", text, err)
 			}
-			return Value{}, fmt.Errorf("%s: %w", ref, err)
+			out = strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r")
+		default:
+			return Value{}, fmt.Errorf("%s: not supported yet", text)
 		}
-		text = strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r")
-	} else if strings.HasPrefix(ref, "k8s://") {
-		return Value{}, fmt.Errorf("%s: not supported yet", ref)
-	} else {
-		return Value{}, errNotReference
 	}
-	if text == "" {
-		return Value{}, fmt.Errorf("%s: missing or empty", ref)
+	if out == "" {
+		return Value{}, fmt.Errorf("%s: unset or empty", text)
 	}
-	return Value{func() string { return text }}, nil
+	return Value{func() string { return out }}, nil
 }
 
-// Names is what each secret://name points to, such as {"clinic": "env://CLINIC_TOKEN"}.
+// Names is what each secret://name points to, such as {"clinic": "Bearer ${CLINIC_TOKEN}"}.
 type Names map[string]string
 
 // Resolve reads the secret of a secret://name reference.

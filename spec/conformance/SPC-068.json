@@ -1,0 +1,11 @@
+{
+  "id": "SPC-068",
+  "title": "There is no speech-to-speech yet",
+  "format": "server",
+  "items": [
+    {
+      "text": "agents: { a: a.answr }\nspeechToSpeech: { enabled: true }\n",
+      "problems": [{"code": "schema", "path": "/speechToSpeech"}]
+    }
+  ]
+}

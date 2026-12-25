@@ -26,7 +26,7 @@ var hello = providers.Request{Messages: []providers.Message{{Text: "hello"}}, Ma
 func keyOf(t *testing.T) secret.Value {
 	t.Helper()
 	t.Setenv("ANSWR_TEST_KEY", fakeKey)
-	key, err := secret.Resolve("env://ANSWR_TEST_KEY")
+	key, err := secret.Resolve("${ANSWR_TEST_KEY}")
 	if err != nil {
 		t.Fatal(err)
 	}

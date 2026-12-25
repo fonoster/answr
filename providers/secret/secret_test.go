@@ -19,8 +19,7 @@ type unexported struct{ key Value }
 
 func TestSecret(t *testing.T) {
 	t.Setenv("ANSWR_TEST_KEY", fakeKey)
-	t.Setenv("ANSWR_TEST_EMPTY", "")
-	v, err := Resolve("env://ANSWR_TEST_KEY")
+	v, err := Resolve("${ANSWR_TEST_KEY}")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,40 +62,78 @@ func TestSecret(t *testing.T) {
 		}
 	})
 
-	file := func(name, text string) string {
-		path := filepath.Join(t.TempDir(), name)
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return "file://" + path
-	}
-	for text, want := range map[string]string{
-		fakeKey: fakeKey, fakeKey + "\n": fakeKey, fakeKey + "\r\n": fakeKey, fakeKey + "\n\n": fakeKey + "\n",
-	} {
-		if v, err := Resolve(file("key", text)); err != nil || v.Reveal() != want {
-			t.Errorf("a file with %q gives %q (%v)", text, v.Reveal(), err)
-		}
-	}
-
 	names := Names{
-		"clinic": "env://ANSWR_TEST_KEY", "unset": "env://ANSWR_TEST_UNSET", "empty": "env://ANSWR_TEST_EMPTY",
-		"nofile": "file:///answr/no/such/file", "emptyfile": file("empty", "\n"), "k8s": "k8s://clinic/token", "pasted": fakeKey,
+		"clinic": "Bearer ${ANSWR_TEST_KEY}", "unset": "${ANSWR_TEST_UNSET}", "pasted": fakeKey,
 	}
-	if v, err := names.Resolve("secret://clinic"); err != nil || v.Reveal() != fakeKey {
+	if v, err := names.Resolve("secret://clinic"); err != nil || v.Reveal() != "Bearer "+fakeKey {
 		t.Errorf("got %q (%v)", v.Reveal(), err)
 	}
 	for _, c := range []struct{ ref, want string }{
-		{"secret://unset", `secret "unset": env://ANSWR_TEST_UNSET: missing or empty`},
-		{"secret://empty", `secret "empty": env://ANSWR_TEST_EMPTY: missing or empty`},
-		{"secret://nofile", `secret "nofile": file:///answr/no/such/file: no such file or directory`},
-		{"secret://emptyfile", `secret "emptyfile": ` + names["emptyfile"] + `: missing or empty`},
-		{"secret://k8s", `secret "k8s": k8s://clinic/token: not supported yet`},
-		{"secret://pasted", `secret "pasted": use env://NAME or file:///path`},
+		{"secret://unset", `secret "unset": ${ANSWR_TEST_UNSET}: unset or empty`},
+		{"secret://pasted", `secret "pasted": use ${NAME}, secret://env/NAME or secret://file/<path>`},
 		{"secret://other", `secret "other": no secret has this name`},
+		{"secret://env/ANSWR_TEST_KEY", `secret "env/ANSWR_TEST_KEY": no secret has this name`},
 		{fakeKey, `use secret://name`},
 	} {
 		if v, err := names.Resolve(c.ref); err == nil || err.Error() != c.want || v.Reveal() != "" {
 			t.Errorf("got %q (%v), want %s", v.Reveal(), err, c.want)
+		}
+	}
+}
+
+func TestResolve(t *testing.T) {
+	t.Setenv("ANSWR_TEST_KEY", fakeKey)
+	t.Setenv("ANSWR_TEST_EMPTY", "")
+	t.Setenv("ANSWR_TEST_TWICE", "${ANSWR_TEST_KEY}")
+	dir := t.TempDir()
+	t.Setenv("ANSWR_TEST_DIR", dir)
+	file := func(name, text string) string {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return "secret://file" + dir + "/" + name
+	}
+	for text, want := range map[string]string{
+		"${ANSWR_TEST_KEY}":                      fakeKey,
+		"Bearer ${ANSWR_TEST_KEY}":               "Bearer " + fakeKey,
+		"${ANSWR_TEST_KEY}:${ANSWR_TEST_KEY} $x": fakeKey + ":" + fakeKey + " $x",
+		"${ANSWR_TEST_TWICE}":                    "${ANSWR_TEST_KEY}",
+		"secret://env/ANSWR_TEST_KEY":            fakeKey,
+		file("none", fakeKey):                    fakeKey,
+		file("one", fakeKey+"\n"):                fakeKey,
+		file("windows", fakeKey+"\r\n"):          fakeKey,
+		file("two", fakeKey+"\n\n"):              fakeKey + "\n",
+		"secret://file${ANSWR_TEST_DIR}/none":    "", // the part after secret:// must say file/
+		"secret://file/${ANSWR_TEST_DIR}/none":   fakeKey,
+	} {
+		v, err := Resolve(text)
+		if v.Reveal() != want || (err == nil) != (want != "") {
+			t.Errorf("%s gives %q (%v)", text, v.Reveal(), err)
+		}
+	}
+
+	const use = "use ${NAME}, secret://env/NAME or secret://file/<path>"
+	empty := file("empty", "\n")
+	for text, want := range map[string]string{
+		"Bearer ${ANSWR_TEST_UNSET}":         "${ANSWR_TEST_UNSET}: unset or empty",
+		"${ANSWR_TEST_EMPTY}":                "${ANSWR_TEST_EMPTY}: unset or empty",
+		"secret://env/ANSWR_TEST_UNSET":      "secret://env/ANSWR_TEST_UNSET: unset or empty",
+		"secret://env/ANSWR_TEST_EMPTY":      "secret://env/ANSWR_TEST_EMPTY: unset or empty",
+		"secret://file/answr/no/such/file":   "secret://file/answr/no/such/file: no such file or directory",
+		empty:                                empty + ": unset or empty",
+		"secret://k8s/clinic#token":          "secret://k8s/clinic#token: not supported yet",
+		"${ANSWR_TEST_KEY:-" + fakeKey + "}": "a secret can't have a default",
+		"env://ANSWR_TEST_KEY":               use,
+		"file:///x":                          use,
+		"k8s://x":                            use,
+		"secret://" + fakeKey:                use,
+		"secret://env/" + fakeKey:            use,
+		"Bearer secret://env/ANSWR_TEST_KEY": use,
+		fakeKey:                              use,
+		"":                                   use,
+	} {
+		if v, err := Resolve(text); err == nil || err.Error() != want || v.Reveal() != "" {
+			t.Errorf("%s gives %q (%v), want %s", text, v.Reveal(), err, want)
 		}
 	}
 }

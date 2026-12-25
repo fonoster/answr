@@ -17,12 +17,20 @@ type conformanceCase struct {
 	ID       string            `json:"id"`
 	Title    string            `json:"title"`
 	Format   string            `json:"format"`
+	Items    []serverItem      `json:"items"`
 	Base     string            `json:"base"`
 	Change   []patch           `json:"change"`
 	Text     *string           `json:"text"`
 	Problems []expectedProblem `json:"problems"`
 	More     bool              `json:"more"`
 	Rows     []sizeRow         `json:"rows"`
+}
+
+type serverItem struct {
+	Env      map[string]string `json:"env"`
+	Text     string            `json:"text"`
+	Value    jsontext.Value    `json:"value"`
+	Problems []expectedProblem `json:"problems"`
 }
 
 type expectedProblem struct {
@@ -65,6 +73,10 @@ func runCase(t *testing.T, file string) {
 		runSizes(t, c.Rows)
 		return
 	}
+	if c.Format == "server" {
+		runServer(t, c.Items)
+		return
+	}
 	if c.Problems == nil {
 		t.Fatal("no problems key: a valid document says []")
 	}
@@ -80,6 +92,34 @@ func runCase(t *testing.T, file string) {
 	if more != c.More {
 		t.Errorf("%s: more is %v", c.Title, more)
 	}
+}
+
+func runServer(t *testing.T, items []serverItem) {
+	if len(items) == 0 {
+		t.Fatal("no items")
+	}
+	for i, item := range items {
+		server, err := ParseServer([]byte(item.Text), lookup(item.Env))
+		got := []expectedProblem{}
+		if err != nil {
+			problems, ok := errors.AsType[Problems](err)
+			if !ok {
+				t.Fatalf("item %d: not Problems: %v", i+1, err)
+			}
+			for _, p := range problems {
+				got = append(got, expectedProblem{p.Code, p.Path})
+			}
+		}
+		if item.Problems == nil || !slices.Equal(got, item.Problems) {
+			t.Errorf("item %d\n got %v\nwant %v", i+1, got, item.Problems)
+		} else if item.Value != nil {
+			assertSameJSON(t, server, item.Value)
+		}
+	}
+}
+
+func lookup(env map[string]string) func(string) (string, bool) {
+	return func(name string) (string, bool) { value, ok := env[name]; return value, ok }
 }
 
 func document(t *testing.T, file string, c conformanceCase) []byte {
