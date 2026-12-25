@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -24,13 +25,18 @@ func ParseAgent(data []byte) (*Agent, error) {
 	return parse[Agent](data, agentSchema)
 }
 
-// ParseGraph reads a graph.json. For an invalid one the error is Problems.
+// ParseGraph reads a graph.json. For an invalid one the error is Problems, or wraps the first 100 of them when there are
+// more.
 func ParseGraph(data []byte) (*Graph, error) {
 	g, err := parse[Graph](data, graphSchema)
 	if err != nil {
 		return nil, err
 	}
-	if problems := check(g); len(problems) > 0 {
+	problems, more := check(g)
+	if more {
+		return nil, fmt.Errorf("%w\nThere are more problems. Only the first %d are shown", problems, maxProblems)
+	}
+	if len(problems) > 0 {
 		return nil, problems
 	}
 	return g, nil
@@ -49,7 +55,7 @@ func parse[T any](data []byte, schema string) (*T, error) {
 		// The schema sets no limit on integers, so one can still be too big for Go.
 		problem := Problem{Code: CodeSchema, Message: err.Error()}
 		if place, ok := errors.AsType[*json.SemanticError](err); ok {
-			problem.Path = string(place.JSONPointer)
+			problem.Path = pointer(slices.Collect(place.JSONPointer.Tokens())...)
 		}
 		return nil, Problems{problem}
 	}
@@ -70,7 +76,18 @@ func readInt(dec *jsontext.Decoder, i *int) error {
 }
 
 func syntaxProblem(err error) Problems {
-	return Problems{{Code: CodeSyntax, Message: strings.Join(strings.Fields(err.Error()), " ")}}
+	return Problems{{Code: CodeSyntax, Message: strings.Join(strings.Fields(shortNames(err).Error()), " ")}}
+}
+
+// shortNames cuts the names in an error of the JSON library, which has the whole of a repeated one.
+func shortNames(err error) error {
+	syntax, ok := errors.AsType[*jsontext.SyntacticError](err)
+	if !ok {
+		return err
+	}
+	cut := *syntax
+	cut.JSONPointer = jsontext.Pointer(pointer(slices.Collect(syntax.JSONPointer.Tokens())...))
+	return &cut
 }
 
 // toJSON turns YAML into JSON with its keys in the same order. JSON comes back as it is.

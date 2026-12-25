@@ -24,11 +24,23 @@
 
 | Key | What |
 | :--- | :--- |
-| `format` | `agent`, `graph` or `manifest` |
+| `format` | `agent`, `graph`, `manifest` or `bundle` |
 | `base` | The document to start from, relative to the case file |
 | `change` | JSON Patch operations on it. Only `add`, `remove` and `replace` |
 | `text` | Instead of `base` and `change`, when the case is about raw text, such as a repeated YAML key |
-| `problems` | The exact list, in order. Empty for a valid document. Messages are not compared |
+| `problems` | The exact list, in order. Empty for a valid document. Messages are not compared. In a `path`, a name of more than 80 characters is cut there and ends in `…` |
+| `more` | `true` when the graph has more than the 100 problems listed, and the error must say so. Otherwise left out |
+
+The format `bundle` has only `rows`, about the size of its files:
+
+```json
+{ "id": "SPC-060", "title": "A JSON file has at most 4 MiB, and any other file 64 MiB", "format": "bundle",
+  "rows": [{ "path": "graph.json", "size": 4194304, "refused": false }, { "path": "graph.json", "size": 4194305, "refused": true }] }
+```
+
+In each row, a valid bundle has the file at `path` made `size` bytes long, with spaces at the end of JSON and zeros at the end of
+any other file, and its digest made right. `refused` says whether that size must be refused, with an error that names the file and
+the limit. The zeros break the classifier, so there only an error about the size counts.
 
 The codes, and the place each one points to:
 
