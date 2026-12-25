@@ -13,13 +13,13 @@ func (t *turn) walk() error {
 	switch {
 	case !ok:
 		return t.finish()
+	case t.comesFirst(step):
+		t.hold()
+		return nil
 	case step.Collect != "":
 		t.ask(t.slotQuestion(step), step.Ask)
 		return nil
-	case t.isWrite(step) && slices.ContainsFunc(t.state.Kept, t.canRun):
-		t.hold()
-		return nil
-	case t.isWrite(step) && t.state.Task.Refused:
+	case t.isWrite(step) && t.state.Task.Refused > 0:
 		return t.refuse(step)
 	case t.isWrite(step) && t.puzzled:
 		t.hold()
@@ -117,8 +117,9 @@ func (t *turn) wait(w spec.Waiting) {
 		t.confirmAgain(t.step(left.Step))
 	}
 	t.state.Task.Waiting, t.state.Task.Before = w, nil
+	t.owed = nil
 	if w.For != "" {
-		t.state.Task.Refused = false
+		t.state.Task.Refused = 0
 	}
 }
 
@@ -133,7 +134,7 @@ func (t *turn) ask(w spec.Waiting, line string) {
 	if before.Step != w.Step {
 		w = *before // a branch asked for the slot, in its own words
 	} else if before.Again.Line == w.Line {
-		w.Again = before.Again // nobody heard it in full
+		w.Again = t.render(w.Line) // nobody heard it in full
 	}
 	t.wait(w)
 	t.speak(w.Again)
@@ -193,9 +194,6 @@ func (t *turn) branch(b spec.Branch, step spec.Step) error {
 	case spec.ThenNext:
 		t.sayIfAny(b.Say)
 		t.remember(step)
-		if _, more := t.next(); more && t.stopWaits() {
-			return nil // the stop runs now, before another call goes out
-		}
 		return t.walk()
 	case spec.ThenFinish:
 		t.sayIfAny(b.Say)

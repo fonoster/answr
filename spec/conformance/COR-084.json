@@ -27,8 +27,7 @@
     { "event": {"type": "tool_result", "call": "c2", "outcome": "error"},
       "effects": [
         {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
-        {"type": "say", "line": "common.anything_else", "text": "Anything else?"},
-        {"type": "ask_live", "text": "make it eleven", "question": "common.anything_else"}
+        {"type": "ask_live", "text": "make it eleven"}
       ] }
   ]
 }

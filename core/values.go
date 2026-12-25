@@ -23,11 +23,6 @@ func (t *turn) fit(r reading) []slotValue {
 		if slot == "" {
 			continue
 		}
-		// "How long is a whitening?" doesn't choose whitening. "Yes, but make it eleven. How long is it?" does choose eleven.
-		corrects := r.corrects || waiting.For != spec.WaitingSlot && (r.has(affirm) || r.has(deny))
-		if len(r.answers) > 0 && r.flow == "" && slot != waiting.Slot && !corrects {
-			continue
-		}
 		value := slotValue{slot: slot, value: v.Value}
 		if v.Problem != nil {
 			value.problem = *v.Problem
@@ -121,7 +116,7 @@ func (t *turn) accept(chosen map[string]bool) {
 		return
 	}
 	earlier := t.doneBefore(step)
-	t.state.Task.Accepted = true
+	t.state.Task.Accepted = t.at
 	for slot, value := range waiting.Offer {
 		if !chosen[slot] {
 			t.fill(slot, value)
@@ -159,44 +154,47 @@ func takes(call spec.Step, slot string) bool {
 	return false
 }
 
-// yesAnd takes the yes of a sentence that also asks for another flow, and then the request, as if it was said next.
-func (t *turn) yesAnd(r reading, values []slotValue) error {
-	answer := r
-	answer.Values = nil
-	request := spec.Reading{Intents: []spec.IntentReading{{ID: r.flow, Confidence: 1}}, Complete: true}
-	for _, v := range r.Values {
-		if t.canUse(r.flow, v) {
-			request.Values = append(request.Values, v)
-		} else {
-			answer.Values = append(answer.Values, v)
+// andRequest takes what a sentence says about the open question, and then the other flow it asks for: "yes, and cancel my other
+// visit". A lookup comes back by itself, so it runs once the yes has sent its call. Any other flow waits for the task.
+func (t *turn) andRequest(r reading, values []slotValue) error {
+	answer, request := r, r
+	answer.flow, answer.Intents = "", without(r.Intents, r.flow)
+	request.Intents = []spec.IntentReading{{ID: r.flow, Confidence: 1}}
+	answer.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return t.canUse(r.flow, v) })
+	request.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return !t.canUse(r.flow, v) })
+
+	own, accepted, waits := t.fit(answer), t.accepts(r, values), t.waitsForTask(r.flow)
+	if !accepted && !slices.ContainsFunc(own, t.isNew) {
+		if !waits || t.insists(r) {
+			return t.enter(r)
 		}
-	}
-	own := t.fit(answer)
-	switch {
-	case t.accepts(r, values):
-		t.accept(nil)
-	case slices.ContainsFunc(own, t.isNew):
-		// "Yes, but make it eleven" is a change, as in row 5.
-	case t.isLookup(r.flow):
-		return t.enter(r) // and the question comes back after it
-	default:
-		// "Yes, and cancel the visit of Bob Lee" can mean this task or the other, and starting that one would lose this one.
+		t.addRequest(request)
+		t.noteQuestion(request)
 		t.backToQuestion()
 		return nil
 	}
-	if err := t.take(answer, own, nil); err != nil {
-		return err
+	if waits {
+		t.addRequest(request)
+	} else {
+		t.afterYes = &spec.Kept{Heard: spec.Heard{Text: r.text, Reading: spec.Reading{Intents: request.Intents, Values: request.Values, Complete: true}}, At: r.at}
 	}
-	if t.state.Pending != nil {
-		request.Values = slices.Concat(t.takeRequest(r.flow), request.Values)
-		t.state.Kept = append(t.state.Kept, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: request}})
-		return nil
+	if accepted {
+		t.accept(nil)
 	}
-	next := t.read(spec.Heard{Text: r.text, Reading: request})
-	if next.flow == "" {
-		return nil // the yes already led there
+	t.given(answer, own)
+	err := t.take(answer, own, nil)
+	if t.afterYes != nil {
+		t.state.Kept = slices.Concat([]spec.Kept{*t.afterYes}, t.state.Kept)
+		t.afterYes = nil
 	}
-	return t.enter(next)
+	return err
+}
+
+// given notes which values the active flow got, and from which sentence.
+func (t *turn) given(r reading, values []slotValue) {
+	for _, v := range values {
+		put(&t.state.Task.Given, t.graph.Slots[v.slot].Entity, r.at)
+	}
 }
 
 // canUse says that a flow collects a slot a value can go to.
@@ -212,12 +210,16 @@ func (t *turn) take(r reading, values []slotValue, changed map[string]bool) erro
 	if changed == nil {
 		changed = map[string]bool{}
 	}
+	refused := t.state.Task.Refused
 	for _, v := range values {
 		if t.isNew(v) {
 			changed[v.slot] = true
 			t.keep(v)
 			t.valuesChanged()
 		}
+	}
+	if r.at < refused {
+		t.state.Task.Refused = refused // the no came after these values
 	}
 	if t.askAboutProblem(r, values) {
 		return nil
@@ -253,20 +255,33 @@ func (t *turn) askAboutProblem(r reading, values []slotValue) bool {
 		}
 		switch values[i].problem {
 		case spec.ProblemInvalid:
-			t.wait(t.slotQuestion(step))
-			t.say(step.Invalid)
+			t.askNow(t.slotQuestion(step), step.Invalid)
 			return true
 		case spec.ProblemPartial:
 			if step.Partial == "" || !nothingElse && t.state.Task.Waiting.Slot != step.Collect {
 				continue
 			}
-			t.wait(t.slotQuestion(step))
 			t.state.Task.Asked = step.Collect
-			t.say(step.Partial)
+			t.askNow(t.slotQuestion(step), step.Partial)
 			return true
 		}
 	}
 	return false
+}
+
+// askNow opens a question with a line of its own, which is said once nothing waits.
+func (t *turn) askNow(w spec.Waiting, line string) {
+	refused := t.state.Task.Refused
+	t.wait(w)
+	if t.moreToDo() {
+		t.state.Task.Refused = refused // nobody heard the question yet
+		t.owed = func() {
+			t.state.Task.Refused = 0
+			t.say(line)
+		}
+		return
+	}
+	t.say(line)
 }
 
 // goOn continues the flow after some of its values changed. An offer stays open until something answers it.
@@ -308,9 +323,9 @@ func (t *turn) fill(slot string, value any) {
 	}
 }
 
-func put(values *spec.Values, slot string, value any) {
-	if *values == nil {
-		*values = spec.Values{}
+func put[M ~map[string]V, V any](m *M, key string, value V) {
+	if *m == nil {
+		*m = M{}
 	}
-	(*values)[slot] = value
+	(*m)[key] = value
 }

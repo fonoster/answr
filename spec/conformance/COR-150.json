@@ -15,14 +15,13 @@
       "effects": [] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}, "text": "Friday at nine for Ana Diaz, right?"},
-        {"type": "ask_live", "text": "and the other one, scrap it", "flow": "book", "question": "book.confirm"}
+        {"type": "ask_live", "text": "and the other one, scrap it", "flow": "book"}
       ] },
     { "event": {"type": "heard", "text": "it's for Leo Marsh", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Leo Marsh"}], "complete": true, "aside": false}},
       "effects": [] },
     { "event": {"type": "live_done", "intent": "cancel"},
       "effects": [
-        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}, "text": "Friday at nine for Ana Diaz, right?"}
       ] },
     { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
@@ -31,7 +30,6 @@
     { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
       "effects": [
         {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
-        {"type": "say", "line": "common.anything_else", "text": "Anything else?"},
         {"type": "say", "line": "cancel.confirm", "values": {"name": "Leo Marsh"}, "text": "Cancel the visit of Leo Marsh?"}
       ] }
   ]

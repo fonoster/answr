@@ -15,8 +15,8 @@ func (t *turn) offMap(r reading) error {
 	step := t.step(t.state.Task.Waiting.Step)
 	list, n := t.count(offMap, step.Handlers.OffMap, t.graph.Handlers.OffMap)
 	b := list[min(n, len(list))-1]
-	rest := spec.Kept{Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}, Over: r.over}
-	live := spec.LiveTurn{Rest: rest, Backup: b.Say, Waited: r.kept, Place: r.place}
+	rest := spec.Kept{Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}, Over: r.over, At: r.at, Given: r.given, Task: r.forTask}
+	live := spec.LiveTurn{Rest: rest, Backup: b.Say, Waited: r.kept}
 	if b.Then == spec.ThenLive {
 		t.state.Live = &live
 		t.askLive(r.text)
@@ -94,10 +94,9 @@ func (t *turn) runRest(live spec.LiveTurn) (bool, error) {
 		return true, nil
 	}
 	r := t.read(live.Rest.Heard)
-	r.rest, r.kept = true, live.Waited
-	if r.flow != "" && r.kept && !t.canRun(live.Rest) {
-		t.keepInPlace(live.Rest, live.Place)
-		return false, nil
+	r.rest, r.kept, r.at, r.given = true, live.Waited, live.Rest.At, live.Rest.Given
+	if live.Waited && !(live.Rest.Task && r.flow == "") {
+		t.toRequests(&r)
 	}
 	if r.flow == "" && len(r.answers) == 0 && !slices.ContainsFunc(t.fit(r), t.isNew) {
 		return false, nil
@@ -123,6 +122,7 @@ func (t *turn) liveDone(e spec.LiveDone) error {
 	if t.state.Live == nil {
 		return errNoLive
 	}
+	t.freed = t.state.Task.Flow
 	live := *t.state.Live
 	t.state.Live = nil
 	if err := t.takeLive(live, e); err != nil {
@@ -171,8 +171,8 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	said.Values = slices.Clone(said.Values)
 	before := len(said.Intents) + len(said.Values)
 	r := t.read(k.Heard)
-	r.kept = live.Waited
-	if r.has(deny) || r.has(stopTask) {
+	r.kept, r.at = live.Waited, k.At
+	if r.has(stopTask) || r.isBareNo() {
 		t.forgetUnconfirmed()
 	}
 	t.noteNo(r)
@@ -184,18 +184,16 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	if live.Waited {
 		t.asSaidBefore(&k)
 	}
-	if live.Waited && t.read(k.Heard).flow != "" && !t.canRun(k) {
-		t.startOver(offMap)
-		t.keepInPlace(k, live.Place)
-		t.backToQuestion()
-		return nil
-	}
-	if len(said.Intents)+len(said.Values) < before && saysNothing(*said) {
-		t.backToQuestion()
-		return nil
-	}
 	corrects := live.Waited && r.has(deny)
 	r = t.read(k.Heard)
+	r.at, r.given = k.At, k.Given
+	if live.Waited && !(k.Task && r.flow == "" && len(e.Values) == 0) && t.toRequests(&r) {
+		t.startOver(offMap)
+	}
+	if len(r.Intents)+len(r.Values) < before && saysNothing(r.Reading) {
+		t.backToQuestion()
+		return nil
+	}
 	r.live, r.kept, r.corrects, r.unnamed = &live, live.Waited, corrects, len(e.Values) == 0
 	return t.reply(r)
 }
@@ -208,7 +206,7 @@ func (t *turn) asSaidBefore(k *spec.Kept) {
 		*said = t.withoutOver(k.Heard, k.Over...)
 	}
 	said.Intents = without(said.Intents, meaningless...)
-	if t.state.Task.Waiting.For != "" {
+	if t.state.Task.Waiting.For != "" || t.state.Task.Flow == "" && len(k.Over) > 0 {
 		said.Intents = without(said.Intents, deny, goodbye)
 	}
 }

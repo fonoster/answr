@@ -19,8 +19,11 @@ type State struct {
 
 	Calls   int          `json:"calls,omitzero"` // how many went out, for their ids
 	Pending *PendingCall `json:"pending,omitzero"`
-	Late    []string     `json:"late,omitzero"` // calls whose result no longer matters
-	Kept    []Kept       `json:"kept,omitzero"` // sentences that wait for the pending call, or for the active flow to be over
+	Late    []string     `json:"late,omitzero"`  // calls whose result no longer matters
+	Heard   int          `json:"heard,omitzero"` // how many sentences we heard, for their numbers
+	Kept    []Kept       `json:"kept,omitzero"`  // sentences that wait for the pending call, the live model, or the flow set aside
+
+	Requests []Request `json:"requests,omitzero"` // what the caller asked for that waits for the task, in order
 
 	Live    *LiveTurn      `json:"live,omitzero"`    // the sentence the live model has
 	Stale   int            `json:"stale,omitzero"`   // answers of the live model that still come and no longer matter
@@ -42,8 +45,9 @@ type Task struct {
 	Partial  Values            `json:"partial,omitzero"`
 	Asked    string            `json:"asked,omitzero"` // the slot whose rest we asked for
 	Rejected Values            `json:"rejected,omitzero"`
-	Accepted bool              `json:"accepted,omitzero"` // the caller took an offer
-	Refused  bool              `json:"refused,omitzero"`  // a no that the next write has to answer
+	Accepted int               `json:"accepted,omitzero"` // the number of the sentence that took an offer
+	Refused  int               `json:"refused,omitzero"`  // the number of a sentence with a no that the next write has to answer
+	Given    map[string]int    `json:"given,omitzero"`    // by entity: the number of the last sentence that gave this flow a value
 }
 
 // What the runtime can be waiting for.
@@ -77,8 +81,21 @@ type PendingCall struct {
 
 // Kept is a sentence that waits.
 type Kept struct {
-	Heard Heard    `json:"heard"`
-	Over  []string `json:"over,omitzero"` // flows that finished or failed since it was said
+	Heard Heard          `json:"heard"`
+	At    int            `json:"at"`             // its number
+	Given map[string]int `json:"given,omitzero"` // Task.Given when it was said, with the sentences that waited then
+	Task  bool           `json:"task,omitzero"`  // its values are for the task, and not for a request that waits
+	Over  []string       `json:"over,omitzero"`  // flows that finished or failed since it was said
+}
+
+// Request is a flow that the caller asked for, and that starts once the task is over.
+type Request struct {
+	Flow   string         `json:"flow"`
+	Values []ValueReading `json:"values,omitzero"`
+	At     int            `json:"at"`              // the number of the sentence that asked for it
+	Given  map[string]int `json:"given,omitzero"`  // by entity: the number of the last sentence that gave it a value
+	Own    int            `json:"own,omitzero"`    // how many of the values came with the sentence that asked for it
+	Behind *Waiting       `json:"behind,omitzero"` // the question that came back when it was asked for again
 }
 
 // LiveTurn is a sentence the live model has, until its LiveDone.
@@ -86,7 +103,6 @@ type LiveTurn struct {
 	Rest   Kept   `json:"rest"`            // what else the sentence has, which runs afterwards
 	Backup string `json:"backup,omitzero"` // the line to say when the model fails
 	Waited bool   `json:"waited,omitzero"` // the sentence was said during a call or another live turn
-	Place  int    `json:"place,omitzero"`  // if it waited, how many sentences in State.Kept were said before it
 	Denied bool   `json:"denied,omitzero"` // the caller said no since
 }
 
@@ -109,6 +125,10 @@ func (s State) Clone() State {
 	s.Unsure = slices.Clone(s.Unsure)
 	s.Late = slices.Clone(s.Late)
 	s.Kept = slices.Clone(s.Kept)
+	s.Requests = slices.Clone(s.Requests)
+	for i := range s.Requests {
+		s.Requests[i].Given = maps.Clone(s.Requests[i].Given)
+	}
 	s.Reply = slices.Clone(s.Reply)
 	s.Answered = slices.Clone(s.Answered)
 	return s
@@ -119,6 +139,7 @@ func (t Task) clone() Task {
 	t.Done = maps.Clone(t.Done)
 	t.Partial = maps.Clone(t.Partial)
 	t.Rejected = maps.Clone(t.Rejected)
+	t.Given = maps.Clone(t.Given)
 	return t
 }
 
