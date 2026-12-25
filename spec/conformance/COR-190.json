@@ -1,0 +1,29 @@
+{
+  "id": "COR-190",
+  "title": "Silence takes the next entry each time, and starts over when the caller says something",
+  "graph": "graphs/visits.json",
+  "change": [{"op": "replace", "path": "/handlers/silence", "value": [{"then": "stay", "say": "common.still_there"}, {"then": "end", "say": "goodbye"}]}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type": "say", "line": "common.still_there", "text": "Are you still there?"}
+      ] },
+    { "event": {"type": "heard", "text": "hi", "reading": {"intents": [{"id": "greet", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.how_help", "text": "How can I help?"}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type": "say", "line": "common.still_there", "text": "Are you still there?"}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type": "say", "line": "goodbye", "text": "Goodbye."},
+        {"type": "end"}
+      ] }
+  ]
+}

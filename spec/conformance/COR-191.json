@@ -1,0 +1,28 @@
+{
+  "id": "COR-191",
+  "title": "After silence at a confirm the question is asked again, and a yes to it books once",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Ana Diaz", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "name": "Ana Diaz", "time": "09:00"}, "text": "Friday at nine for Ana Diaz, right?"}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type": "say", "line": "common.still_there", "text": "Are you still there?"},
+        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "name": "Ana Diaz", "time": "09:00"}}
+      ] }
+  ]
+}

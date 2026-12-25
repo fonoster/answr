@@ -1,0 +1,23 @@
+{
+  "id": "COR-193",
+  "title": "After silence at an open question, the task goes on where it was",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.day", "text": "What day?"}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type": "say", "line": "common.still_there", "text": "Are you still there?"}
+      ] },
+    { "event": {"type": "heard", "text": "Friday", "reading": {"intents": [], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] }
+  ]
+}

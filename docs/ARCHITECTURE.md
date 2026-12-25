@@ -482,7 +482,7 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
 | `input_audio_buffer.speech_stopped`, `.committed`, `conversation.item.added`, `.done`, `conversation.item.input_audio_transcription.completed` | The caller is done, with what they said |
 | `response.created`, `response.output_item.added`, `response.content_part.added` | A reply begins |
 | `response.output_audio_transcript.delta`, `response.output_audio.delta` | Each sentence, then its sound, faster than it plays |
-| `response.output_audio.done`, `response.output_audio_transcript.done`, `response.content_part.done`, `response.output_item.done`, `response.done` | All the sound was sent, or the caller spoke over it: then `status` is `cancelled`, and the transcript has what had played |
+| `response.output_audio.done`, `response.output_audio_transcript.done`, `response.content_part.done`, `response.output_item.done`, `response.done` | All the sound was sent, or the caller spoke over it, or the voice failed: then `status` is `cancelled`, and the transcript has what had played |
 | `response.function_call_arguments.done` | A tool with no `http`, for the client to run |
 | `conversation.item.truncated` | After a `truncate` |
 | `answr.turn` | Ours, before `response.done`: the `intents` and how sure they are, whether the reply was `recorded`, and the `status` of the call, as in `answr.status` |
@@ -499,6 +499,14 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
   question once all but the last three words of its sentence had played. Before that a yes, a no or a thanks answers nothing, and the
   question is asked again. Words that the recognizer sends late are judged by when they were said. How much had played comes
   from the clock, or from the client's `truncate`.
+- **When nobody speaks** for 10 seconds after the agent's last word played, the agent asks if the caller is still there, and 10
+  seconds after that it says goodbye. The [`silence` handler](../spec/answr.md#handlers) of the agent decides that.
+- **A voice that fails doesn't leave the caller in silence.** When it gives an error, or no sound for 5 seconds, the agent says
+  its line `common.tool_error` in a response of its own, from a recording if there is one, and the call goes on. What wasn't
+  said doesn't count as heard, so a yes to it does nothing and the agent says it again. A call that was at its goodbye ends.
+  When nothing can be said, the call ends with an `error`.
+- **The recognizer has 5 seconds to connect**, and what the caller says meanwhile waits for it. Then the call ends with an `error`.
+- **While a tool runs again, the caller already hears "One moment, please."** The rest of the reply comes in the same response.
 - **A recording wins over the live voice**, by [its name](../spec/answr.md#speech-index).
 - **A tool of the client** has 30 seconds to return `{"outcome": "taken", "fields": {}}` as the `output` of a `function_call_output`.
   Then its outcome is `error`.

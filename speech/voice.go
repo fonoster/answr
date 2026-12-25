@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/fonoster/answr/internal/audio"
 	"github.com/fonoster/answr/providers"
@@ -52,38 +53,70 @@ type piece struct {
 	err      error
 }
 
-// say sends the sound of each text, as fast as it comes, and then closes out. It stops at the first error, or when ctx ends.
-func (v Voice) say(ctx context.Context, texts []string, out chan<- piece) {
+// recordedOf is the first of some texts that has a recording, or "".
+func (v Voice) recordedOf(texts []string) string {
+	for _, text := range texts {
+		if v.Clips == nil {
+			break
+		}
+		if _, ok := v.Clips.Clip(spec.ClipID(v.Name, text), v.Rate); ok {
+			return text
+		}
+	}
+	return ""
+}
+
+// say sends the sound of the sentences from one on, as fast as it comes, and then closes out. It stops at the first error, or
+// when ctx ends.
+func (v Voice) say(ctx context.Context, sentences []sentence, from int, out chan<- piece) {
 	defer close(out)
+	var texts []string // before the reply grows
+	for _, s := range sentences[from:] {
+		texts = append(texts, s.text)
+	}
+	for i, text := range texts {
+		if !v.sayOne(ctx, text, from+i, out) {
+			return
+		}
+	}
+}
+
+func (v Voice) sayOne(ctx context.Context, text string, sentence int, out chan<- piece) bool {
+	asking, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	limit := time.AfterFunc(patience, func() { cancel(errSlow) })
+	defer limit.Stop()
 	send := func(p piece) bool {
+		if p.err != nil && context.Cause(asking) == errSlow {
+			p.err = errSlow
+		}
 		select {
 		case out <- p:
-			return true
+			return p.err == nil
 		case <-ctx.Done():
 			return false
 		}
 	}
-	for i, text := range texts {
-		pcm, recorded, err := v.open(ctx, text)
-		if err != nil {
-			send(piece{sentence: i, err: err})
-			return
+	pcm, recorded, err := v.open(asking, text)
+	if err != nil {
+		return send(piece{sentence: sentence, err: err})
+	}
+	defer pcm.Close()
+	for {
+		chunk := make([]byte, 2*max(1, v.Rate*chunkMs/1000))
+		n, err := io.ReadFull(pcm, chunk)
+		done := err == io.EOF || err == io.ErrUnexpectedEOF
+		if err != nil && !done {
+			return send(piece{sentence: sentence, err: err})
 		}
-		for done := false; !done; {
-			chunk := make([]byte, 2*max(1, v.Rate*chunkMs/1000))
-			n, err := io.ReadFull(pcm, chunk)
-			done = err == io.EOF || err == io.ErrUnexpectedEOF
-			if err != nil && !done {
-				pcm.Close()
-				send(piece{sentence: i, err: err})
-				return
-			}
-			if !send(piece{sentence: i, pcm: chunk[:n/2*2], recorded: recorded, done: done}) {
-				pcm.Close()
-				return
-			}
+		limit.Stop() // the client may take its time
+		if !send(piece{sentence: sentence, pcm: chunk[:n/2*2], recorded: recorded, done: done}) {
+			return false
 		}
-		pcm.Close()
+		if done {
+			return true
+		}
+		limit.Reset(patience)
 	}
 }
 

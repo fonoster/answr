@@ -94,6 +94,19 @@ func (a *Agent) Today(now time.Time) (string, error) {
 	return now.In(zone).Format(time.DateOnly), nil
 }
 
+// Wordings are the texts of a line that has no values, or nil.
+func (a *Agent) Wordings(line string) []string {
+	l, ok := a.graph.Lines[line]
+	if !ok {
+		return nil
+	}
+	texts := []string{l.Text}
+	for _, way := range l.Ways {
+		texts = append(texts, way.Text)
+	}
+	return slices.DeleteFunc(texts, func(text string) bool { return strings.Contains(text, "{") })
+}
+
 // Language is what the agent speaks, as en-US.
 func (a *Agent) Language() string { return a.graph.Agent.Language }
 
@@ -125,12 +138,13 @@ type Session struct {
 	id     string
 	client func(context.Context, spec.Call) (spec.ToolResult, error)
 	watch  func(Step)
+	before func(Reply) // see BeforeWait
 	state  spec.State
 	status Status
 	failed error // why the status is Failed
 	notes  notes.Call
 	talk   []live.Said // what the live LLM gets of the call. The replies aren't notes
-	cut    bool        // the last of talk is what was heard of a reply
+	cut    bool        // talk has only what was heard of the last reply
 }
 
 // Reply is everything that followed one sentence, in order.
@@ -188,6 +202,10 @@ func (a *Agent) Start(ctx context.Context, o Options) (*Session, Reply, error) {
 
 // Status says whether the call goes on.
 func (s *Session) Status() Status { return s.status }
+
+// BeforeWait gives do what a turn has said so far, each time before a tool or the live LLM is asked. A host that speaks can say
+// it at once.
+func (s *Session) BeforeWait(do func(Reply)) { s.before = do }
 
 // Notes are what the components found so far. They have what the caller said, so they aren't for a log.
 func (s *Session) Notes() []notes.Note { return s.notes.Notes() }
@@ -262,6 +280,23 @@ func (s *Session) Next(ctx context.Context, now int64) (r Reply, again int64, er
 	return r, 0, err
 }
 
+// Silence says that nobody has spoken for a while, and returns as Hear does. While the caller speaks, the reply has no steps.
+func (s *Session) Silence(ctx context.Context) (Reply, error) {
+	switch {
+	case s.status == Failed:
+		return Reply{}, s.failed
+	case s.status != Open:
+		return Reply{}, ErrOver
+	case s.Words().Text != "":
+		return Reply{}, nil
+	}
+	r, err := s.run(ctx, spec.Silence{})
+	if len(r.Steps) > 0 {
+		s.talk, s.cut = said(s.talk, r), false
+	}
+	return r, err
+}
+
 // read adds what the words of the open turn mean, unless a reading is about them already. After an error the call is c.
 func (s *Session) read(ctx context.Context, c notes.Call, at int64) (notes.Call, error) {
 	if !c.Unread() {
@@ -296,8 +331,9 @@ func (s *Session) Interrupted(heard string) {
 		return
 	}
 	s.talk = slices.Clone(s.talk[:last])
+	s.cut = true
 	if heard != "" {
-		s.talk, s.cut = append(s.talk, live.Said{Agent: true, Text: heard}), true
+		s.talk = append(s.talk, live.Said{Agent: true, Text: heard})
 	}
 }
 
@@ -321,6 +357,9 @@ func (s *Session) run(ctx context.Context, first spec.Event) (Reply, error) {
 	for results := 0; len(asked) > 0; results++ {
 		if results == maxResults {
 			return r, s.fail(fmt.Errorf("more than %d events after one sentence", maxResults))
+		}
+		if s.before != nil {
+			s.before(r)
 		}
 		more, err := s.step(&r, s.answer(ctx, asked[0]))
 		if err != nil {

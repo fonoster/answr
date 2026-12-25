@@ -63,11 +63,14 @@ func (t *turn) run(e spec.Event) error {
 		t.start(e)
 		return nil
 	case spec.Heard:
+		t.startOver(silence)
 		return t.heard(e)
 	case spec.ToolResult:
 		return t.result(e)
 	case spec.LiveDone:
 		return t.liveDone(e)
+	case spec.Silence:
+		return t.silence()
 	}
 	return notSupported(fmt.Sprintf("the event %T", e))
 }

@@ -186,3 +186,20 @@ func TestREC014_AGreetingThatWasNeverSaidIsNotInTheRecord(t *testing.T) {
 		})
 	}
 }
+
+func TestREC015_AReplyWhoseVoiceFailedWasNotHeard(t *testing.T) {
+	agent, fakes := listeningAgent(t)
+	bundle := dentalBundle(t)
+	fakes.STT.Set(fake.Behavior[fake.Heard]{Script: untilConfirm[:1]})
+	fakes.TTS.Set(fake.Behavior[struct{}]{FailNext: "provider_unavailable"})
+	synctest.Test(t, func(t *testing.T) {
+		records := new(kept)
+		e := serveSpeech(t, agent, fakes, nil, nil)
+		e.agents[0].Bundle, e.Record = bundle, records.add
+		p := connect(t, e).call(t, formatPCM)
+		time.Sleep(12 * time.Second)
+		p.conn.CloseNow()
+		time.Sleep(time.Minute)
+		records.want(t, []string{"open", "", sorry, untilConfirm[0].Text, offer})
+	})
+}
