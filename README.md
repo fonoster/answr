@@ -305,6 +305,7 @@ has a voice of ElevenLabs. The tools of the agent need an `http`, as those of th
 [its clinic](docs/SERVE.md#book-a-visit). In `bot.py`, use this class, take out `stt` and `tts`, and keep the rest:
 
 ```python
+from pipecat.pipeline.worker import PipelineParams
 from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
 
 
@@ -324,9 +325,14 @@ class AnswrRealtimeLLMService(OpenAIRealtimeLLMService):
         settings=AnswrRealtimeLLMService.Settings(model="dental"),
     )
     user, assistant = LLMContextAggregatorPair(LLMContext())
-    worker = PipelineWorker(Pipeline([transport.input(), user, llm, transport.output(), assistant]))
+    worker = PipelineWorker(
+        Pipeline([transport.input(), user, llm, transport.output(), assistant]),
+        params=PipelineParams(audio_in_sample_rate=24000),
+    )
 ```
 
+- **Keep `audio_in_sample_rate=24000`.** Answr expects 24 kHz here, and Pipecat records 16 kHz by default. Without it the speech
+  to text hears the caller too fast.
 - **Keep `LLMContext()` empty**, without instructions or an earlier conversation. Answr refuses them: its behavior is in the
   bundle, and an old "yes" must not book anything.
 - **It is only tested against [`answr-fake`](docs/FAKES.md)**, which is free and hears a script. [What Answr sends and

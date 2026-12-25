@@ -24,7 +24,7 @@
     { "event": {"type": "live_done", "text": "It can wait outside."},
       "effects": [
         {"type": "say", "text": "It can wait outside."},
-        {"type": "ask_live", "text": "or a goldfish?", "flow": "book"}
+        {"type": "ask_live", "text": "or a goldfish?", "flow": "book", "repeats": true}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [

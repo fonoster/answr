@@ -38,8 +38,7 @@
       "effects": [] },
     { "event": {"type": "live_done", "text": "No ponies."},
       "effects": [
-        {"type": "say", "text": "No ponies."},
-        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+        {"type": "say", "text": "No ponies."}
       ] }
   ]
 }

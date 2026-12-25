@@ -307,7 +307,7 @@ func TestREC004_ALiveReplyHasNoLineAndAFailedOneSaysWhy(t *testing.T) {
 	v := c.vcon()
 	same(t, "dialog", dialog(v), []string{
 		"bot: Hello.",
-		"person: Can I bring my parrot?", "bot: Sure, parrots are welcome. Anything else?",
+		"person: Can I bring my parrot?", "bot: Sure, parrots are welcome.",
 		"person: Can I bring my parrot?", "bot: Sorry, I didn't catch that. Anything else?",
 	})
 	events := trace(v).Events

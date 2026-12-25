@@ -75,11 +75,18 @@ func (t *turn) askLive(text string) {
 	if question := t.state.Task.Waiting.Line; question != "" && t.state.Task.Waiting.Unasked == "" {
 		ask.Question = &question
 	}
-	if t.asksYes() {
+	if t.asksItself() {
 		repeats := true
 		ask.Repeats = &repeats
 	}
 	t.effects = append(t.effects, ask)
+}
+
+// asksItself says that the question of the flow is asked after the words of the live model. A yes only counts right after the
+// question that needs it, and the live model can't ask one that nobody has heard yet.
+func (t *turn) asksItself() bool {
+	waiting := t.state.Task.Waiting
+	return t.asksYes() || waiting.Unasked != "" || t.state.Task.Flow != "" && waiting.For == ""
 }
 
 // restOf is what else a sentence off the map has. It leaves out the yes and the no, since we didn't understand it.
@@ -162,7 +169,7 @@ func (t *turn) takeLive(live spec.LiveTurn, e spec.LiveDone) error {
 		t.speak(spec.Say{Text: *e.Text})
 		rest := &live.Rest.Heard.Reading
 		rest.Intents = without(rest.Intents, t.read(live.Rest.Heard).answers...)
-		if t.asksYes() {
+		if t.asksItself() {
 			return t.restOrQuestion(live)
 		}
 		_, err := t.runRest(live) // the live model already asked what comes next, in its own words

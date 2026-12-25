@@ -126,6 +126,7 @@ A `TRN` case is the notes of one call and the times at which the host asks wheth
 | Key | What |
 | :--- | :--- |
 | `note` | Adds a note. `by` is `typed`, `speech` or `intent`, and `at` is when it came, in ms. `about` is how many notes a reading has read. Without it, all before it |
+| `words.ended` | In a spoken `note`: the recognizer believes that the caller is done. A `complete` reading then ends the turn at once, and one that isn't still waits. Default false |
 | `now` | Asks at that time |
 | `heard` | What the caller said, when they are done: the event without its `type`. Without it, the answer must be to wait |
 | `again` | When to ask next if no other note comes. Without it, the answer must be that there is no such time |
@@ -354,8 +355,9 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | `matches` | What the matcher gives, by clean text, so no case needs a model. A sentence with a value is also matched in pieces, and they are listed too. A text that isn't listed fails the case |
 | `text` | What the caller said |
 | `final` | The host knows that the caller is done. Default false |
+| `ended` | The words are spoken, and the recognizer believes that the caller is done. Default false |
 | `reading` | The reading, compared whole. `confidence` must be equal |
-| `items` | For a table, a list instead of the five keys above. Each item has those keys |
+| `items` | For a table, a list instead of the keys from `turn` to `reading`. Each item has those keys |
 
 ### Families
 

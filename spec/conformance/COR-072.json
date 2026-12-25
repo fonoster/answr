@@ -17,7 +17,7 @@
       ] },
     { "event": {"type": "heard", "text": "that'd be the ticket", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "that'd be the ticket", "flow": "book", "question": "book.confirm"}
+        {"type": "ask_live", "text": "that'd be the ticket", "flow": "book", "question": "book.confirm", "repeats": true}
       ] },
     { "event": {"type": "live_done", "intent": "affirm"},
       "effects": [
