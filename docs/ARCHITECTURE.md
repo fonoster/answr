@@ -119,6 +119,7 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `nlu` | Sentence and `spec.Turn` in, reading out. Trains the classifier. One package per language for values | spec |
 | `nlu/onnx` | Runs the matching model on this machine with ONNX Runtime, whose telemetry it turns off. The only package with cgo | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
+| `providers/openai` | Asks an LLM over Chat Completions: OpenAI, Gemini, Groq or a server of one's own | providers, providers/secret |
 | `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | |
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
@@ -404,6 +405,20 @@ returns the outcome. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says w
 
 The live voice must be the one in the recordings. The engine refuses to start an agent when it can't provide that voice.
 Whoever wants another pipeline uses the LLM interface and brings their own speech.
+
+**One format for every LLM: OpenAI's Chat Completions.** OpenAI, Gemini and Groq speak it, and so do many servers that people
+run themselves. Package `providers/openai` asks all of them, with tools and without streaming or structured
+output. Among servers with this API, only OpenAI, Gemini and Groq are tested. Until a paid run, "tested" means
+against the fake: no real provider has been asked yet.
+
+**OpenAI's newer models limit tools in Chat Completions.** Answr sends `reasoning_effort: "none"` to OpenAI
+with every request that has tools, so it can only use models that take both:
+
+| Model | Tools in Chat Completions |
+| :--- | :--- |
+| From GPT-5.4 on | [Only with `none`](https://developers.openai.com/api/docs/guides/migrate-to-responses). OpenAI's own example uses GPT-5.6 Terra |
+| GPT-6 Astra, GPT-6.1 Sol | [None](https://developers.openai.com/api/docs/guides/migrate-to-responses) |
+| GPT-6.2 Astra, GPT-6.2 Sol | None: they [refuse `none`](https://developers.openai.com/api/docs/guides/reasoning) |
 
 ## Fakes and conformance
 
