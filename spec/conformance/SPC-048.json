@@ -1,0 +1,8 @@
+{
+  "id": "SPC-048",
+  "title": "The manifest of a text bundle is valid",
+  "format": "manifest",
+  "base": "manifests/text.json",
+  "change": [],
+  "problems": []
+}

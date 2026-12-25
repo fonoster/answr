@@ -1,0 +1,10 @@
+{
+  "id": "SPC-052",
+  "title": "A bundle has a classifier",
+  "format": "manifest",
+  "base": "manifests/text.json",
+  "change": [
+    { "op": "remove", "path": "/files/nlu~1head.safetensors" }
+  ],
+  "problems": [{ "code": "schema", "path": "/files" }]
+}

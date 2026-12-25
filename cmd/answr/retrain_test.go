@@ -1,0 +1,245 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/fonoster/answr/internal/nlutest"
+	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/spec"
+)
+
+type testModel struct{ nlu.Embedder }
+
+func (testModel) Close() error { return nil }
+
+type result struct {
+	code     int
+	out, err string
+}
+
+func run(t *testing.T, open func() (model, error), args ...string) result {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	code := command{in: strings.NewReader(""), out: &out, err: &errOut, open: open}.run(t.Context(), args)
+	return result{code, out.String(), errOut.String()}
+}
+
+// source is the dental agent with the phrasings of nlutest.
+func source(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	graph, err := os.ReadFile("../../examples/dental/graph.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, graphPath), graph)
+	write(t, filepath.Join(dir, examplesPath), nlutest.Examples(t))
+	return dir
+}
+
+func write(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readBundle(t *testing.T, path string) ([]byte, *spec.Bundle) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := spec.ReadBundle(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data, b
+}
+
+func TestRetrain(t *testing.T) {
+	embedder := nlutest.Embedder(t)
+	open := func() (model, error) { return testModel{embedder}, nil }
+	dir := source(t)
+	write(t, filepath.Join(dir, "agent.yaml"), []byte("not: an agent"))
+	path := filepath.Join(t.TempDir(), "dental.answr")
+
+	got := run(t, open, "retrain", dir, "-o", path)
+	if got.code != 0 || got.err != "" {
+		t.Fatalf("got %+v", got)
+	}
+	data, b := readBundle(t, path)
+	if want := path + ": 34 intents, 170 phrasings, " + b.Digest + "\n"; got.out != want {
+		t.Errorf("got %q, want %q", got.out, want)
+	}
+
+	head, err := nlu.ReadHead(b.Head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matcher, err := nlu.NewMatcher(head, embedder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first is recorded as goodbye too, but under the confidence that the graph asks for.
+	for text, want := range map[string]string{"I think that's everything for today.": spec.OffMap, "Bye!": "goodbye"} {
+		if m, err := matcher.Match(t.Context(), text); err != nil || m.Intent != want || m.Confidence < 0.9 {
+			t.Errorf("%q: got %+v and %v, want %s", text, m, err, want)
+		}
+	}
+	if _, err := matcher.Match(t.Context(), "a sentence nobody recorded"); err == nil {
+		t.Error("the embedder guessed")
+	}
+
+	for _, args := range [][]string{{"-o", path, dir}, {"--o", path, dir}, {dir, "--o=" + path}} {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if got := run(t, open, append([]string{"retrain"}, args...)...); got.code != 0 {
+			t.Fatalf("%v: got %+v", args, got)
+		}
+		if again, _ := readBundle(t, path); !bytes.Equal(again, data) {
+			t.Errorf("%v: the bytes differ", args)
+		}
+	}
+}
+
+func TestRetrainMisuse(t *testing.T) {
+	open := func() (model, error) { return nil, errors.New("the model was opened") }
+	for _, c := range []struct {
+		args          []string
+		reason, usage string
+	}{
+		{nil, "a command is needed", usage},
+		{[]string{"train"}, `unknown command "train"`, usage},
+		{[]string{"retrain", "agent"}, "-o is needed", retrainUsage},
+		{[]string{"retrain", "-o", "x"}, "one directory, not 0", retrainUsage},
+		{[]string{"retrain", "a", "b", "-o", "x"}, "one directory, not 2", retrainUsage},
+		{[]string{"retrain", "a", "-o", "x", "-fast"}, "-fast", retrainUsage},
+	} {
+		got := run(t, open, c.args...)
+		reason, usage, _ := strings.Cut(got.err, "\n\n")
+		if got.code != 2 || got.out != "" || !strings.Contains(reason, c.reason) || usage != c.usage {
+			t.Errorf("%v: got %+v", c.args, got)
+		}
+	}
+	for want, args := range map[string][]string{usage: {"-h"}, retrainUsage: {"retrain", "-h"}} {
+		if got := run(t, open, args...); got != (result{0, want, ""}) {
+			t.Errorf("%v: got %+v", args, got)
+		}
+	}
+}
+
+func TestRetrainFails(t *testing.T) {
+	embedder := nlutest.Embedder(t)
+	works := func() (model, error) { return testModel{embedder}, nil }
+	unused := func() (model, error) { return nil, errors.New("the model was opened") }
+	replace := func(path, from, to string) func(t *testing.T, dir string) {
+		return func(t *testing.T, dir string) {
+			path := filepath.Join(dir, path)
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Contains(data, []byte(from)) {
+				t.Fatalf("no %s", from)
+			}
+			write(t, path, bytes.Replace(data, []byte(from), []byte(to), 1))
+		}
+	}
+	for _, c := range []struct {
+		name   string
+		change func(t *testing.T, dir string)
+		open   func() (model, error)
+		want   string
+	}{
+		{"no graph", func(t *testing.T, dir string) {
+			if err := os.Remove(filepath.Join(dir, graphPath)); err != nil {
+				t.Fatal(err)
+			}
+		}, unused, "graph.json"},
+		{"a graph with a problem", replace(graphPath, `"answr"`, `"answer"`), unused, "graph.json: "},
+		{"bad phrasings", replace(examplesPath, `"train"`, `"trains"`), unused, "nlu/examples.json: "},
+		{"an intent with no phrasings", replace(examplesPath, `"hours"`, `"jokes"`), unused,
+			`nlu/examples.json: no phrasings for the intent "hours"`},
+		{"phrasings of an intent the graph lacks", replace(examplesPath, `{`,
+			`{"jokes": {"train": ["tell me a joke"], "check": []}, `), unused,
+			`nlu/examples.json: the intent "jokes" isn't in graph.json`},
+		{"no model", nil, func() (model, error) { return nil, errors.New("the matching model isn't there") },
+			"the matching model isn't there"},
+		{"training fails", replace(examplesPath, "invented phrasing 1 of hours", "are you open late"), works, "are you open late"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := source(t)
+			if c.change != nil {
+				c.change(t, dir)
+			}
+			out := filepath.Join(t.TempDir(), "dental.answr")
+			write(t, out, []byte("the old one"))
+			wantFailure(t, run(t, c.open, "retrain", dir, "-o", out), c.want)
+			if data, err := os.ReadFile(out); err != nil || string(data) != "the old one" {
+				t.Errorf("the old file has %d bytes now, and the error %v", len(data), err)
+			}
+			wantAlone(t, out)
+		})
+	}
+	t.Run("it can't replace the file", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "dental.answr")
+		if err := os.Mkdir(out, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		wantFailure(t, run(t, works, "retrain", source(t), "-o", out), "dental.answr")
+		wantAlone(t, out)
+	})
+}
+
+func wantFailure(t *testing.T, got result, reason string) {
+	t.Helper()
+	if got.code != 1 || got.out != "" || !strings.HasPrefix(got.err, "answr: ") || !strings.Contains(got.err, reason) {
+		t.Errorf("got %+v, want %q", got, reason)
+	}
+}
+
+// wantAlone checks that nothing is left next to a file.
+func wantAlone(t *testing.T, path string) {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("got %v", entries)
+	}
+}
+
+func TestModelRetrain(t *testing.T) {
+	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
+		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
+	}
+	out := filepath.Join(t.TempDir(), "dental.answr")
+	var first []byte
+	for range 2 {
+		got := run(t, openModel, "retrain", "../../examples/dental", "-o", out)
+		if got.code != 0 || !regexp.MustCompile(`: 34 intents, 2313 phrasings, sha256:[0-9a-f]{64}\n$`).MatchString(got.out) {
+			t.Fatalf("got %+v", got)
+		}
+		data, b := readBundle(t, out)
+		if _, err := nlu.ReadHead(b.Head); err != nil {
+			t.Fatal(err)
+		}
+		if first == nil {
+			first = data
+		} else if !bytes.Equal(data, first) {
+			t.Error("the bytes differ the second time")
+		}
+	}
+}
