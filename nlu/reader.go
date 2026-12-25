@@ -155,14 +155,17 @@ func (r *Reader) Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, 
 			return spec.Reading{}, err
 		}
 		if !ok {
-			s = said{[]spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}, without(values, doubted, m), m, h.Text}
+			s = said{[]spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}, without(values, doubted, m), m, h.Text, false}
 		}
 		if intents, values, err = r.intents(ctx, h.Text, t, m, s.values, s.intents); err != nil {
 			return spec.Reading{}, err
 		}
 		intents = r.ordinary(h.Text, t, s.match, values, intents)
 		intents = r.placed(t, values, intents)
-		if r.replaces(s.text, t, values, intents) {
+		if s.goesOn && commits(t) { // "yes, and how much is a whitening? Let's do that."
+			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == affirm })
+		}
+		if r.replaces(s, t, values, intents) {
 			intents = slices.Insert(intents, 0, spec.IntentReading{ID: deny, Confidence: 1})
 		}
 	}
@@ -461,7 +464,7 @@ func (r *Reader) placed(t spec.Turn, values []spec.ValueReading, intents []spec.
 // replaces says that a sentence with an answer also gives a new value for what is open: "make it noon. When are you open?",
 // or "actually, a checkup, please", which the matcher hears as a price. The state machine ignores a value next to an
 // answer, unless there is a deny. Text is what isn't a question to the matcher, which can miss one: "is a whitening painful?"
-func (r *Reader) replaces(text string, t spec.Turn, values []spec.ValueReading, intents []spec.IntentReading) bool {
+func (r *Reader) replaces(s said, t spec.Turn, values []spec.ValueReading, intents []spec.IntentReading) bool {
 	other := func(i spec.IntentReading) bool {
 		return r.graph.Intents[i.ID].Kind == spec.KindFlow && i.ID != t.Flow
 	}
@@ -470,11 +473,12 @@ func (r *Reader) replaces(text string, t spec.Turn, values []spec.ValueReading, 
 		return false
 	}
 	about := r.about(t, values)
-	if r.lang.Behind(text, about).Asks && !r.lang.Shape(text, about).Changes {
+	possible := t.Waiting != spec.WaitingConfirm && r.chooses(clause{text: s.text, values: values}, s.text, t)
+	if !s.goesOn && !possible && r.lang.Behind(s.text, about).Asks && !r.lang.Shape(s.text, about).Changes {
 		return false
 	}
 	// Next to a deny, it also ignores a value that repeats the offer. It is safer to ask again.
-	return t.Waiting != spec.WaitingOffer || !slices.ContainsFunc(values, func(v spec.ValueReading) bool { return r.known(t, v) })
+	return !slices.ContainsFunc(values, func(v spec.ValueReading) bool { return r.offered(t, v) })
 }
 
 // unplaced says that the open flow can't tell which of its slots a new value is for.
@@ -496,19 +500,25 @@ func (r *Reader) collected(t spec.Turn, v spec.ValueReading) (slots []string) {
 
 // known says that the open flow already has a value, or offers it.
 func (r *Reader) known(t spec.Turn, v spec.ValueReading) bool {
+	return r.offered(t, v) || slices.ContainsFunc(r.collected(t, v), func(slot string) bool { return reflect.DeepEqual(t.Slots[slot], v.Value) })
+}
+
+// offered says that we just offered a value.
+func (r *Reader) offered(t spec.Turn, v spec.ValueReading) bool {
+	if t.Waiting != spec.WaitingOffer {
+		return false
+	}
 	slots := r.collected(t, v)
-	if t.Waiting == spec.WaitingOffer {
-		for _, s := range r.graph.Flows[t.Flow].Steps {
-			for _, branch := range s.On {
-				for to, from := range branch.Set {
-					if slices.Contains(slots, to) {
-						slots = append(slots, from)
-					}
+	for _, s := range r.graph.Flows[t.Flow].Steps {
+		for _, branch := range s.On {
+			for to, from := range branch.Set {
+				if slices.Contains(slots, to) && reflect.DeepEqual(t.Slots[from], v.Value) {
+					return true
 				}
 			}
 		}
 	}
-	return slices.ContainsFunc(slots, func(slot string) bool { return reflect.DeepEqual(t.Slots[slot], v.Value) })
+	return false
 }
 
 // changes says that a request for a flow can be about what the open one asked: it fills the same kind of slot. A name

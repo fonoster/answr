@@ -22,6 +22,11 @@ type Talk struct {
 	Joins    Phrases  // those that add: "and"
 	Cuts     []string // can cut a sentence in two: "and", "but"
 	Wanting  Phrases  // come before what the caller asks for, corrects or is done with: "can I get", "I meant"
+	Maybe    Phrases  // come before a value that may not be possible: "what about", "do you have anything"
+	Does     Phrases  // come before such a value when Fits comes after it: "does", in "does Friday work?"
+	Fits     Phrases  // ask if the value before them is possible: "work", "okay"
+	Details  Phrases  // ask something else about a value: "how much", "cost"
+	That     Phrases  // mean what was just said, after Wanting too: "let's do that"
 	Articles Words    // can come before what they ask for: "a", "on"
 	Stressed Words    // are another word without their accent, so they need it when a word follows: "sí", "sé"
 
@@ -313,6 +318,8 @@ func (l language) Shape(text string, a About) Shape {
 		}
 		i = max(to, i+1)
 	}
+	s.Details = w.Find(0, end, t.Details) >= 0
+	s.That = whole(skip(0, t.Openers, t.Yes, t.Polite, t.Agree, t.Joins, t.Wanting, t.Wants), t.That)
 	if asks(text) {
 		return s
 	}
@@ -585,11 +592,31 @@ func (l language) written(text string) Written { return l.grammar.Names().write(
 
 func (l language) Joins() []string { return l.grammar.Talk().Cuts }
 
-func (l language) Request(text string) string {
+func (l language) Request(text string) string { return l.after(text, l.grammar.Talk().Wanting) }
+
+func (l language) Possible(text string) string {
+	t := l.grammar.Talk()
+	if what := l.after(text, t.Maybe); what != "" {
+		return what
+	}
+	if what := l.after(text, t.Does); what != "" {
+		text = what
+	}
+	w := l.written(text)
+	for i := range w.Sentence {
+		if w.Whole(Clause{From: i, To: len(w.Sentence)}, t.Fits) {
+			return strings.Join(w.Raw[:i], " ")
+		}
+	}
+	return ""
+}
+
+// after is what comes after the openings, or "" when the text has none of them.
+func (l language) after(text string, openings Phrases) string {
 	t, w := l.grammar.Talk(), l.written(text)
 	i, asks := 0, false
 	for i < len(w.Sentence) {
-		if to := t.at(w, i, t.Wanting); to > i { // "sorry, I meant"
+		if to := t.at(w, i, openings); to > i { // "sorry, I meant"
 			i, asks = to, true
 		} else if t.Openers[w.Text(i)] || slices.Contains(t.Cuts, w.Text(i)) {
 			i++

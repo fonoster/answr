@@ -16,7 +16,11 @@ type clause struct {
 	match    Match
 	values   []spec.ValueReading
 	question bool // its values are only what it asks about
+	taken    bool // the next clause takes them: "let's do that"
 }
+
+// maxClauses keeps a long sentence from taking long: each cut hears the rest again, and each clause asks the matcher.
+const maxClauses = 8
 
 // said is a sentence with its questions apart.
 type said struct {
@@ -24,13 +28,14 @@ type said struct {
 	values  []spec.ValueReading
 	match   Match  // of what isn't a question
 	text    string // what isn't a question
+	goesOn  bool   // more comes after a question with a new value
 }
 
 // apart leaves out the values that are only part of a question: in "make it Monday, and how much is a whitening?" the
-// caller chooses Monday and no service. False: the sentence has no value, or no question.
+// caller chooses Monday and no service. False: the sentence has no value, no question, or too many clauses.
 func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, values []spec.ValueReading) (said, bool, error) {
 	clauses := r.cut(text, t)
-	if len(values) == 0 && !slices.ContainsFunc(clauses, func(c clause) bool { return len(c.values) > 0 }) {
+	if clauses == nil || len(values) == 0 && !slices.ContainsFunc(clauses, func(c clause) bool { return len(c.values) > 0 }) {
 		return said{}, false, nil
 	}
 	for i := range clauses {
@@ -57,10 +62,11 @@ func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, v
 	var kept []clause
 	left := ""
 	for i, c := range clauses {
+		out.goesOn = out.goesOn || c.question && i < len(clauses)-1 && r.fresh(t, c.values)
 		switch {
-		case c.question:
+		case c.question && !c.taken:
 			continue
-		case i > 0 && !clauses[i-1].question:
+		case i > 0 && len(kept) > 0 && kept[len(kept)-1].to == clauses[i-1].to:
 			left += text[clauses[i-1].to:c.from] + c.text // as it was written
 		case left != "":
 			left += ", " + c.text
@@ -133,9 +139,12 @@ func (r *Reader) markQuestions(text string, clauses []clause, t spec.Turn) {
 	about := map[string]bool{} // the entities of the last question
 	for i := range clauses {
 		c := &clauses[i]
+		if i > 0 && clauses[i-1].question {
+			clauses[i-1].taken = r.lang.Shape(c.text, r.about(t, nil)).That
+		}
 		if r.answers(c.match) {
 			c.question = !r.chooses(*c, c.text, t)
-			if i > 0 && c.question { // "actually, a checkup"
+			if i > 0 && c.question && len(clauses[i-1].values) == 0 { // "actually, a checkup"
 				c.question = !r.chooses(*c, text[clauses[i-1].from:c.to], t)
 			}
 			if c.question && (i == 0 || !clauses[i-1].question) {
@@ -158,20 +167,31 @@ func (r *Reader) markQuestions(text string, clauses []clause, t spec.Turn) {
 func (r *Reader) opens(c clause, t spec.Turn) bool {
 	first := strings.Fields(c.text)
 	values, _, _ := r.values(strings.Join(first[:min(2, len(first))], " "), t, false)
-	return len(values) > 0 && !r.lang.Behind(c.text, r.about(t, c.values)).Asks
+	return len(values) > 0 && !r.lang.Behind(c.text, r.about(t, c.values)).Asks && !r.lang.Shape(c.text, r.about(t, nil)).Details
 }
 
-// chooses says that a clause gives its value, although it matches an answer: "Saturday", or "can I get a cleaning?".
+// chooses says that a clause gives its value, although it matches an answer: "Saturday", or "can I get a cleaning?". To ask
+// if a value is possible gives it only when we asked for one like it: "does Friday work?"
 func (r *Reader) chooses(c clause, text string, t spec.Turn) bool {
 	if len(words(c.text)) == 1 {
 		return len(c.values) > 0
 	}
-	first := strings.Fields(r.lang.Request(text))
-	values, _, _ := r.values(strings.Join(first[:min(2, len(first))], " "), t, false)
-	return len(values) > 0
+	gives := func(what string) bool {
+		first := strings.Fields(what)
+		values, _, _ := r.values(strings.Join(first[:min(2, len(first))], " "), t, false)
+		return len(values) > 0 || len(first) > 0 && len(first) <= 2 && len(c.values) > 0 // "Fridays" is only a day in its sentence
+	}
+	asked := slices.ContainsFunc(c.values, func(v spec.ValueReading) bool {
+		if t.Waiting == spec.WaitingSlot {
+			return r.graph.Slots[t.Slot].Entity == v.Entity
+		}
+		return (t.Waiting == spec.WaitingOffer || t.Waiting == spec.WaitingChange) && len(r.collected(t, v)) > 0
+	})
+	return gives(r.lang.Request(text)) || asked && gives(r.lang.Possible(text))
 }
 
 // cut splits a sentence at its signs and joining words, except where that loses or changes a value: "las nueve y media".
+// A sentence with more than maxClauses has none.
 func (r *Reader) cut(text string, t spec.Turn) []clause {
 	hear := func(from, to int) clause {
 		for from < to && text[from] == ' ' {
@@ -186,10 +206,18 @@ func (r *Reader) cut(text string, t spec.Turn) []clause {
 	}
 	var out []clause
 	rest := hear(0, len(text))
-	for _, g := range r.gaps(text) {
-		if g.from <= rest.from || len(words(text[rest.from:g.from])) == 0 || len(words(text[g.to:])) == 0 {
-			continue
+	at := 0
+	gaps := slices.DeleteFunc(r.gaps(text), func(g gap) bool {
+		if g.from <= at || len(words(text[at:g.from])) == 0 || len(words(text[g.to:])) == 0 {
+			return true
 		}
+		at = g.to
+		return false
+	})
+	if len(gaps) >= maxClauses {
+		return nil
+	}
+	for _, g := range gaps {
 		left, right := hear(rest.from, g.from), hear(g.to, len(text))
 		sides := slices.Concat(left.values, right.values)
 		if slices.ContainsFunc(rest.values, func(v spec.ValueReading) bool {

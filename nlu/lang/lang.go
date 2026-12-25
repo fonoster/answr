@@ -32,6 +32,8 @@ type Language interface {
 	Joins() []string
 	// Request is what comes after an opening that asks for something or corrects it: "cleaning" in "can I get a cleaning". Else it is "".
 	Request(text string) string
+	// Possible is what a sentence asks for by asking if it is possible: "Friday", in "does Friday work?" Else it is "".
+	Possible(text string) string
 	// Unfinished says that a sentence stops in the middle ("I'd like to"), or thinks aloud ("let me see").
 	Unfinished(text string) bool
 	// Unsure says that a sentence has no answer, and that no more is coming: "I don't know".
@@ -139,6 +141,8 @@ type Shape struct {
 	Changes  bool // only asks to change what was just said: "can we change it to Thursday?"
 	Names    bool // the same, and only says to what: "make it ten thirty", which can be what we have
 	Suits    bool // only says that a value is good: "Friday works"
+	Details  bool // asks something about a value, also without a verb: "whitening cost"
+	That     bool // takes what was just said: "let's do that"
 	Leaves   bool // agrees, and says goodbye: "okay, bye"
 	Done     bool // needs nothing else, after "anything else?": "that's it"
 	Fine     bool // agrees, after a question that takes a yes: "all good"

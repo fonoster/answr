@@ -4,8 +4,15 @@ import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
 	Cuts: []string{"and", "but"},
-	Wanting: lang.NewPhrases("can|could|may i|we get|have|do|book|take", "id like|take", "i would like", "i want|need", "ill take|have", "give me", "lets do",
+	Wanting: lang.NewPhrases("can|could|may i|we get|have|do|book|take|schedule|say|make|come it? in? for|at?", "can|could you guys? get|do|book|give|fit|put me|us? in|down? for?", "id like|take", "i would like", "i want|need", "ill take|have", "id rather|prefer have|do|take|get?", "give me", "lets do",
 		"what? i meant|mean|said was|is?", "its", "actually", "sorry", "now", "thats it|all for"),
+	Maybe: lang.NewPhrases("what|how about", "any chance of|for", "can|could|would it be", "is|would it be? possible|okay|ok to|for do|get|have|book|come? in?", "are you guys? free|available|open for",
+		"are you guys? free|available", "do? you|yall guys? have|got|do|offer any|a|an|some? anything|something|time|room|spot|spots|slot|slots|opening|openings|appointment|appointments|availability? free|open|available|left? for|at|in?",
+		"is|are there still? any|a|an|some? anything|something|time|room|spot|spots|slot|slots|opening|openings|appointment|appointments|availability free|open|available|left? for|at|in?"),
+	Does:     lang.NewPhrases("does|do|would|will|is|are|could|can|should"),
+	Fits:     lang.NewPhrases("still|be|also? work|works|okay|ok|fine|good|alright|possible|available|free|open|doable", "still|be|also? work|works|okay|ok|fine|good|alright|possible|available|free|open|doable for|with you|me|us guys?", "too early|late|soon"),
+	Details:  lang.NewPhrases("how much|long", "cost|costs|price|prices|pricing|fee|hours"),
+	That:     lang.NewPhrases("it|that|this one? too|instead|then|also?", "go with it|that|this one?", "do|take|get|have|book|add it|that|this one? too|instead?"),
 	Articles: lang.NewWords("a an the some on"),
 	Openers:  lang.NewWords("oh ah um uh er hmm well so okay ok alright hi hello hey actually sorry"),
 	Yes:      lang.NewPhrases("yes", "yeah", "yep", "yup", "sure thing?", "absolutely", "definitely", "correct", "of course"),

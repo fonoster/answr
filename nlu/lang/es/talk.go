@@ -4,8 +4,12 @@ import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
 	Cuts: []string{"y", "pero"},
-	Wanting: lang.NewPhrases("me da|das", "deme|dame", "quiero|quisiera|necesito", "puede|podria ser", "podemos", "puedo|podria tener|reservar|ir",
+	Wanting: lang.NewPhrases("me da|das", "prefiero", "deme|dame", "me? puede|puedes|podria|podrias hacer|dar|reservar|agendar|apartar", "puede|puedes|podria|podrias hacerme|darme|reservarme|agendarme|apartarme", "quiero|quisiera|necesito", "puede|podria ser", "podemos", "puedo|podria tener|reservar|ir",
 		"lo? que? quise|queria decir", "quiero decir", "ahora", "dije", "es|era", "en realidad", "perdon"),
+	Maybe:    lang.NewPhrases("que tal", "que le|les parece", "hacen|ofrecen|manejan", "tienen|tiene|hay algo|lugar|espacio|cupo|disponibilidad|cita|citas? libre|disponible? para?", "esta bien|disponible|libre", "se puede"),
+	Fits:     lang.NewPhrases("esta|estaria? bien|disponible|libre|abierto", "le|les? sirve|funciona", "se puede", "puede ser", "es posible"),
+	Details:  lang.NewPhrases("cuanto", "precio|precios|costo|costos|cuesta|dura|horario"),
+	That:     lang.NewPhrases("eso|esa|ese|esta tambien|mejor?", "la|lo quiero|tomo|agendo", "tomo|hagamos|reservo eso|esa|ese"),
 	Articles: lang.NewWords("un una unos unas el la los las"),
 	Openers:  lang.NewWords("ah oh ay uy eh em este bueno pues mm okay ok vale hola perdon disculpe"),
 	Yes:      lang.NewPhrases("si", "claro", "claro que si", "correcto", "asi es", "por supuesto", "por supuesto que si"),

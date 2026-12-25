@@ -176,9 +176,19 @@ Three more follow from the open question:
   value. At an `offer`, so does "make it Thursday".
 
 **The `values` of a reading are the ones the caller gives.** A value that is only part of a question isn't one of them, and
-no key says so: "yes, and how much is a whitening?" has no `service`.
-A new value next to a question is a `deny` at a `confirm` and after "what would you like to change?", and at an `offer`
-unless another value repeats what is offered: "Friday. Where do I park?" changes the day.
+no key says so: "yes, and how much is a whitening?" has no `service`. What the open question asks for decides:
+
+- A request or a correction gives its value, also in the shape of a question: "can you do Monday?", "I said Friday". It wins
+  over the value of a question in the same sentence: "I'd like a cleaning, and how much is a whitening?" is a cleaning.
+- Asking if a value is possible gives it when the open question asks for one of its kind, after "what would you like to
+  change?" and at an `offer`: "does Friday work?" is Friday when we asked for the day.
+- Asking anything else about a value, such as its price, how long it takes or the opening hours, doesn't give it, unless the
+  caller then takes it: "how much is a whitening? Let's do that."
+
+**A new value next to a question is a `deny`** at a `confirm`, after "what would you like to change?" and at an `offer`:
+"Friday. Where do I park?" changes the day. There are two exceptions: a yes that stands stays a yes, and at an `offer` there is no
+`deny` when another value repeats what is offered. A yes doesn't stand when more follows a question about a new value: "yes,
+and how much is a whitening? Let's do that" is a `deny` with whitening.
 
 ### Entities
 

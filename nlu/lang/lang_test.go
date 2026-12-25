@@ -143,3 +143,31 @@ func TestRequest(t *testing.T) {
 		}
 	}
 }
+
+func TestPossible(t *testing.T) {
+	for _, c := range []struct {
+		language, text, want string
+	}{
+		{"en", "Does Friday work?", "Friday"},
+		{"en", "Would Monday at ten be okay for you guys?", "Monday at ten"},
+		{"en", "Is a cleaning okay?", "cleaning"},
+		{"en", "What about a checkup?", "checkup"},
+		{"en", "Do you guys have anything on Monday morning?", "Monday morning"},
+		{"en", "Do you have Tuesday at two?", "Tuesday at two"},
+		{"en", "Is there an opening at three?", "three"},
+		{"en", "Is nine too early?", "nine"},
+		{"en", "Do you close at four?", ""},
+		{"en", "Are you open on Fridays?", ""},
+		{"en", "Is a whitening expensive?", ""},
+		{"es", "¿Qué tal el viernes?", "viernes"},
+		{"es", "¿El viernes está bien?", "El viernes"},
+		{"es", "¿Tienen algo el lunes?", "lunes"},
+		{"es", "¿Hacen limpiezas?", "limpiezas"},
+		{"es", "¿Abren los viernes?", ""},
+		{"es", "¿Cuánto cuesta una limpieza?", ""},
+	} {
+		if got := languages()[c.language].Possible(c.text); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.text, got, c.want)
+		}
+	}
+}
