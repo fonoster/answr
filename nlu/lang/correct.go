@@ -80,6 +80,10 @@ func (n namer) correct(w Written, c Correction, before []piece) (name []piece, c
 	}) {
 		ok = false
 	}
+	// One word of a sentence about something else isn't a name because it looks like ours: "ooh, can we make it two?"
+	if ok && !c.Expected && !f.led && !spelled && len(refused) == 0 && len(f.name) == 1 && !n.nothingElse(rest, f.from, f.to) {
+		ok = false
+	}
 	if ok && len(refused) > 0 {
 		name = instead(before, refused, f.name)
 	} else if ok {

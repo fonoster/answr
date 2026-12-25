@@ -131,7 +131,7 @@ type Behind struct {
 	Text    string // the words behind it. "" when they are only polite, agree too, or repeat values
 	Objects Objection
 	Asks    bool   // it is a question
-	Marked  bool   // the sentence ends in a question mark. Asks is also by its words: "yes, should be fine"
+	Marked  bool   // the sentence ends in a question mark, or has the order of a question: "is that right". Asks is also by its first word: "yes, should be fine"
 	Alters  bool   // one of its clauses asks to change what we have, and not to what: "change it"
 	To      string // the clause that asks for a new value: "make it eleven"
 	Joined  bool   // it starts with "and"

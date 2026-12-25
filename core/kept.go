@@ -51,6 +51,7 @@ func (t *turn) heardMeanwhile(r reading) error {
 // unheard takes a sentence that was said before the last reply was heard, as one said during a call. The open question then
 // comes back in full. What the reply said about a finished task is said again first, or nobody would know it was done.
 func (t *turn) unheard(r reading) error {
+	repeated := t.forgetRepeated(&r)
 	last, answered := t.state.Reply, t.state.Answered
 	t.state.Reply, t.state.Answered = nil, nil
 	if t.isHeld() && len(r.Intents) > 0 && saysNothing(r.Reading, meaningless...) {
@@ -70,7 +71,7 @@ func (t *turn) unheard(r reading) error {
 	}
 	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished.
 	// "Yes, and cancel the other one" waits: the yes needs the question first.
-	handled := r.flow != "" && !r.has(affirm) && t.toRequests(&r, true)
+	handled := repeated || r.flow != "" && !r.has(affirm) && t.toRequests(&r, true)
 	if finished && r.has(stopTask) {
 		r.Intents, handled = without(r.Intents, stopTask), true
 	}
@@ -151,7 +152,7 @@ func (t *turn) keepForLater(r reading) {
 	if r.flow != "" { // the active flow's own intent says nothing next to it, and would once another flow is active
 		r.Intents = without(r.Intents, t.state.Task.Flow)
 	}
-	t.state.Kept = append(t.state.Kept, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at, Given: r.given, Task: r.forTask})
+	t.state.Kept = append(t.state.Kept, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at, During: t.state.Task.Flow, Given: r.given, Task: r.forTask})
 }
 
 // givenSoFar is what the task got, and will get from the sentences that still wait.
@@ -176,15 +177,15 @@ func (t *turn) runKept(i int) error {
 	r := t.read(k.Heard)
 	t.state.Kept = slices.Delete(t.state.Kept, i, i+1)
 	r.kept, r.corrects, r.over, r.at = true, r.has(deny), k.Over, k.At
-	r.given, r.forTask = k.Given, k.Task
+	r.given, r.forTask, r.during = k.Given, k.Task, k.During
+	r = t.aboutOver(r)
 	t.noteNo(r)
 	if r.flow != "" || r.has(t.state.Task.Flow) {
 		t.replied = 0 // they asked for a lookup since
 	}
 	left := without(r.Intents, append(meaningless, deny)...)
-	stripped := len(left) < len(r.Intents)
 	r.Intents = left
-	if stripped && saysNothing(r.Reading) {
+	if saysNothing(r.Reading) {
 		return nil
 	}
 	return t.reply(r)
@@ -281,29 +282,6 @@ func (t *turn) isHeld() bool {
 	return t.state.Task.Flow != "" && t.state.Task.Waiting.For == "" && t.state.Pending == nil && t.state.Live == nil && !t.state.Ended
 }
 
-// forgetFlow takes a flow that is over out of the sentences that still wait: asking for it, or to stop it, was about that.
-func (t *turn) forgetFlow(flow string) {
-	var kept []spec.Kept
-	for _, k := range t.state.Kept {
-		before := len(k.Heard.Reading.Intents)
-		k.Heard.Reading = t.withoutOver(k.Heard, flow)
-		if len(k.Heard.Reading.Intents) == before || !saysNothing(k.Heard.Reading, meaningless...) {
-			kept = append(kept, k)
-		}
-	}
-	t.state.Kept = kept
-}
-
-// markOver notes that the active flow finished, or failed: the same request no longer waits, and the sentences that still do
-// were said before it.
-func (t *turn) markOver(flow string) {
-	t.dropRequests(flow, t.known())
-	t.forgetFlow(flow)
-	for i, k := range t.state.Kept {
-		t.state.Kept[i].Over = append(slices.Clone(k.Over), flow)
-	}
-}
-
 // withoutOver takes flows that are over out of a sentence that was said before that, with the values for them.
 func (t *turn) withoutOver(h spec.Heard, over ...string) spec.Reading {
 	r := h.Reading
@@ -332,6 +310,9 @@ func (t *turn) moveLater(at int) {
 		k := t.state.Kept[i]
 		r := t.read(k.Heard)
 		r.at, r.given = k.At, k.Given
+		if slices.ContainsFunc(k.Over, func(o spec.Over) bool { return r.has(o.Flow) }) {
+			continue // a request for what was just done
+		}
 		if r.has(offMap) || !t.toRequests(&r, false) {
 			continue
 		}

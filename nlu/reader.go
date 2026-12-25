@@ -157,6 +157,8 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 		}
 		intents = r.ordinary(h.Text, t, s.match, values, intents)
 		intents = r.placed(t, values, intents)
+		intents = r.uncounted(h.Text, t, s, values, intents)
+		intents = r.other(h.Text, t, values, intents)
 		if s.goesOn { // "yes, and how much is a whitening? Let's do that."
 			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == affirm })
 		}
@@ -210,7 +212,10 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 	during := t.Waiting == "" && t.Flow != "" // nothing is open, as during a call
 	if asked || during {
 		answer := r.lang.Answer(text)
-		if has(intents, affirm) {
+		switch {
+		case has(intents, affirm) && answer == "no" && t.Waiting != spec.WaitingChange: // "no, that'll do it", whatever the matcher says
+			drop(affirm)
+		case has(intents, affirm):
 			answer = "yes"
 		}
 		no := has(intents, deny, stopTask)
@@ -486,6 +491,55 @@ func (r *Reader) replaces(s said, t spec.Turn, values []spec.ValueReading, inten
 	return !slices.ContainsFunc(values, func(v spec.ValueReading) bool { return r.offered(t, v) })
 }
 
+// uncounted drops a yes when the sentence has a number that we didn't understand: "yes, for 2 people".
+func (r *Reader) uncounted(text string, t spec.Turn, s said, values []spec.ValueReading, intents []spec.IntentReading) []spec.IntentReading {
+	explained := slices.ContainsFunc(values, func(v spec.ValueReading) bool {
+		return slices.Contains([]string{typeTime, typeWeekday}, r.graph.Entities[v.Entity].Type)
+	})
+	if !commits(t) || s.apart || explained || !has(intents, affirm) || !strings.ContainsFunc(text, unicode.IsDigit) {
+		return intents
+	}
+	intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == affirm })
+	return slices.Insert(intents, 0, spec.IntentReading{ID: spec.OffMap, Confidence: s.match.Confidence})
+}
+
+// other settles a sentence that repeats part of an offer. "No, Thursday at ten thirty" wants both, and next to a deny the
+// state machine ignores what repeats the offer. "Ten thirty works but not Friday" doesn't accept it.
+func (r *Reader) other(text string, t spec.Turn, values []spec.ValueReading, intents []spec.IntentReading) []spec.IntentReading {
+	had := func(v spec.ValueReading) bool {
+		return slices.ContainsFunc(r.collected(t, v), func(slot string) bool { return reflect.DeepEqual(t.Slots[slot], v.Value) })
+	}
+	// What the task has already accepts nothing: "Friday, but earlier", after an offer for Friday.
+	if !slices.ContainsFunc(values, func(v spec.ValueReading) bool { return r.offered(t, v) && !had(v) }) {
+		return intents
+	}
+	b := r.lang.Behind(text, r.about(t, values))
+	switch {
+	case r.fresh(t, values):
+		if r.lang.Answer(text) != "no" || slices.ContainsFunc(values, func(v spec.ValueReading) bool { return r.unplaced(t, v) }) {
+			return intents
+		}
+		intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == deny })
+		if len(intents) == 0 {
+			intents = []spec.IntentReading{{ID: inform, Confidence: 1}}
+		}
+	case only(intents, inform, affirm) && !b.Asks && (b.Objects == lang.But || b.Objects == lang.Objects) && !r.replaced(text, t, values):
+		return []spec.IntentReading{{ID: deny, Confidence: 1}}
+	}
+	return intents
+}
+
+// replaced says that the caller names what they had before the value they give now: "ten thirty, not nine".
+func (r *Reader) replaced(text string, t spec.Turn, values []spec.ValueReading) bool {
+	return slices.ContainsFunc(values, func(v spec.ValueReading) bool {
+		return slices.ContainsFunc(r.collected(t, v), func(slot string) bool {
+			old := t.Slots[slot]
+			return old != nil && !reflect.DeepEqual(old, v.Value) &&
+				strings.Contains(strings.ToLower(text), strings.ToLower(r.lang.Say(r.graph.Entities[v.Entity], old)))
+		})
+	})
+}
+
 // unplaced says that the open flow can't tell which of its slots a new value is for.
 func (r *Reader) unplaced(t spec.Turn, v spec.ValueReading) bool {
 	slots := r.collected(t, v)
@@ -627,7 +681,8 @@ func (r *Reader) values(text string, t spec.Turn, corrects bool) (values []spec.
 			continue
 		}
 		slot := e.asked(r.graph, t)
-		expected := slot != "" || e.Type == typeTime && (t.Waiting == spec.WaitingOffer || t.Waiting == spec.WaitingChange)
+		expected := slot != "" || e.Type == typeTime && (t.Waiting == spec.WaitingOffer || t.Waiting == spec.WaitingChange ||
+			t.Waiting == spec.WaitingConfirm && r.lang.Answer(text) == "yes") // "yes, book it for 3"
 		heard := r.hear(e, text, t, expected)
 		if e.Type == typeName && expected && len(heard) > 0 {
 			if len(r.hear(e, text, t, false)) == 0 && !r.lang.Spelling(text) {

@@ -1,0 +1,24 @@
+{
+  "id": "COR-182",
+  "title": "A cancellation asked for next to a lookup comes after it",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "what's the first opening on Friday, and cancel the visit of Ana Diaz", "reading": {"intents": [{"id": "opening", "confidence": 1}, {"id": "cancel", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "found", "fields": {"time": "10:30"}},
+      "effects": [
+        {"type": "say", "line": "opening.found", "values": {"day": "friday", "offer_time": "10:30"}, "text": "The first one on Friday is ten thirty."},
+        {"type": "say", "line": "cancel.confirm", "values": {"name": "Ana Diaz"}, "text": "Cancel the visit of Ana Diaz?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "cancel", "arguments": {"name": "Ana Diaz"}}
+      ] }
+  ]
+}

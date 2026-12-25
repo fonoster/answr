@@ -1,0 +1,28 @@
+{
+  "id": "COR-180",
+  "title": "Both requests of a sentence are carried out, each with its values",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "remove", "path": "/flows/book/steps/4"},
+    {"op": "remove", "path": "/flows/cancel/steps/1"}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "cancel the visit of Ana Diaz, and book Friday at nine", "reading": {"intents": [{"id": "cancel", "confidence": 1}, {"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "cancel", "arguments": {"name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "canceled"},
+      "effects": [
+        {"type": "say", "line": "cancel.canceled", "text": "It's canceled."},
+        {"type": "call", "call": "c2", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.name", "text": "What's your full name?"}
+      ] }
+  ]
+}

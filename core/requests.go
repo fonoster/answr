@@ -119,7 +119,7 @@ func (t *turn) addRequest(r reading) int {
 		t.addValues(i, r)
 		return i
 	}
-	i = slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.At > r.at })
+	i = slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.At >= r.at })
 	if i < 0 {
 		i = len(t.state.Requests)
 	}
@@ -268,9 +268,7 @@ func (t *turn) dropRequests(flow string, has []slotValue) {
 // they asked for in that sentence, or after it, stays: "forget it, just cancel that visit".
 func (t *turn) forgetUnconfirmed(at int) {
 	t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool {
-		steps := t.graph.Flows[q.Flow].Steps
-		unconfirmed := slices.ContainsFunc(steps, func(s spec.Step) bool { return t.isWrite(s) && closestConfirm(steps, s) == "" })
-		if !unconfirmed || at > 0 && askedSince(q, at) || at == 0 && q.Now > 0 {
+		if !t.isUnconfirmed(q.Flow) || at > 0 && askedSince(q, at) || at == 0 && q.Now > 0 {
 			return false
 		}
 		t.state.Kept = slices.DeleteFunc(t.state.Kept, func(k spec.Kept) bool { return askedIn(q, k.At) })

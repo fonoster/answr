@@ -237,7 +237,7 @@ func (t *turn) askAgain(k *spec.Kept, waited bool) {
 func (t *turn) asSaidBefore(k *spec.Kept) {
 	said := &k.Heard.Reading
 	if len(k.Over) > 0 && (t.state.Task.Flow == "" || !t.read(k.Heard).has(stopTask)) {
-		*said = t.withoutOver(k.Heard, k.Over...)
+		*said = t.withoutOver(k.Heard, flowsOf(k.Over)...)
 	}
 	said.Intents = without(said.Intents, meaningless...)
 	if t.state.Task.Waiting.For != "" || t.state.Task.Flow == "" && len(k.Over) > 0 {

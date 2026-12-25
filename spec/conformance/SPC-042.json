@@ -4,6 +4,9 @@
   "format": "graph",
   "base": "../../examples/dental/graph.json",
   "change": [
+    {"op": "add", "path": "/slots/first_time", "value": {"entity": "time", "filledBy": "tool"}},
+    {"op": "replace", "path": "/tools/first_opening/outcomes/found/fields/first_time", "value": "first_time"},
+    {"op": "replace", "path": "/lines/find_opening.first_opening.found/text", "value": "The first open time on {day} is {first_time}."},
     {"op": "replace", "path": "/flows/find_opening/steps/1/on/found", "value": {"then": "next", "set": {"time": "first_time"}}},
     {"op": "add", "path": "/flows/find_opening/steps/-", "value": {"id": "check_availability", "call": "check_availability", "with": {"day": "day", "time": "time"}, "on": {"open": {"then": "finish"}, "taken": {"then": "ask", "clear": ["day"]}, "full": {"then": "ask", "clear": ["day"]}}}}
   ],

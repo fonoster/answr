@@ -13,9 +13,11 @@ type State struct {
 	Date    string `json:"date,omitzero"`
 	Seed    int64  `json:"seed,omitzero"`
 
-	Task    Task   `json:"task,omitzero"`
-	Aside   *Task  `json:"aside,omitzero"`   // the flow a lookup interrupted
-	Carried Values `json:"carried,omitzero"` // what a finished lookup leaves for the next flow
+	Task    Task     `json:"task,omitzero"`
+	Aside   *Task    `json:"aside,omitzero"`   // the flow a lookup interrupted
+	Carried Values   `json:"carried,omitzero"` // what a finished lookup leaves for the next flow
+	Found   []string `json:"found,omitzero"`   // the slots in Carried that its tools filled
+	Over    []Over   `json:"over,omitzero"`    // flows that finished or failed since the last reply that was heard
 
 	Calls   int          `json:"calls,omitzero"` // how many went out, for their ids
 	Pending *PendingCall `json:"pending,omitzero"`
@@ -85,11 +87,19 @@ type PendingCall struct {
 
 // Kept is a sentence that waits. A request in it is in State.Requests, unless it is for a lookup or about the task.
 type Kept struct {
-	Heard Heard          `json:"heard"`
-	At    int            `json:"at"`             // its number
-	Given map[string]int `json:"given,omitzero"` // Task.Given when it was said, with the sentences that waited then
-	Task  bool           `json:"task,omitzero"`  // its values are for the task, and not for a request that waits
-	Over  []string       `json:"over,omitzero"`  // flows that finished or failed since it was said
+	Heard  Heard          `json:"heard"`
+	At     int            `json:"at"`              // its number
+	During string         `json:"during,omitzero"` // the flow that was active when it was said
+	Given  map[string]int `json:"given,omitzero"`  // Task.Given when it was said, with the sentences that waited then
+	Task   bool           `json:"task,omitzero"`   // its values are for the task, and not for a request that waits
+	Over   []Over         `json:"over,omitzero"`   // flows that finished or failed since it was said
+}
+
+// Over is a flow that finished, or failed, with the values it had.
+type Over struct {
+	Flow   string `json:"flow"`
+	Slots  Values `json:"slots,omitzero"`
+	Failed bool   `json:"failed,omitzero"`
 }
 
 // Request is a flow that the caller asked for, until it starts. Then it is the Task.

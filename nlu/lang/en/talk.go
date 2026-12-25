@@ -67,12 +67,15 @@ var talk = lang.Talk{
 	Around: lang.NewWords("its it for on at a an the is my name and with under that thats this in am pm oclock names i want id like works great good fine perfect to"),
 	Asks:   lang.NewPhrases("what|whats|where|wheres|when|whens|who|whos|which|why|how|hows|do|does|did|is|are|am|will|should|may|can|could|would"),
 
+	// Speech to text can leave out the question mark.
+	Inverts: lang.NewPhrases("is|isnt|was|wasnt|are|arent|were|does|doesnt|did|will|wont|would|wouldnt|should|shouldnt|can|could that|this|it|those|these|they|everything|all"),
+
 	Holds: lang.NewPhrases("a|any|the|some? fee|fees|charge|penalty|deposit", "be|get charged", "you charge", "cost|costs me|us|to", "have to pay", "lose my|the|our"),
 
 	Requests: lang.NewPhrases("_ it|that|this one?"),
 	NoVerb:   lang.NewWords("not never dont is isnt was wasnt does did will or and but nor only just except without besides about with for of on in at to from by like than if unless until before after because no neither maybe perhaps even another other either any every all both"),
 	Keeps:    lang.NewPhrases("keep|leave it|that|this one?"),
-	Wants:    lang.NewPhrases("and", "you can", "lets", "i want to", "id like to", "i would like to"),
+	Wants:    lang.NewPhrases("and", "you can", "lets", "ill|well", "i|we will", "i want to", "id like to", "i would like to"),
 	Offers:   lang.NewPhrases("shall|should|can|may i go? ahead? and?", "would you like me to go? ahead? and?", "do you want me to go? ahead? and?"),
 	Leads:    lang.NewPhrases("and", "can|could|may i|we|you just?", "go ahead and", "you can|may", "i|we want|need|have to", "id|wed like|love|prefer to", "i|we would like to", "lets|please"),
 	Alter:    lang.NewPhrases("change|switch|swap|make|push|modify|alter|adjust it|that|this one?"),
@@ -85,6 +88,7 @@ var talk = lang.Talk{
 	Near:     lang.NewWords("to on at the and a an for am pm oclock"),
 	Vague:    lang.NewPhrases("good"),
 	Farewell: lang.NewPhrases("good? bye now?", "bye bye", "goodbye now?", "take care bye|goodbye?", "have a good|great|nice day|one bye|goodbye?"),
+	Then:     lang.NewPhrases("ill|well? see you then|there"),
 	Meet:     lang.NewPhrases("ill|well? see you|ya later|soon|then|there?"),
 	Done:     lang.NewPhrases("thats|that|this is|will|ll? be? it|all|everything", "thats|thatll be? it|all|everything", "im|were|i|we am|are? all? set|good", "all good|set", "nothing else|more"),
 	Fine:     lang.NewPhrases("all good", "that|it|everything|this? all? looks|sounds good|great|fine|right to|for|with? me|us?"),

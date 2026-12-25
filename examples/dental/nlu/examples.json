@@ -246,7 +246,9 @@
    "i'd like to come see you guys for a checkup next week",
    "i'm getting married soon and i want to book a whitening before the big day",
    "set me up with a whitening appointment",
-   "i'd like to set something up for my son he needs a checkup"
+   "i'd like to set something up for my son he needs a checkup",
+   "ok can i book it then",
+   "i'll take it"
   ],
   "check": [
    "yeah hi can i book something for monday morning",
@@ -840,7 +842,9 @@
    "is there still space on monday or is it full",
    "i'm comparing a few offices so what's your first available time on monday",
    "how soon is your first open slot",
-   "what's the first available time tomorrow"
+   "what's the first available time tomorrow",
+   "do you have an opening on tuesday",
+   "do you have an opening tuesday morning"
   ],
   "check": [
    "any openings tomorrow",

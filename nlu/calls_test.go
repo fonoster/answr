@@ -163,7 +163,7 @@ func TestModelNLU125_NotAYes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if has(got.Intents, affirm) {
+			if has(got.Intents, affirm) && !r.fresh(turn, got.Values) { // "yes, book it for 3" asks for another time
 				t.Errorf("%s, %q is a yes at %s %s", row.Half, row.Text, turn.Waiting, turn.Flow)
 			}
 			if row.Kind == nothing && has(got.Intents, startsOrEnds(turn)...) {

@@ -202,6 +202,8 @@ Four more follow from the open question:
 
 - A question is no `affirm` at a `confirm` or an `offer` when it doesn't open with a yes, or when all that comes behind the yes
   is whether it's right: "is that right?", "yes, is that right?". "Yes, and where are you?" and "yes, can you book it?" are.
+  In English the order of the words is enough, since speech to text can leave out the mark: "is that right" is a question, and
+  "that is right" a yes. In Spanish "está bien" is both, so without its mark it is a yes.
 - "Change it" is never an `affirm`, with a yes in front either. "Move it" is one at a `confirm` to move something.
 - "Okay, see you then" is no `affirm` when the open flow settles no day or time, as at a cancel: the caller is coming.
 - "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
@@ -338,6 +340,8 @@ thank-you or a yes does then:
 
 - `say` and the three replies are required, so nothing is left for a runtime to invent. Each reply is a branch whose `then`
   is `stay`, `end` or `handoff`.
+- **A reply with a value that the task before it didn't have isn't only a no**, a thank-you or a yes: after a visit on Tuesday,
+  "no, Friday at ten thirty" takes the `off_map` handler, so the live model can offer to move it, and the call stays open.
 - Anything else the caller says, such as a question or a new request, is handled as at any other moment. So is `goodbye`,
   which always ends the call.
 - **The agent's author decides, in the prompt.** The compiler fills the table in from there, and with the values above where
@@ -421,12 +425,26 @@ of [`wire.go`](wire.go).
      news. An `ask_live` sent before the question has none, unless a branch has just asked one. Only the call of a lookup
      doesn't wait: once it has its values it goes out, so what was said after it can't take its place.
    - A request for another flow that isn't a lookup waits for the task: see [Requests that wait](#requests-that-wait).
-   - Asking again for a flow that has finished by then is dropped, with its values: it was about what was just done.
+   - A sentence said while a flow was active can be handled after that flow finished or failed. Its values are compared with
+     those the flow had. Only those that the flow collects count, an `invalid` one is new, and a `partial` one isn't:
+
+     | The sentence | After a lookup | After any other flow |
+     | :--- | :--- | :--- |
+     | The flow, with no value or the same ones | Dropped | Dropped |
+     | The flow, with a new value: "and one on Monday" | Runs again with it | Starts again, with its `confirm`. Without a `confirm` before its `write` it is dropped, since nobody agreed to a second one |
+     | Only a new value: "make it Monday" | Runs again with it, also before the flow set aside goes on, whose day doesn't move | The `off_map` handler, also with an `answer` next to it |
+     | Only the same values | Dropped | Dropped |
+     | No value that the flow collects | As any other | As any other |
+
+     What is dropped is the flow and its values, and not an `answer`. Once a sentence has started the flow again, those after
+     it are for the new run. This isn't about a request that waits, nor about the values that went with it.
    - **With `unheard`, a sentence is taken in the same way when no call is pending**, since it can't answer a question that
      nobody heard either. What differs:
      - The open question comes back in full, not as its `again`, also when a lookup comes first. The question of a task that is
        set aside does too. Only one that said a value that was cleared since comes back as its `again`.
      - When nothing else is left of it, the last reply is said again, with its question in full.
+     - A request that was just carried out, with the same values, isn't carried out again: its result is said again. With another
+       value it is a new request.
      - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn), also when it already waits:
        saying it again over the reply is insisting. With an `affirm` it waits. The other requests go on waiting.
      - When the last reply ended with `completed.say`, that reply is said again before anything else, so the caller learns what
@@ -515,7 +533,12 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 - If the caller accepted an offer in the lookup, its values replace what the flow had: that is the time they chose. If not,
   they only fill slots that are empty, so asking about Monday doesn't move a visit on Friday. When the flow stops at the
   same question as before, it says `again`.
-- With no flow to return to, the values of a lookup are kept for the next flow. A lookup started during a lookup replaces it,
+- Without an accepted offer, a flow that was interrupted only gets the values that the caller gave the lookup, and not what its
+  tools found: nobody chose that time.
+- With no flow to return to, the values of a lookup are kept for the next flow, also what its tools found. So a lookup that finds
+  something to book puts it in the slot that the booking collects (`"fields": {"first_time": "time"}`), and "I'll take that one"
+  books it. When the next request has another value for what the caller gave the lookup, what the tools found is left out: an
+  opening on Friday says nothing about a visit on Monday. A lookup started during a lookup replaces it,
   and the flow set aside stays aside.
 - Any other flow replaces the active one and drops one set aside. So does any flow named together with `stop_task`, unless it
   is the one set aside.
@@ -545,7 +568,8 @@ until it starts, it is in the list, and then it is the task.
 - **A lookup that was asked for comes before a request**, also one that doesn't wait: its question is asked, and its call made,
   first. When the request is said at that open question, it takes the place of the lookup.
 - A request for the active flow, or for the one set aside, is about that task.
-- A sentence asks for one flow: of two, the first one counts. Next to `off_map` and a yes to a `confirm`, a request isn't added
+- A sentence that asks for several flows starts the first one, and the others that aren't a lookup wait, each with the values that
+  the first one can't use. Next to `off_map` and a yes to a `confirm`, a request isn't added
   either, since we didn't understand what they said yes to.
 - **None is there twice.** A request with the same values as one for that flow, or with none, isn't added. One with a value
   takes the place of one with none: "cancel my other visit" and "cancel the visit of Leo Marsh" are one cancellation. It is

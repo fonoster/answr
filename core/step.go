@@ -33,11 +33,12 @@ type turn struct {
 	state   spec.State
 	effects []spec.Effect
 	moves   []Move
-	puzzled bool   // we just said that we didn't understand, so no write goes out in this event
-	at      int    // the number of the sentence that runs
-	replied int    // the sentence at the open question that the live model just read. A request in it replaces the question
-	stopped bool   // a stop just took back a request, with no task open
-	freed   string // the flow whose call, or live turn, just got its answer
+	puzzled bool        // we just said that we didn't understand, so no write goes out in this event
+	at      int         // the number of the sentence that runs
+	replied int         // the sentence at the open question that the live model just read. A request in it replaces the question
+	over    []spec.Over // what the reply before this sentence was about
+	stopped bool        // a stop just took back a request, with no task open
+	freed   string      // the flow whose call, or live turn, just got its answer
 
 	owed     func()     // asks the open question, which comes once nothing waits
 	afterYes *spec.Kept // what the caller asked for next to a yes, which runs once the yes has sent its call
