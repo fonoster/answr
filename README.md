@@ -201,13 +201,14 @@ In a second terminal, in the same folder, say what its tools answer:
 { printf '{"script":'; cat agents/dental-tools.json; printf '}'; } | curl -X PUT 127.0.0.1:8080/providers/tools -d @-
 ```
 
-On Windows, the two commands are:
+On Windows, in the first terminal and in the second one:
 
 ```powershell
 .\answr-fake agents/dental.answr
 ```
 ```powershell
-'{"script":' + (Get-Content -Raw agents/dental-tools.json) + '}' | curl.exe -X PUT 127.0.0.1:8080/providers/tools -d '@-'
+'{"script":' + (Get-Content -Raw agents/dental-tools.json) + '}' | Set-Content -Encoding ascii script.json
+curl.exe -X PUT 127.0.0.1:8080/providers/tools -d '@script.json'
 ```
 
 Then save this as `bot.py`:

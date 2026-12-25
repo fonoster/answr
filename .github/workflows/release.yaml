@@ -101,7 +101,8 @@ jobs:
           "Hello" | .\answr run agents/dental.answr --tools agents/dental-tools.json
           Start-Process .\answr-fake agents/dental.answr
           Start-Sleep 20
-          '{"script":' + (Get-Content -Raw agents/dental-tools.json) + '}' | curl.exe -f -X PUT 127.0.0.1:8080/providers/tools -d '@-'
+          '{"script":' + (Get-Content -Raw agents/dental-tools.json) + '}' | Set-Content -Encoding ascii script.json
+          curl.exe -f -X PUT 127.0.0.1:8080/providers/tools -d '@script.json'
           if ($LASTEXITCODE) { exit 1 }
       - name: Tests, with the real matching model
         env:
