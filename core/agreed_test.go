@@ -93,93 +93,238 @@ func TestRandomWritesAreAgreed(t *testing.T) {
 	}
 }
 
-// TestRandomRequestsAreCarriedOut has a caller who never says no or stop. Every cancellation they ask for while something else
-// goes on is sent, once and with its name.
+// TestRandomRequestsAreCarriedOut has a caller who books for Ana Diaz and asks to cancel other visits in the middle of it, in
+// every way they can: each visit has its own name, so it shows when a name goes to the wrong task. Each cancellation that
+// wasn't taken back is sent, once.
 func TestRandomRequestsAreCarriedOut(t *testing.T) {
 	unconfirmed := []jsonpatch.Patch{{Op: "remove", Path: "/flows/book/steps/4"}, {Op: "remove", Path: "/flows/cancel/steps/1"}}
-	for title, g := range map[string]*spec.Graph{
-		"with a confirm": loadGraph(t, cases+"/graphs/visits.json"), "without": loadGraph(t, cases+"/graphs/visits.json", unconfirmed...),
+	sessions := 2000
+	if more, err := strconv.Atoi(os.Getenv("ANSWR_TEST_SESSIONS")); err == nil {
+		sessions = more
+	}
+	for _, c := range []struct {
+		title    string
+		g        *spec.Graph
+		confirms bool
+	}{
+		{"with a confirm", loadGraph(t, cases+"/graphs/visits.json"), true},
+		{"without", loadGraph(t, cases+"/graphs/visits.json", unconfirmed...), false},
 	} {
-		t.Run(title, func(t *testing.T) {
+		t.Run(c.title, func(t *testing.T) {
 			sent := 0
-			for seed := range uint64(2000) {
-				sent += patientSession(t, g, rand.New(rand.NewPCG(seed, 2)))
+			for seed := range uint64(sessions) {
+				p := &canceler{g: c.g, confirms: c.confirms, random: rand.New(rand.NewPCG(seed, 2))}
+				sent += p.session(t)
 				if t.Failed() {
 					return
 				}
 			}
-			if sent < 1000 {
+			if sent < sessions/2 {
 				t.Errorf("only %d cancellations, so this shows little", sent)
 			}
 		})
 	}
 }
 
-func patientSession(t *testing.T, g *spec.Graph, random *rand.Rand) (sent int) {
-	s, _, err := Step(g, spec.State{}, spec.Start{Date: "2026-12-21"})
+// canceler is that caller, with the cancellations that have to be sent.
+type canceler struct {
+	g        *spec.Graph
+	confirms bool // every write is confirmed, so a no doesn't take a request back
+	random   *rand.Rand
+
+	waits   []string // by name, in the order they were asked for
+	last    string   // the one they named last, which "no, Sam Lee" corrects
+	unnamed bool     // they asked for one and didn't say the name yet
+	hidden  bool     // and only the live model will find that they asked
+	sealed  bool     // one of them starts next, so names said now could be for that one
+	names   int
+}
+
+func (c *canceler) session(t *testing.T) (sent int) {
+	s, _, err := Step(c.g, spec.State{}, spec.Start{Date: "2026-12-21"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var log []string
-	waits := map[string]bool{} // by name
-	for i := 0; i < 20 || len(waits) > 0; i++ {
-		if i == 90 {
-			t.Fatalf("these are never canceled: %v\n%s", slices.Sorted(maps.Keys(waits)), strings.Join(log, "\n"))
+	for i := 0; i < 20 || len(c.waits) > 0 || c.unnamed || c.hidden; i++ {
+		if i == 120 {
+			t.Errorf("these are never canceled: %v\n%s", c.waits, strings.Join(log, "\n"))
+			return sent
 		}
-		asks := i < 20 && random.IntN(2) == 0 && s.Task.Flow != "cancel" && (s.Aside == nil || s.Aside.Flow != "cancel")
-		e := patientEvent(g, s, asks, random)
-		if h, ok := e.(spec.Heard); ok && hasIntent(h.Reading, "cancel") {
-			waits[h.Reading.Values[0].Value.(string)] = true
-		}
-		next, effects, err := Step(g, s, e)
+		e := c.next(s, i < 20)
+		next, effects, err := Step(c.g, s, e)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("%v\n%s", err, strings.Join(log, "\n"))
 		}
 		log = append(log, encode(t, e)+"\n    "+encode(t, effects))
 		for _, effect := range effects {
-			if call, ok := effect.(spec.Call); ok && call.Tool == "cancel" {
-				name := call.Arguments["name"].(string)
-				if !waits[name] {
-					t.Fatalf("nobody asked to cancel %s\n%s", name, strings.Join(log, "\n"))
+			say, _ := effect.(spec.Say)
+			call, ok := effect.(spec.Call)
+			if c.sealed && (call.Tool == "book" || say.Line == "book.confirm") {
+				t.Errorf("the booking goes on before the cancellation\n%s", strings.Join(log, "\n"))
+				return sent
+			}
+			if !ok {
+				continue
+			}
+			name := call.Arguments["name"]
+			switch {
+			case call.Tool == "book" && name != "Ana Diaz":
+				t.Errorf("a visit is booked for %v\n%s", name, strings.Join(log, "\n"))
+				return sent
+			case call.Tool == "cancel":
+				i := slices.IndexFunc(c.waits, func(w string) bool { return w == name })
+				if i < 0 {
+					t.Errorf("nobody asked to cancel the visit of %v, only of %v\n%s", name, c.waits, strings.Join(log, "\n"))
+					return sent
 				}
-				delete(waits, name)
+				c.waits = slices.Delete(c.waits, i, i+1)
 				sent++
 			}
 		}
-		if s = next; s.Ended {
-			t.Fatalf("the call is over\n%s", strings.Join(log, "\n"))
+		s = next
+		c.sealed = c.sealed && s.Task.Flow != "cancel" && s.Task.Flow != ""
+		if s.Ended {
+			t.Errorf("the call is over\n%s", strings.Join(log, "\n"))
+			return sent
 		}
 	}
 	return sent
 }
 
-// patientEvent answers what is asked, and sometimes asks for a cancellation or a lookup in the middle of something.
-func patientEvent(g *spec.Graph, s spec.State, asks bool, random *rand.Rand) spec.Event {
-	value := func(slot string) spec.ValueReading {
-		return spec.ValueReading{Entity: g.Slots[slot].Entity, Value: valueOf(g, slot, random)}
-	}
-	who := spec.ValueReading{Entity: "person_name", Value: pick([]string{"Ana Diaz", "Leo Marsh", "Sam Lee"}, random)}
-	switch waiting := s.Task.Waiting; {
-	case busy(s) && asks:
-		return pick([]spec.Heard{sentence([]string{"cancel"}, who), sentence([]string{"cancel", "hours"}, who), sentence([]string{"hours"}),
-			sentence([]string{"opening"}, value("day")), sentence([]string{offMap})}, random)
+// next is what the caller says or gets.
+func (c *canceler) next(s spec.State, asks bool) spec.Event {
+	booking := s.Task.Flow == "book"
+	switch {
+	case busy(s) && (c.unnamed || c.hidden && c.random.IntN(2) == 0):
+		return c.sayName()
+	case busy(s) && booking && asks && c.random.IntN(3) > 0:
+		return c.meanwhile()
 	case s.Live != nil:
+		if request := "cancel"; s.Stale == 0 && s.Live.Rest.Heard.Text == "hidden" { // and no older answer is due
+			c.hidden = false
+			return spec.LiveDone{Intent: &request}
+		}
 		text := "Parrots can wait outside."
 		return spec.LiveDone{Text: &text}
 	case s.Pending != nil:
-		r := randomResult(g, s.Pending.ID, s.Pending.Tool, random)
-		for r.Outcome == spec.OutcomeError || !worked(g, s.Pending.Tool, r) {
-			r = randomResult(g, s.Pending.ID, s.Pending.Tool, random)
+		r := randomResult(c.g, s.Pending.ID, s.Pending.Tool, c.random)
+		for r.Outcome == spec.OutcomeError || !worked(c.g, s.Pending.Tool, r) {
+			r = randomResult(c.g, s.Pending.ID, s.Pending.Tool, c.random)
 		}
 		return r
-	case s.Task.Flow == "":
-		return sentence([]string{"book"}, value("day"), value("time"))
+	case booking && asks && c.random.IntN(3) == 0:
+		return c.atQuestion(s)
+	}
+	switch waiting := s.Task.Waiting; {
+	case s.Task.Flow == "", waiting.For == spec.WaitingChange && booking:
+		c.last = "Ana Diaz"
+		return sentence([]string{"book"}, c.value("day"), c.value("time"), called("Ana Diaz"))
 	case waiting.For == spec.WaitingSlot:
-		return sentence([]string{inform}, value(waiting.Slot))
-	case asks:
-		return sentence([]string{affirm, "cancel"}, who)
+		return sentence([]string{inform}, c.value(waiting.Slot))
 	}
 	return sentence([]string{affirm})
+}
+
+func called(name string) spec.ValueReading {
+	return spec.ValueReading{Entity: "person_name", Value: name}
+}
+
+func (c *canceler) value(slot string) spec.ValueReading {
+	return spec.ValueReading{Entity: c.g.Slots[slot].Entity, Value: valueOf(c.g, slot, c.random)}
+}
+
+func (c *canceler) newName() spec.ValueReading {
+	c.names++
+	c.last = "Leo Marsh " + strconv.Itoa(c.names)
+	return called(c.last)
+}
+
+// asksFor asks for one more cancellation, by name.
+func (c *canceler) asksFor(intents ...string) spec.Heard {
+	name := c.newName()
+	c.waits = append(c.waits, name.Value.(string))
+	return sentence(append(intents, "cancel"), name)
+}
+
+// sayName says the name for a cancellation that has none, or first asks for the same again.
+func (c *canceler) sayName() spec.Event {
+	if !c.unnamed || c.random.IntN(3) == 0 {
+		return sentence([]string{"cancel"})
+	}
+	c.unnamed = false
+	name := c.newName()
+	c.waits = append(c.waits, name.Value.(string))
+	return sentence([]string{inform}, name)
+}
+
+// meanwhile is something said during a call or a live turn of the booking.
+func (c *canceler) meanwhile() spec.Event {
+	last := len(c.waits) - 1
+	switch n := c.random.IntN(14); {
+	case n == 0 && last < 0 && !c.sealed: // "cancel my other visit", and the name comes later
+		c.unnamed = true
+		return sentence([]string{"cancel"})
+	case n <= 2 && last < 0 && !c.sealed:
+		c.unnamed = true
+		return sentence([]string{offMap, "cancel"})
+	case n == 3 && last < 0 && !c.sealed:
+		c.unnamed, c.hidden = true, true
+		h := sentence([]string{offMap})
+		h.Text = "hidden"
+		return h
+	case n <= 5:
+		return c.asksFor()
+	case n == 6:
+		return c.asksFor(offMap)
+	case n == 7 && last >= 0: // the same again
+		c.last = pick(c.waits, c.random)
+		return sentence([]string{"cancel"}, called(c.last))
+	case n == 8 && last >= 0:
+		return sentence([]string{pick([]string{"cancel", offMap}, c.random), "cancel"})
+	case n == 9 && slices.Contains(c.waits, c.last) && !c.sealed && !c.hidden: // it was another name
+		i := slices.Index(c.waits, c.last)
+		name := c.newName()
+		c.waits[i] = c.last
+		return sentence([]string{pick([]string{inform, deny}, c.random)}, name)
+	case n == 10 && !c.sealed && !c.hidden:
+		if !c.confirms {
+			c.waits = nil
+		}
+		return sentence([]string{deny})
+	case n == 11 && last >= 0 && !c.hidden:
+		c.sealed = true
+		return sentence([]string{deny, "cancel"})
+	case n == 12 && last >= 0 && !c.sealed && !c.hidden: // "forget it, just cancel that visit"
+		h := sentence([]string{stopTask, "cancel"})
+		i := 0
+		if c.random.IntN(2) == 0 {
+			i = c.random.IntN(len(c.waits))
+			c.last = c.waits[i]
+			h.Reading.Values = []spec.ValueReading{called(c.last)}
+		}
+		if c.sealed = true; !c.confirms {
+			c.waits = []string{c.waits[i]}
+		}
+		return h
+	}
+	return pick([]spec.Heard{sentence([]string{"hours"}), sentence([]string{"opening"}, c.value("day")), sentence([]string{offMap})}, c.random)
+}
+
+// atQuestion asks for a cancellation at an open question of the booking.
+func (c *canceler) atQuestion(s spec.State) spec.Event {
+	asksYes := s.Task.Waiting.For == spec.WaitingConfirm || s.Task.Waiting.For == spec.WaitingOffer
+	h := sentence([]string{"cancel"})
+	switch n := c.random.IntN(4); {
+	case n == 0 && asksYes:
+		return c.asksFor(affirm)
+	case n == 1 && len(c.waits) > 0: // the first one that waits
+	default:
+		h = c.asksFor()
+	}
+	h.Unheard = c.random.IntN(2) == 0
+	c.sealed = h.Unheard
+	return h
 }
 
 // purposefulEvent is what a caller with something to do would say or get. Random sentences alone seldom have a request
@@ -712,8 +857,16 @@ func (c *caller) live(g *spec.Graph, s spec.State, done spec.LiveDone) {
 	waits := ""
 	if done.Intent != nil {
 		r.Intents = append(r.Intents, spec.IntentReading{ID: *done.Intent})
-		if writesIn(g, *done.Intent) && s.Live.Waited && *done.Intent != s.Task.Flow && !c.isOver(*done.Intent, s.Live.Rest.Heard.Text) {
+		again := slices.ContainsFunc(c.waits, func(q request) bool { return q.flow == *done.Intent })
+		if writesIn(g, *done.Intent) && (s.Live.Waited || again) && *done.Intent != s.Task.Flow && !c.isOver(*done.Intent, s.Live.Rest.Heard.Text) {
 			waits = *done.Intent
+		}
+	}
+	for _, m := range c.later { // its request may already be in the list
+		if m.at == c.saidAt[s.Live.Rest.Heard.Text] {
+			r.Intents = append(r.Intents, slices.DeleteFunc(slices.Clone(m.r.Intents), func(i spec.IntentReading) bool {
+				return i.ID == s.Task.Flow || g.Intents[i.ID].Kind != spec.KindFlow || hasIntent(r, i.ID)
+			})...)
 		}
 	}
 	c.owed = ""

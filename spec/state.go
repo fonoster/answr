@@ -68,6 +68,8 @@ type Waiting struct {
 	Line  string `json:"line,omitzero"`  // the line that first asked
 	Text  string `json:"text,omitzero"`  // and what it said
 	Again Say    `json:"again,omitzero"`
+
+	Unasked string `json:"unasked,omitzero"` // a line that asks this once nothing waits: nobody heard the question yet
 }
 
 // PendingCall is a call whose result hasn't come.
@@ -85,6 +87,7 @@ type Kept struct {
 	At    int            `json:"at"`             // its number
 	Given map[string]int `json:"given,omitzero"` // Task.Given when it was said, with the sentences that waited then
 	Task  bool           `json:"task,omitzero"`  // its values are for the task, and not for a request that waits
+	Now   bool           `json:"now,omitzero"`   // the flow it asks for doesn't wait for the task
 	Over  []string       `json:"over,omitzero"`  // flows that finished or failed since it was said
 }
 
@@ -95,6 +98,7 @@ type Request struct {
 	At     int            `json:"at"`              // the number of the sentence that asked for it
 	Given  map[string]int `json:"given,omitzero"`  // by entity: the number of the last sentence that gave it a value
 	Own    int            `json:"own,omitzero"`    // how many of the values came with the sentence that asked for it
+	Again  []int          `json:"again,omitzero"`  // the other sentences that asked for it
 	Behind *Waiting       `json:"behind,omitzero"` // the question that came back when it was asked for again
 }
 

@@ -269,19 +269,13 @@ func (t *turn) askAboutProblem(r reading, values []slotValue) bool {
 	return false
 }
 
-// askNow opens a question with a line of its own, which is said once nothing waits.
+// askNow opens a question with a line of its own, which is said once nothing waits. Until then, a no still counts.
 func (t *turn) askNow(w spec.Waiting, line string) {
 	refused := t.state.Task.Refused
+	w.Unasked = line
 	t.wait(w)
-	if t.moreToDo() {
-		t.state.Task.Refused = refused // nobody heard the question yet
-		t.owed = func() {
-			t.state.Task.Refused = 0
-			t.say(line)
-		}
-		return
-	}
-	t.say(line)
+	t.state.Task.Refused = refused
+	t.backToQuestion()
 }
 
 // goOn continues the flow after some of its values changed. An offer stays open until something answers it.

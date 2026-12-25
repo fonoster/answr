@@ -28,6 +28,7 @@ type reading struct {
 
 	kept     bool           // said during a call or a live turn, so before the open question was asked
 	corrects bool           // kept, and it had a no
+	now      bool           // the flow it asks for doesn't wait for the task
 	over     []string       // kept: flows that finished since
 	at       int            // its number
 	given    map[string]int // kept: what the task got before it, as in spec.Kept
@@ -72,7 +73,7 @@ func (t *turn) heard(h spec.Heard) error {
 	r.at = t.state.Heard
 	meanwhile := t.state.Pending != nil || t.state.Live != nil
 	if r.has(stopTask) || (meanwhile || h.Unheard) && r.isBareNo() {
-		t.forgetUnconfirmed()
+		t.forgetUnconfirmed(&r)
 	}
 	take := t.reply
 	switch {
@@ -255,6 +256,10 @@ func (t *turn) backToQuestion() {
 		ask := t.owed
 		t.owed = nil
 		ask()
+	case t.state.Task.Waiting.Unasked != "":
+		line := t.state.Task.Waiting.Unasked
+		t.state.Task.Waiting.Unasked, t.state.Task.Refused = "", 0
+		t.say(line)
 	case t.state.Task.Flow != "":
 		t.state.Task.Before = nil
 		t.speak(t.state.Task.Waiting.Again)

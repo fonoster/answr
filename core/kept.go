@@ -68,17 +68,17 @@ func (t *turn) unheard(r reading) error {
 	} else if n := len(last); n > 0 && last[n-1].Line == short.Line {
 		last = append(slices.Clone(last[:n-1]), t.state.Task.Waiting.Again)
 	}
-	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished. With a no, the
-	// one starts now and the other does nothing. "Yes, and cancel the other one" waits: the yes needs the question first.
-	starts := r.flow != "" && !r.has(affirm)
-	if starts {
-		t.takeRequest(&r)
+	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished.
+	// "Yes, and cancel the other one" waits: the yes needs the question first.
+	r.now = r.flow != "" && !r.has(affirm)
+	tooLate := finished && r.has(stopTask)
+	if tooLate {
+		r.Intents = without(r.Intents, stopTask)
 	}
-	if starts && t.waitsForTask(r.flow) || finished && r.has(stopTask) {
-		r.Intents = append(without(r.Intents, stopTask), spec.IntentReading{ID: deny, Confidence: 1})
-	}
-	if err := t.heardMeanwhile(r); err != nil {
-		return err
+	if !tooLate || !saysNothing(r.Reading) {
+		if err := t.heardMeanwhile(r); err != nil {
+			return err
+		}
 	}
 	if err := t.goAhead(); err != nil {
 		return err
@@ -139,7 +139,9 @@ func (t *turn) keepForLater(r reading) {
 	objects := t.state.Pending != nil && t.changesCall(r)
 	r.given = t.givenSoFar()
 	r.forTask = r.flow == "" && len(r.Values) > 0 && t.requestFor(r) < 0
-	if !r.has(offMap) && t.toRequests(&r) {
+	if r.has(offMap) {
+		t.addKnown(&r)
+	} else if t.toRequests(&r) {
 		if r.flow == "" && len(r.answers) == 0 {
 			return
 		}
@@ -147,10 +149,11 @@ func (t *turn) keepForLater(r reading) {
 	if objects && len(r.Values) > 0 {
 		t.state.Pending.Objected = true
 	}
+	r.now = r.now || r.flow != "" && r.has(deny) && t.waitsForTask(r.flow)
 	if r.flow != "" { // the active flow's own intent says nothing next to it, and would once another flow is active
 		r.Intents = without(r.Intents, t.state.Task.Flow)
 	}
-	t.state.Kept = append(t.state.Kept, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at, Given: r.given, Task: r.forTask})
+	t.state.Kept = append(t.state.Kept, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at, Given: r.given, Task: r.forTask, Now: r.now})
 }
 
 // givenSoFar is what the task got, and will get from the sentences that still wait.
@@ -175,7 +178,10 @@ func (t *turn) runKept(i int) error {
 	r := t.read(k.Heard)
 	t.state.Kept = slices.Delete(t.state.Kept, i, i+1)
 	r.kept, r.corrects, r.over, r.at = true, r.has(deny), k.Over, k.At
-	r.given, r.forTask = k.Given, k.Task
+	r.given, r.forTask, r.now = k.Given, k.Task, k.Now
+	if k.Now && !t.waitsForTask(r.flow) { // what they asked for has started since
+		r.corrects, r.Intents = false, without(r.Intents, deny)
+	}
 	t.noteNo(r)
 	left := without(r.Intents, append(meaningless, deny)...)
 	stripped := len(left) < len(r.Intents)
@@ -307,18 +313,45 @@ func (t *turn) withoutOver(h spec.Heard, over ...string) spec.Reading {
 	return r
 }
 
-// forgetUnconfirmed drops the requests that wait and have no confirm before their write. The caller said "no" or "forget
-// it", or something failed, and a write must not follow that by itself.
-func (t *turn) forgetUnconfirmed() {
-	if live := t.state.Live; live != nil {
-		if t.isUnconfirmed(t.read(live.Rest.Heard).flow) {
-			rest := &live.Rest.Heard
-			rest.Reading.Intents = without(rest.Reading.Intents, t.read(*rest).flow)
-			rest.Reading.Values = nil
-		}
+// forgetUnconfirmed drops the requests that wait and have no confirm before their write, with what was said for them. The
+// caller said "no" or "forget it", or something failed, and a write must not follow that by itself. Only the one that the
+// caller names with it stays: "forget it, just cancel that visit".
+func (t *turn) forgetUnconfirmed(r *reading) {
+	t.gather(func(flow string) bool {
+		return t.isUnconfirmed(flow) || r != nil && flow == r.flow && t.waitsForTask(flow)
+	})
+	if r != nil && r.flow != "" {
+		t.takeRequest(r)
 	}
-	t.state.Kept = slices.DeleteFunc(t.state.Kept, func(k spec.Kept) bool { return t.isUnconfirmed(t.read(k.Heard).flow) })
-	t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool { return t.isUnconfirmed(q.Flow) })
+	t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool {
+		if !t.isUnconfirmed(q.Flow) {
+			return false
+		}
+		t.state.Kept = slices.DeleteFunc(t.state.Kept, func(k spec.Kept) bool { return askedIn(q, k.At) })
+		return true
+	})
+}
+
+// gather moves the requests that still wait inside a sentence to the list, where the values said for them later are.
+func (t *turn) gather(picks func(flow string) bool) {
+	var waits []reading
+	move := func(k *spec.Kept) bool {
+		r := t.read(k.Heard)
+		if r.flow == "" || !picks(r.flow) {
+			return false
+		}
+		r.at, r.given = k.At, k.Given
+		waits = append(waits, r)
+		k.Heard.Reading.Intents, k.Heard.Reading.Values = without(r.Intents, r.flow), nil
+		return true
+	}
+	if t.state.Live != nil {
+		move(&t.state.Live.Rest)
+	}
+	t.state.Kept = slices.DeleteFunc(t.state.Kept, func(k spec.Kept) bool { return move(&k) })
+	for _, r := range waits {
+		t.addRequest(r)
+	}
 }
 
 func (t *turn) isUnconfirmed(flow string) bool {

@@ -131,6 +131,11 @@ func (t *turn) ask(w spec.Waiting, line string) {
 		t.say(line)
 		return
 	}
+	if unasked := before.Unasked; unasked != "" {
+		t.wait(w)
+		t.say(unasked)
+		return
+	}
 	if before.Step != w.Step {
 		w = *before // a branch asked for the slot, in its own words
 	} else if before.Again.Line == w.Line {

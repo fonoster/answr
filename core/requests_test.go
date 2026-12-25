@@ -48,6 +48,7 @@ func TestRequestsThatWait(t *testing.T) {
 	text := "It can wait outside."
 	answered, failed := spec.LiveDone{Text: &text}, liveFailed()
 	invalid := spec.ProblemInvalid
+	noTime := sentence([]string{"inform"}, spec.ValueReading{Entity: "time", Problem: &invalid})
 	noDay := sentence([]string{"inform"}, spec.ValueReading{Entity: "weekday", Problem: &invalid})
 
 	noName := sentence([]string{"inform"}, spec.ValueReading{Entity: "person_name", Problem: &invalid})
@@ -234,6 +235,36 @@ func TestRequestsThatWait(t *testing.T) {
 		{"a yes with a request, to a question that nobody heard, waits for a yes to it", nil,
 			[]spec.Event{booking, result("c1", "open"), unheard("affirm cancel", leo), yes, result("c2", "booked")},
 			[]string{check, bookAna}, []string{"book.booked", "cancel.confirm"}},
+		{"\"forget it, just cancel that visit\" during a write cancels the one that waits", noConfirm,
+			[]spec.Event{booking, say("cancel", leo), result("c1", "open"), say("stop_task cancel"), result("c2", "booked")},
+			[]string{check, bookAna, "cancel Leo Marsh"}, []string{"book.booked", "cancel"}},
+		{"also when the live model finds that they said it", noConfirm,
+			[]spec.Event{booking, say("cancel", leo), say("off_map cancel"), result("c1", "open"), handBack("stop_task")},
+			[]string{check, "cancel Leo Marsh"}, []string{"cancel"}},
+		{"also when they asked for it again at a question", noConfirm,
+			[]spec.Event{booking, say("cancel", leo), spec.ToolResult{Call: "c1", Outcome: "taken", Fields: map[string]any{"day": "friday", "time": "10:30"}}, say("off_map cancel"), handBack("stop_task")},
+			[]string{check, "cancel Leo Marsh"}, []string{"cancel"}},
+		{"a name that the live model finds in the sentence that asked goes with it", noConfirm,
+			[]spec.Event{booking, say("off_map cancel"), result("c1", "open"), handBack("inform", leo), result("c2", "booked")},
+			[]string{check, bookAna, "cancel Leo Marsh"}, []string{"book.booked", "cancel"}},
+		{"and a no that it finds there starts it at once", nil,
+			[]spec.Event{booking, say("off_map cancel", leo), spec.ToolResult{Call: "c1", Outcome: "taken", Fields: map[string]any{"day": "friday", "time": "10:30"}}, handBack("deny")},
+			[]string{check}, []string{"cancel.confirm"}},
+		{"a request that nobody heard the question for starts after the live model too", nil,
+			[]spec.Event{booking, result("c1", "open"), unheard("off_map cancel", leo), answered},
+			[]string{check}, []string{"words", "cancel.confirm"}},
+		{"a request that nobody heard the question for takes the first that waits, and the other stays", nil,
+			[]spec.Event{booking, say("cancel", leo), say("cancel", sam), result("c1", "open"), unheard("cancel"), yes, result("c2", "canceled")},
+			[]string{check, "cancel Leo Marsh"}, []string{"cancel.canceled", "cancel.confirm"}},
+		{"\"no, cancel that visit\" said twice starts it, and is no answer to its question", nil,
+			[]spec.Event{booking, say("cancel", leo), say("deny cancel"), say("deny cancel"), result("c1", "open")},
+			[]string{check}, []string{"cancel.confirm"}},
+		{"after the same was asked for again, \"no, Ana Diaz\" corrects that one", nil,
+			[]spec.Event{booking, say("cancel", leo), say("cancel", sam), say("cancel", leo), say("deny", ana), result("c1", "open"), yes, result("c2", "booked"), yes},
+			[]string{check, bookAna, "cancel Ana Diaz"}, []string{"cancel"}},
+		{"a day and a name whose last ones went to two places are for the booking", noConfirm[:1],
+			[]spec.Event{booking, say("cancel", leo), say("inform", "monday"), say("inform", sam), say("inform", "tuesday", ana), result("c1", "open"), result("c2", "open"), result("c3", "booked")},
+			[]string{check, "check tuesday 09:00", "book tuesday Ana Diaz 09:00"}, []string{"book.booked", "cancel.confirm"}},
 		{"a goodbye drops them", nil,
 			[]spec.Event{booking, say("cancel", leo), say("goodbye")}, []string{check}, []string{"goodbye"}},
 		{"also next to a yes to what the lookup offers", noConfirm[:1],
@@ -249,6 +280,9 @@ func TestRequestsThatWait(t *testing.T) {
 		// Nothing is asked while a sentence waits.
 		{"a day that doesn't exist is asked for after the answers", nil,
 			[]spec.Event{booking, noDay, say("hours"), result("c1", "open")}, []string{check}, []string{"answer.hours", "book.day.invalid"}},
+		{"also after a lookup that failed", nil,
+			[]spec.Event{booking, noTime, say("opening", "friday"), result("c1", "open"), result("c2", spec.OutcomeError)},
+			[]string{check, "first_opening friday"}, []string{"common.tool_error", "book.time.invalid"}},
 		{"and not at all when another one was said since", nil,
 			[]spec.Event{booking, noDay, say("inform", "monday"), result("c1", "open")}, []string{check, "check monday 09:00"}, []string{"check"}},
 		{"a yes with a lookup at an offer looks before the next question", nil,

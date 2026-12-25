@@ -38,7 +38,7 @@ func (t *turn) toRequests(r *reading) bool {
 			return false
 		}
 		t.addValues(i, *r)
-	case !t.waitsForTask(r.flow) || r.has(stopTask):
+	case !t.waitsForTask(r.flow) || r.has(stopTask) || r.now:
 		return false
 	case r.has(deny):
 		i := t.lastRequest(r.flow)
@@ -50,27 +50,14 @@ func (t *turn) toRequests(r *reading) bool {
 		return false // it only comes out of the live model now, and has nothing to wait for
 	default:
 		t.addRequest(*r)
-		t.moveLater(r.at)
 	}
 	r.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool { return !slices.Contains(r.answers, i.ID) })
 	r.flow, r.Values = "", nil
 	return true
 }
 
-// addRequest adds a request to the list where its sentence was said, unless it is there already. One with a value takes the
-// place of one that had none.
+// addRequest adds a request to the list where its sentence was said, with the values said for it since.
 func (t *turn) addRequest(r reading) {
-	if t.sameRequest(r) >= 0 {
-		return
-	}
-	bare := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool {
-		return q.Flow == r.flow && len(t.fitIn(q.Flow, q.Values)) == 0
-	})
-	if bare >= 0 {
-		t.addValues(bare, r)
-		t.state.Requests[bare].Own = len(t.state.Requests[bare].Values)
-		return
-	}
 	i := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.At > r.at })
 	if i < 0 {
 		i = len(t.state.Requests)
@@ -78,14 +65,77 @@ func (t *turn) addRequest(r reading) {
 	t.state.Requests = slices.Insert(t.state.Requests, i, spec.Request{Flow: r.flow, At: r.at})
 	t.addValues(i, r)
 	t.state.Requests[i].Own = len(r.Values)
+	t.moveLater(r.at)
+	t.joinRepeated()
 }
 
+// joinRepeated makes one of two requests when the caller only repeated the first: one was made with values the other has.
+func (t *turn) joinRepeated() {
+	for i := 0; i < len(t.state.Requests); i++ {
+		for j := i + 1; j < len(t.state.Requests); {
+			first, again := &t.state.Requests[i], t.state.Requests[j]
+			had, own := t.fitIn(first.Flow, first.Values), t.fitIn(again.Flow, again.Values[:again.Own])
+			if first.Flow != again.Flow || !within(own, had) && !within(had, own) {
+				j++
+				continue
+			}
+			if !within(own, had) {
+				first.Own = len(first.Values) + again.Own
+			}
+			first.Values = slices.Concat(first.Values, again.Values)
+			for entity, at := range again.Given {
+				put(&first.Given, entity, max(first.Given[entity], at))
+			}
+			first.Again = append(slices.Concat(first.Again, again.Again), again.At)
+			t.state.Requests = slices.Delete(t.state.Requests, j, j+1)
+		}
+	}
+}
+
+// addValues gives a request more values. The last ones said win, also over some that come out of the live model later.
 func (t *turn) addValues(i int, r reading) {
 	q := &t.state.Requests[i]
-	q.Values = slices.Concat(q.Values, r.Values)
+	if slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool { return q.Given[v.Entity] > r.at }) {
+		q.Values, q.Own = slices.Concat(r.Values, q.Values), q.Own+len(r.Values)
+	} else {
+		q.Values = slices.Concat(q.Values, r.Values)
+	}
 	for _, v := range r.Values {
 		put(&q.Given, v.Entity, max(q.Given[v.Entity], r.at))
 	}
+}
+
+// addKnown gives the list the request in a sentence off the map. The live model only looks for what else is in it, and a name
+// said meanwhile is for that request.
+func (t *turn) addKnown(r *reading) {
+	known := *r
+	known.Intents = without(r.Intents, offMap, deny)
+	known.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool {
+		return v.Problem != nil && *v.Problem == spec.ProblemInvalid
+	})
+	if r.flow == "" || !t.toRequests(&known) {
+		return
+	}
+	r.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool {
+		return i.ID != offMap && i.ID != deny && !slices.Contains(r.answers, i.ID)
+	})
+	r.flow, r.Values = "", nil
+}
+
+// askedIn says that a sentence asked for a request, by its number.
+func askedIn(q spec.Request, at int) bool { return q.At == at || slices.Contains(q.Again, at) }
+
+// takeBack returns the request of a sentence to it, when the live model finds that the caller won't wait: "no, cancel it".
+func (t *turn) takeBack(k *spec.Kept) {
+	i := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return askedIn(q, k.At) })
+	if r := t.read(k.Heard); i < 0 || !r.has(deny) && !r.has(stopTask) {
+		return
+	}
+	q := t.state.Requests[i]
+	t.state.Requests = slices.Delete(t.state.Requests, i, i+1)
+	said := &k.Heard.Reading
+	said.Intents = append(slices.Clone(said.Intents), spec.IntentReading{ID: q.Flow, Confidence: 1})
+	said.Values = slices.Concat(said.Values, q.Values)
 }
 
 // moveLater looks again at the sentences said after a request that only came out of the live model now. One that moves no
@@ -118,38 +168,47 @@ func (t *turn) requestFor(r reading) int {
 	if len(r.Values) == 0 || r.has(t.state.Task.Flow) || r.has(stopTask) {
 		return -1
 	}
-	since := 0
-	for _, q := range t.state.Requests {
+	since, last := 0, -1
+	for i, q := range t.state.Requests {
+		if askedIn(q, r.at) && t.canUseAll(q.Flow, r.Values) {
+			return i // the live model found them in the same sentence
+		}
 		if q.At < r.at {
 			since = max(since, q.At)
+			if t.canUseAll(q.Flow, r.Values) {
+				last = i
+			}
 		}
 	}
 	if since == 0 {
 		return -1
 	}
-	var got []int
-	last := -1
-	for i, q := range t.state.Requests {
-		if q.At > r.at {
-			continue
+	got := -1
+	for _, v := range r.Values {
+		i, at := t.lastWith(v.Entity, since, r.at)
+		if r.given[v.Entity] > at || i >= 0 && got >= 0 && i != got {
+			return -1
 		}
-		if slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool { return q.Given[v.Entity] >= since }) {
-			got = append(got, i)
-		}
-		if t.canUseAll(q.Flow, r.Values) {
-			last = i
-		}
+		got = max(got, i)
 	}
-	taskGot := slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool { return r.given[v.Entity] > since })
 	switch {
-	case taskGot || len(got) > 1:
-		return -1
-	case len(got) == 1 && t.canUseAll(t.state.Requests[got[0]].Flow, r.Values):
-		return got[0]
-	case len(got) == 1 || r.has(deny):
+	case got >= 0 && t.canUseAll(t.state.Requests[got].Flow, r.Values):
+		return got
+	case got >= 0 || r.has(deny):
 		return -1
 	}
 	return last
+}
+
+// lastWith finds the request, made before a sentence, that got a value of an entity last, and when. Without one it is -1.
+func (t *turn) lastWith(entity string, since, before int) (last, at int) {
+	last, at = -1, since
+	for i, q := range t.state.Requests {
+		if q.At <= before && q.Given[entity] >= at {
+			last, at = i, q.Given[entity]
+		}
+	}
+	return last, at
 }
 
 func (t *turn) canUseAll(flow string, values []spec.ValueReading) bool {
@@ -165,7 +224,7 @@ func (t *turn) waitsAgain(r reading) bool {
 // for the same again after the question already came back for it.
 func (t *turn) insists(r reading) bool {
 	question := t.state.Task.Waiting
-	if r.has(deny) || r.has(stopTask) || question.For == spec.WaitingChange {
+	if r.has(deny) || r.has(stopTask) || r.now || question.For == spec.WaitingChange {
 		return true
 	}
 	i := t.sameRequest(r)

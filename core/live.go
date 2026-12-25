@@ -15,7 +15,7 @@ func (t *turn) offMap(r reading) error {
 	step := t.step(t.state.Task.Waiting.Step)
 	list, n := t.count(offMap, step.Handlers.OffMap, t.graph.Handlers.OffMap)
 	b := list[min(n, len(list))-1]
-	rest := spec.Kept{Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}, Over: r.over, At: r.at, Given: r.given, Task: r.forTask}
+	rest := spec.Kept{Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}, Over: r.over, At: r.at, Given: r.given, Task: r.forTask, Now: r.now}
 	live := spec.LiveTurn{Rest: rest, Backup: b.Say, Waited: r.kept}
 	if b.Then == spec.ThenLive {
 		t.state.Live = &live
@@ -56,7 +56,7 @@ func (t *turn) askLive(text string) {
 	if flow := t.state.Task.Flow; flow != "" {
 		ask.Flow = &flow
 	}
-	if question := t.state.Task.Waiting.Line; question != "" {
+	if question := t.state.Task.Waiting.Line; question != "" && t.state.Task.Waiting.Unasked == "" {
 		ask.Question = &question
 	}
 	t.effects = append(t.effects, ask)
@@ -94,7 +94,7 @@ func (t *turn) runRest(live spec.LiveTurn) (bool, error) {
 		return true, nil
 	}
 	r := t.read(live.Rest.Heard)
-	r.rest, r.kept, r.at, r.given = true, live.Waited, live.Rest.At, live.Rest.Given
+	r.rest, r.kept, r.at, r.given, r.now = true, live.Waited, live.Rest.At, live.Rest.Given, live.Rest.Now
 	if live.Waited && !(live.Rest.Task && r.flow == "") {
 		t.toRequests(&r)
 	}
@@ -169,11 +169,13 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 		said.Intents = slices.Concat([]spec.IntentReading{{ID: *e.Intent, Confidence: 1}}, said.Intents)
 	}
 	said.Values = slices.Clone(said.Values)
+	t.takeBack(&k)
 	before := len(said.Intents) + len(said.Values)
 	r := t.read(k.Heard)
 	r.kept, r.at = live.Waited, k.At
 	if r.has(stopTask) || r.isBareNo() {
-		t.forgetUnconfirmed()
+		t.forgetUnconfirmed(&r)
+		said.Values = r.Values
 	}
 	t.noteNo(r)
 
@@ -186,7 +188,7 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	}
 	corrects := live.Waited && r.has(deny)
 	r = t.read(k.Heard)
-	r.at, r.given = k.At, k.Given
+	r.at, r.given, r.now = k.At, k.Given, corrects || k.Now
 	if live.Waited && !(k.Task && r.flow == "" && len(e.Values) == 0) && t.toRequests(&r) {
 		t.startOver(offMap)
 	}

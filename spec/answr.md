@@ -366,7 +366,8 @@ of [`wire.go`](wire.go).
      - The open question comes back in full, not as its `again`, also when a lookup comes first. The question of a task that is
        set aside does too. Only one that said a value that was cleared since comes back as its `again`.
      - When nothing else is left of it, the last reply is said again, with its question in full.
-     - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn). With an `affirm` it waits.
+     - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn). With an `affirm` it waits. The
+       requests that already wait go on waiting.
      - When the last reply ended with `completed.say`, that reply is said again before anything else, so the caller learns what
        was done. A `stop_task` is then dropped.
 6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
@@ -468,26 +469,31 @@ and with no "anything else?" before it.
 
 **Which ones wait**
 
-- A request said during a call or a live turn, or next to a yes. With a `deny` or a `stop_task` it doesn't: "no, cancel my
-  visit instead" starts at once.
+- A request said during a call or a live turn, also next to `off_map`, or next to a yes. With a `deny` or a `stop_task` it
+  doesn't: "no, cancel my visit instead" starts at once.
 - During a lookup that interrupted nothing there is no task to wait for. The first request starts right after the result or the
   live turn, and the others wait for it.
 - A request for the active flow, or for the one set aside, is about that task.
 - **None is there twice.** A request with the same values as one for that flow, or with none, isn't added. One with a value
   takes the place of one with none: "cancel my other visit" and "cancel the visit of Leo Marsh" are one cancellation. With
-  other values it is another. A `partial` value counts as none.
+  other values it is another. A `partial` value counts as none. It keeps the place of the sentence that asked for it first,
+  also when the live model only finds that out later.
 - When a flow starts or ends, a request for it goes too, unless it has a value that is different from those of the flow.
 
 **What was said last wins.** Values said during a call or a live turn, in a sentence that names no flow, go together:
 
-1. To the request that got a value of the same entity since the last request was made, if its flow collects all of them. After
-   "cancel the visit of Leo Marsh", "no, Sam Lee" is for the cancellation. The last of two values for one slot counts.
-2. To the active flow, when that got a value of the same entity since then, or when they would go to two places.
+1. To the request that got a value of the same entity last, since the last request was made, if its flow collects all of them.
+   After "cancel the visit of Leo Marsh", "no, Sam Lee" is for the cancellation. The last of two values for one slot counts.
+2. To the active flow, when that got a value of the same entity after it, or when they would go to two places.
 3. When neither did, to the last request whose flow collects them all. With a `deny`, or without such a request, to the active
    flow: after "cancel my other visit", "it's for Leo Marsh" is for the cancellation, and "no, it's for Leo Marsh" corrects the
    booking.
 
-"No, cancel the visit of Sam Lee", when a cancellation already waits, corrects the last one, which goes on waiting.
+A value belongs to the request it was said for, whatever is asked for again or dropped after that: when a "no" drops a
+cancellation, "it's for Leo Marsh" goes with it, and not to the booking.
+
+"No, cancel the visit of Sam Lee", when a cancellation already waits, corrects the last one, which goes on waiting. "No,
+cancel that visit" adds nothing to it, so it starts right after the call.
 
 **Asked for again at an open question**, a request goes on waiting. A value for the active flow is taken, and else the question
 is asked again. It starts at once, with the values it had, when the caller insists:
@@ -504,6 +510,8 @@ place of the last one.
 - When the task failed, or the caller stopped it, they stay, and the first one starts. **A flow with a `write` that has no
   `confirm` before it doesn't**: nothing may be canceled right after "forget it" that nobody confirmed. It is the same after a
   `deny` with no value and no flow, said during a call or a live turn. A lookup that fails inside a task doesn't end the task.
+- The request that the caller names next to the `stop_task` isn't dropped, and starts with the values it had: "forget it, just
+  cancel that visit".
 - `goodbye`, `end` and `handoff` discard them all. So does a `stop_task` with no task: "cancel my visit" and "forget it", both
   said to a busy live model, leave nothing.
 
