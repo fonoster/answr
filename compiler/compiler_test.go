@@ -60,6 +60,7 @@ func recorded(t *testing.T, dir string) (paths, answers []string) {
 	}
 	// Mend asks for its own, and Write never does.
 	paths = slices.DeleteFunc(paths, func(path string) bool { return strings.HasPrefix(filepath.Base(path), "mend.") })
+	slices.SortFunc(paths, func(a, b string) int { return cmp.Compare(order(a), order(b)) })
 	for _, path := range paths {
 		r, err := readRecord(path)
 		if err != nil {
@@ -69,6 +70,9 @@ func recorded(t *testing.T, dir string) (paths, answers []string) {
 	}
 	return paths, answers
 }
+
+// order puts the draft before its design. The names of the others are in order.
+func order(path string) string { return strings.Replace(filepath.Base(path), "design", "drafu", 1) }
 
 // With ANSWR_REKEY=1 the answers of every agent are kept and count for the prompts as they are now. It is for the answers
 // that we wrote or edited by hand: what a real LLM would say to a changed prompt has to be asked.
@@ -140,7 +144,7 @@ func TestCMP002_AsksOnlyForWhatChanged(t *testing.T) {
 func TestCMP003_RepairsAWrongAnswer(t *testing.T) {
 	a := readAgent(t, dental)
 	_, answers := recorded(t, dental)
-	draft, hours := answers[0], answers[1]
+	draft, hours := answers[0], answers[2]
 	good, err := Write(t.Context(), a, &LLM{Model: a.Build.LLM, Dir: filepath.Join(dental, "recorded")})
 	if err != nil {
 		t.Fatal(err)
@@ -165,8 +169,8 @@ func TestCMP003_RepairsAWrongAnswer(t *testing.T) {
 		{"a type nobody can hear", 0, `"type": "person_name"`, `"type": "phone"`, `can't hear the type "phone"`, ""},
 		{"a value the tool doesn't take", 0, `"friday": {`, `"sunday": {`, `can be "sunday", and check_availability doesn't take it`, ""},
 		{"a value that is missing", 0, `"friday": {`, `"sunday": {`, `takes "friday"`, ""},
-		{"no sentences for an intent", 1, `"address": [`, `"adress": [`, `0 sentences for the intent "address"`, ""},
-		{"sentences that aren't a list", 1, hours, `{"address": "where are you"}`, "address", ""},
+		{"no sentences for an intent", 2, `"address": [`, `"adress": [`, `0 sentences for the intent "address"`, ""},
+		{"sentences that aren't a list", 2, hours, `{"address": "where are you"}`, "address", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			wrong := strings.Replace(answers[c.step], c.from, c.to, 1)

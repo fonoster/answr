@@ -44,9 +44,13 @@ func Write(ctx context.Context, a *spec.Agent, l *LLM) (*Source, error) {
 	if _, err := time.LoadLocation(a.Timezone); err != nil {
 		return nil, fmt.Errorf("the time zone of the agent: %w", err)
 	}
-	graph, written, err := draft(ctx, a, l)
+	_, written, err := draft(ctx, a, l)
 	if err != nil {
 		return nil, fmt.Errorf("writing the graph: %w", err)
+	}
+	graph, written, err := design(ctx, a, l, written)
+	if err != nil {
+		return nil, fmt.Errorf("designing the conversation: %w", err)
 	}
 	g, err := spec.ParseGraph(graph)
 	if err != nil {

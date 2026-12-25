@@ -9,7 +9,7 @@ nothing else.
   "fields":    { tool: { outcome: { field: slot } } },
   "intents":   { id: intent },
   "flows":     { id: { "steps": [step] } },
-  "lines":     { id: { "text": "...", "ways": [wording], "closing": [wording] } },
+  "lines":     { id: { "text": "..." } },
   "handlers":  { ... },
   "completed": { ... }
 }
@@ -162,19 +162,13 @@ Follow the prompt: its order, its rules, its style. Where it says nothing, do wh
   notice that you misheard.
 - Don't promise what the prompt or a tool doesn't give you, and never make up a fact.
 
-# How lines sound
+# Lines
 
-- They are heard on a phone. Short, warm, plain words, one question at a time.
-- All of them are in the language of the agent. Ids stay in English.
+A conversation designer writes the final words after you, and adds other wordings, repair and small talk. So write one plain and correct
+`text` for each line, without `ways` and `closing`.
+
+- They are heard on a phone: short, one question at a time, in the language of the agent. Ids stay in English.
 - Write numbers, times and prices as they are said: "ninety dollars". No digits, symbols, lists or dashes.
 - Values are said as in `say`. A sentence has to sound right with every one of them.
 - Use few values in a line. Each combination is recorded.
 - **An answer just answers.** No "is there anything else?" after it, and no question that nobody needs.
-- **No two replies in a row begin or end the same way.** Not every question begins with "Sure" or "Great". Don't repeat what the
-  caller has just heard.
-- A wording is `{ "text": "...", "weight": 40 }`, and a higher weight is more usual. It says the same as the `text` of its line, with
-  the same values, in the style of the prompt.
-  - `ways`: two or three other wordings for a line that can come up more than once in a call: most of the `common` ones.
-  - `closing`: two or three wordings for each line that answers a question or says that a task is done. They are for the end of a
-    reply, when nothing is open. One may be warmer or shorter, and none offers more help. A line for a task says in each
-    that it is done.

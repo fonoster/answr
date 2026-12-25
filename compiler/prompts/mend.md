@@ -1,5 +1,5 @@
-You made a phone agent: a conversation graph, and sentences that teach a small model what callers mean. You followed the two
-guides below. Then scripted calls were played against it, and some went wrong. Find out why, and mend the agent.
+You made a phone agent: a conversation graph, and sentences that teach a small model what callers mean. You followed the three
+guides below: for the graph, for the sentences, and for what the agent says. Then scripted calls were played against it, and some went wrong. Find out why, and mend the agent.
 
 - **Mend the cause, for every caller who could get there, and not only for the one in the script.** The scripts are a sample:
   other calls that you don't see are played later. Never copy the sentence of a script. When a sentence was understood as
@@ -21,7 +21,7 @@ Answer with one JSON object and nothing else:
 }
 ```
 
-- `graph` has the sections of the first guide, and in each one only the entries that change. An entry takes the place of the whole
+- `graph` has the sections of the first guide, and the third one says how its lines sound. It has and in each one only the entries that change. An entry takes the place of the whole
   one with its id, and `null` removes it. `completed` is one entry. What you leave out stays.
 - `sentences` has only the intents that change, and `off_map` can be one. `drop` repeats sentences exactly as they are. An intent
   that is new needs 60 sentences, and one that you remove loses its own.

@@ -67,6 +67,7 @@ func compileAgent(t *testing.T, source []byte) compiling {
 		t.Fatal(err)
 	}
 	script := []fake.Reply{{Content: "Here it is:\n```json\n" + string(draft.Answer) + "\n```"}}
+	script = append(script, fake.Reply{Content: `{"who": "Nobody new."}`})
 	for range 8 {
 		script = append(script, fake.Reply{Content: string(phrasings)}) // the compiler takes the intents that it asked for
 	}
@@ -126,7 +127,7 @@ func TestCMP005_Compile(t *testing.T) {
 		t.Errorf("the first request could go over the limit: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
 	got := compile("--paid", "--max-cost", "5", "--config", c.config)
-	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 9 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+": 34 intents, 170 phrasings, ") {
+	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 10 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+": 34 intents, 170 phrasings, ") {
 		t.Fatalf("got %+v", got)
 	}
 	_, b := readBundle(t, out)
@@ -146,7 +147,7 @@ func TestCMP005_Compile(t *testing.T) {
 			t.Errorf("a request with %q", r.Headers.Get("Authorization"))
 		}
 	}
-	if again := compile(); again.code != 0 || again.err != "" || again.out != got.out || len(p.LLM.Requests()) != 9 {
+	if again := compile(); again.code != 0 || again.err != "" || again.out != got.out || len(p.LLM.Requests()) != 10 {
 		t.Errorf("the second time: got %+v and %d requests", again, len(p.LLM.Requests()))
 	}
 	if other := compile("--llm", astra); other.code != 1 || !strings.Contains(other.err, "has changed since") {

@@ -18,14 +18,14 @@ var draftPrompt string
 
 // drafted is what the LLM writes of a graph, with the names of graph.json. Code adds what it can't choose.
 type drafted struct {
-	Entities  jsontext.Value                              `json:"entities"`
-	Slots     jsontext.Value                              `json:"slots"`
-	Fields    map[string]map[string]map[string]spec.Field `json:"fields"` // tool, outcome, field
-	Intents   map[string]jsontext.Value                   `json:"intents"`
-	Flows     map[string]jsontext.Value                   `json:"flows"`
-	Lines     map[string]jsontext.Value                   `json:"lines"`
-	Handlers  map[string]jsontext.Value                   `json:"handlers"`
-	Completed jsontext.Value                              `json:"completed"`
+	Entities  jsontext.Value                              `json:"entities,omitzero"`
+	Slots     jsontext.Value                              `json:"slots,omitzero"`
+	Fields    map[string]map[string]map[string]spec.Field `json:"fields,omitzero"` // tool, outcome, field
+	Intents   map[string]jsontext.Value                   `json:"intents,omitzero"`
+	Flows     map[string]jsontext.Value                   `json:"flows,omitzero"`
+	Lines     map[string]jsontext.Value                   `json:"lines,omitzero"`
+	Handlers  map[string]jsontext.Value                   `json:"handlers,omitzero"`
+	Completed jsontext.Value                              `json:"completed,omitzero"`
 }
 
 type graphFile struct {
