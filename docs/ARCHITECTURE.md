@@ -213,7 +213,12 @@ These rules keep the parts separate:
 5. **When a component fails**, its notes stop and the call goes on as if it weren't there. Without speech to text, a spoken
    call can't go on.
 
-**With the LLM interface** the app has its own speech, so only typed words arrive, already complete. They take the same path.
+**Where it runs.** All of it is inside the engine, and which parts run depends on the interface:
+
+- **Speech interface:** the engine gets the caller's audio over the WebSocket and gives it to the components. Speech to text
+  can be a service, such as Deepgram, that the engine calls. The engine has the agent's audio already, since it plays it.
+- **LLM interface:** the app has its own speech and sends text, already complete. No audio reaches the engine, so only
+  intent runs. The words take the same path.
 
 **Privacy.** The notes have what the caller said, so they never go to the log. A voiceprint identifies a person, and some laws
 ask for consent first. So caller matching only runs when the operator turns it on, and Answr keeps no voiceprint until we
