@@ -316,7 +316,7 @@ step(graph, state, event) -> (state, effects)
 | Event | |
 | :--- | :--- |
 | `start` | Session begins. Context values, date, seed |
-| `heard` | A sentence and its reading: intents with confidence, values, whether it is complete |
+| `heard` | A sentence and its reading: intents with confidence, values, whether it is complete. `unheard` when the last reply never reached the caller |
 | `tool_result` | Outcome and fields for a call id |
 | `live_done` | The live model answered, hands the turn back with a topic and values, or `failed`: it couldn't answer |
 | `interrupted` | How much of the last reply was really played |
@@ -369,6 +369,15 @@ of [`wire.go`](wire.go).
    - A request that waits, also in a sentence the live model has, is dropped after a `deny`, a `stop_task` or a failed finish
      when no `confirm` comes before its `write`, so that no `write` follows one by itself. With a `confirm` it goes on
      waiting, since it asks first.
+   - **With `unheard`, a sentence is taken in the same way when no call is pending**, since it can't answer a question that
+     nobody heard either. What differs:
+     - The open question comes back in full, not as its `again`, also when a lookup comes first. The question of a task that is
+       set aside does too. Only one that said a value that was cleared since comes back as its `again`.
+     - When nothing else is left of it, the last reply is said again, with its question in full. If a sentence that had waited
+       ran in that reply, only what was said from there on comes again.
+     - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn). With an `affirm` it waits.
+     - When the last reply ended with `completed.say`, that reply is said again before anything else, so the caller learns what
+       was done. A `stop_task` is then dropped.
 6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
    - `goodbye` and `stop_task` are taken at once, and discard what waits. The answer that still comes is ignored, also after
      `end`.

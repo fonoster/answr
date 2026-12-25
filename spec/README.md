@@ -129,6 +129,51 @@ A case with the format `tool_http` is one call of a tool: the answer of its serv
 
 In every case the service must get exactly one request.
 
+### Chat Completions
+
+A case with the format `chat` is one or more requests to the engine, in order, and what each one gets.
+
+```json
+{
+  "id": "ENG-023",
+  "title": "The session can be in the metadata",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": { "i'd like to book a cleaning": { "intent": "book_visit", "confidence": 0.99 } },
+  "tools": [],
+  "steps": [
+    {
+      "body": {
+        "model": "agent",
+        "messages": [{ "role": "user", "content": "I'd like to book a cleaning" }],
+        "metadata": { "answr_session": "s1" }
+      },
+      "status": 200, "content": "What day works for you?", "answr": { "status": "open" }
+    }
+  ]
+}
+```
+
+| Key | What |
+| :--- | :--- |
+| `graph`, `change` | As in the state machine cases. The runner sets `policy.variety` to 0 |
+| `date` | The day of every call |
+| `matches` | As in a `reading` case |
+| `tools` | What the tools answer: the rules of [`FAKES.md`](../docs/FAKES.md#tools) |
+| `steps` | The requests |
+
+The engine serves the same graph twice, as `agent` and as `other`. The keys of a step:
+
+| Key | What |
+| :--- | :--- |
+| `session` | The `Answr-Session` header. Without the key, there is no header |
+| `body` | Any JSON, or a string that is sent as it is |
+| `status` | The HTTP status |
+| `content`, `answr` | The whole text of the answer, and its `answr` object. When the body has `"stream": true` the runner joins the chunks, and checks that the stream is as in [`ARCHITECTURE.md`](../docs/ARCHITECTURE.md#llm-interface) |
+| `error` | Instead of those two: the `code` of the error and, unless it is null, its `param` |
+| `calls` | Optional: how many requests the tools got in this step |
+
 ### Hearing and saying values
 
 `NLU` cases hold sentences by language, and one case is one ability. The values are the same in every language, and a case
@@ -257,7 +302,7 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | `COR` | State machine: events in, effects out |
 | `NLU` | Values and matching, per language |
 | `CMP` | Compiler stages, with recorded LLM answers |
-| `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP |
+| `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP and Chat Completions |
 
 `SPC`, `COR`, `NLU` and `ENG` have cases so far. Run them all, one family, or one case:
 
@@ -265,7 +310,8 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
 go test -run TestConformance ./core/...            # COR
-go test -run TestConformance ./providers/tools     # ENG
+go test -run TestConformance ./providers/tools     # ENG, tools over HTTP
+go test -run TestConformance ./engine              # ENG, Chat Completions
 go test -run TestConformance ./nlu/                # NLU, matching and reading
 go test -run TestConformance ./nlu/lang/           # NLU, hear, say and correct
 go test -run TestConformance/SPC-011 ./spec/...

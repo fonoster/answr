@@ -22,6 +22,9 @@ const maxResults = 100
 // ErrOver says that the agent ended the call or handed it off.
 var ErrOver = errors.New("the call is over")
 
+// ErrReading says that a sentence could not be read. What it wraps can quote the sentence, so it isn't for a log.
+var ErrReading = errors.New("the sentence could not be read")
+
 // Tools runs the tools of an agent. *tools.Runner is one.
 type Tools interface {
 	Run(ctx context.Context, session string, c spec.Call) (spec.ToolResult, error)
@@ -156,9 +159,9 @@ func (s *Session) Hear(ctx context.Context, h nlu.Heard) (Reply, error) {
 	}
 	reading, err := s.agent.nlu.Read(ctx, h, s.state.Turn())
 	if err != nil {
-		return Reply{}, err
+		return Reply{}, fmt.Errorf("%w: %w", ErrReading, err)
 	}
-	return s.run(ctx, spec.Heard{Text: h.Text, Reading: reading})
+	return s.run(ctx, spec.Heard{Text: h.Text, Unheard: h.Unheard, Reading: reading})
 }
 
 // run gives an event to the state machine, and then the answer to each call and each ask_live that follows from it.

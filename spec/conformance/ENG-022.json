@@ -1,0 +1,43 @@
+{
+  "id": "ENG-022",
+  "title": "Two sessions don't mix",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {
+    "i'd like to book a cleaning": {"intent": "book_visit", "confidence": 0.99},
+    "monday": {"intent": "inform", "confidence": 0.97},
+    "are you there": {"intent": "greet", "confidence": 0.99}
+  },
+  "tools": [],
+  "steps": [
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "I'd like to book a cleaning"}]},
+      "status": 200,
+      "content": "What day works for you?",
+      "answr": {"status": "open"}
+    },
+    {
+      "session": "s2",
+      "body": {"model": "agent", "messages": [{"role": "user", "content": "Are you there?"}]},
+      "status": 200,
+      "content": "How can I help you?",
+      "answr": {"status": "open"}
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I'd like to book a cleaning"},
+          {"role": "assistant", "content": "What day works for you?"},
+          {"role": "user", "content": "Monday"}
+        ]
+      },
+      "status": 200,
+      "content": "And what time would you like?",
+      "answr": {"status": "open"}
+    }
+  ]
+}

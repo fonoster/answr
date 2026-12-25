@@ -1,0 +1,100 @@
+{
+  "id": "ENG-033",
+  "title": "A request with nothing new from the caller gets the last answer again",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {
+    "i want a checkup on friday at nine": {"intent": "book_visit", "confidence": 0.99},
+    "yes": {"intent": "affirm", "confidence": 0.99}
+  },
+  "tools": [
+    {
+      "tool": "check_availability",
+      "arguments": {"day": "friday", "time": "09:00"},
+      "outcome": "taken",
+      "fields": {"offer_day": "friday", "offer_time": "10:30"}
+    },
+    {"tool": "check_availability", "outcome": "open"},
+    {"tool": "book_visit", "outcome": "booked"}
+  ],
+  "steps": [
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [{"role": "user", "content": "I want a checkup on Friday at nine"}]
+      },
+      "status": 200,
+      "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?",
+      "answr": {"status": "open"},
+      "calls": 1
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {"role": "assistant", "content": "Sorry, that time"},
+          {
+            "role": "developer",
+            "content": "The user may have said something. Repeat your question."
+          }
+        ]
+      },
+      "status": 200,
+      "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {
+            "role": "developer",
+            "content": "The user may have said something. Repeat your question."
+          }
+        ]
+      },
+      "status": 200,
+      "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {"model": "agent", "messages": []},
+      "status": 200,
+      "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?",
+      "answr": {"status": "open"},
+      "calls": 0
+    },
+    {
+      "session": "s1",
+      "body": {
+        "model": "agent",
+        "messages": [
+          {"role": "user", "content": "I want a checkup on Friday at nine"},
+          {"role": "assistant", "content": "Sorry, that time"},
+          {
+            "role": "developer",
+            "content": "The user may have said something. Repeat your question."
+          },
+          {
+            "role": "assistant",
+            "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+          },
+          {"role": "user", "content": "Yes"}
+        ]
+      },
+      "status": 200,
+      "content": "Good news, ten thirty is open. What's your first and last name?",
+      "answr": {"status": "open"},
+      "calls": 0
+    }
+  ]
+}
