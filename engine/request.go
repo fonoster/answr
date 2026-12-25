@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"crypto/sha256"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -13,6 +14,8 @@ import (
 )
 
 const (
+	maxSession = 200 // characters
+
 	sessionHeader = "Answr-Session"
 	sessionKey    = "answr_session" // in metadata
 
@@ -38,6 +41,26 @@ func (r *request) sentence() (text string, said bool) {
 		return "", false
 	}
 	return r.messages[len(r.messages)-1].text, true
+}
+
+// sentences is how many messages are from the user.
+func (r *request) sentences() int {
+	n := 0
+	for _, m := range r.messages {
+		if m.role == user {
+			n++
+		}
+	}
+	return n
+}
+
+// digest tells whether two requests have the same messages.
+func (r *request) digest() [sha256.Size]byte {
+	h := sha256.New()
+	for _, m := range r.messages {
+		fmt.Fprintf(h, "%s %d %s", m.role, len(m.text), m.text)
+	}
+	return [sha256.Size]byte(h.Sum(nil))
 }
 
 type object = map[string]jsontext.Value
@@ -96,7 +119,9 @@ func parse(header http.Header, body []byte) (*request, *failure) {
 			}
 			r.messages = append(r.messages, message{m.Role, text})
 		case "system", "developer", "tool", "function":
-			r.ignore("messages with the role " + m.Role)
+			if name := "messages with the role " + m.Role; !slices.Contains(r.ignored, name) {
+				r.ignored = append(r.ignored, name)
+			}
 		default:
 			return nil, badField(at+".role", "must be user, assistant, system, developer, tool or function")
 		}
@@ -112,7 +137,7 @@ func parse(header http.Header, body []byte) (*request, *failure) {
 			return nil, invalid("unsupported_parameter", name, refused)
 		}
 		if ignored {
-			r.ignore(name)
+			r.ignored = append(r.ignored, name)
 		}
 	}
 	if other != "" {
@@ -123,24 +148,18 @@ func parse(header http.Header, body []byte) (*request, *failure) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(options)) {
 		if name != "include_usage" {
-			r.ignore("stream_options." + name)
+			r.ignored = append(r.ignored, "stream_options."+name)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(metadata)) {
 		if name != sessionKey {
-			r.ignore("metadata." + name)
+			r.ignored = append(r.ignored, "metadata."+name)
 		}
 	}
 
 	var failed *failure
 	r.session, failed = sessionOf(header, metadata)
 	return &r, failed
-}
-
-func (r *request) ignore(field string) {
-	if !slices.Contains(r.ignored, field) {
-		r.ignored = append(r.ignored, field)
-	}
 }
 
 // textOf joins the text parts of a content. part is the first one of another kind, or -1.
@@ -223,7 +242,7 @@ func judge(name string, v jsontext.Value) (refused string, ignored bool) {
 }
 
 func sessionOf(header http.Header, metadata object) (string, *failure) {
-	bad := invalid("bad_session", "", "the session must be printable ASCII without quotes or backslashes, not empty, and the same in every place")
+	bad := invalid("bad_session", "", "the session must be printable ASCII without quotes or backslashes, not empty, at most 200 characters, and the same in every place")
 	keys := slices.Clone(header.Values(sessionHeader))
 	if v, ok := metadata[sessionKey]; ok && v.Kind() != 'n' {
 		var key string
@@ -236,7 +255,7 @@ func sessionOf(header http.Header, metadata object) (string, *failure) {
 		return "", invalid("missing_session", "", "say which call this is, in the Answr-Session header or in metadata.answr_session")
 	}
 	for _, key := range keys {
-		if key != keys[0] || !tools.ValidSession(key) {
+		if key != keys[0] || len(key) > maxSession || !tools.ValidSession(key) {
 			return "", bad
 		}
 	}

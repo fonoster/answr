@@ -345,9 +345,26 @@ either. When the sentence isn't there, as with only the last one in each request
 app sends back the words that it got.** One that changes them, or leaves them out, hears each question again, and the
 log says so once for each session when it changes them.
 
+**Fillers have to be generic.** An app that says something by itself while it waits sends "One moment, please.", and none of
+the agent's own words. A filler with those counts as proof that the caller heard the answer.
+
 Requests of one session run one after the other. A client that leaves doesn't stop its turn.
 
-**The other fields.** An ignored one is logged the first time that an agent gets it, by name and without its value.
+**How much the engine remembers.** Calls live in memory:
+
+| What | Limit |
+| :--- | :--- |
+| A call | Forgotten 1 hour after its last request, or 10 minutes after it when the agent ended the call or handed it off. Never during a turn |
+| All calls | 10,000. When they are that many, a new one takes the place of the call that has been over the longest. When all are open, it is refused |
+| The caller's sentence | 2,000 characters. A longer one is refused and not cut, since the end could be "don't book it". The messages before it can be longer |
+| A session key | 200 characters |
+
+**A restart forgets every call.** The next request of a call that was forgotten starts a new one from the beginning: the caller
+is asked again, and nothing is booked without a new yes. The log has a warning when a new session comes with two or more
+sentences of the caller.
+
+**The other fields.** An ignored one is logged the first time that an agent gets it, by name and without its value. That is at most
+100 names for each agent, each cut to 80 characters.
 
 | Field | What we do |
 | :--- | :--- |
@@ -365,16 +382,23 @@ A field that is `null` counts as not there. A `content` is a string or a list of
 | Status | `code` | When |
 | :--- | :--- | :--- |
 | 400 | `missing_session` | No session key |
-| 400 | `bad_session` | It is empty, isn't printable ASCII, has `"` or `\`, or the header and `metadata` differ |
+| 400 | `bad_session` | It is empty, has more than 200 characters, isn't printable ASCII, has `"` or `\`, or the header and `metadata` differ |
 | 400 | `session_ended` | The call is over, and the caller said something new |
 | 400 | `other_model` | The session started with another agent |
 | 400 | `unsupported_parameter` | See the fields above. `param` names it: `n`, `messages[2].content[0]` |
-| 400 | `bad_request` | Not JSON, over 1 MiB, no `model` or `messages`, an unknown `role`, a wrong type in a field we use, a sentence with no text |
+| 400 | `bad_request` | Not JSON, over 1 MiB, no `model` or `messages`, an unknown `role`, a wrong type in a field we use, a sentence with no text or with more than 2,000 characters |
 | 404 | `model_not_found` | No agent has that name. The message lists those there are |
 | 500 | `engine_error` | The turn failed. The reason goes to the log, without what the caller said |
+| 503 | `too_many_sessions` | 10,000 calls are open, and this one is new |
 
 A refused request changes nothing and starts no session. Every error has the header `x-should-retry: false`, because OpenAI's
 libraries send a 500 twice more by themselves.
+
+**When a tool fails**, the log has a line for each attempt, with the reason and without what was sent or answered:
+
+```text
+level=WARN msg="a tool failed" agent=front-desk session=call-1 call=c3 reason="tool \"book_visit\": HTTP 503: no outcome fits"
+```
 
 ### Speech interface
 
