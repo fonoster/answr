@@ -26,7 +26,7 @@ const (
 )
 
 // phrase asks how callers say each intent.
-func phrase(ctx context.Context, a *spec.Agent, g *spec.Graph, l *LLM) (nlu.Examples, error) {
+func phrase(ctx context.Context, a *spec.Agent, g *spec.Graph, l *LLM) (map[string][]string, error) {
 	agent, err := about(a)
 	if err != nil {
 		return nil, err
@@ -60,7 +60,7 @@ func phrase(ctx context.Context, a *spec.Agent, g *spec.Graph, l *LLM) (nlu.Exam
 			return nil, err
 		}
 	}
-	return examples(said)
+	return said, nil
 }
 
 // examples drops what the classifier can't learn from: a sentence without words, the same one twice, and one that two

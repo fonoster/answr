@@ -28,6 +28,7 @@ const (
 type Result struct {
 	Ref     string
 	Failure *Failure // nil when it passed
+	Call    []string // as far as it went: what each one said, how it was understood, and the tools
 }
 
 // Failure is the first turn that went wrong.
@@ -36,7 +37,7 @@ type Failure struct{ Heard, Expected, Got string }
 // Scenarios runs each scripted call on its own session, with the first wording of every line. today is the date of the
 // calls. An error means that no call was made.
 func Scenarios(ctx context.Context, b *spec.Bundle, e nlu.Embedder, t session.Tools, x spec.Evals, today string) ([]Result, error) {
-	if err := check(x); err != nil {
+	if err := Check(x); err != nil {
 		return nil, err
 	}
 	g := *b.Graph
@@ -49,19 +50,21 @@ func Scenarios(ctx context.Context, b *spec.Bundle, e nlu.Embedder, t session.To
 	}
 	var results []Result
 	for i, c := range x.Scenarios {
+		var script transcript
 		s, _, err := a.Start(ctx, session.Options{
-			ID: fmt.Sprintf("eval-%d", i+1), Date: today, Seed: 1, Context: spec.Values(c.Context),
+			ID: fmt.Sprintf("eval-%d", i+1), Date: today, Seed: 1, Context: spec.Values(c.Context), Watch: script.step,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("the scenario %q: %w", c.Ref, err)
 		}
-		results = append(results, Result{c.Ref, play(ctx, &g, s, c.Conversation)})
+		failure := play(ctx, &g, s, c.Conversation)
+		results = append(results, Result{c.Ref, failure, script.lines})
 	}
 	return results, nil
 }
 
-// check finds what this package can't run, so that nothing passes only because it wasn't looked at.
-func check(x spec.Evals) error {
+// Check finds what this package can't run, so that nothing passes only because it wasn't looked at.
+func Check(x spec.Evals) error {
 	if len(x.Scenarios) == 0 {
 		return errors.New("the agent file has no evals.scenarios")
 	}
@@ -99,6 +102,44 @@ func play(ctx context.Context, g *spec.Graph, s *session.Session, turns []spec.E
 		}
 	}
 	return nil
+}
+
+// transcript is a call as text. It has no confidence, which can differ a little between two machines.
+type transcript struct {
+	lines []string
+	calls map[string]spec.Call
+}
+
+func (t *transcript) step(step session.Step) {
+	switch e := step.Event.(type) {
+	case spec.Heard:
+		var parts []string
+		for _, i := range e.Reading.Intents {
+			parts = append(parts, i.ID)
+		}
+		for _, v := range e.Reading.Values {
+			value := v.Value
+			if v.Problem != nil {
+				value = *v.Problem
+			}
+			parts = append(parts, fmt.Sprintf("%s=%v", v.Entity, value))
+		}
+		t.lines = append(t.lines, "Caller: "+e.Text, "  understood as: "+strings.Join(parts, ", "))
+	case spec.ToolResult:
+		call := t.calls[e.Call]
+		t.lines = append(t.lines, "  "+shown(call.Tool, call.Arguments)+" gave "+shown(e.Outcome, e.Fields))
+	}
+	for _, effect := range step.Effects {
+		if call, ok := effect.(spec.Call); ok {
+			if t.calls == nil {
+				t.calls = map[string]spec.Call{}
+			}
+			t.calls[call.Call] = call
+		}
+	}
+	if said := (session.Reply{Steps: []session.Step{step}}).Text(); said != "" {
+		t.lines = append(t.lines, "Agent: "+said)
+	}
 }
 
 // compare checks each key that is there. Two things fail a turn whatever its keys: a tool that ended in error, and a write

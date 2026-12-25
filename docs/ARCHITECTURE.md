@@ -297,6 +297,7 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 4. Phrase | LLM | How callers say each intent, and what is off the map |
 | 5. Word | LLM | Several wordings per line, taken from whole calls, then checked |
 | 6. Train | | Classifier and thresholds |
+| 6b. Mend | LLM | With `--tools`: plays the scripted calls of the agent file, and the LLM mends what fails. At most 2 rounds |
 | 7. Record | TTS | Clips |
 | 8. Pack | | The bundle and its report |
 
@@ -311,6 +312,10 @@ bundle. The next `--paid` run asks for that step from the start, and one without
   asked. The same question isn't asked again, so a second build is free. With another prompt, agent or model it is, and only
   with `--paid`. In `examples/`, those files are in the repository, and the tests build every agent from them.
   Half a file counts as not there, and nothing is asked when the directory can't be written.
+- **Mending** gives the LLM the calls that failed, with how each sentence was understood and what the tools answered. It answers
+  with the entries of the graph and the sentences that change. A version is kept only when more calls pass than with the best one
+  before it, so mending never makes an agent worse by its own calls. When the LLM fails or the limit is reached, the best one is
+  still packed, and the command says which calls fail. Those calls are no longer a fair test then: keep others aside for that.
 - Changing one answer records one clip again.
 - The previous graph goes into the next draft, so names and wording stay stable. `answr diff` shows what changed.
 - `--paid` needs `--max-cost <dollars>`, a limit for the whole command. Before each request, the compiler counts the most it can

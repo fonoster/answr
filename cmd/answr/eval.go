@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/evals"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/session"
@@ -70,17 +71,20 @@ func (c command) eval(ctx context.Context, args []string) error {
 	return c.report(results)
 }
 
+func (c command) failed(r evals.Result) {
+	fmt.Fprintf(c.out, "FAIL  %s\n      heard     %s\n      expected  %s\n      got       %s\n",
+		r.Ref, r.Failure.Heard, r.Failure.Expected, r.Failure.Got)
+}
+
 func (c command) report(results []evals.Result) error {
-	passed := 0
 	for _, r := range results {
 		if r.Failure == nil {
-			passed++
 			fmt.Fprintf(c.out, "ok    %s\n", r.Ref)
 			continue
 		}
-		fmt.Fprintf(c.out, "FAIL  %s\n      heard     %s\n      expected  %s\n      got       %s\n",
-			r.Ref, r.Failure.Heard, r.Failure.Expected, r.Failure.Got)
+		c.failed(r)
 	}
+	passed := compiler.Passed(results)
 	fmt.Fprintf(c.out, "%d of %d passed\n", passed, len(results))
 	if passed < len(results) {
 		return errSaid

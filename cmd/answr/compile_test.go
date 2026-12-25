@@ -204,6 +204,49 @@ func TestCMP022_NothingIsAskedForNothing(t *testing.T) {
 	}
 }
 
+// The scripted calls are played while compiling, the LLM mends what fails, and the bundle has it.
+func TestCMP025_MendsWithTheScriptedCalls(t *testing.T) {
+	source, _, _ := bytes.Cut(readFile(t, dentalAgent), []byte("\nevals:"))
+	c := compileAgent(t, append(source, []byte(`
+evals:
+  scenarios:
+  - ref: parrot
+    conversation: [{ userInput: "can I bring my parrot?", expected: { text: { type: CONTAINS, response: pardon } } }]
+  - ref: bye
+    conversation: [{ userInput: bye, expected: {} }]
+`)...))
+	const opus = "anthropic/claude-opus-5-6"
+	if got := c.paid(opus, "5"); got.code != 0 || strings.Contains(got.out, "scripted calls") {
+		t.Fatalf("without --tools: got %+v", got)
+	}
+	before := readFile(t, c.out)
+	if got := c.run("--tools", dentalRules); got.code != 0 || !strings.Contains(got.out, "FAIL  parrot") ||
+		!strings.Contains(got.out, "scripted calls: 1 of 2 passed\n") || !strings.Contains(got.err, "--paid") {
+		t.Errorf("without --paid: got %+v", got)
+	}
+	if !bytes.Equal(before, readFile(t, c.out)) {
+		t.Error("the bundle changed, and nothing was mended")
+	}
+	c.llm.LLM.Set(fake.Behavior[fake.Reply]{Script: []fake.Reply{
+		{Content: `{"why": "It never says so.", "graph": {"lines": {"common.not_understood": {"text": "I beg your pardon?"}}}}`},
+	}})
+	got := c.run("--paid", "--max-cost", "5", "--config", c.config, "--tools", dentalRules)
+	const passed = "scripted calls: 2 of 2 passed, and 1 before the LLM mended the agent\n"
+	if got.code != 0 || !strings.Contains(got.out, passed) || strings.Contains(got.out, "FAIL") || !strings.HasPrefix(got.err, "asked "+opus+" 1 times: ") {
+		t.Errorf("with --paid: got %+v", got)
+	}
+	if _, b := readBundle(t, c.out); b.Graph.Lines["common.not_understood"].Text != "I beg your pardon?" {
+		t.Error("the bundle isn't the mended one")
+	}
+	if again := c.run("--tools", dentalRules); again.code != 0 || again.out != got.out || again.err != "" {
+		t.Errorf("from what is recorded: got %+v", again)
+	}
+	requests := len(c.llm.LLM.Requests())
+	if got := c.run("--tools", "none.json"); got.code != 1 || len(c.llm.LLM.Requests()) != requests {
+		t.Errorf("no file: got %+v", got)
+	}
+}
+
 func TestCompileMisuse(t *testing.T) {
 	for _, args := range [][]string{{}, {"agent.yaml"}, {"-o", "x"}, {"a.yaml", "b.yaml", "-o", "x"}, {"--fast", "a.yaml", "-o", "x"},
 		{"a.yaml", "-o", "x", "--paid"}, {"a.yaml", "-o", "x", "--paid", "--max-cost", "0"}, {"a.yaml", "-o", "x", "--paid", "--max-cost", "-1"},

@@ -65,22 +65,29 @@ func (c command) withFakes(b *spec.Bundle, rulesPath string, do func(cli.Model, 
 	if err != nil {
 		return err
 	}
+	return onFakes(b.Graph, rules, func(t session.Tools) error {
+		m, err := c.open()
+		if err != nil {
+			return err
+		}
+		defer m.Close()
+		return do(m, t)
+	})
+}
+
+// onFakes does something with fake tools that answer by rules.
+func onFakes(g *spec.Graph, rules []fake.Rule, do func(session.Tools) error) error {
 	fakes, err := fake.Start()
 	if err != nil {
 		return err
 	}
 	defer fakes.Close()
 	fakes.Tools.Set(fake.Behavior[fake.Rule]{Script: rules})
-	runner, err := tools.New(cli.OnFakes(b.Graph, fakes.Tools), nil)
+	runner, err := tools.New(cli.OnFakes(g, fakes.Tools), nil)
 	if err != nil {
 		return err
 	}
-	m, err := c.open()
-	if err != nil {
-		return err
-	}
-	defer m.Close()
-	return do(m, runner)
+	return do(runner)
 }
 
 func readRules(path string, g *spec.Graph) ([]fake.Rule, error) {
