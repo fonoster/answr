@@ -18,42 +18,97 @@ const (
 	maxSteps    = 3000
 	pairs       = 10
 	partSize    = 64 // phrasings. Sums are split the same way on any number of processors, so they round the same
+	rounds      = 5  // of cross-validation. Each phrasing is left out of the training in one of them
 )
 
-// Train makes a classifier from the phrasings to train on, and sets its thresholds with the ones to check.
+// Train makes a classifier from the phrasings to train on. It doesn't look at those to check.
 func Train(ctx context.Context, e Embedder, x Examples) (*Head, error) {
+	h, _, err := Learn(ctx, e, x)
+	return h, err
+}
+
+// Learn is Train, and gives how each phrasing was understood by a classifier that wasn't trained on it. The thresholds come
+// from the same ones.
+func Learn(ctx context.Context, e Embedder, x Examples) (*Head, []Result, error) {
 	if err := x.validate(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	h := &Head{model: e.Model(), intents: slices.Sorted(maps.Keys(x))}
+	var texts []string
+	var round []int // of each phrasing. It is what the classifier of that round isn't trained on
 	for i, intent := range h.intents {
-		for _, text := range x[intent].Train {
+		for n, text := range x[intent].Train {
 			v, err := embed(ctx, e, Clean(text))
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			h.vectors = append(h.vectors, v...)
 			h.owner = append(h.owner, int32(i))
+			texts = append(texts, text)
+			if len(x[intent].Train) == 1 {
+				n = -1 // no classifier can do without it
+			}
+			round = append(round, n%rounds)
 		}
 	}
-	coef, bias, err := fit(ctx, h.vectors, h.owner, len(h.intents))
-	if err != nil {
-		return nil, fmt.Errorf("training the classifier: %w", err)
+	if err := h.fit(ctx); err != nil {
+		return nil, nil, err
 	}
-	h.coef, h.bias = toFloat32(coef), toFloat32(bias)
+
+	found := make([]best, len(texts))
+	errs := make([]error, rounds)
+	var wg sync.WaitGroup
+	for r := range rounds {
+		if !slices.Contains(round, r) {
+			continue
+		}
+		wg.Go(func() {
+			d := h.model.Dimensions
+			part := &Head{model: h.model, intents: h.intents}
+			for i, of := range round {
+				if of != r {
+					part.vectors = append(part.vectors, h.vectors[i*d:(i+1)*d]...)
+					part.owner = append(part.owner, h.owner[i])
+				}
+			}
+			if errs[r] = part.fit(ctx); errs[r] != nil {
+				return
+			}
+			for i, of := range round {
+				if of == r {
+					found[i] = part.best(h.vectors[i*d : (i+1)*d])
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return nil, nil, err
+	}
 
 	var rows []checked
-	for _, intent := range h.intents {
-		for _, text := range x[intent].Check {
-			v, err := embed(ctx, e, Clean(text))
-			if err != nil {
-				return nil, err
-			}
-			rows = append(rows, checked{intent, h.best(v)})
+	var results []Result
+	for i, of := range round {
+		if of >= 0 {
+			rows = append(rows, checked{h.intents[h.owner[i]], found[i]})
+			results = append(results, Result{Text: texts[i], Want: h.intents[h.owner[i]], Nearest: found[i].intent})
 		}
 	}
 	h.minConfidence, h.minSimilarity = thresholds(rows)
-	return h, nil
+	for i := range results {
+		results[i].Got = rows[i].best.decide(h.minConfidence, h.minSimilarity)
+	}
+	return h, results, nil
+}
+
+// fit finds the weights of a head that has its vectors.
+func (h *Head) fit(ctx context.Context) error {
+	coef, bias, err := fit(ctx, h.vectors, h.owner, len(h.intents))
+	if err != nil {
+		return fmt.Errorf("training the classifier: %w", err)
+	}
+	h.coef, h.bias = toFloat32(coef), toFloat32(bias)
+	return nil
 }
 
 func toFloat32(values []float64) []float32 {

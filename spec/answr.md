@@ -159,8 +159,8 @@ got canceled" asks for no cancellation.
 
 ### The phrasings
 
-`nlu/examples.json` has how callers say each intent. `check` are the phrasings kept out of training, to set the two
-thresholds:
+`nlu/examples.json` has how callers say each intent. `train` are the ones that the classifier learns. `check` are the test: nothing
+reads them but the score at the end, neither the training, nor the thresholds, nor a prompt:
 
 ```json
 { "book_visit": { "train": ["book me a cleaning"], "check": ["i need a dentist appointment"] },
@@ -172,6 +172,13 @@ thresholds:
 - No two phrasings in the file are the same after cleaning.
 - The file says which phrasings are for `check`, so training again gives the same classifier in any language, with no shared
   random numbers.
+
+The two thresholds come from cross-validation on `train`: of the phrasings of an intent, counted from 0, the one at position n is
+left out of round `n mod 5`. In each round a classifier learns the other phrasings and gives the best intent of those left
+out. All of these are the rows that [set the thresholds](README.md#matching-cases). An intent with one phrasing is always learned,
+and gives no row.
+
+Until 2026-12-25 `check` set the thresholds. Files from before still load, and training from one gives other thresholds.
 
 ### Speech index
 

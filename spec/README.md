@@ -314,8 +314,8 @@ number of phrasings, L of intents, and `wᵢ = n / (L · count(yᵢ))`:
 
 `(1/n) Σ wᵢ · −log softmax(coef·xᵢ + bias)[yᵢ]  +  (0.05 / 2n) · ‖coef‖²`
 
-`thresholds` sets both thresholds. A row is one `check` phrasing, with the intent it should get and its best intent before any
-threshold:
+`thresholds` sets both thresholds. A row is a phrasing that was [left out of the training](answr.md#the-phrasings), with the intent it should
+get and its best intent before any threshold:
 
 ```json
 { "id": "NLU-048", "title": "A wrong intent costs three misses", "format": "thresholds",
