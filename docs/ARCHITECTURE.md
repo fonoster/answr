@@ -55,6 +55,7 @@ a conversation should go is written in the prompt and proven by evals. See
 | 14 | Errors, no, silence, off the map | One table of handlers in the graph, with standard defaults, as in Dialogflow CX and Rasa |
 | 15 | Options from a tool | One recorded sentence per option |
 | 16 | Call records | Complete vCons. Redaction belongs to another component |
+| 17 | Listening | Separate components that add to the notes of the call, and one place that decides when the caller is done |
 
 ### Is there a standard to adopt?
 
@@ -161,6 +162,83 @@ type Heard struct {
   the phrasings of an agent and writes a whole bundle, in seconds and without an LLM. There is only one model for now.
 - Rules for hearing and saying values depend on the language. English and Spanish are separate packages that pass the same
   numbered cases.
+
+## Listening to a call
+
+**Not built yet.** What we learn from a call comes from separate components, each with its own model. They write what they
+find in the notes of the call and never talk to each other. One part, the turn, reads the notes and decides when the agent
+answers.
+
+```mermaid
+flowchart LR
+  caller[Caller's audio] --> stt[Speech to text] & eot[End of turn] & who[Caller matching]
+  agent[Agent's audio] --> eot
+  typed[Typed words] --> notes
+  stt --> notes[(Notes of the call)]
+  eot --> notes
+  who -. off by default .-> notes
+  notes -->|words so far| intent[Intent]
+  intent --> notes
+  notes --> turn[Turn]
+  turn -->|"heard"| core[Core: state machine]
+  core -->|state| intent
+```
+
+| Component | Takes | Notes | Without it |
+| :--- | :--- | :--- | :--- |
+| **Speech to text** | The caller's audio | Words, with the time of each one when the recognizer gives it | Only typed words |
+| **End of turn** | Both sides, each on its own channel | How likely it is that the caller is done | The silence timer decides |
+| **Intent** | The words of every turn so far, and the state | What the last sentence means: the reading of [Understanding](#understanding) | No agent |
+| **Caller matching** | The caller's audio | How likely it is that this is a known caller | Nothing changes. **Off by default** |
+
+**A note** says which component wrote it, which part of the call it is about, how sure it is and what it found. Notes are only
+added, in the order in which they arrive. A later one can replace an earlier one from the same component, as when a recognizer
+corrects a word.
+
+**The turn** is a pure function, like `core`: the notes and the time go in, and "wait" or "the caller is done" comes out. It
+is the only place that combines end of turn, `complete` and the silence timer. The host owns the clock.
+
+These rules keep the parts separate:
+
+1. **Only words and intent can hold up a reply.** End of turn can make it faster, never slower than the silence timer.
+   Whatever isn't ready is left out.
+2. **A component knows the notes and the audio, and never another component.** Intent also gets the state. So each one can be replaced,
+   turned off or tested alone. None depends on the events of one vendor, such as a recognizer's own turn detection.
+3. **A note is a hint, never consent.** It can help to understand a sentence. It can't answer a `confirm` or an `offer`, and it
+   can't prove who somebody is.
+4. **A call can be replayed from its notes**, without audio and without the models. The same notes and times give the same
+   turns. So a new model is compared on the calls we already have.
+5. **When a component fails**, its notes stop and the call goes on as if it weren't there. Without speech to text, a spoken
+   call can't go on.
+
+**With the LLM interface** the app has its own speech, so only typed words arrive, already complete. They take the same path.
+
+**Privacy.** The notes have what the caller said, so they never go to the log. A voiceprint identifies a person, and some laws
+ask for consent first. So caller matching only runs when the operator turns it on, and Answr keeps no voiceprint until we
+have decided where, for how long and with what consent.
+
+### What it is built on
+
+Experiments from the prototype, on 1,445 simulated bank calls. None was on calls with real customers.
+
+| Choice | Why |
+| :--- | :--- |
+| Intent sees the earlier turns | The task of a call was right 95% of the time after two turns, against 81% from the last turn alone. Answr already knows the state, so it may gain less |
+| End of turn hears both sides | 0.825 AUC, against 0.784 with the caller alone |
+| The silence timer stays | The best model noticed only a third of the turn ends when 5% of the pauses could be cut off |
+| Caller matching proves nothing | 0.93 AUC after five to seven turns |
+
+### In what order
+
+Each step works on its own, and a component stays only if it does better than what it replaces.
+
+| | Step | Done when |
+| :--- | :--- | :--- |
+| 1 | The notes and the turn, with typed words and today's intent | Every reply is the same as before |
+| 2 | Intent sees the earlier turns | Fewer wrong intents on calls nobody tuned on, and no new wrong write |
+| 3 | Audio in: speech to text and the silence timer | Whole calls over audio, with local speech |
+| 4 | The end of turn model | Shorter waits, and no more callers cut off |
+| 5 | Caller matching | The privacy questions are answered first |
 
 ## Compiler
 
@@ -377,6 +455,8 @@ The risk we accept: a problem that only real conversation shows is found late, a
 ## Open
 
 1. **Lists of items**, for food orders. Not in 0.1.
-2. **End of turn.** Whisper doesn't detect it. Development uses a silence timer, and the wait times of milestone 6 need a
-   streaming recognizer.
+2. **End of turn.** Which model, small enough for a CPU and with both sides of the call. Until then a silence timer decides,
+   and the wait times of milestone 6 need a streaming recognizer.
 3. **Kokoro's Spanish** has few voices, and nobody here has listened to them for this yet.
+4. **The caller speaks over the agent.** Who notices it and stops the reply, and how `interrupted` says what was heard.
+5. **Caller matching.** What it is for, which earlier calls it compares with, and who keeps the voiceprints.
