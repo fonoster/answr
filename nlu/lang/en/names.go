@@ -6,15 +6,22 @@ import (
 	"github.com/fonoster/answr/nlu/lang"
 )
 
+// Who else a visit can be for, as in "for my husband" and "my husband's".
+const kin = "mother|mom|father|dad|parent|parents|son|daughter|wife|husband|brother|sister|friend|partner|spouse|grandmother|grandfather|grandma|grandpa|aunt|uncle|cousin|girlfriend|boyfriend|roommate|neighbor|kid|child|baby|boy|girl|niece|nephew|grandson|granddaughter|fiance|boss"
+
+var owned = strings.ReplaceAll(kin, "|", "s|") + "s"
+
 var names = lang.Names{
-	Strong:  lang.NewPhrases("my|the name is", "my|the names", "name is", "under the name of?", "his|her|their|full name is", "his|her|full names", "can|could|may call me", "people call me"),
-	Middle:  lang.NewPhrases("just|please|and? call me", "call me", "this is", "under", "put it under", "its under"),
-	Weak:    lang.NewPhrases("its", "it is", "thats", "that is", "that would be", "im", "i am", "its|it for", "it is for", "for"),
-	Put:     lang.NewPhrases("you can|could? put"),
-	Try:     lang.NewPhrases("try"),
-	Doing:   "ing",
-	Moves:   lang.NewPhrases("move|moving|cancel|canceling|cancelling|reschedule|rescheduling|change|changing"),
-	Visit:   lang.NewPhrases("_? " + strings.Join(visits, "|")),
+	Strong: lang.NewPhrases("my|the name is", "my|the names", "name is", "under the name of?", "his|her|their|full name is", "his|her|full names", "can|could|may call me", "people call me"),
+	Middle: lang.NewPhrases("just|please|and? call me", "call me", "this is", "under", "put it under", "its under"),
+	Weak:   lang.NewPhrases("its", "it is", "thats", "that is", "that would be", "im", "i am", "its|it for", "it is for", "for"),
+	Put:    lang.NewPhrases("you can|could? put"),
+	Try:    lang.NewPhrases("try"),
+	Doing:  "ing",
+	Moves:  lang.NewPhrases("move|moving|cancel|canceling|cancelling|reschedule|rescheduling|change|changing"),
+	Visit:  lang.NewPhrases("_? "+strings.Join(visits, "|"), "too|also|one", "as well"),
+	Others: lang.NewPhrases("for my|our|a|his|her "+kin, "my|our "+kin+" needs|wants|has", "my|our "+kin+" would like", "my|our "+owned,
+		"for someone|somebody else", "for another|a different person|patient"),
 	Towards: lang.NewWords("to"),
 	Most:    3,
 
@@ -75,7 +82,7 @@ var names = lang.Names{
 		left side front top bottom home work book point english french german spanish chinese
 		love hope sweet neat noted deal letter space capital number order change blue cross
 		`),
-	First:     lang.NewWords("april may june august hope will"),
+	First:     lang.NewWords("april may june august hope will bill"),
 	Also:      lang.NewWords("will an do so he you to in"),
 	Last:      lang.NewWords("do"),
 	Particles: lang.NewWords("de del della di da dos das do du la las los el al van von der den ter bin ibn bint abu st y"),

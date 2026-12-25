@@ -1,0 +1,15 @@
+{
+  "id": "NLU-155",
+  "title": "A thank-you isn't a yes to a cancel",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-25", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Maria Lopez", "current_day": "thursday", "current_time": "10:00"}}, "matches": {"okay thanks": {"intent": "affirm", "confidence": 0.9}}, "text": "Okay, thanks", "reading": {"intents": [{"id": "thanks", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Maria Lopez", "current_day": "thursday", "current_time": "10:00"}}, "matches": {"great thank you": {"intent": "affirm", "confidence": 0.9}}, "text": "great, thank you", "reading": {"intents": [{"id": "thanks", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Maria Lopez", "current_day": "thursday", "current_time": "10:00"}}, "matches": {"alright thanks bye": {"intent": "goodbye", "confidence": 0.9}}, "text": "Alright, thanks, bye", "reading": {"intents": [{"id": "goodbye", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Maria Lopez", "current_day": "thursday", "current_time": "10:00"}}, "matches": {"okay": {"intent": "affirm", "confidence": 0.9}}, "text": "okay", "reading": {"intents": [{"id": "affirm", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Maria Lopez", "current_day": "thursday", "current_time": "10:00"}}, "matches": {"yes thanks": {"intent": "affirm", "confidence": 0.9}}, "text": "yes, thanks", "reading": {"intents": [{"id": "affirm", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Maria Lopez", "current_day": "thursday", "current_time": "10:00"}}, "matches": {"go ahead thanks": {"intent": "affirm", "confidence": 0.9}}, "text": "go ahead, thanks", "reading": {"intents": [{"id": "affirm", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "10:00", "name": "Ida Wells"}}, "matches": {"perfect thanks": {"intent": "affirm", "confidence": 0.9}}, "text": "perfect, thanks", "reading": {"intents": [{"id": "affirm", "confidence": 0.9}], "complete": true, "aside": false}}
+  ]
+}

@@ -26,6 +26,10 @@ type Language interface {
 	Answer(text string) string
 	// Behind is what a sentence says after the yes that opens it.
 	Behind(text string, a About) Behind
+	// AfterNo is what a sentence says after the no that opens it, or "" when that only says that they need nothing else.
+	AfterNo(text string) string
+	// Same says that a sentence keeps a day or a time that we know: "the same day at four".
+	Same(text string) (day, hour bool)
 	// Shape is what a whole sentence does as an answer. One word that doesn't belong to it, and it does nothing.
 	Shape(text string, a About) Shape
 	// Joins are the words where a sentence can be cut in two: "and", "but".
@@ -61,6 +65,8 @@ type Correction struct {
 // Hint is what is known about the call when a sentence is heard.
 type Hint struct {
 	Expected bool     // we just asked for this entity, so "nine" alone is a time
+	Alone    bool     // a bare number counts as a time when the sentence says nothing else: "no, eleven"
+	Known    bool     // we have a name, and this can be about somebody else: "one for my husband"
 	Date     string   // the date of the call, "2026-12-23"
 	Things   []string // what a visit can be for ("cleaning"), so "my cleaning on Thursday" is a visit they have
 }
@@ -136,21 +142,24 @@ type Behind struct {
 	To      string // the clause that asks for a new value: "make it eleven"
 	Joined  bool   // it starts with "and"
 	Adds    bool   // the same, or "and" comes after more of the yes: "yes, that's right, and where are you?"
+	Notes   bool   // the whole sentence can be only a thank-you: "okay, thanks"
 	Holds   bool   // it asks what a yes would cost, so they may not want it after the answer: "and is there a fee for that?"
 }
 
 // Shape is what a whole sentence does as an answer to a question. A question or a negation is none of them, but for Changes.
 type Shape struct {
-	Requests bool // asks to do something to it, in words that don't say what: "cancel it"
-	Offered  bool // the same, with the verb of the question: "book it", after "shall I book it?"
-	Keeps    bool // only asks to leave it as it is: "keep it"
-	Changes  bool // only asks to change what was just said: "can we change it to Thursday?"
-	Names    bool // the same, and only says to what: "make it ten thirty", which can be what we have
-	Suits    bool // only says that a value is good: "Friday works"
-	Leads    bool // opens with a request: "can you"
-	Leaves   bool // agrees, and says goodbye: "okay, bye"
-	Done     bool // needs nothing else, after "anything else?": "that's it"
-	Fine     bool // agrees, after a question that takes a yes: "all good"
+	Requests bool   // asks to do something to it, in words that don't say what: "cancel it"
+	Offered  bool   // the same, with the verb of the question: "book it", after "shall I book it?"
+	Keeps    bool   // only asks to leave it as it is: "keep it"
+	Changes  bool   // only asks to change what was just said: "can we change it to Thursday?"
+	Names    bool   // the same, and only says to what: "make it ten thirty", which can be what we have
+	Suits    bool   // only says that a value is good: "Friday works"
+	Leads    bool   // opens with a request: "can you"
+	Leaves   bool   // agrees, and says goodbye: "okay, bye"
+	Meets    string // what comes after "see you" when we don't know it, such as another day: "great, see you Thursday"
+	Done     bool   // needs nothing else, after "anything else?": "that's it"
+	Over     bool   // the same, after a no: "no, that's all"
+	Fine     bool   // agrees, after a question that takes a yes: "all good"
 }
 
 // Objection is how the words behind a yes turn it around, by the words alone. They are never a complete list.
@@ -184,7 +193,10 @@ func (l language) Hear(text string, e spec.Entity, h Hint) (Value, bool) {
 		if len(e.Values) == 0 {
 			return Value{}, false
 		}
-		times := slices.DeleteFunc(l.moments(s, h, Time), func(m Mention) bool { return m.Weak && !h.Expected })
+		alone := h.Alone && l.alone(text, s, l.grammar.Times(s, nil))
+		times := slices.DeleteFunc(l.moments(s, h, Time), func(m Mention) bool {
+			return m.Weak && !h.Expected && !(alone && m.Hour != 1) // "one" is seldom an hour
+		})
 		if m, ok := last(times); ok {
 			for _, hour := range m.hours() {
 				if key := fmt.Sprintf("%02d:%02d", hour, m.Minute); has(e.Values, key) {

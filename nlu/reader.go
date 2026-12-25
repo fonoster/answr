@@ -139,11 +139,19 @@ func NewReader(g *spec.Graph, m interface {
 func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Reading, error) {
 	h := c.Words()
 	values, doubted, corrected := r.values(h.Text, t, true)
+	if meets := r.lang.Shape(h.Text, r.about(t, values)).Meets; meets != "" && commits(t) {
+		if day, _, _ := r.values(meets, t, false); r.fresh(t, day) { // "great, see you Thursday", for a Tuesday
+			values, corrected = day, true
+		}
+	}
 	intents := []spec.IntentReading{{ID: inform, Confidence: 1}}
 	if !corrected {
 		m, err := r.match(ctx, h.Text)
 		if err != nil {
 			return spec.Reading{}, err
+		}
+		if m.Intent != inform && m.Intent != spec.OffMap && r.isName(h.Text, t, values, doubted) {
+			m = Match{Intent: inform, Confidence: 1}
 		}
 		s, ok, err := r.apart(ctx, h.Text, t, m, values)
 		if err != nil {
@@ -156,6 +164,9 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 			return spec.Reading{}, err
 		}
 		intents = r.ordinary(h.Text, t, s.match, values, intents)
+		if intents, err = r.afterNo(ctx, h.Text, t, intents); err != nil {
+			return spec.Reading{}, err
+		}
 		intents = r.placed(t, values, intents)
 		intents = r.uncounted(h.Text, t, s, values, intents)
 		intents = r.other(h.Text, t, values, intents)
@@ -173,6 +184,34 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 	out.Aside = len(values) == 0 && !has(intents, affirm, deny) && !r.asks(intents) && r.lang.Aside(h.Text)
 	out.Complete = h.Final || r.complete(h.Text, t, out)
 	return out, nil
+}
+
+// isName says that a sentence is only a name, after we asked for one. "Linda Park" isn't about parking.
+func (r *Reader) isName(text string, t spec.Turn, values []spec.ValueReading, doubted []string) bool {
+	return len(doubted) > 0 && len(values) == 1 && values[0].Problem == nil && !strings.HasSuffix(text, "?") &&
+		len(words(text)) > 1 && strings.EqualFold(Clean(text), Clean(fmt.Sprint(values[0].Value)))
+}
+
+// afterNo reads what comes after the no to "anything else?". When it is a request, the no is only about what was just done:
+// "no, cancel it". Neither does "no, that's the wrong day" end the call.
+func (r *Reader) afterNo(ctx context.Context, text string, t spec.Turn, intents []spec.IntentReading) ([]spec.IntentReading, error) {
+	if t.Waiting != spec.WaitingCompleted || !has(intents, deny, stopTask) || has(intents, goodbye) || r.asks(intents) {
+		return intents, nil
+	}
+	rest := r.lang.AfterNo(text)
+	if rest == "" {
+		return intents, nil
+	}
+	m, err := r.match(ctx, rest)
+	switch {
+	case err != nil:
+		return nil, err
+	case slices.Contains([]string{deny, affirm, thanks, goodbye}, m.Intent):
+		return intents, nil
+	case r.asks([]spec.IntentReading{{ID: m.Intent}}):
+		return []spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}, nil
+	}
+	return []spec.IntentReading{{ID: spec.OffMap, Confidence: m.Confidence}}, nil
 }
 
 // asks says that a sentence starts a flow or asks for an answer.
@@ -244,6 +283,9 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 				drop(affirm)
 				answer = ""
 			}
+			if r.onlyThanks(r.lang.Behind(text, r.about(t, values)), t) && !has(intents, thanks) {
+				intents = append(intents, spec.IntentReading{ID: thanks, Confidence: m.Confidence})
+			}
 			if v == unclear && only(intents, inform) {
 				intents = []spec.IntentReading{{ID: spec.OffMap, Confidence: m.Confidence}}
 			}
@@ -262,6 +304,11 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 			front(affirm)
 		}
 	}
+	if b := r.lang.Behind(text, r.about(t, values)); commits(t) && has(intents, deny) && b.Objects == lang.Objects && !b.Asks {
+		if _, _, asks := r.lang.AsksAbout(text); !asks { // "no, that's too early" isn't about coming early
+			intents = slices.DeleteFunc(intents, r.isAnswer)
+		}
+	}
 	switch {
 	case len(values) == 0:
 	case t.Flow != "":
@@ -271,7 +318,58 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 			return []spec.IntentReading{{ID: flow, Confidence: 1}}, values, nil
 		}
 	}
-	return intents, values, nil
+	return r.withTime(t, values, intents), values, nil
+}
+
+// withTime reads "are you free Tuesday at two?" as a request for that time, and not for what a lookup finds first. When the
+// lookup can't use the time, the open flow takes it, or else the flow that asks for it soonest.
+func (r *Reader) withTime(t spec.Turn, values []spec.ValueReading, intents []spec.IntentReading) []spec.IntentReading {
+	hasTime := slices.ContainsFunc(values, func(v spec.ValueReading) bool {
+		return v.Problem == nil && r.graph.Entities[v.Entity].Type == typeTime
+	})
+	if !hasTime || len(intents) != 1 || r.graph.Intents[intents[0].ID].Kind != spec.KindFlow || r.writes(intents[0].ID) || r.soonest(intents[0].ID, values) >= 0 {
+		return intents
+	}
+	if t.Flow != "" {
+		if r.soonest(t.Flow, values) >= 0 {
+			return []spec.IntentReading{{ID: inform, Confidence: intents[0].Confidence}}
+		}
+		return intents
+	}
+	best, first := "", 0
+	for _, id := range slices.Sorted(maps.Keys(r.graph.Flows)) {
+		if at := r.soonest(id, values); at >= 0 && (best == "" || at < first) {
+			best, first = id, at
+		}
+	}
+	if best == "" {
+		return intents
+	}
+	return []spec.IntentReading{{ID: best, Confidence: intents[0].Confidence}}
+}
+
+// soonest is the first step of a flow that asks for one of the values, or -1 when it can't use them all.
+func (r *Reader) soonest(flow string, values []spec.ValueReading) int {
+	first := -1
+	for _, v := range values {
+		at := slices.IndexFunc(r.graph.Flows[flow].Steps, func(s spec.Step) bool {
+			return s.Collect != "" && r.graph.Slots[s.Collect].Entity == v.Entity
+		})
+		if at < 0 {
+			return -1
+		}
+		if first < 0 || at < first {
+			first = at
+		}
+	}
+	return first
+}
+
+// writes says that a flow does more than look something up.
+func (r *Reader) writes(flow string) bool {
+	return slices.ContainsFunc(r.graph.Flows[flow].Steps, func(s spec.Step) bool {
+		return s.Call != "" && r.graph.Tools[s.Call].Effect == spec.EffectWrite
+	})
 }
 
 // verdict is what a yes comes to with the words behind it.
@@ -291,6 +389,8 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 	switch {
 	case b.Objects == lang.TakenBack:
 		return refused, nil
+	case r.onlyThanks(b, t):
+		return unclear, nil
 	case t.Waiting == spec.WaitingCompleted: // it agrees to nothing
 		return counts, nil
 	case commits(t) && b.Marked && b.Objects == lang.NoObjection && (!b.Opens || b.Text == "" && !r.lang.Shape(text, r.about(t, values)).Leads):
@@ -339,6 +439,11 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		return refused, nil
 	}
 	return unclear, nil
+}
+
+// onlyThanks says that a yes can be only a thank-you: "okay, thanks", at a cancel. To a visit that they came for, it agrees.
+func (r *Reader) onlyThanks(b lang.Behind, t spec.Turn) bool {
+	return commits(t) && b.Notes && !r.about(t, nil).When
 }
 
 // about is the question that is open, with the values that an answer to it can say again.
@@ -399,6 +504,9 @@ func (r *Reader) ordinary(text string, t spec.Turn, m Match, values []spec.Value
 	open := !has(intents, affirm, deny, stopTask) // a yes or a no was read already
 	unsure := only([]spec.IntentReading{{ID: m.Intent}}, spec.OffMap, inform, affirm)
 	switch {
+	case t.Waiting == spec.WaitingSlot && (s.Over || s.Done && has(intents, thanks, goodbye)) && len(values) == 0 &&
+		t.Partial[t.Slot] == nil && t.Rejected[t.Slot] == nil: // "no, that's all, thanks", at a question
+		return is(goodbye)
 	case commits(t) && !about.When && has(intents, affirm) && s.Keeps: // "leave it", at a cancel
 		intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == affirm })
 		if len(intents) == 0 {
@@ -683,9 +791,12 @@ func (r *Reader) values(text string, t spec.Turn, corrects bool) (values []spec.
 		slot := e.asked(r.graph, t)
 		expected := slot != "" || e.Type == typeTime && (t.Waiting == spec.WaitingOffer || t.Waiting == spec.WaitingChange ||
 			t.Waiting == spec.WaitingConfirm && r.lang.Answer(text) == "yes") // "yes, book it for 3"
-		heard := r.hear(e, text, t, expected)
+		heard := r.hear(e, text, t, expected, corrects)
+		if len(heard) == 0 && corrects {
+			heard = r.same(e, text, t)
+		}
 		if e.Type == typeName && expected && len(heard) > 0 {
-			if len(r.hear(e, text, t, false)) == 0 && !r.lang.Spelling(text) {
+			if len(r.hear(e, text, t, false, corrects)) == 0 && !r.lang.Spelling(text) {
 				doubted = append(doubted, e.id)
 			}
 			for i := range heard {
@@ -697,6 +808,30 @@ func (r *Reader) values(text string, t spec.Turn, corrects bool) (values []spec.
 		}
 	}
 	return values, doubted, corrected
+}
+
+// same is a day or a time that the caller keeps: "the same day at four". It is the one of the open flow, or else the one that
+// a tool gave.
+func (r *Reader) same(e entity, text string, t spec.Turn) []heardValue {
+	day, hour := r.lang.Same(text)
+	if t.Flow == "" || !(day && e.Type == typeWeekday || hour && e.Type == typeTime) {
+		return nil
+	}
+	collected := r.collected(t, spec.ValueReading{Entity: e.id})
+	var given []any
+	for _, slot := range slices.Sorted(maps.Keys(t.Slots)) {
+		switch value := t.Slots[slot]; {
+		case value == nil || r.graph.Slots[slot].Entity != e.id:
+		case slices.Contains(collected, slot):
+			return []heardValue{{Value: lang.Value{Value: value}}}
+		default:
+			given = append(given, value)
+		}
+	}
+	if len(given) != 1 {
+		return nil
+	}
+	return []heardValue{{Value: lang.Value{Value: given[0]}}}
 }
 
 // asked is the slot of this entity that we just asked for, or "".
@@ -723,9 +858,16 @@ type heardValue struct {
 	slot string // when a cue names one
 }
 
-// hear finds the values of an entity, at most one for each slot that a cue names and one for no slot.
-func (r *Reader) hear(e entity, text string, t spec.Turn, expected bool) []heardValue {
-	hint := lang.Hint{Expected: expected, Date: t.Date, Things: r.things}
+// hear finds the values of an entity, at most one for each slot that a cue names and one for no slot. Whole says that the
+// text is the whole sentence.
+func (r *Reader) hear(e entity, text string, t spec.Turn, expected, whole bool) []heardValue {
+	// What was agreed on isn't about somebody else, without a no.
+	other := t.Flow == "" || t.Waiting == spec.WaitingSlot || r.lang.Answer(text) == "no"
+	hint := lang.Hint{
+		Expected: expected, Date: t.Date, Things: r.things,
+		Alone: whole && t.Waiting == spec.WaitingConfirm && len(r.collected(t, spec.ValueReading{Entity: e.id})) > 0,
+		Known: other && slices.ContainsFunc(e.slots, func(slot string) bool { return t.Slots[slot] != nil }),
+	}
 	var out []heardValue
 	for _, p := range e.pieces(text) {
 		if v, ok := r.lang.Hear(p.text, e.Entity, hint); ok {

@@ -90,7 +90,8 @@ var (
 		"bueno", "ay", "ah", "aja", "aunque", "sea", "desde", "hasta", "entre", "sobre", "tipo", "es", "seria",
 		"aqui", "ahi", "o", "medio", "cada", "todos", "todas", "ambos", "ambas", "cuarto", "faltan", "espere", "espera",
 		"sin", "excepto", "salvo", "sino", "lugar", "horario", "turno", "cita", "consulta", "visita", "hora",
-		"dentista", "doctor", "doctora", "semana", "mes", "mismo", "eso", "igual", "sale", "vale"}, numbers...)
+		"dentista", "doctor", "doctora", "semana", "mes", "mismo", "eso", "igual", "sale", "vale",
+		"despues", "navidad", "ano", "nuevo", "fiestas"}, slices.Concat(numbers, months)...)
 	owners = []string{"mi", "mis", "el", "la", "los", "las", "su", "nuestro", "nuestra", "alguien", "nadie", "yo",
 		"ella", "ellos", "ustedes", "me", "se", "nos", "te", "le", "les", "lo"}
 

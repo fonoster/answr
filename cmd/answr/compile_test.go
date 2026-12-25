@@ -136,9 +136,9 @@ func TestCMP005_Compile(t *testing.T) {
 	if want := (spec.Speech{STT: "deepgram/flux-general-en-v1.5", Voice: "deepgram/aura-2-thalia-en"}); b.Speech == nil || *b.Speech != want {
 		t.Errorf("speech.json: got %+v", b.Speech)
 	}
-	// A real user would now talk to it: its 35 scripted calls pass.
+	// A real user would now talk to it: its 44 scripted calls pass.
 	if got := run(t, c.open, "eval", out, dentalAgent, "--tools", dentalRules); got.code != 0 ||
-		!strings.Contains(got.out, "35 of 35 passed") {
+		!strings.Contains(got.out, "44 of 44 passed") {
 		t.Errorf("got %+v", got)
 	}
 	for _, r := range p.LLM.Requests() {

@@ -91,9 +91,9 @@ func (c Calendar) NextWeek(weekday int) int {
 const NextMonth = -1
 
 // On is the weekday of a day of the month, today or in the next seven days. The month is 1 to 12, 0 when none was said, or
-// NextMonth. Any other day is NoWeekday when it is certainly a day: it has a month, or it was said in digits. Otherwise it
-// is none, since "the fifth" can be an option.
-func (c Calendar) On(day, month int, digits bool) (weekday int, ok bool) {
+// NextMonth. Any other day is NoWeekday when it is certainly a day: it has a month, was said in digits or comes after its
+// weekday. Otherwise it is none, since "the fifth" can be an option.
+func (c Calendar) On(day, month int, certain bool) (weekday int, ok bool) {
 	if !c.known || day < 1 || day > 31 {
 		return 0, false
 	}
@@ -108,7 +108,93 @@ func (c Calendar) On(day, month int, digits bool) (weekday int, ok bool) {
 			return index(d), true
 		}
 	}
-	return NoWeekday, digits || month != 0
+	return NoWeekday, certain || month != 0
+}
+
+// has says that one of the days from now to a week from now is that weekday and suits.
+func (c Calendar) has(weekday int, suits func(d time.Time) bool) bool {
+	for i := range 8 {
+		if d := c.today.AddDate(0, 0, i); index(d) == weekday && suits(d) {
+			return true
+		}
+	}
+	return false
+}
+
+// Far is how a language says that a day isn't one of the next seven. It counts right before a day and right after it, so
+// "I'm away next month, Monday at ten" is about this week.
+type Far struct {
+	Always Phrases  // "next month"
+	Months []string // from 1 to 12
+	In     Phrases  // before a month: "in"
+	Feasts []Feast  // a day after one can still be close: "Monday after Christmas"
+	Around Words    // can come between the day and those: "at"
+	Number func(word string) bool
+}
+
+// Feast is a day with a name, and the phrases for "after it".
+type Feast struct {
+	After      Phrases
+	Month, Day int
+}
+
+// Place makes NoWeekday of each day that the words around it put further away: "Monday next month".
+func (c Calendar) Place(s Sentence, days []Mention, far Far) []Mention {
+	for i, d := range days {
+		if c.known && !d.Date && d.Weekday != NoWeekday && c.isFar(s, d, far) {
+			days[i].Weekday = NoWeekday
+		}
+	}
+	return days
+}
+
+func (c Calendar) isFar(s Sentence, d Mention, far Far) bool {
+	between := func(i int) bool { return far.Around[s.Text(i)] || far.Number(s.Text(i)) }
+	for i := d.To; s.Stop(i) == 0; i++ {
+		month := 0
+		if s.After(i, far.In) {
+			month = slices.Index(far.Months, s.Text(i+1))
+		}
+		if c.beyond(d.Weekday, month, far, func(ps Phrases) bool { return s.After(i, ps) }) {
+			return true
+		}
+		if !between(i) {
+			break
+		}
+	}
+	for i := d.From; s.Stop(i) == 0; i-- {
+		month := 0
+		if s.Before(i-1, far.In) {
+			month = slices.Index(far.Months, s.Text(i-1))
+		}
+		if c.beyond(d.Weekday, month, far, func(ps Phrases) bool { return s.Before(i, ps) }) {
+			return true
+		}
+		if !between(i - 1) {
+			break
+		}
+	}
+	return false
+}
+
+// beyond says that what was said of a weekday, a month or one of the phrases, fits none of the next seven days.
+func (c Calendar) beyond(weekday, month int, far Far, said func(ps Phrases) bool) bool {
+	if said(far.Always) {
+		return true
+	}
+	for _, f := range far.Feasts {
+		if said(f.After) {
+			return !c.has(weekday, func(d time.Time) bool {
+				for i := range 7 { // the feast is in the week before the day
+					if before := d.AddDate(0, 0, -i-1); int(before.Month()) == f.Month && before.Day() == f.Day {
+						return true
+					}
+				}
+				return false
+			})
+		}
+	}
+	return month > 0 && !c.has(weekday, func(d time.Time) bool { return int(d.Month()) == month })
 }
 
 func index(d time.Time) int { return (int(d.Weekday()) + 6) % 7 }

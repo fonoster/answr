@@ -1,0 +1,12 @@
+{
+  "id": "NLU-162",
+  "title": "A question about openings with a time is about that time",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-25", "waiting": "completed"}, "matches": {"are you free tuesday at two": {"intent": "find_opening", "confidence": 0.9}}, "text": "are you free tuesday at two", "reading": {"intents": [{"id": "book_visit", "confidence": 0.9}], "values": [{"entity": "time", "value": "14:00"}, {"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed"}, "matches": {"are you free on tuesday": {"intent": "find_opening", "confidence": 0.9}}, "text": "are you free on tuesday", "reading": {"intents": [{"id": "find_opening", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "slot", "slot": "day", "slots": {"service": "cleaning"}}, "matches": {"are you free tuesday at two": {"intent": "find_opening", "confidence": 0.9}}, "text": "are you free tuesday at two", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "time", "value": "14:00"}, {"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "10:00", "name": "Ida Wells"}}, "matches": {"is three o'clock free": {"intent": "find_opening", "confidence": 0.9}}, "text": "is three o'clock free", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "time", "value": "15:00"}], "complete": true, "aside": false}}
+  ]
+}

@@ -199,8 +199,9 @@ func readDentalTurns(t *testing.T) (turns []dentalTurn, matches fakeMatcher) {
 	return file.Turns, file.Matches
 }
 
-// checkDental reads every turn with a matcher.
-func checkDental(t *testing.T, m matcher) {
+// checkDental reads every turn with a matcher. With unsure, a value may stand alone, without the intent that the matcher is only
+// half sure of: it takes the call to the same place.
+func checkDental(t *testing.T, m matcher, unsure bool) {
 	t.Helper()
 	g, err := readGraph(dentalGraph)
 	if err != nil {
@@ -223,7 +224,7 @@ func checkDental(t *testing.T, m matcher) {
 			for _, i := range got.Intents {
 				ids = append(ids, i.ID)
 			}
-			if !slices.Equal(ids, turn.Intents) {
+			if !slices.Equal(ids, turn.Intents) && !(unsure && len(ids) == 0 && len(got.Values) > 0) {
 				t.Errorf("%s, %q: got the intents %v, want %v", turn.Scenario, turn.Text, got.Intents, turn.Intents)
 			}
 			if err := sameJSON(turn.Text, slices.Concat([]spec.ValueReading{}, got.Values), slices.Concat([]spec.ValueReading{}, turn.Values)); err != nil {
@@ -236,7 +237,7 @@ func checkDental(t *testing.T, m matcher) {
 
 func TestDental(t *testing.T) {
 	_, matches := readDentalTurns(t)
-	checkDental(t, matches)
+	checkDental(t, matches, false)
 }
 
 // typed is a call with one sentence.

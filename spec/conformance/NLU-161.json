@@ -1,0 +1,12 @@
+{
+  "id": "NLU-161",
+  "title": "A no that needs nothing else ends the call at a question too",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "monday", "time": "10:00"}}, "matches": {"no that's all thanks": {"intent": "off_map", "confidence": 0.9}}, "text": "No, that's all, thanks.", "reading": {"intents": [{"id": "goodbye", "confidence": 1}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "monday", "time": "10:00"}}, "matches": {"that's it thanks": {"intent": "goodbye", "confidence": 0.9}}, "text": "that's it thanks", "reading": {"intents": [{"id": "goodbye", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "monday", "time": "10:00"}}, "matches": {"no": {"intent": "deny", "confidence": 0.9}}, "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "monday", "time": "10:00"}}, "matches": {"no thanks": {"intent": "thanks", "confidence": 0.9}}, "text": "no thanks", "reading": {"intents": [{"id": "thanks", "confidence": 0.9}], "complete": true, "aside": false}}
+  ]
+}

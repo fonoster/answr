@@ -1,0 +1,13 @@
+{
+  "id": "NLU-157",
+  "title": "Goodbye until another day gives that day",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "10:00", "name": "Ida Wells"}}, "matches": {"great see you thursday": {"intent": "goodbye", "confidence": 0.9}}, "text": "Great, see you Thursday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "weekday", "value": "thursday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "10:00", "name": "Ida Wells"}}, "matches": {"see you wednesday then": {"intent": "goodbye", "confidence": 0.9}}, "text": "see you wednesday then", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "weekday", "value": "wednesday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "10:00", "name": "Ida Wells"}}, "matches": {"okay see you at eleven": {"intent": "goodbye", "confidence": 0.9}}, "text": "okay see you at eleven", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "goodbye", "confidence": 0.9}], "values": [{"entity": "time", "value": "11:00"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "10:00", "name": "Ida Wells"}}, "matches": {"great see you monday": {"intent": "goodbye", "confidence": 0.9}}, "text": "Great, see you Monday", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "goodbye", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "book_visit", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "10:00", "name": "Ida Wells"}}, "matches": {"great see you then": {"intent": "goodbye", "confidence": 0.9}}, "text": "great see you then", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "goodbye", "confidence": 0.9}], "complete": true, "aside": false}}
+  ]
+}

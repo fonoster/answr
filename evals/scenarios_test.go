@@ -34,8 +34,8 @@ func TestDental(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 35 {
-		t.Fatalf("%d scenarios, not 35", len(results))
+	if len(results) != 44 {
+		t.Fatalf("%d scenarios, not 44", len(results))
 	}
 	for i, r := range results {
 		t.Run(r.Ref, func(t *testing.T) {

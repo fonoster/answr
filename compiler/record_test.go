@@ -57,7 +57,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 	live("nothing is recorded", graph, 0)
 	voice := new(sound)
 	v, first, err := record(thalia, graph, voice)
-	if err != nil || v.Recorded != 808 || v.Texts != 808 || v.Asked != 808 || v.Live != 5 || v.Characters != 46443 || v.Spent < 1.39 || v.Spent > 1.40 {
+	if err != nil || v.Recorded != 808 || v.Texts != 808 || v.Asked != 808 || v.Live != 5 || v.Characters != 46494 || v.Spent < 1.39 || v.Spent > 1.40 {
 		t.Fatalf("got %+v, %v", v, err)
 	}
 	for _, text := range voice.texts {

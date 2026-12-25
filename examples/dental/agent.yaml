@@ -1056,3 +1056,233 @@ evals:
             day: 'thursday'
             time: '11:00'
             name: 'Leo Marsh'
+  - ref: thanks-is-not-a-yes-to-a-cancel
+    conversation:
+    - userInput: 'cancel my appointment'
+      expected: {}
+    - userInput: 'maria lopez'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Shall I cancel it?'
+    - userInput: 'alright, thank you so much'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Shall I cancel the visit of Maria Lopez'
+    - userInput: 'yes, cancel it'
+      expected:
+        tools:
+        - tool: cancel_visit
+          parameters:
+            name: 'Maria Lopez'
+  - ref: a-day-next-month
+    conversation:
+    - userInput: 'I''d like a whitening Tuesday the twelfth of next month at ten'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Which of those days'
+    - userInput: 'Monday then'
+      expected: {}
+    - userInput: 'ten thirty'
+      expected: {}
+    - userInput: 'Ida Wells'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Monday at ten thirty'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'whitening'
+            day: 'monday'
+            time: '10:30'
+            name: 'Ida Wells'
+  - ref: delay-is-a-move
+    conversation:
+    - userInput: 'could we delay my appointment'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'What name'
+    - userInput: 'Emily Stone'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'move it to'
+    - userInput: 'same day at two'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Monday at two'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: move_visit
+          parameters:
+            name: 'Emily Stone'
+            day: 'monday'
+            time: '14:00'
+  - ref: a-visit-for-somebody-else
+    conversation:
+    - userInput: 'cleaning monday at ten'
+      expected: {}
+    - userInput: 'ida wells'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Ida Wells'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'monday'
+            time: '10:00'
+            name: 'Ida Wells'
+    - userInput: 'now my son needs a checkup, Tuesday at eleven'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'first and last name'
+    - userInput: 'Noah Wells'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Noah Wells'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'checkup'
+            day: 'tuesday'
+            time: '11:00'
+            name: 'Noah Wells'
+  - ref: wrong-day-after-the-booking
+    conversation:
+    - userInput: 'cleaning monday at ten'
+      expected: {}
+    - userInput: 'ida wells'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Ida Wells'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'monday'
+            time: '10:00'
+            name: 'Ida Wells'
+    - userInput: 'no, you got the wrong day'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'anything else'
+    - userInput: 'no that''s all'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Have a great day'
+  - ref: a-bare-hour-at-the-end
+    conversation:
+    - userInput: 'cleaning monday at ten'
+      expected: {}
+    - userInput: 'ida wells'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Ida Wells'
+    - userInput: 'actually eleven'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Monday at eleven'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'monday'
+            time: '11:00'
+            name: 'Ida Wells'
+  - ref: a-name-like-a-question
+    conversation:
+    - userInput: 'cleaning monday at ten'
+      expected: {}
+    - userInput: 'Mary Price'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Mary Price'
+    - userInput: 'no, it''s for George Street'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'George Street'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'monday'
+            time: '10:00'
+            name: 'George Street'
+  - ref: see-you-another-day
+    conversation:
+    - userInput: 'cleaning monday at ten'
+      expected: {}
+    - userInput: 'ida wells'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Ida Wells'
+    - userInput: 'perfect, see you Tuesday'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Tuesday at ten'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'tuesday'
+            time: '10:00'
+            name: 'Ida Wells'
+  - ref: free-at-a-time
+    conversation:
+    - userInput: 'Is Tuesday at three free?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'cleaning, a checkup, or whitening'
+    - userInput: 'a cleaning'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'first and last name'
+    - userInput: 'Ida Wells'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Tuesday at three'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'tuesday'
+            time: '15:00'
+            name: 'Ida Wells'

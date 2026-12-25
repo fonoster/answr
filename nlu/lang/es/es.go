@@ -104,13 +104,34 @@ func (spanish) Days(s lang.Sentence, c lang.Calendar) []lang.Mention {
 			if to == 0 {
 				continue
 			}
-			if weekday, ok := c.On(day, month, digits); ok {
+			if weekday, ok := c.On(day, month, digits || afterDay(s, i)); ok {
 				add(i, to, weekday, true)
 			}
 			i = to - 1
 		}
 	}
-	return lang.MergeDays(s, out, "el", "dia")
+	return c.Place(s, lang.MergeDays(s, out, "el", "dia"), far)
+}
+
+// afterDay says that the date at i is of the weekday before it: "el lunes primero".
+func afterDay(s lang.Sentence, i int) bool {
+	start := s.Back(i, "el", "dia")
+	return s.Stop(start) == 0 && weekday(s, start-1) >= 0
+}
+
+var far = lang.Far{
+	Always: lang.NewPhrases("del|el proximo|otro mes|ano", "del|el mes|ano que viene|entra", "del|el mes|ano proximo|siguiente",
+		"en|dentro de? dos|tres|cuatro|cinco|seis|2|3|4|5|6 semanas|meses", "en|dentro de? una|un semana|mes", "en|dentro de? unas|unos semanas|meses",
+		"en|dentro de? quince|15 dias", "despues de las|la|el? fiestas|vacaciones|pascua|verano|reyes", "despues del verano", "no este|esta",
+		"en primavera|verano|otono"),
+	Months: months,
+	In:     lang.NewPhrases("en|de"),
+	Feasts: []lang.Feast{
+		{After: lang.NewPhrases("despues de la? navidad"), Month: 12, Day: 25},
+		{After: lang.NewPhrases("despues del? ano nuevo", "despues de ano nuevo"), Month: 1, Day: 1},
+	},
+	Around: lang.NewWords("a la las el un los por de en manana tarde noche am pm para primer pero sino"),
+	Number: isNumber,
 }
 
 var (
@@ -152,11 +173,11 @@ func date(s lang.Sentence, i int) (day, month int, digits bool, to int) {
 			return day, lang.NextMonth, digits, to + 3
 		}
 	}
-	if s.Stop(i) != 0 || slices.Contains(ordinals, s.Text(i)) || countedAt(s, to) || s.Stop(to) == 0 && s.Is(to, otherOnes...) {
+	if s.Stop(i) != 0 || slices.Contains(ordinals, s.Text(i)) && !afterDay(s, i) || countedAt(s, to) || s.Stop(to) == 0 && s.Is(to, otherOnes...) {
 		return 0, 0, false, 0 // "el primero" points at an option
 	}
 	switch {
-	case s.Is(i-1, "el", "del", "al", "dia"):
+	case s.Is(i-1, "el", "del", "al", "dia"), slices.Contains(ordinals, s.Text(i)):
 	case weekday(s, i-1) >= 0 && day > 12 && !s.After(to, timeAfter): // "el viernes 10" can be an hour, and "el viernes 25" can't
 	default:
 		return 0, 0, false, 0

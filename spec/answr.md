@@ -151,6 +151,10 @@ The best intent has the highest probability in the softmax of `coef·v + bias`, 
 counts when that probability is at least `minConfidence`, and the closest training phrasing **of that intent** has a dot
 product with `v` of at least `minSimilarity`. Otherwise the sentence is `off_map`.
 
+It is also `off_map` when a training phrasing of `off_map` has a dot product with `v` of at least 0.85, and more than any of
+the best intent. So the phrasings of `off_map` can be near misses: with "why was my visit canceled" there, "how come my visit
+got canceled" asks for no cancellation.
+
 ### The phrasings
 
 `nlu/examples.json` has how callers say each intent. `check` are the phrasings kept out of training, to set the two
@@ -213,7 +217,7 @@ is an `affirm`: "cancel it, please". So is one that only says that a value suits
 change what was just said is a `deny`, not another flow: "can we change it to Thursday?". A yes followed by a goodbye is
 both. Each of these is the whole sentence, besides words like "okay" and "please".
 
-Four more follow from the open question:
+More follow from the open question:
 
 - A question is no `affirm` at a `confirm` or an `offer` when it doesn't open with a yes, or when all that comes behind the yes
   is whether it's right: "is that right?", "yes, is that right?". "Yes, and where are you?" and "yes, can you book it?" are.
@@ -221,6 +225,16 @@ Four more follow from the open question:
   "that is right" a yes. In Spanish "está bien" is both, so without its mark it is a yes.
 - "Change it" is never an `affirm`, with a yes in front either. "Move it" is one at a `confirm` to move something.
 - "Okay, see you then" is no `affirm` when the open flow settles no day or time, as at a cancel: the caller is coming.
+- "Okay, thanks" is no `affirm` there either, since it can be only a thank-you. "Okay" and "yes, thanks" are.
+- "Great, see you Thursday" gives Thursday, when the flow has another day. It is no `goodbye`.
+- A bare number is a time at a `confirm` of a flow that collects one, when nothing else is said: "no, eleven".
+- "The same day at four" gives the day that the flow has, or else the one that a tool gave.
+- A whole answer to "what's your name?" that reads as a name is one, whatever the matcher hears: "Linda Park".
+- A no with more after it, at `completed`, is read without the no: "no, cancel it" is a cancellation. When that is nothing
+  the matcher knows, it is `off_map`, since "no, that's the wrong day" doesn't end the call. "No, that's all" is a `deny`.
+- "No, that's all, thanks" in reply to a question of a flow is a `goodbye`.
+- A question about openings with a time the lookup can't use, "are you free Tuesday at two?", is about that time: an `inform`
+  for the active flow, or else a request for the flow that asks for it soonest.
 - "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
   value. At an `offer`, so does "make it Thursday".
 
@@ -261,6 +275,8 @@ no key says so: "yes, and how much is a whitening?" has no `service`. In doubt a
   clock, and a choice is its key in `values`. "El lunes a las nueve" is `monday` and `09:00`, for the graph and for the
   tools. Only what the agent hears and says changes with the language.
 - A `person_name` is as it is written, each word with a capital except particles: "María del Carmen López".
+- A day further than a week away is `invalid`, also when the caller names its weekday: "Monday the fourth", "Monday next
+  month", "a Tuesday in February". It is never the same day of this week.
 - An entity with `values` is **closed**, so every sentence that uses it can be recorded. Any other is **open**, and the
   sentence that contains it is spoken live.
 - When a flow has two slots of one entity, a value goes to the slot whose `cues` are next to it ("**from** Boston"). Whoever
@@ -568,6 +584,9 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   Other slots start empty. Dropping or finishing a flow also keeps the open ones. `context` slots are always kept.
 - A value that the lookup can't use and the flow set aside can, such as a name, is for that flow. It is taken when the lookup
   is over, even if the sentence also has a value for the lookup.
+- **A visit for somebody else needs their name.** "One for my husband" and "my wife needs one too" give a `partial` name
+  without a value, when we have another name. That empties the slot, also of a name that is kept, so the flow asks. After the
+  flow has agreed on a name, only a no gives it: "no, it's for my husband".
 - With no flow active, a name that is kept is replaced by one the caller says. One said for a lookup doesn't replace it while a
   request from before it waits: that request starts with the name it would have had, or asks.
 

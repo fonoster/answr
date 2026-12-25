@@ -61,6 +61,11 @@ type Talk struct {
 	Farewell Phrases // "goodbye"
 	Then     Phrases // those of Meet that are a yes by themselves, when the question has a time: "I'll see you then"
 	Meet     Phrases // the same, from someone who is coming: "see you then". So it isn't a yes to a cancel
+	Notes    Phrases // agree, as whole sentences, or only thank: "okay thanks"
+	SameDay  Phrases // "the same day"
+	SameTime Phrases // "the same time"
+	Nots     Words   // right before those, turn them down: "not the same day"
+	Bare     Phrases // can be next to a bare number that is a time: "I said"
 	Vague    Phrases // agree, but not before a goodbye: "good, bye" sounds like "good bye"
 	Done     Phrases // "that's it", after "anything else?"
 	Fine     Phrases // "all good", after a question that takes a yes
@@ -145,8 +150,78 @@ func (l language) Behind(text string, a About) Behind {
 	b.Marked = b.Marked || t.at(w, i, t.Inverts) > i
 	b.Asks = b.Asks || t.at(w, i, t.Asks) > i
 	b.Alters, b.To = l.alters(w, first)
+	b.Notes = w.Whole(Clause{From: 0, To: len(w.Sentence)}, t.Notes)
 	b.Holds = w.Find(first, len(w.Sentence), t.Holds) >= 0
 	return b
+}
+
+func (l language) AfterNo(text string) string {
+	t, w := l.grammar.Talk(), l.written(text)
+	i, no := 0, 0 // no is where the last one ends
+	for i < len(w.Sentence) {
+		answer, to := t.answer(w, i)
+		if answer == "no" {
+			no = to
+		}
+		if to = max(to, t.at(w, i, t.Agree), t.at(w, i, t.Polite)); to == i && t.Openers[w.Text(i)] {
+			to++
+		}
+		if to == i {
+			break
+		}
+		i = to
+	}
+	end := len(w.Sentence)
+	for from := i; from >= i && end > i; { // "no, that's all, thanks, bye"
+		if from = max(w.start(end, t.Polite, true), w.start(end, t.Farewell, true)); from >= i {
+			end = from
+		}
+	}
+	rest := Clause{From: i, To: end}
+	thanks := w.Whole(Clause{From: no, To: len(w.Sentence)}, t.Notes)
+	if done := t.at(w, i, t.Done); done > i && w.Find(done, len(w.Sentence), t.Turns) < 0 { // "no, that's it, thank you, we're going"
+		thanks = thanks || t.at(w, done, t.Polite) > done
+	}
+	if no == 0 || thanks || i == end || w.Whole(rest, t.Done) || w.Whole(rest, t.Fine) {
+		return ""
+	}
+	return strings.Join(w.Raw[i:], " ")
+}
+
+func (l language) Same(text string) (day, hour bool) {
+	t, w := l.grammar.Talk(), l.written(text)
+	has := func(ps Phrases) bool {
+		i := w.Find(0, len(w.Sentence), ps)
+		return i >= 0 && !t.Nots[w.Text(i-1)]
+	}
+	return has(t.SameDay), has(t.SameTime)
+}
+
+// alone says that nothing but small words is around the times.
+func (l language) alone(text string, s Sentence, times []Mention) bool {
+	t, w := l.grammar.Talk(), l.written(text)
+	if len(w.Sentence) != len(s) { // a time in digits is more than one word there
+		return false
+	}
+	for i := 0; i < len(s); {
+		to := i
+		for _, m := range times {
+			if i == m.From {
+				to = m.To
+			}
+		}
+		for _, ps := range []Phrases{t.Yes, t.No, t.Agree, t.Polite, t.Links, t.Change, t.Rest, t.Bare} {
+			to = max(to, t.at(w, i, ps))
+		}
+		if to == i && (t.Openers[s.Text(i)] || t.Near[s.Text(i)]) {
+			to++
+		}
+		if to == i {
+			return false
+		}
+		i = to
+	}
+	return true
 }
 
 // objection is the strongest one after first. Approved says that the sentence ends by taking it back: "it's late, but fine".
@@ -331,6 +406,8 @@ func (l language) Shape(text string, a About) Shape {
 	after := skip(0, t.Openers, t.Yes, t.Polite, t.Agree)
 	s.Done = whole(from, t.Done) || whole(after, t.Done)
 	thanks := end < len(w.Sentence) || skip(0, t.Openers, t.Yes) < from
+	refuses := skip(0, t.Openers, t.No, t.Polite)
+	s.Over = refuses > from && whole(refuses, t.Done)
 	s.Fine = whole(from, t.Fine) && !(thanks && whole(from, t.Done)) // "all good, thanks" can be "no, thanks"
 	verb := skip(after, nil, t.Wants, t.Polite)
 	s.Keeps = whole(verb, t.Keeps)
@@ -342,12 +419,18 @@ func (l language) Shape(text string, a About) Shape {
 
 	agrees := false
 	for i := 0; i < end; {
+		if !a.When && w.Whole(Clause{From: 0, To: i}, t.Notes) {
+			agrees = false // "okay, thanks, bye", at a cancel
+		}
 		if whole(i, t.Farewell) || whole(i, t.Meet) {
 			s.Leaves = agrees && (a.When || !whole(i, t.Meet)) || a.When && whole(i, t.Then)
 			break
 		}
 		if meets := t.at(w, i, t.Meet); meets > i && l.repeats(w, meets, end, a) { // "great, see you Thursday"
 			s.Leaves = a.When
+			break
+		} else if meets > i && a.When {
+			s.Meets = strings.Join(w.Raw[meets:end], " ")
 			break
 		}
 		to := t.at(w, i, t.Agree)

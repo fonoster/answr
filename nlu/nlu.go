@@ -121,14 +121,24 @@ func (h *Head) best(v []float32) best {
 			top = i
 		}
 	}
-	similarity := math.Inf(-1)
+	similarity, miss := math.Inf(-1), math.Inf(-1)
 	for i, owner := range h.owner {
-		if int(owner) == top {
+		switch {
+		case int(owner) == top:
 			similarity = max(similarity, dot(h.vectors[i*d:(i+1)*d], v))
+		case h.intents[owner] == spec.OffMap:
+			miss = max(miss, dot(h.vectors[i*d:(i+1)*d], v))
 		}
+	}
+	if miss >= nearMiss && miss > similarity {
+		return best{spec.OffMap, p[top], miss}
 	}
 	return best{h.intents[top], p[top], similarity}
 }
+
+// nearMiss is how close a sentence has to be to a phrasing of off_map to be off the map, whatever intent it sounds like. The
+// weights can't tell "why was my visit canceled" from "I want my visit canceled", since off_map has phrasings about everything.
+const nearMiss = 0.85
 
 func (b best) decide(minConfidence, minSimilarity float64) string {
 	if b.confidence >= minConfidence && b.similarity >= minSimilarity {

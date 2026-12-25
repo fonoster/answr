@@ -18,6 +18,7 @@ type Names struct {
 	Doing                string  // the end of a verb after Try, or "": "try searching"
 	Moves                Phrases // like Try, when a Visit or a day or a time follows the name: "cancel", "move"
 	Visit                Phrases // after a possessive: "appointment"
+	Others               Phrases // say that a visit is for somebody else, and not their name: "for my husband"
 	Towards              Words   // before the new day or time: "to"
 	Most                 int     // the words a name can have, besides particles and initials
 	Everyday             Words   // end a name
@@ -157,12 +158,13 @@ type namer struct {
 	things  Words // more everyday words
 	asked   bool  // we just asked for the name
 	fixing  bool  // we have a name, and this may correct it
+	known   bool  // we have a name, and this can be about somebody else, so theirs needs no capitals: "cancel john carter's too"
 	instead bool  // the caller says which part is wrong, so an everyday word can be the right one: "it's Park, not Clark"
 }
 
 // hearName finds a person_name.
 func (l language) hearName(text string, e spec.Entity, h Hint) (Value, bool) {
-	n := namer{Names: l.grammar.Names(), grammar: l.grammar, things: Words{}, asked: h.Expected}
+	n := namer{Names: l.grammar.Names(), grammar: l.grammar, things: Words{}, asked: h.Expected, known: h.Known}
 	for _, thing := range h.Things {
 		for _, w := range Parse(thing) {
 			n.things[w.Text] = true
@@ -178,6 +180,9 @@ func (l language) hearName(text string, e spec.Entity, h Hint) (Value, bool) {
 			f.open = l.open
 		}
 	}
+	if other := n.someoneElse(w); h.Known && other >= 0 && (len(name) == 0 || other > f.from) {
+		return Value{Problem: spec.ProblemPartial}, true
+	}
 	if len(name) == 0 {
 		return Value{}, false
 	}
@@ -185,6 +190,21 @@ func (l language) hearName(text string, e spec.Entity, h Hint) (Value, bool) {
 		return Value{Value: join(name), Problem: spec.ProblemPartial}, true
 	}
 	return Value{Value: join(name)}, true
+}
+
+// someoneElse is where the caller last says that a visit is for somebody they don't name, or -1.
+func (n namer) someoneElse(w Written) int {
+	for i := len(w.Sentence) - 1; i >= 0; i-- {
+		if w.Find(i, len(w.Sentence), n.Others) == i {
+			return i
+		}
+	}
+	return -1
+}
+
+// plainName says that a name has two words or more, and none of them everyday. It then needs no capitals to be one.
+func (n namer) plainName(name []piece) bool {
+	return full(name) > 1 && !slices.ContainsFunc(name, func(p piece) bool { return n.everyday(plain(p.word)) })
 }
 
 // find picks the name of a sentence: the longest, then the best introduced, then the first, unless the caller replaces it.
@@ -302,7 +322,7 @@ func (n namer) closes(w Written, i int) bool {
 // whole says that a name goes on at i, and that a clause ends with it: "dolores rojas", but not "dolores fuertes de muela".
 func (n namer) whole(w Written, i int) bool {
 	if w.Stop(i) != 0 || !n.plainWord(w, i) {
-		return false
+		return w.Stop(i) == 0 && n.asked && n.commonWord(w, i) && n.ends(w, i+1) // "april may"
 	}
 	name, to, _ := n.at(w, i, noLone)
 	return name != nil && n.ends(w, to)
@@ -364,7 +384,7 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 		case strong:
 		case try, moves:
 			// In a correction, a request can be about somebody else's visit.
-			ok = full(name) > 1 && !open && (n.asked || !expected && caps) && (moves && n.moved(w, to) || try && !n.doing(w, start)) && !n.doctor(w, start) &&
+			ok = full(name) > 1 && !open && (n.asked || !expected && (caps || n.known)) && (moves && n.moved(w, to) || try && !n.doing(w, start)) && !n.doctor(w, start) &&
 				!slices.ContainsFunc(name, func(p piece) bool { return n.everyday(plain(p.word)) && !n.First[plain(p.word)] })
 		case before == nil && name[0].particles != "" && !w.upper(start): // "soy de Santo Domingo" is where they are from
 			ok = false
@@ -373,7 +393,7 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 		case middle:
 			ok = name[0].upper && (!put || count > 1 && caps && !slices.ContainsFunc(name, func(p piece) bool { return n.everyday(plain(p.word)) }))
 		default:
-			ok = count > 1 && caps
+			ok = count > 1 && (caps || n.known && n.plainName(name) && (n.ends(w, to) || n.Everyday[w.Text(to)])) // "for ana diaz on Monday"
 		}
 		if ok {
 			out = append(out, found{name: name, from: from, to: to, open: open, led: true, strong: strong})
@@ -564,6 +584,9 @@ func (n namer) at(w Written, i int, alone lone) (name []piece, to int, open bool
 		return nil, to, false // "Coastal Pharmacy"
 	}
 	name = tidy(name)
+	if len(name) == 3 && plain(name[0].String()) == plain(name[2].String()) { // "lopez, maria lopez"
+		name = name[1:]
+	}
 	if count := full(name); count == 0 || count > n.Most || kin && count == 1 && !name[0].upper {
 		return nil, to, false
 	}
