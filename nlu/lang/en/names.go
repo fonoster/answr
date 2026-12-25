@@ -6,6 +6,7 @@ var names = lang.Names{
 	Strong: lang.NewPhrases("my|the name is", "my|the names", "name is", "under the name of?", "his|her|their|full name is", "his|her|full names", "can|could|may call me", "people call me"),
 	Middle: lang.NewPhrases("just|please|and? call me", "call me", "this is", "under", "put it under", "its under"),
 	Weak:   lang.NewPhrases("its", "it is", "thats", "that is", "that would be", "im", "i am", "its|it for", "it is for", "for"),
+	Put:    lang.NewPhrases("you can|could? put"),
 	Most:   3,
 
 	Everyday: lang.NewWords(`a an the and or but if because cause as at on in of to from with without under over about by for off out up down into i im
@@ -63,10 +64,11 @@ var names = lang.Names{
 		street school class lunch car bus boy man boss friend neighbor snow rain cold warm loud volume
 		polish filling crown root gum bird company idea lot city town country state place area north south east west
 		left side front top bottom home work book point english french german spanish chinese
-		love hope sweet neat noted deal letter space capital number order change
+		love hope sweet neat noted deal letter space capital number order change blue cross
 		`),
-	First:     lang.NewWords("april may june august hope"),
+	First:     lang.NewWords("april may june august hope will"),
 	Also:      lang.NewWords("will an do so he you to in"),
+	Last:      lang.NewWords("do"),
 	Particles: lang.NewWords("de del della di da dos das do du la las los el al van von der den ter bin ibn bint abu st y"),
 	Given:     lang.NewWords("van al den la st y"),
 	Titles:    lang.NewWords("mr mrs ms miss mister dr doctor prof professor"),
