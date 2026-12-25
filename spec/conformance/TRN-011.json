@@ -1,0 +1,10 @@
+{
+  "id": "TRN-011",
+  "title": "Typed words that are complete end the turn at once",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "typed", "at": 1000, "words": {"text": "yes", "final": true}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1000, "heard": {"text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

@@ -162,12 +162,12 @@ func (s *Session) Hear(ctx context.Context, w notes.Words) (Reply, error) {
 	case s.status != Open:
 		return Reply{}, ErrOver
 	}
-	call := s.notes.With(notes.Note{By: notes.Typed, Words: &w})
-	reading, err := s.agent.nlu.Read(ctx, call, s.state.Turn())
+	at := s.notes.Last()
+	call, err := s.read(ctx, s.notes.With(notes.Note{By: notes.Typed, At: at, Words: &w}), at)
 	if err != nil {
-		return Reply{}, fmt.Errorf("%w: %w", ErrReading, err)
+		return Reply{}, err
 	}
-	call, heard := notes.Next(call.With(notes.Note{By: notes.Intent, Reading: &reading}))
+	call, heard, _ := notes.Next(call, at)
 	if heard == nil {
 		s.notes = call
 		return Reply{}, nil
@@ -177,6 +177,56 @@ func (s *Session) Hear(ctx context.Context, w notes.Words) (Reply, error) {
 		s.notes = call
 	}
 	return r, err
+}
+
+// Listen takes words from speech to text, which came at a time in ms on the clock of the host. They only end a turn in Next.
+// When they can't be read they stay in the notes, since a recognizer doesn't send them again, and Next reads them.
+func (s *Session) Listen(ctx context.Context, w notes.Words, at int64) error {
+	switch {
+	case s.status == Failed:
+		return s.failed
+	case s.status != Open:
+		return ErrOver
+	}
+	s.notes = s.notes.With(notes.Note{By: notes.Speech, At: at, Words: &w})
+	var err error
+	s.notes, err = s.read(ctx, s.notes, at)
+	return err
+}
+
+// Next ends the turn if the caller is done by now, and returns when the agent has nothing more to say, as Hear does. When the
+// turn goes on the reply has no steps, and again is when to ask next if no other words come. 0 is never.
+//
+// A host asks at that time, and before it gives words that came after it. So the notes and their times give the same turns.
+func (s *Session) Next(ctx context.Context, now int64) (r Reply, again int64, err error) {
+	switch {
+	case s.status == Failed:
+		return Reply{}, 0, s.failed
+	case s.status != Open:
+		return Reply{}, 0, ErrOver
+	}
+	if s.notes, err = s.read(ctx, s.notes, now); err != nil {
+		return Reply{}, 0, err
+	}
+	call, heard, again := notes.Next(s.notes, now)
+	s.notes = call
+	if heard == nil {
+		return Reply{}, again, nil
+	}
+	r, err = s.run(ctx, *heard)
+	return r, 0, err
+}
+
+// read adds what the words of the open turn mean, unless a reading is about them already. After an error the call is c.
+func (s *Session) read(ctx context.Context, c notes.Call, at int64) (notes.Call, error) {
+	if !c.Unread() {
+		return c, nil
+	}
+	reading, err := s.agent.nlu.Read(ctx, c, s.state.Turn())
+	if err != nil {
+		return c, fmt.Errorf("%w: %w", ErrReading, err)
+	}
+	return c.With(notes.Note{By: notes.Intent, At: at, Reading: &reading, About: c.Len()}), nil
 }
 
 // run gives an event to the state machine, and then the answer to each call and each ask_live that follows from it.
