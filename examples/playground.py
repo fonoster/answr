@@ -24,6 +24,39 @@ import uuid
 import webbrowser
 import zipfile
 
+ANSWR = "http://127.0.0.1:26797/v1"
+PAGE = "http://localhost:7860"
+AGENT = pathlib.Path("agents/dental.answr")  # in the current folder
+SERVE = "    ./answr serve agents/dental.answr"
+
+
+# ---- Before the big imports: what else it needs
+
+
+def check_port():
+    try:
+        socket.create_connection(("localhost", int(PAGE.rpartition(":")[2])), timeout=1).close()
+    except OSError:
+        return  # free
+    sys.exit(f"Another program is using {PAGE}, where the page of this one goes. Stop it, and run this again.")
+
+
+def check_answr():
+    if not AGENT.exists():
+        sys.exit("This needs agents/dental.answr, which isn't in this folder. Run it in the folder of the Answr download.")
+    try:
+        agents = [agent["id"] for agent in json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"]]
+    except (OSError, ValueError):
+        sys.exit(f"Answr isn't running yet. Start it in another terminal, in this folder, and run this again:\n\n{SERVE}\n")
+    if AGENT.stem not in agents:
+        sys.exit(f"Answr is running with another agent. Stop it, start it with this one, and run this again:\n\n{SERVE}\n")
+
+
+if __name__ == "__main__":
+    check_port()
+    check_answr()
+    print("Starting. The first time, this can take a minute.", flush=True)  # what it imports next is big
+
 os.environ["LOGURU_LEVEL"] = "ERROR"  # before Pipecat starts to log
 os.environ["CT2_VERBOSE"] = "-1"  # and Whisper
 
@@ -47,11 +80,7 @@ from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
 from pipecat.utils.time import time_now_iso8601
 from pipecat.workers.runner import WorkerRunner
 
-ANSWR = "http://127.0.0.1:26797/v1"
-PAGE = "http://localhost:7860"
-AGENT = pathlib.Path("agents/dental.answr")  # in the current folder
 WHISPER = pathlib.Path(os.environ.get("ANSWR_CACHE") or "~/.cache/answr").expanduser() / "whisper"
-SERVE = "    ./answr serve agents/dental.answr"
 RATE = 24000  # samples per second of the recordings
 
 
@@ -85,16 +114,18 @@ FILES = "config.json", "tokenizer.json", "vocabulary.txt", "model.bin"
 
 
 def download(url, path):
-    """Goes on from where the file ends."""
-    with path.open("ab") as file:
+    """The big one goes on from where the file ends."""
+    with path.open("ab" if path.name == "model.bin" else "wb") as file:
         had = file.tell()
         ask = {"Range": f"bytes={had}-", "Accept-Encoding": "identity"}
         with httpx.stream("GET", url, headers=ask, follow_redirects=True, timeout=60) as web:
             if web.status_code == 416:  # nothing is left to send
                 return
             web.raise_for_status()
-            if web.status_code != 206:  # it sends all of it
+            if not web.headers.get("Content-Range", "").startswith(f"bytes {had}-"):  # it sends all of it
                 file.truncate(had := 0)
+                if web.status_code == 206:
+                    raise httpx.HTTPError("The server sent another part than the one I asked for.")
             total, start = had + int(web.headers.get("Content-Length", 0)), time.monotonic()
             for data in web.iter_bytes(100_000):
                 file.write(data)
@@ -121,6 +152,10 @@ def get_whisper():
         return found
     if not sys.stdin.isatty():
         sys.exit("It needs to ask which speech recognizer to download. Run this once in a terminal.")
+    try:  # Held until this function ends. Unlike a file, a crash frees it.
+        alone = socket.create_server(("127.0.0.1", 26798))
+    except OSError:
+        sys.exit("Another playground is downloading it already. Wait until that one is done.")
     names = {"": "base.en", "1": "base.en", "2": "small.en", "3": "medium.en"}
     while (answer := input(QUESTION).strip().lower()) not in names:
         if answer == "q":
@@ -254,25 +289,6 @@ async def bot(runner_args):
     await runner.run()
 
 
-def check_port():
-    try:
-        socket.create_connection(("localhost", int(PAGE.rpartition(":")[2])), timeout=1).close()
-    except OSError:
-        return  # free
-    sys.exit(f"Another program is using {PAGE}, where the page of this one goes. Stop it, and run this again.")
-
-
-def check_answr():
-    if not AGENT.exists():
-        sys.exit("This needs agents/dental.answr, which isn't in this folder. Run it in the folder of the Answr download.")
-    try:
-        agents = [agent["id"] for agent in json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"]]
-    except (OSError, ValueError):
-        sys.exit(f"Answr isn't running yet. Start it in another terminal, in this folder, and run this again:\n\n{SERVE}\n")
-    if AGENT.stem not in agents:
-        sys.exit(f"Answr is running with another agent. Stop it, start it with this one, and run this again:\n\n{SERVE}\n")
-
-
 def open_page():
     while True:
         time.sleep(0.5)
@@ -288,8 +304,6 @@ def open_page():
 if __name__ == "__main__":
     from pipecat.runner.run import main
 
-    check_port()
-    check_answr()
     tell("You are about to call a dental clinic. Speak English: it doesn't understand other languages yet.")
     whisper = WhisperModel(str(get_whisper()), compute_type="int8")
     hear(np.zeros(16000, np.float32))  # the first time is slow
