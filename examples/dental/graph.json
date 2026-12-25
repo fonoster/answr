@@ -112,6 +112,8 @@
             "whiten",
             "teeth whitening",
             "whiten my teeth",
+            "teeth whitened",
+            "whitened",
             "whiter teeth",
             "bleaching",
             "teeth bleaching",
@@ -2241,30 +2243,30 @@
       ]
     },
     "book_visit.day.invalid": {
-      "text": "We're open Monday to Friday. Which of those days works for you?",
+      "text": "We book up to a week ahead, Monday to Friday. Which of those days works for you?",
       "ways": [
         {
-          "text": "We're open Monday to Friday. Which of those days is best?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days is best?",
           "weight": 25
         },
         {
-          "text": "We're open Monday to Friday. Which of those days would be best?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would be best?",
           "weight": 22
         },
         {
-          "text": "We're open Monday to Friday. Which of those days would suit you?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would suit you?",
           "weight": 18
         },
         {
-          "text": "We're open Monday to Friday. Which of those would suit you best?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those would suit you best?",
           "weight": 15
         },
         {
-          "text": "We're open Monday to Friday. Which of those days would be good?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would be good?",
           "weight": 14
         },
         {
-          "text": "We're here Monday to Friday. Which of those days would suit you best?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would suit you best?",
           "weight": 9
         }
       ]
@@ -2777,30 +2779,30 @@
       ]
     },
     "move_visit.day.invalid": {
-      "text": "We're open Monday to Friday. Which of those days would you like?",
+      "text": "We book up to a week ahead, Monday to Friday. Which of those days would you like?",
       "ways": [
         {
-          "text": "We're open Monday to Friday. Which of those days would you like?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would you like?",
           "weight": 50
         },
         {
-          "text": "We're open Monday to Friday. Which of those days is best for you?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days is best for you?",
           "weight": 30
         },
         {
-          "text": "We're open Monday to Friday. Which of those is best for you?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those is best for you?",
           "weight": 25
         },
         {
-          "text": "We're open Monday to Friday. Which of those days would suit you?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would suit you?",
           "weight": 20
         },
         {
-          "text": "We're open Monday to Friday. Which of those would you prefer?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those would you prefer?",
           "weight": 20
         },
         {
-          "text": "We're open Monday to Friday. Which of those days would be best?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would be best?",
           "weight": 20
         }
       ]
@@ -3257,30 +3259,30 @@
       ]
     },
     "find_opening.day.invalid": {
-      "text": "We're open Monday to Friday. Which of those days should I check?",
+      "text": "We book up to a week ahead, Monday to Friday. Which of those days should I check?",
       "ways": [
         {
-          "text": "We're open Monday to Friday. Which of those days would you like me to check?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would you like me to check?",
           "weight": 50
         },
         {
-          "text": "We're open Monday to Friday. Which of those would you like me to check?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those would you like me to check?",
           "weight": 30
         },
         {
-          "text": "We're open Monday to Friday. Which of those days would you like?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would you like?",
           "weight": 25
         },
         {
-          "text": "We're open Monday to Friday. Which of those days would you like me to look at?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those days would you like me to look at?",
           "weight": 20
         },
         {
-          "text": "We're open Monday to Friday. Which of those would you like me to look at?",
+          "text": "We book up to a week ahead, Monday to Friday. Which of those would you like me to look at?",
           "weight": 15
         },
         {
-          "text": "We're open Monday to Friday, so which of those days would you like?",
+          "text": "We book up to a week ahead, Monday to Friday, so which of those days would you like?",
           "weight": 12
         }
       ]

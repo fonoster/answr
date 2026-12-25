@@ -1,0 +1,18 @@
+{
+  "id": "NLU-156",
+  "title": "A no with more after it doesn't end the call",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"no that's the wrong day": {"intent": "deny", "confidence": 0.9}, "that's the wrong day": {"intent": "off_map", "confidence": 0.9}}, "text": "no that's the wrong day", "reading": {"intents": [{"id": "off_map", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"i said tuesday": {"intent": "inform", "confidence": 0.9}, "no i said tuesday": {"intent": "deny", "confidence": 0.9}}, "text": "no i said tuesday", "reading": {"intents": [{"id": "off_map", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"cancel it": {"intent": "cancel_visit", "confidence": 0.9}, "no cancel it": {"intent": "deny", "confidence": 0.9}}, "text": "no cancel it", "reading": {"intents": [{"id": "cancel_visit", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"can you move it to tuesday": {"intent": "move_visit", "confidence": 0.9}, "no can you move it to tuesday": {"intent": "deny", "confidence": 0.9}}, "text": "no can you move it to tuesday", "reading": {"intents": [{"id": "move_visit", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"no that's all thanks": {"intent": "deny", "confidence": 0.9}}, "text": "no that's all thanks", "reading": {"intents": [{"id": "deny", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"no i'm good": {"intent": "deny", "confidence": 0.9}}, "text": "no i'm good", "reading": {"intents": [{"id": "deny", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"no thank you very much": {"intent": "thanks", "confidence": 0.9}}, "text": "no thank you very much", "reading": {"intents": [{"id": "deny", "confidence": 1}, {"id": "thanks", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"no that's it bye": {"intent": "goodbye", "confidence": 0.9}}, "text": "no, that's it, bye", "reading": {"intents": [{"id": "goodbye", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"no": {"intent": "deny", "confidence": 0.9}}, "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed", "slots": {"name": "Ida Wells"}}, "matches": {"i don't think so": {"intent": "deny", "confidence": 0.9}, "no i don't think so": {"intent": "deny", "confidence": 0.9}}, "text": "no i don't think so", "reading": {"intents": [{"id": "deny", "confidence": 0.9}], "complete": true, "aside": false}}
+  ]
+}

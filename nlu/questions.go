@@ -270,6 +270,7 @@ func (r *Reader) cut(text string, t spec.Turn) []clause {
 	}
 	var out []clause
 	rest := hear(0, len(text))
+	rest.values, _, _ = r.values(text, t, true) // with what only the whole sentence gives
 	at := 0
 	gaps := slices.DeleteFunc(r.gaps(text), func(g gap) bool {
 		if g.from <= at || len(words(text[at:g.from])) == 0 || len(words(text[g.to:])) == 0 {

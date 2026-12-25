@@ -217,3 +217,84 @@ func TestPointsBack(t *testing.T) {
 		}
 	}
 }
+
+func TestAfterNo(t *testing.T) {
+	for _, c := range []struct{ language, text, want string }{
+		{"en", "No, that's the wrong day", "that's the wrong day"},
+		{"en", "No, cancel it", "cancel it"},
+		{"en", "No, that's all, thanks", ""},
+		{"en", "No, thank you so much", ""},
+		{"en", "No, I'm good", ""},
+		{"en", "No, that's it, thank you. Okay, we're going", ""},
+		{"en", "No, that's all, thank you, but cancel it", "that's all thank you but cancel it"},
+		{"en", "No", ""},
+		{"es", "No, ese no es el día", "ese no es el día"},
+		{"es", "No, cancélela", "cancélela"},
+		{"es", "No, eso es todo, gracias", ""},
+		{"es", "No, muchas gracias", ""},
+		{"es", "No, nada más", ""},
+	} {
+		if got := languages()[c.language].AfterNo(c.text); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.text, got, c.want)
+		}
+	}
+}
+
+func TestSame(t *testing.T) {
+	for _, c := range []struct {
+		language, text string
+		day, hour      bool
+	}{
+		{"en", "The same day at four", true, false},
+		{"en", "Tuesday at the same time", false, true},
+		{"en", "Not the same day", false, false},
+		{"en", "Tuesday at four", false, false},
+		{"es", "El mismo día a las cuatro", true, false},
+		{"es", "El martes a la misma hora", false, true},
+		{"es", "No el mismo día", false, false},
+	} {
+		if day, hour := languages()[c.language].Same(c.text); day != c.day || hour != c.hour {
+			t.Errorf("%q: got %v and %v", c.text, day, hour)
+		}
+	}
+}
+
+// A visit for somebody else has no name yet, but only when we have another one.
+func TestSomebodyElse(t *testing.T) {
+	for _, c := range []struct {
+		language, text string
+		want           bool
+	}{
+		{"en", "I need a cleaning for my husband", true},
+		{"en", "And my son needs one too", true},
+		{"en", "I need a cleaning for me", false},
+		{"es", "Necesito una limpieza para mi esposo", true},
+		{"es", "Mi hija necesita una también", true},
+		{"es", "Necesito una limpieza para mí", false},
+	} {
+		l := languages()[c.language]
+		name := spec.Entity{Type: "person_name"}
+		if got, ok := l.Hear(c.text, name, lang.Hint{Known: true}); ok != c.want || ok && (got.Value != nil || got.Problem != spec.ProblemPartial) {
+			t.Errorf("%q: got %+v and %v", c.text, got, ok)
+		}
+		if got, ok := l.Hear(c.text, name, lang.Hint{}); ok {
+			t.Errorf("%q, without a name: got %+v", c.text, got)
+		}
+	}
+}
+
+func TestSeeYou(t *testing.T) {
+	for _, c := range []struct {
+		language, text, said string
+		want                 bool
+	}{
+		{"en", "Great, see you Thursday", "Tuesday", true},
+		{"en", "Great, see you Tuesday", "Tuesday", false},
+		{"es", "Perfecto, nos vemos el jueves", "martes", true},
+		{"es", "Perfecto, nos vemos el martes", "martes", false},
+	} {
+		if got := languages()[c.language].Shape(c.text, lang.About{Said: []string{c.said}, When: true}).Meets; got != "" != c.want {
+			t.Errorf("%q: got %q", c.text, got)
+		}
+	}
+}

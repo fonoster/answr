@@ -74,7 +74,8 @@ func (n namer) correct(w Written, c Correction, before []piece) (name []piece, c
 		ok = len(f.name) > 0
 	}
 	// Speech recognition writes names with a capital, so without one only a phrase or a likeness makes it a name.
-	if ok && !c.Expected && !f.strong && len(refused) == 0 && slices.ContainsFunc(f.name, func(p piece) bool {
+	other := f.led && n.plainName(f.name) && n.Fix[w.Text(0)] // "no, it's for paul wells"
+	if ok && !c.Expected && !f.strong && !other && len(refused) == 0 && slices.ContainsFunc(f.name, func(p piece) bool {
 		_, like := closest(before, p)
 		return !p.upper && like < alike
 	}) {

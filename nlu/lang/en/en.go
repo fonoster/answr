@@ -55,7 +55,7 @@ var (
 	theirs  = lang.NewPhrases("i|we have a|an|my", "ive|weve|i|we got a|an|my")
 
 	otherOnes = []string{"one", "ones", "time", "opening", "openings", "slot", "slots", "available", "option", "options", "visit", "appointment",
-		"grade", "floor", "street", "avenue", "birthday"}
+		"grade", "floor", "street", "avenue", "birthday", "thing"}
 	counted = []string{"dollar", "dollars", "bucks", "cents", "percent", "%", "$", "€", "minute", "minutes", "hour", "hours", "day", "days",
 		"week", "weeks", "month", "months", "year", "years", "people", "person", "persons", "guests", "adults", "children", "child", "kids", "kid",
 		"visits", "appointments", "teeth", "tooth", "times", "of", "st", "nd", "rd", "th"}
@@ -108,13 +108,33 @@ func (english) Days(s lang.Sentence, c lang.Calendar) []lang.Mention {
 			if to == 0 {
 				continue
 			}
-			if weekday, ok := c.On(day, month, digits); ok {
+			if weekday, ok := c.On(day, month, digits || afterDay(s, i)); ok {
 				add(i, to, weekday, true)
 			}
 			i = to - 1
 		}
 	}
-	return lang.MergeDays(s, out, "the")
+	return c.Place(s, lang.MergeDays(s, out, "the"), far)
+}
+
+// afterDay says that the date at i is of the weekday before it: "Monday the fourth".
+func afterDay(s lang.Sentence, i int) bool {
+	return s.Stop(i) == 0 && s.Is(i-1, "the") && s.Stop(i-1) == 0 && slices.Contains(lang.Weekdays[:], s.Text(i-2))
+}
+
+var far = lang.Far{
+	Always: lang.NewPhrases("next month|year", "month|week after next?", "after next", "in|for? two|three|four|five|six|2|3|4|5|6 weeks|months",
+		"in a week|month", "in a couple|few of? weeks|months", "in one week|month", "weeks from|after|on?", "a|one week|month on|from|after",
+		"after the? holidays|vacation|summer|winter|break|easter|thanksgiving", "not this one|coming|week", "in|for the? spring|summer|fall|autumn"),
+	Months: months,
+	In:     lang.NewPhrases("in|of"),
+	Feasts: []lang.Feast{
+		{After: lang.NewPhrases("after the? christmas|xmas day?"), Month: 12, Day: 25},
+		{After: lang.NewPhrases("after the? new year|years day?", "in the new year"), Month: 1, Day: 1},
+	},
+	Around: lang.NewWords(`at on a the in of morning afternoon evening night noon am pm oclock early late later sometime around about like maybe
+		beginning end start middle but first please`),
+	Number: isNumber,
 }
 
 var (
@@ -150,7 +170,7 @@ func date(s lang.Sentence, i int) (day, month int, digits bool, to int) {
 			return day, month, digits, end
 		}
 		// Without a month, "the first" points at an option.
-		if !digits && (day <= 3 || day < 21 && !s.Is(i-1, "the")) || s.Is(to, otherOnes...) {
+		if !digits && !afterDay(s, i) && (day <= 3 || day < 21 && !s.Is(i-1, "the")) || s.Is(to, otherOnes...) {
 			return 0, 0, false, 0
 		}
 		return day, 0, digits, to

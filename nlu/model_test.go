@@ -44,6 +44,20 @@ var addedSince = []string{
 	"i'll take it",
 	"do you have an opening on tuesday",
 	"do you have an opening tuesday morning",
+	"i need to see a dentist",
+	"okay i'll take that one",
+	"i need to postpone my appointment",
+	"i'd like to push back my visit",
+	"can i put off my cleaning",
+	"why was my appointment canceled",
+	"is there a cancellation fee",
+	"who canceled my visit",
+	"do you charge people who cancel",
+	"can i bring my dog",
+	"my dad can't make it on monday he needs his appointment cancelled",
+	"my mom has a visit tomorrow and she needs to cancel",
+	"my mom has a checkup on monday and needs a different day",
+	"my dad needs his cleaning moved to thursday",
 }
 
 func referenceExamples(t *testing.T) Examples {
@@ -185,7 +199,7 @@ func TestModelConcurrent(t *testing.T) {
 	wg.Wait()
 }
 
-func TestModelDental(t *testing.T) { checkDental(t, dentalMatcher(t)) }
+func TestModelDental(t *testing.T) { checkDental(t, dentalMatcher(t), true) }
 
 // A name that is heard only because it was asked for needs the matcher. This measures how many names that loses, and how
 // many other replies still pass for names.

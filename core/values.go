@@ -257,7 +257,7 @@ func (t *turn) askAboutProblem(r reading, values []slotValue) bool {
 			t.askNow(t.slotQuestion(step), step.Invalid)
 			return true
 		case spec.ProblemPartial:
-			if step.Partial == "" || !nothingElse && t.state.Task.Waiting.Slot != step.Collect {
+			if step.Partial == "" || values[i].value == nil || !nothingElse && t.state.Task.Waiting.Slot != step.Collect {
 				continue
 			}
 			t.state.Task.Asked = step.Collect

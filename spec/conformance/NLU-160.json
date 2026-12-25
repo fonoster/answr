@@ -1,0 +1,13 @@
+{
+  "id": "NLU-160",
+  "title": "The same day is the day we know",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-25", "flow": "move_visit", "waiting": "slot", "slot": "day", "slots": {"name": "Emily Stone", "current_day": "monday", "current_time": "11:30"}}, "matches": {"same day at four": {"intent": "inform", "confidence": 0.9}}, "text": "same day at four", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "time", "value": "16:00"}, {"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "move_visit", "waiting": "slot", "slot": "day", "slots": {"name": "Emily Stone", "current_day": "monday", "current_time": "11:30"}}, "matches": {"keep the day but make it two": {"intent": "inform", "confidence": 0.9}}, "text": "keep the day but make it two", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "time", "value": "14:00"}, {"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "move_visit", "waiting": "slot", "slot": "day", "slots": {"name": "Emily Stone", "current_day": "monday", "current_time": "11:30"}}, "matches": {"tuesday at the same time": {"intent": "inform", "confidence": 0.9}}, "text": "tuesday at the same time", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "time", "value": "11:30"}, {"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "flow": "move_visit", "waiting": "slot", "slot": "day", "slots": {"name": "Emily Stone", "current_day": "monday", "current_time": "11:30"}}, "matches": {"not the same day": {"intent": "deny", "confidence": 0.9}}, "text": "not the same day", "reading": {"intents": [{"id": "deny", "confidence": 0.9}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "waiting": "completed"}, "matches": {"do you have same day visits": {"intent": "off_map", "confidence": 0.9}}, "text": "do you have same day visits", "reading": {"intents": [{"id": "off_map", "confidence": 0.9}], "complete": true, "aside": false}}
+  ]
+}

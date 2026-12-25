@@ -227,12 +227,17 @@ func (t *turn) keepForAside(r *reading) bool {
 	return true
 }
 
-// renew replaces a name that outlived its task with one said since.
+// renew replaces a name that outlived its task with one said since, or forgets it when they only say that it is for
+// somebody else.
 func (t *turn) renew(values []spec.ValueReading) {
 	for _, v := range values {
 		for slot := range t.lasting(t.state.Task.Slots) {
-			if v.Problem == nil && v.Entity == t.graph.Slots[slot].Entity && (v.Slot == nil || *v.Slot == slot) {
+			switch {
+			case v.Entity != t.graph.Slots[slot].Entity || v.Slot != nil && *v.Slot != slot:
+			case v.Problem == nil:
 				t.state.Task.Slots[slot] = v.Value
+			case v.Value == nil:
+				delete(t.state.Task.Slots, slot)
 			}
 		}
 	}

@@ -1,0 +1,13 @@
+{
+  "id": "NLU-164",
+  "title": "A sentence closer to a near miss than to its intent is off the map",
+  "format": "match",
+  "head": {
+    "intents": ["a", "off_map"], "coef": [[2, 0], [0, 0]], "bias": [0, 0],
+    "vectors": [[0.8, 0.6], [0.96, 0.28]], "owner": [0, 1],
+    "minConfidence": 0.5, "minSimilarity": 0.5
+  },
+  "vector": [1, 0],
+  "intent": "off_map",
+  "confidence": 0.8807970779778825
+}
