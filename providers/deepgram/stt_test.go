@@ -295,3 +295,26 @@ func TestListenFails(t *testing.T) {
 		})
 	}
 }
+
+// TestStartOfATurn has the times that Deepgram gave for "She is six." It moves the start of a word as it hears more.
+func TestStartOfATurn(t *testing.T) {
+	word := func(start float64) string {
+		return fmt.Sprintf(`{"word":"She","confidence":1,"start":%g,"end":%g}`, start, start+0.2)
+	}
+	next := make(chan bool)
+	s := listen(t, t.Context(), newSTT(t, socket(t, func(ctx context.Context, c *websocket.Conn) {
+		for _, text := range []string{turn("EndOfTurn", "She is six.", word(0.48)), turn("StartOfTurn", "She", word(3))} {
+			<-next
+			c.Write(ctx, websocket.MessageText, []byte(text))
+		}
+		hearing(ctx, c)
+	}, turn("StartOfTurn", "She", word(0.4)))))
+	for i, want := range []int{400, 400, 3000} {
+		if got := <-s.Transcripts(); got.StartMs != want {
+			t.Errorf("%q starts at %d, want %d", got.Text, got.StartMs, want)
+		}
+		if i < 2 {
+			next <- true
+		}
+	}
+}

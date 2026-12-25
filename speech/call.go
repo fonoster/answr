@@ -368,7 +368,7 @@ func (c *Call) heard(t providers.Transcript, at, said int64) error {
 	if !speaking {
 		c.from = said
 	}
-	err := c.Session.Listen(c.ctx, notes.Words{Text: t.Text, Start: int64(t.StartMs), Unheard: c.unheard()}, at)
+	err := c.Session.Listen(c.ctx, notes.Words{Text: t.Text, Start: int64(t.StartMs), Ended: t.Final, Unheard: c.unheard()}, at)
 	switch {
 	case errors.Is(err, session.ErrOver):
 		return nil

@@ -36,6 +36,7 @@ const (
 type Words struct {
 	Text    string `json:"text"`
 	Start   int64  `json:"start,omitzero"`   // of Speech: where its audio starts. Later words with the same start correct these
+	Ended   bool   `json:"ended,omitzero"`   // of Speech: the recognizer believes that the caller is done. The words are read again, and end the turn at once if they are complete
 	Final   bool   `json:"final,omitzero"`   // the host knows that the caller is done, as with typed text. The reading is then always complete
 	Unheard bool   `json:"unheard,omitzero"` // the host knows that the last reply never reached the caller. It changes nothing in the reading
 }
@@ -97,7 +98,7 @@ func Next(c Call, now int64) (next Call, h *spec.Heard, again int64) {
 	wait := int64(Silence)
 	if t.reading.Complete {
 		wait = 0
-		if t.spoken {
+		if t.spoken && !t.words.Ended {
 			wait = Pause
 		}
 	}
@@ -118,7 +119,7 @@ type turn struct {
 	words   Words
 	any     bool // there are words, which typed ones are even without a text
 	spoken  bool
-	at      int64         // when the words last changed
+	at      int64         // when the last new word came
 	reading *spec.Reading // nil when none is about these words
 	last    *Words        // the last spoken words, as they came
 }
@@ -146,8 +147,11 @@ func (c Call) turn() turn {
 				parts = append(parts, w)
 			}
 			said := joined(parts)
-			if said.Text != t.words.Text {
-				t.at, t.reading, changed = n.At, nil, c.open+i+1
+			if said.Text != t.words.Text || said.Ended && !t.words.Ended {
+				if !sameWords(said.Text, t.words.Text) {
+					t.at = n.At
+				}
+				t.reading, changed = nil, c.open+i+1
 			}
 			t.words, t.spoken = said, true
 		case n.Words != nil:
@@ -170,7 +174,7 @@ func joined(parts []Words) Words {
 	for _, p := range parts {
 		if text := strings.TrimSpace(p.Text); text != "" {
 			texts = append(texts, text)
-			out.Unheard = out.Unheard || p.Unheard
+			out.Unheard, out.Ended = out.Unheard || p.Unheard, p.Ended
 		}
 	}
 	out.Text = strings.Join(texts, " ")
@@ -192,6 +196,10 @@ func rest(text, taken string) string {
 		text = text[end:]
 	}
 	return strings.TrimSpace(text)
+}
+
+func sameWords(a, b string) bool {
+	return slices.EqualFunc(strings.Fields(a), strings.Fields(b), func(a, b string) bool { return strings.EqualFold(bare(a), bare(b)) })
 }
 
 // bare is a word without its punctuation, which recognizers add late.

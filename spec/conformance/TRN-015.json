@@ -1,0 +1,16 @@
+{
+  "id": "TRN-015",
+  "title": "A sentence that isn't complete waits, also when the recognizer says that the caller is done",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "I want to"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": false, "aside": false}}},
+    {"note": {"by": "speech", "at": 1300, "words": {"text": "I want to", "ended": true}}},
+    {"note": {"by": "intent", "at": 1300, "about": 3, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": false, "aside": false}}},
+    {"now": 1300, "again": 2500},
+    {"note": {"by": "speech", "at": 1800, "words": {"text": "I want to book"}}},
+    {"note": {"by": "intent", "at": 1800, "about": 5, "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1800, "again": 2300},
+    {"now": 2300, "heard": {"text": "I want to book", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

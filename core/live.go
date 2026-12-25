@@ -75,6 +75,10 @@ func (t *turn) askLive(text string) {
 	if question := t.state.Task.Waiting.Line; question != "" && t.state.Task.Waiting.Unasked == "" {
 		ask.Question = &question
 	}
+	if t.asksYes() {
+		repeats := true
+		ask.Repeats = &repeats
+	}
 	t.effects = append(t.effects, ask)
 }
 
@@ -158,7 +162,11 @@ func (t *turn) takeLive(live spec.LiveTurn, e spec.LiveDone) error {
 		t.speak(spec.Say{Text: *e.Text})
 		rest := &live.Rest.Heard.Reading
 		rest.Intents = without(rest.Intents, t.read(live.Rest.Heard).answers...)
-		return t.restOrQuestion(live)
+		if t.asksYes() {
+			return t.restOrQuestion(live)
+		}
+		_, err := t.runRest(live) // the live model already asked what comes next, in its own words
+		return err
 	case e.Intent != nil && t.knows(*e.Intent), e.Intent == nil && e.Values != nil:
 		return t.handedBack(live, e)
 	}
