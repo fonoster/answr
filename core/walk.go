@@ -132,6 +132,8 @@ func (t *turn) ask(w spec.Waiting, line string) {
 	}
 	if before.Step != w.Step {
 		w = *before // a branch asked for the slot, in its own words
+	} else if before.Again.Line == w.Line {
+		w.Again = before.Again // nobody heard it in full
 	}
 	t.wait(w)
 	t.speak(w.Again)

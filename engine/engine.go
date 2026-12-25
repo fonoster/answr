@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/session"
@@ -57,6 +58,7 @@ type call struct {
 	session *session.Session // nil until the call starts
 	count   int              // of answers
 	last    *answer          // nil when the first turn failed
+	warned  bool             // that the app says other words
 }
 
 // answer is what a turn gave, and the messages it was for.
@@ -65,6 +67,7 @@ type answer struct {
 	created  int64
 	model    string
 	says     []string
+	proof    string // the words that show it was heard
 	status   session.Status
 	messages []message
 }
@@ -202,12 +205,16 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 			return nil, e.failed(req, err)
 		}
 	}
+	unheard := said && e.isUnheard(c, req)
 	if s.Status() == session.Ended || s.Status() == session.Handoff {
+		if unheard { // or the caller would get no goodbye, and the client wouldn't know that the call is over
+			return c.last, nil
+		}
 		return nil, invalid("session_ended", "", "the call of this session is over")
 	}
 	if said || c.session != nil {
 		var err error
-		reply, err = s.Hear(ctx, nlu.Heard{Text: sentence, Final: true})
+		reply, err = s.Hear(ctx, nlu.Heard{Text: sentence, Final: true, Unheard: unheard})
 		if err != nil {
 			// A new call that heard nothing never started. One that failed may have sent a booking, so it stays.
 			if s.Status() == session.Failed {
@@ -220,28 +227,110 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 	c.count++
 	c.last = &answer{
 		id: fmt.Sprintf("chatcmpl-%s-%d", req.session, c.count), created: e.Now().Unix(), model: a.Name,
-		says: says(reply), status: s.Status(), messages: req.messages,
+		says: says(reply.Steps), proof: proof(reply), status: s.Status(), messages: req.messages,
 	}
 	return c.last, nil
 }
 
-// failed logs why a turn failed, without what the caller said: the errors of nlu quote it.
-func (e *Engine) failed(req *request, err error) *failure {
-	reason := err.Error()
-	if sentence, _ := req.sentence(); sentence != "" {
-		for _, text := range []string{sentence, nlu.Clean(sentence)} {
-			if text != "" {
-				reason = strings.ReplaceAll(reason, text, "…")
-			}
+// isUnheard says that the caller spoke again before the last answer reached them. The request then has the sentence that was
+// answered and, after it, none of the words of the answer.
+func (e *Engine) isUnheard(c *call, req *request) bool {
+	if c.last == nil {
+		return false
+	}
+	sentence, said := (&request{messages: c.last.messages}).sentence()
+	if !said {
+		return false
+	}
+	// The last message is the new sentence, which can have the same words. The history can be cut at the start.
+	earlier := req.messages[:len(req.messages)-1]
+	i := len(earlier) - 1
+	for i >= 0 && earlier[i] != (message{user, sentence}) {
+		i--
+	}
+	if i < 0 {
+		return false // the app only sends the last sentence
+	}
+	var spoken []string
+	for _, m := range earlier[i:] {
+		if m.role == assistant {
+			spoken = append(spoken, m.text)
 		}
 	}
-	e.Log.Error("a turn failed", "agent", req.model, "session", req.session, "reason", reason)
+	text := strings.Join(spoken, " ")
+	if hasWordsOf(text, c.last.proof) {
+		return false
+	}
+	if len(words(text)) > 0 && !c.warned {
+		c.warned = true
+		e.Log.Warn("the assistant messages have none of the words of the last answer, so it doesn't count as heard: "+
+			"an app has to send back what it said", "session", req.session)
+	}
+	return true
+}
+
+// hasWordsOf says that a text has enough of an answer to show that it was said: its first two words in a row, or any three.
+// Of an answer with fewer than three, it needs all.
+func hasWordsOf(text, answer string) bool {
+	said, want := words(text), words(answer)
+	has := func(part []string) bool {
+		for i := range said {
+			if len(said)-i >= len(part) && slices.Equal(said[i:i+len(part)], part) {
+				return true
+			}
+		}
+		return false
+	}
+	if len(want) < 3 {
+		return len(want) == 0 || has(want)
+	}
+	for i := range len(want) - 2 {
+		if has(want[i : i+3]) {
+			return true
+		}
+	}
+	return has(want[:2])
+}
+
+// words leaves out case and punctuation.
+func words(text string) []string {
+	text = strings.NewReplacer("'", "", "’", "").Replace(strings.ToLower(text))
+	return strings.FieldsFunc(text, func(r rune) bool { return !unicode.In(r, unicode.L, unicode.M, unicode.N) })
+}
+
+// failed logs why a turn failed, without what the caller said: an error of nlu can quote it, so only its kind is logged.
+func (e *Engine) failed(req *request, err error) *failure {
+	if errors.Is(err, session.ErrReading) {
+		kind := session.ErrReading
+		for _, cause := range []error{nlu.ErrModel, context.DeadlineExceeded} {
+			if errors.Is(err, cause) {
+				kind = fmt.Errorf("%w: %w", kind, cause)
+			}
+		}
+		err = kind
+	}
+	e.Log.Error("a turn failed", "agent", req.model, "session", req.session, "reason", err)
 	return &failure{http.StatusInternalServerError, "engine_error", "", "the turn failed"}
 }
 
-func says(r session.Reply) []string {
+// proof is what shows that a reply was heard: all of it but the line of a retry, as in "One moment, please.", which an app can
+// say by itself while it waits.
+func proof(r session.Reply) string {
+	return strings.Join(says(slices.DeleteFunc(slices.Clone(r.Steps), isRetry)), " ")
+}
+
+// isRetry says that a call failed and was sent again.
+func isRetry(s session.Step) bool {
+	result, ok := s.Event.(spec.ToolResult)
+	return ok && slices.ContainsFunc(s.Effects, func(e spec.Effect) bool {
+		call, ok := e.(spec.Call)
+		return ok && call.Call == result.Call
+	})
+}
+
+func says(steps []session.Step) []string {
 	var out []string
-	for _, step := range r.Steps {
+	for _, step := range steps {
 		for _, effect := range step.Effects {
 			if say, ok := effect.(spec.Say); ok {
 				out = append(out, say.Text)

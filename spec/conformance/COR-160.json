@@ -1,0 +1,29 @@
+{
+  "id": "COR-160",
+  "title": "A question that comes back in full has no hole where a value was cleared",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "full"},
+      "effects": [
+        {"type": "say", "line": "book.full", "values": {"day": "friday"}, "text": "Friday is full. What other day?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "unheard": true, "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "book.full", "values": {"day": "friday"}, "text": "Friday is full. What other day?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "unheard": true, "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "book.full", "values": {"day": "friday"}, "text": "Friday is full. What other day?"}
+      ] }
+  ]
+}

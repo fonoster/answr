@@ -18,6 +18,7 @@ import (
 
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
@@ -226,13 +227,37 @@ func TestEngine(t *testing.T) {
 				t.Errorf("the answer has what the caller said: %s", w.Body)
 			}
 		}
-		if got := log.String(); strings.Contains(got, "555 0100") || strings.Count(got, "matching the sentence") != 2 {
+		if got := log.String(); strings.Contains(got, "555 0100") || strings.Count(got, `reason="the sentence could not be read: the matching model failed"`) != 2 {
 			t.Errorf("got the log %s", got)
 		}
 		// The call never started, so the first message is still to come.
 		c.messages = nil
 		if got := readCompletion(t, c.send(t, nil)); !strings.HasPrefix(got.content, "Thanks for calling") || got.id != "chatcmpl-call-1-1" {
 			t.Errorf("then got %+v", got)
+		}
+	})
+
+	t.Run("the words behind a yes that can't be read", func(t *testing.T) {
+		var log bytes.Buffer
+		g := readGraph(t, dental+"graph.json")
+		reader, err := nlu.NewReader(g, matches{ // which quotes what it doesn't know: "my number is..."
+			"i want a checkup on friday at nine": {"book_visit", 1}, "yes and my number is 555 0100": {"affirm", 1},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := monday
+		o.Log = slog.New(slog.NewTextHandler(&log, nil))
+		c := caller{id: "call-1", h: serve(t, o, session.New(g, reader, toolsFunc(func() (spec.ToolResult, error) {
+			fields := map[string]any{"offer_day": "friday", "offer_time": "10:30"}
+			return spec.ToolResult{Call: "c1", Outcome: "taken", Fields: fields}, nil
+		})))}
+		c.say(t, booking[0])
+		c.messages = append(c.messages, said("user", "Yes, and my number is 555 0100"))
+		w := c.send(t, nil)
+		if got := log.String(); w.Code != http.StatusInternalServerError || !strings.Contains(got, "the matching model failed") ||
+			strings.Contains(got+w.Body.String(), "number") {
+			t.Errorf("got %d, %s and the log %s", w.Code, w.Body, got)
 		}
 	})
 
@@ -283,6 +308,61 @@ func TestEngine(t *testing.T) {
 			if got := strings.Count(log.String(), want); got != times {
 				t.Errorf("%q is %d times in the log, want %d:\n%s", want, got, times, log.String())
 			}
+		}
+	})
+
+	t.Run("a check that is retried, and an app with the same words", func(t *testing.T) {
+		g := readGraph(t, dental+"graph.json")
+		g.Policy.Variety = 0
+		rules, err := os.ReadFile(dental + "fake-tools.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fakes, runner := fakeTools(t, g, rules)
+		reader, err := nlu.NewReader(g, matches{
+			"i need to move my visit": {"move_visit", 1}, "maria lopez": {"inform", 1}, "friday at two": {"inform", 1}, "yes": {"affirm", 1},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := caller{h: serve(t, monday, session.New(g, reader, runner)), id: "call-1"}
+		c.say(t, "I need to move my visit")
+		c.say(t, "Maria Lopez")
+		script, err := fake.LoadRules(rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fakes.Tools.Set(fake.Behavior[fake.Rule]{FailNext: providers.KindUnavailable, Script: script})
+		const question = "That time is open. Shall I move your visit to Friday at two?"
+		c.messages = append(c.messages, said("user", "Friday at two"))
+		if got := readCompletion(t, c.send(t, nil)).content; got != "One moment, please. "+question {
+			t.Fatalf("got %q", got)
+		}
+		c.messages = append(c.messages, said("assistant", "One moment, please."))
+		if got := c.say(t, "yes").content; !strings.HasSuffix(got, question) {
+			t.Errorf("a yes to a question that nobody heard got %q", got)
+		}
+		if got := c.say(t, "yes").content; !strings.HasPrefix(got, "Done!") {
+			t.Errorf("a yes to the question got %q", got)
+		}
+	})
+
+	t.Run("an app that says other words", func(t *testing.T) {
+		var log bytes.Buffer
+		agent, _ := dentalAgent(t)
+		o := monday
+		o.Log = slog.New(slog.NewTextHandler(&log, nil))
+		e := serve(t, o, agent)
+		for _, id := range []string{"call-1", "call-2"} {
+			c := caller{h: e, id: id}
+			for _, text := range []string{booking[0], "yes", "yes"} {
+				c.messages = append(c.messages, said("user", text))
+				c.send(t, nil)
+				c.messages = append(c.messages, said("assistant", "Un momento, por favor."))
+			}
+		}
+		if got := log.String(); strings.Count(got, "none of the words") != 2 || strings.Contains(got, "momento") {
+			t.Errorf("got the log %s", got)
 		}
 	})
 
@@ -339,6 +419,33 @@ type impatient struct{}
 
 func (impatient) Read(ctx context.Context, _ nlu.Heard, _ spec.Turn) (spec.Reading, error) {
 	return spec.Reading{Intents: []spec.IntentReading{{ID: "greet", Confidence: 1}}, Complete: true}, ctx.Err()
+}
+
+func TestHasWordsOf(t *testing.T) {
+	const question = "That time is open. What's your name?"
+	for _, c := range []struct {
+		answer, said string
+		want         bool
+	}{
+		{question, question, true},
+		{question, "that TIME", true},
+		{question, "That", false},
+		{question, "time is", false},
+		{question, "time is open", true},
+		{question, "One moment. That time", true},
+		{question, "What\u2019s your name", true},
+		{question, "That is the time", false},
+		{question, "One moment, please.", false},
+		{question, "", false},
+		{"What time?", "so, what time", true},
+		{"What time?", "what", false},
+		{"Okay.", "OK, okay", true},
+		{"¿Qué día le queda bien?", "¿QUÉ DÍA", true},
+	} {
+		if got := hasWordsOf(c.said, c.answer); got != c.want {
+			t.Errorf("%q of %q: got %v", c.said, c.answer, got)
+		}
+	}
 }
 
 type toolsFunc func() (spec.ToolResult, error)

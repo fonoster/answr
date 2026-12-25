@@ -184,7 +184,7 @@ func TestScenarios(t *testing.T) {
 		{"both as expected", "{userInput: 'can I bring my parrot?', expected: {offMap: true}}, " + friday("{offMap: false}"), nil},
 		{"the call was over", "{userInput: bye, expected: {}}, {userInput: bye, expected: {}}", &Failure{"bye", "a reply", "the call was over"}},
 		{"the session fails", "{userInput: nobody recorded this, expected: {}}", &Failure{"nobody recorded this", "a reply",
-			`matching the sentence: embedding "nobody recorded this": nlutest doesn't know the sentence "nobody recorded this"`}},
+			`the sentence could not be read: the matching model failed: embedding "nobody recorded this": nlutest doesn't know the sentence "nobody recorded this"`}},
 		{"the first turn that fails", friday("{offMap: true}") + ", {userInput: bye, expected: {offMap: true}}",
 			&Failure{"I want a checkup on Friday at nine", "offMap true", "offMap false"}},
 	} {

@@ -72,6 +72,9 @@ func (t *turn) heard(h spec.Heard) error {
 	if t.state.Pending != nil || t.state.Live != nil {
 		return t.heardMeanwhile(r)
 	}
+	if h.Unheard {
+		return t.unheard(r)
+	}
 	if err := t.reply(r); err != nil {
 		return err
 	}

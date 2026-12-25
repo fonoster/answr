@@ -163,6 +163,18 @@ not expressions, so the compiler can prove that each one has a reply; and correc
 **An intent's `confidence` is applied by whoever reads the sentence**, before the state machine: an intent the matcher is
 less sure of becomes `off_map`. The state machine never looks at how sure a reading is.
 
+**A sentence is read with the call around it.** At a `confirm` or an `offer`, a sentence that only asks for the active flow
+is an `affirm`: "cancel it, please". So is one that only says that a value suits: "Friday works". A sentence that asks to
+change what was just said is a `deny`, not another flow: "can we change it to Thursday?". A yes followed by a goodbye is
+both. Each of these is the whole sentence, besides words like "okay" and "please".
+
+Three more follow from the open question:
+
+- "Change it" is never an `affirm`, with a yes in front either. "Move it" is one at a `confirm` to move something.
+- "Okay, see you then" is no `affirm` when the open flow settles no day or time, as at a cancel: the caller is coming.
+- "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
+  value. At an `offer`, so does "make it Thursday".
+
 ### Entities
 
 `choice`, `boolean`, `integer`, `number`, `digits`, `date`, `weekday`, `time`, `phone`, `email`, `person_name`, `text`.
@@ -304,7 +316,7 @@ step(graph, state, event) -> (state, effects)
 | Event | |
 | :--- | :--- |
 | `start` | Session begins. Context values, date, seed |
-| `heard` | A sentence and its reading: intents with confidence, values, whether it is complete |
+| `heard` | A sentence and its reading: intents with confidence, values, whether it is complete. `unheard` when the last reply never reached the caller |
 | `tool_result` | Outcome and fields for a call id |
 | `live_done` | The live model answered, hands the turn back with a topic and values, or `failed`: it couldn't answer |
 | `interrupted` | How much of the last reply was really played |
@@ -357,6 +369,15 @@ of [`wire.go`](wire.go).
    - A request that waits, also in a sentence the live model has, is dropped after a `deny`, a `stop_task` or a failed finish
      when no `confirm` comes before its `write`, so that no `write` follows one by itself. With a `confirm` it goes on
      waiting, since it asks first.
+   - **With `unheard`, a sentence is taken in the same way when no call is pending**, since it can't answer a question that
+     nobody heard either. What differs:
+     - The open question comes back in full, not as its `again`, also when a lookup comes first. The question of a task that is
+       set aside does too. Only one that said a value that was cleared since comes back as its `again`.
+     - When nothing else is left of it, the last reply is said again, with its question in full. If a sentence that had waited
+       ran in that reply, only what was said from there on comes again.
+     - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn). With an `affirm` it waits.
+     - When the last reply ended with `completed.say`, that reply is said again before anything else, so the caller learns what
+       was done. A `stop_task` is then dropped.
 6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
    - `goodbye` and `stop_task` are taken at once, and discard what waits. The answer that still comes is ignored, also after
      `end`.
