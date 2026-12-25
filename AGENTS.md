@@ -38,7 +38,7 @@ go test -race -run 'TestConformance/SPC-011' ./spec/...   # one case
 
 # The tests of the real matching model. The first line downloads 252 MB, once, to ~/.cache/answr or to $ANSWR_CACHE.
 .scripts/fetch-model.sh
-ANSWR_MODEL_TESTS=1 go test -v -run TestModel ./nlu/... ./cmd/answr
+ANSWR_MODEL_TESTS=1 go test -v -run TestModel ./nlu/... ./cmd/...
 ANSWR_MODEL_TESTS=1 go test -race -v -run TestModelConcurrent ./nlu/
 
 # The bundle of the dental agent, with the same model. No LLM and no network.

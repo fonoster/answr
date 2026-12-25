@@ -1,0 +1,310 @@
+package main
+
+import (
+	"archive/zip"
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"maps"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/internal/nlutest"
+	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/spec"
+)
+
+const (
+	dental  = "../../examples/dental/"
+	backup  = "Sorry, I can't reach our system right now."
+	taken   = "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
+	checkup = "I want a checkup on Friday at nine"
+)
+
+type testModel struct{ nlu.Embedder }
+
+func (testModel) Close() error { return nil }
+
+func TestFake(t *testing.T) {
+	embedder := nlutest.Embedder(t)
+	open := func() (cli.Model, error) { return testModel{embedder}, nil }
+	unused := func() (cli.Model, error) { return nil, errors.New("the model was opened") }
+	dir := t.TempDir()
+	file, frontDesk := filepath.Join(dir, "billing.answr"), filepath.Join(dir, "front-desk")
+	files := dentalFiles(t, embedder)
+	writeBundle(t, embedder, files, file)
+	writeBundle(t, embedder, files, frontDesk)
+
+	t.Run("both APIs on one address", func(t *testing.T) {
+		f := start(t, open, "--listen", "127.0.0.1:0", frontDesk, file)
+		if f.agents != "agents: front-desk, billing" {
+			t.Errorf("the second line is %q", f.agents)
+		}
+		if status, body := f.send(t, http.MethodGet, "/v1/models", "", ""); status != 200 ||
+			!strings.Contains(body, `"front-desk"`) || !strings.Contains(body, `"billing"`) {
+			t.Errorf("the models: %d %s", status, body)
+		}
+
+		// With no rules, every tool fails.
+		f.says(t, "call-0", backup, checkup)
+
+		rules, err := os.ReadFile(dental + "fake-tools.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.want(t, 204, http.MethodPut, "/providers/tools", `{"script": `+string(rules)+`}`)
+		f.says(t, "call-1", taken, checkup)
+		if got := f.want(t, 200, http.MethodGet, "/providers/tools/requests", ""); !strings.Contains(got, `"\"call-1/c1\""`) {
+			t.Errorf("the requests: %s", got)
+		}
+		first := f.says(t, "call-1", "What's your first and last name?", checkup, "yes please")
+		if first.ID != "chatcmpl-call-1-2" {
+			t.Errorf("the id of the second answer is %s", first.ID)
+		}
+
+		f.want(t, 204, http.MethodPost, "/reset", "")
+		if got := f.want(t, 200, http.MethodGet, "/providers/tools/requests", ""); got != `{"requests":[]}` {
+			t.Errorf("the requests after a reset: %s", got)
+		}
+		if again := f.says(t, "call-1", backup, checkup); again.ID != "chatcmpl-call-1-1" {
+			t.Errorf("the id after a reset is %s", again.ID)
+		}
+	})
+
+	t.Run("the directory it is in, and SIGTERM", func(t *testing.T) {
+		t.Chdir(frontDesk)
+		f := start(t, open, ".", "--listen", "127.0.0.1:0")
+		if f.agents != "agents: front-desk" {
+			t.Errorf("the second line is %q", f.agents)
+		}
+		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+			t.Fatal(err)
+		}
+		if code := <-f.done; code != 0 {
+			t.Errorf("exit code %d: %s", code, f.err)
+		}
+	})
+
+	t.Run("before it serves", func(t *testing.T) {
+		same := filepath.Join(t.TempDir(), "front-desk.answr")
+		writeBundle(t, embedder, files, same)
+		change := func(file, from, to string) string {
+			if !bytes.Contains(files[file], []byte(from)) {
+				t.Fatalf("no %s in %s", from, file)
+			}
+			changed := maps.Clone(files)
+			changed[file] = bytes.Replace(files[file], []byte(from), []byte(to), 1)
+			path := filepath.Join(t.TempDir(), "changed")
+			writeBundle(t, embedder, changed, path)
+			return path
+		}
+		for _, c := range []struct {
+			args []string
+			code int
+			want string
+		}{
+			{nil, 2, "at least one bundle is needed"},
+			{[]string{file, "--fast"}, 2, "-fast"},
+			{[]string{frontDesk, same}, 2, `two agents have the name "front-desk"`},
+			{[]string{"nothing.answr"}, 1, "nothing.answr"},
+			{[]string{file, "--listen", "nowhere"}, 1, "nowhere"},
+			{[]string{file, change("nlu/head.safetensors", "answr-head-1", "answr-head-9")}, 1, "changed: reading the classifier: "},
+			{[]string{change("graph.json", "America/New_York", "America/Old_York")}, 1, "America/Old_York"},
+			{[]string{change("graph.json", `"en-US"`, `"fr-FR"`)}, 1, `changed: no package for the language "fr-FR"`},
+			{[]string{file, "--listen", "127.0.0.1:0"}, 1, "the model was opened"},
+		} {
+			var out, errOut bytes.Buffer
+			code := command{&out, &errOut, unused}.run(t.Context(), c.args)
+			if code != c.code || out.Len() > 0 || !strings.Contains(errOut.String(), c.want) ||
+				strings.HasSuffix(errOut.String(), usage) != (code == 2) {
+				t.Errorf("%v: exit code %d, %s%s", c.args, code, out.String(), errOut.String())
+			}
+		}
+		var out, errOut bytes.Buffer
+		if code := (command{&out, &errOut, unused}).run(t.Context(), []string{"-h"}); code != 0 || out.String() != usage || errOut.Len() > 0 {
+			t.Errorf("-h: exit code %d, %s%s", code, out.String(), errOut.String())
+		}
+	})
+}
+
+func TestModelFake(t *testing.T) {
+	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
+		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
+	}
+	path := filepath.Join(t.TempDir(), "front-desk.answr")
+	retrain := exec.CommandContext(t.Context(), "go", "run", "../answr", "retrain", dental, "-o", path)
+	if out, err := retrain.CombinedOutput(); err != nil {
+		t.Fatalf("answr retrain: %v\n%s", err, out)
+	}
+	rules, err := os.ReadFile(dental + "fake-tools.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := start(t, cli.OpenModel, path, "--listen", "127.0.0.1:0")
+	f.want(t, 204, http.MethodPut, "/providers/tools", `{"script": `+string(rules)+`}`)
+	call := []string{"Hi, I'd like to book a cleaning"}
+	f.says(t, "call-1", "What day works for you?", call...)
+	call = append(call, "Tuesday at ten")
+	f.says(t, "call-1", "first and last name?", call...)
+	call = append(call, "Ana Perez")
+	f.says(t, "call-1", "Shall I book it?", call...)
+	call = append(call, "yes please")
+	f.says(t, "call-1", "You're all set for Tuesday at ten.", call...)
+	call = append(call, "no that's all, thanks")
+	if got := f.says(t, "call-1", "Have a great day!", call...); got.Answr.Status != "ended" {
+		t.Errorf("the status is %q", got.Answr.Status)
+	}
+	if got := f.want(t, 200, http.MethodGet, "/providers/tools/requests", ""); strings.Count(got, `"/tools/book_visit"`) != 1 {
+		t.Errorf("the requests: %s", got)
+	}
+}
+
+// dentalFiles are the files of the dental agent, trained on the phrasings of nlutest.
+func dentalFiles(t *testing.T, embedder nlu.Embedder) map[string][]byte {
+	t.Helper()
+	graph, err := os.ReadFile(dental + "graph.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	examples := nlutest.Examples(t)
+	x, err := nlu.ReadExamples(examples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := nlu.Train(t.Context(), embedder, x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, err := h.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string][]byte{"graph.json": graph, "nlu/examples.json": examples, "nlu/head.safetensors": head}
+}
+
+// writeBundle writes a file when the path ends in .answr, and a directory otherwise.
+func writeBundle(t *testing.T, embedder nlu.Embedder, files map[string][]byte, path string) {
+	t.Helper()
+	data, err := spec.WriteBundle(files, embedder.Model())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Ext(path) == ".answr" {
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(path, archive); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// running is a command that serves.
+type running struct {
+	url, agents string
+	err         *bytes.Buffer // only once done has a value
+	done        chan int      // the exit code
+}
+
+func start(t *testing.T, open func() (cli.Model, error), args ...string) *running {
+	t.Helper()
+	ctx, stop := context.WithCancel(t.Context())
+	out, writer := io.Pipe()
+	f := &running{err: &bytes.Buffer{}, done: make(chan int, 1)}
+	ended := make(chan struct{})
+	go func() {
+		f.done <- command{writer, f.err, open}.run(ctx, args)
+		writer.Close()
+		close(ended)
+	}()
+	t.Cleanup(func() { stop(); <-ended })
+
+	lines := bufio.NewScanner(out)
+	lines.Scan()
+	address, ok := strings.CutPrefix(lines.Text(), "answr-fake listening on ")
+	if !ok || strings.HasSuffix(address, ":0") {
+		stop()
+		<-ended
+		t.Fatalf("the first line is %q: %s", lines.Text(), f.err)
+	}
+	lines.Scan()
+	f.url, f.agents = "http://"+address, lines.Text()
+	return f
+}
+
+func (f *running) send(t *testing.T, method, path, session, body string) (int, string) {
+	t.Helper()
+	r, err := http.NewRequestWithContext(t.Context(), method, f.url+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Authorization", "Bearer unused") // as OpenAI's libraries do
+	if session != "" {
+		r.Header.Set("Answr-Session", session)
+	}
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, strings.TrimSpace(string(data))
+}
+
+func (f *running) want(t *testing.T, status int, method, path, body string) string {
+	t.Helper()
+	got, answer := f.send(t, method, path, "", body)
+	if got != status {
+		t.Fatalf("%s %s: %d %s", method, path, got, answer)
+	}
+	return answer
+}
+
+type completion struct {
+	ID      string `json:"id"`
+	Choices []struct {
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+	} `json:"choices"`
+	Answr struct {
+		Status string `json:"status"`
+	} `json:"answr"`
+}
+
+// says sends everything the caller said so far, and checks a part of the answer.
+func (f *running) says(t *testing.T, session, want string, caller ...string) completion {
+	t.Helper()
+	var messages []map[string]string
+	for _, text := range caller {
+		messages = append(messages, map[string]string{"role": "user", "content": text})
+	}
+	body, err := json.Marshal(map[string]any{"model": "front-desk", "messages": messages})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, answer := f.send(t, http.MethodPost, "/v1/chat/completions", session, string(body))
+	var got completion
+	if err := json.Unmarshal([]byte(answer), &got); err != nil || status != 200 || len(got.Choices) != 1 ||
+		!strings.Contains(got.Choices[0].Message.Content, want) {
+		t.Fatalf("%q: %d %s, %v\nwant %s", caller, status, answer, err, want)
+	}
+	return got
+}

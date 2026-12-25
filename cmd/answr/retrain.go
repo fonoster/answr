@@ -40,11 +40,11 @@ func (c command) retrain(ctx context.Context, args []string) error {
 	dirs, err := cli.Parse(flags, args)
 	switch {
 	case err != nil:
-		return misuse{err, retrainUsage}
+		return cli.Misuse(err, retrainUsage)
 	case len(dirs) != 1:
-		return misuse{fmt.Errorf("retrain takes one directory, not %d", len(dirs)), retrainUsage}
+		return cli.Misuse(fmt.Errorf("retrain takes one directory, not %d", len(dirs)), retrainUsage)
 	case *out == "":
-		return misuse{errors.New("-o is needed: the file to write"), retrainUsage}
+		return cli.Misuse(errors.New("-o is needed: the file to write"), retrainUsage)
 	}
 
 	files, examples, err := readSource(dirs[0])

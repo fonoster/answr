@@ -6,6 +6,95 @@ and can fail, and remember what they were asked. They use loopback and nothing e
 **A fake proves mechanics, never quality.** It shows that a timeout is handled or that a tool is called once. How well an
 agent converses is for the benchmark agents and their evals.
 
+## Run it as a server
+
+`answr-fake` is for an app that talks to Answr. It is the real [engine](ARCHITECTURE.md#llm-interface) and the real matching
+model, with fake providers. It asks for no key, and ignores one that is sent. With Go, a C compiler and a checkout of this
+repository:
+
+```bash
+.scripts/fetch-model.sh   # the matching model: 252 MB, once
+go run ./cmd/answr retrain examples/dental -o front-desk.answr
+go run ./cmd/answr-fake front-desk.answr
+```
+```console
+answr-fake listening on 127.0.0.1:8080
+agents: front-desk
+```
+
+| Argument | Default | |
+| :--- | :--- | :--- |
+| One or more bundles | | Files or directories. The name of an agent is the last part of its path, without `.answr`. Two equal names are an error |
+| `--listen` | `127.0.0.1:8080` | With port 0, any free one. The first line has the real address, for a test that starts the command |
+
+Both lines go to stdout once it answers requests, and the log to stderr. Ctrl-C or SIGTERM stops it with exit code 0. An error
+is 1, and a mistake in the arguments is 2.
+
+The same call always has the same words. The day of a call is today.
+
+### Hold a call
+
+First say what the tools answer, over the [control API](#control-api). It is on the same address, and there is no other way to
+script them. Without rules every tool fails, and the agent says that it can't reach its system. All agents share the rules.
+
+```bash
+jq '{script: .}' examples/dental/fake-tools.json | curl -X PUT localhost:8080/providers/tools -d @-
+```
+
+An app picks a new `Answr-Session` for each call, and sends **the whole conversation** each time:
+
+```bash
+call='[]'
+say() {
+  call=$(jq -c --arg text "$1" '. + [{role: "user", content: $text}]' <<< "$call")
+  answer=$(jq '{model: "front-desk", messages: .}' <<< "$call" |
+    curl -s localhost:8080/v1/chat/completions -H "Content-Type: application/json" -H "Answr-Session: call-1" -d @-)
+  call=$(jq -c --argjson answer "$answer" '. + [$answer.choices[0].message | {role, content}]' <<< "$call")
+  jq -r '"\(.answr.status): \(.choices[0].message.content)"' <<< "$answer"
+}
+say "I want a checkup on Friday at nine"
+say "yes please"
+say "Ana Perez"
+say "yes"
+say "no that's all, thanks"
+```
+```text
+open: Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?
+open: Good news, ten thirty is open. What's your first and last name?
+open: So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?
+open: You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?
+ended: Thanks for calling. Have a great day!
+```
+
+`curl localhost:8080/providers/tools/requests` then lists what was asked of the tools. The `Idempotency-Key` tells the calls
+apart: `"call-1/c1"` is the first request of `call-1`. `POST /reset` starts again, with no sessions and no rules.
+
+**Nothing asks the other fakes yet.** `PUT /providers/llm`, `tts` and `stt` are accepted and change nothing. A sentence that
+the agent has no answer for gets its backup line.
+
+### Read `answr.status`
+
+`open`, `ended` (the agent said goodbye: hang up) or `handoff` (pass the call to a person). It isn't a field of OpenAI's API:
+
+- In OpenAI's Python library it is `reply.answr`, a dictionary.
+- When streaming, it is in the chunk with a `finish_reason`. The library's `.stream()` helper loses it from the final
+  completion, so read it from the chunks.
+
+### Pipecat
+
+```python
+llm = OpenAILLMService(
+    api_key="unused",
+    base_url="http://localhost:8080/v1",
+    default_headers={"Answr-Session": call_id},  # a new one for each call
+    settings=OpenAILLMService.Settings(model="front-desk"),
+)
+```
+
+- Don't use `EagerUserTurnStrategies`. It asks for a reply before the caller is done and may throw it away, and a booking
+  can't be thrown away.
+- Pipecat drops `answr.status`, so an app that must hang up has to read it another way.
+
 ## Start them from a Go test
 
 ```go
@@ -88,6 +177,9 @@ stream, err := p.STT.Listen(ctx, providers.Listen{Language: "en-US", Rate: 16000
 Its time is the audio written, not the clock. Every stream hears the script from its start. Transcripts that nobody received
 before `Close` are lost.
 
+`EndMs` of a transcript is its `atMs`, or with `onFinalize` the audio written when `Finalize` came. `StartMs` is the `EndMs` of
+the last final transcript, or 0.
+
 ## Behavior
 
 The same four keys for each fake, in Go and in the control API. Every one is optional.
@@ -117,13 +209,15 @@ can't be is an error. From Go, `Set` panics on one.
 
 ## Control API
 
-`p.Control()` is an `http.Handler` that does the same from outside the process. `answr-fake` will serve it.
+`p.Control()` is an `http.Handler` that does the same from outside the process. `answr-fake` serves it.
 
 | Request | What it does |
 | :--- | :--- |
 | `PUT /providers/{llm,tools,tts,stt}` | Replaces the whole behavior. A missing key takes its default. 204 |
 | `GET /providers/{name}/requests` | What it was asked, oldest first |
-| `POST /reset` | The same as `Reset()`. 204 |
+| `POST /reset` | The same as `Reset()`. In `answr-fake` it first waits for the turns that are running, and also forgets every session. 204 |
+
+`CONTROL` is `http://localhost:8080` for `answr-fake`.
 
 ```bash
 curl -X PUT "$CONTROL/providers/tools" -d '{
