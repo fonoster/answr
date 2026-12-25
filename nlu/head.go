@@ -23,8 +23,9 @@ const (
 // Head is nlu/head.safetensors: a trained classifier, with its thresholds and the vectors it was trained on.
 type Head struct {
 	model         spec.MatchModel
+	words         int       // how many features come from the spelling. 0 is a head from before there were any
 	intents       []string  // sorted
-	coef          []float32 // a row of model.Dimensions for each intent
+	coef          []float32 // a row of model.Dimensions and words for each intent
 	bias          []float32
 	vectors       []float32 // a row of model.Dimensions for each training phrasing
 	owner         []int32   // the intent of each vector, by position
@@ -47,6 +48,7 @@ type metadata struct {
 	Model         string `json:"model"`
 	MinConfidence string `json:"minConfidence"`
 	MinSimilarity string `json:"minSimilarity"`
+	Words         string `json:"words,omitzero"`
 }
 
 type tensor struct {
@@ -56,7 +58,7 @@ type tensor struct {
 }
 
 // layout is how Bytes writes the tensors: these types and shapes, in this order, with no gaps.
-func layout(intents, dimensions, vectors int) (coef, bias, vecs, owner tensor) {
+func layout(intents, dimensions, words, vectors int) (coef, bias, vecs, owner tensor) {
 	end := 0
 	next := func(dtype string, shape ...int) tensor {
 		size := 4
@@ -67,7 +69,7 @@ func layout(intents, dimensions, vectors int) (coef, bias, vecs, owner tensor) {
 		end += size
 		return t
 	}
-	coef = next("F32", intents, dimensions)
+	coef = next("F32", intents, dimensions+words)
 	bias = next("F32", intents)
 	vecs = next("F32", vectors, dimensions)
 	owner = next("I32", vectors)
@@ -91,7 +93,10 @@ func (h *Head) Bytes() ([]byte, error) {
 		MinConfidence: formatThreshold(h.minConfidence),
 		MinSimilarity: formatThreshold(h.minSimilarity),
 	}}
-	head.Coef, head.Bias, head.Vectors, head.Owner = layout(len(h.intents), h.model.Dimensions, len(h.owner))
+	if h.words > 0 {
+		head.Metadata.Words = strconv.Itoa(h.words)
+	}
+	head.Coef, head.Bias, head.Vectors, head.Owner = layout(len(h.intents), h.model.Dimensions, h.words, len(h.owner))
 	text, err := json.Marshal(head)
 	if err != nil {
 		return nil, fmt.Errorf("writing the header: %w", err)
@@ -152,7 +157,7 @@ func readHead(data []byte) (*Head, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := head.checkTensors(len(h.intents), h.model.Dimensions, len(data)); err != nil {
+	if err := head.checkTensors(len(h.intents), h.model.Dimensions, h.words, len(data)); err != nil {
 		return nil, err
 	}
 	for _, t := range []struct {
@@ -191,6 +196,13 @@ func (m metadata) read() (*Head, error) {
 		return nil, fmt.Errorf("unknown format %q", m.Format)
 	}
 	h := new(Head)
+	if m.Words != "" {
+		n, err := strconv.Atoi(m.Words)
+		if err != nil || n < 1 || n > maxWordFeatures || strconv.Itoa(n) != m.Words {
+			return nil, fmt.Errorf("words is %q, not a number from 1 to %d", m.Words, maxWordFeatures)
+		}
+		h.words = n
+	}
 	if err := json.Unmarshal([]byte(m.Intents), &h.intents); err != nil {
 		return nil, fmt.Errorf("intents: %w", err)
 	}
@@ -218,7 +230,7 @@ func (m metadata) read() (*Head, error) {
 	return h, nil
 }
 
-func (head header) checkTensors(intents, dimensions, size int) error {
+func (head header) checkTensors(intents, dimensions, words, size int) error {
 	vectors := 0
 	if len(head.Vectors.Shape) > 0 {
 		vectors = head.Vectors.Shape[0]
@@ -227,7 +239,7 @@ func (head header) checkTensors(intents, dimensions, size int) error {
 	if dimensions < 1 || dimensions > size/4 || vectors < 1 || vectors > size/4 {
 		return fmt.Errorf("%d vectors of %d dimensions don't fit in %d bytes", vectors, dimensions, size)
 	}
-	coef, bias, vecs, owner := layout(intents, dimensions, vectors)
+	coef, bias, vecs, owner := layout(intents, dimensions, words, vectors)
 	type entry struct {
 		name      string
 		got, want tensor

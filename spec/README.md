@@ -290,6 +290,14 @@ Every key is required, and an unknown one fails.
   "rows": [{ "text": "Yes! It's 9:30, right?", "clean": "yes it's 9:30 right" }] }
 ```
 
+`words` gives the [features of the words](answr.md#the-classifier) of a clean sentence, by position. The rest are 0. They are
+compared within 0.0001:
+
+```json
+{ "id": "NLU-177", "title": "The features of the words of a sentence", "format": "words", "clean": "how", "features": 1024,
+  "values": { "94": -0.2785, "396": 0.2785, "978": -0.6963 } }
+```
+
 `match` runs a classifier on the vector of a sentence. `head` has what [`head.safetensors`](answr.md#the-classifier) has,
 apart from the model. `confidence` is compared within 0.0001:
 
@@ -299,6 +307,8 @@ apart from the model. `confidence` is compared within 0.0001:
             "minConfidence": 0.45, "minSimilarity": 0.55 },
   "vector": [1, 0], "intent": "a", "confidence": 0.8808 }
 ```
+
+The heads of these cases have no features of words, and `train` has none either.
 
 `train` trains only the weights. The vectors stand for the phrasings of each intent, and `coef` has a row for each intent, in
 sorted order:
@@ -326,8 +336,8 @@ get and its best intent before any threshold:
 ```
 
 `minConfidence` is tried from 0.20 to 0.70 and `minSimilarity` from 0.30 to 0.70, in steps of 0.05. A row costs 0 when right, 1
-when it falls to `off_map`, and 3 when it gets any other wrong intent. The lowest cost wins, then the lowest `minConfidence`,
-then the lowest `minSimilarity`.
+when it falls to `off_map`, and 3 when it gets any other wrong intent. Of the pairs that cost at most 1% more than the lowest, the
+one with the fewest wrong intents wins, then the lowest cost, then the lowest `minConfidence`, then the lowest `minSimilarity`.
 
 ### Reading cases
 

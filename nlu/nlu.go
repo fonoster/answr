@@ -86,7 +86,7 @@ func (m *Matcher) Match(ctx context.Context, text string) (Match, error) {
 	if err != nil {
 		return Match{}, err
 	}
-	b := m.head.best(v)
+	b := m.head.best(v, spell(clean, m.head.words))
 	return Match{b.decide(m.head.minConfidence, m.head.minSimilarity), b.confidence}, nil
 }
 
@@ -108,11 +108,15 @@ type best struct {
 	similarity float64 // with the closest training phrasing of that intent
 }
 
-func (h *Head) best(v []float32) best {
+func (h *Head) best(v []float32, spelled []feature) best {
 	d := len(v)
+	w := d + h.words
 	p := make([]float64, len(h.intents))
 	for i := range p {
-		p[i] = dot(h.coef[i*d:(i+1)*d], v) + float64(h.bias[i])
+		p[i] = dot(h.coef[i*w:i*w+d], v) + float64(h.bias[i])
+		for _, f := range spelled {
+			p[i] += float64(h.coef[i*w+d+f.at]) * f.value
+		}
 	}
 	softmax(p)
 	top := 0

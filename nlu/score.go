@@ -48,11 +48,12 @@ func (h *Head) Test(ctx context.Context, e Embedder, x Examples) ([]Result, erro
 	var results []Result
 	for _, intent := range slices.Sorted(maps.Keys(x)) {
 		for _, text := range x[intent].Check {
-			v, err := embed(ctx, e, Clean(text))
+			clean := Clean(text)
+			v, err := embed(ctx, e, clean)
 			if err != nil {
 				return nil, err
 			}
-			b := h.best(v)
+			b := h.best(v, spell(clean, h.words))
 			results = append(results, Result{text, intent, b.decide(h.minConfidence, h.minSimilarity), b.intent})
 		}
 	}

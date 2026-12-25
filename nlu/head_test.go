@@ -7,10 +7,24 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/fonoster/answr/spec"
 )
 
 func TestHeadRoundTrip(t *testing.T) {
-	h := trained(t)
+	t.Run("without words", func(t *testing.T) { checkRoundTrip(t, trained(t)) })
+	h, err := Train(t.Context(), newFake(), Examples{"book": {Train: []string{"book it"}}, spec.OffMap: {Train: []string{"no"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.words != wordFeatures || len(h.coef) != 2*(8+wordFeatures) {
+		t.Errorf("got %d words and %d weights", h.words, len(h.coef))
+	}
+	t.Run("with words", func(t *testing.T) { checkRoundTrip(t, h) })
+}
+
+func checkRoundTrip(t *testing.T, h *Head) {
+	t.Helper()
 	first, err := h.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -101,6 +115,10 @@ func TestReadHeadRefuses(t *testing.T) {
 		{"a null threshold", `"0.30"`, `"null"`, "not a number"},
 		{"a threshold under 0", `"0.30"`, `"-0.1"`, "not a number"},
 		{"a threshold over 1", `"0.30"`, `"1.1"`, "not a number"},
+		{"words that aren't there", `"format":`, `"words":"4","format":`, "coef"},
+		{"no words", `"format":`, `"words":"0","format":`, "words"},
+		{"words that aren't a number", `"format":`, `"words":"+4","format":`, "words"},
+		{"too many words", `"format":`, `"words":"65537","format":`, "words"},
 		{"a missing tensor", coef + ",", "", "coef"},
 		{"an extra tensor", coef, coef + `,"extra":{"dtype":"F32","shape":[0],"data_offsets":[180,180]}`, "extra"},
 		{"a wrong type", `"I32"`, `"F32"`, "owner"},

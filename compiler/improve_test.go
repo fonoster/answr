@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -16,11 +17,21 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// kinds is a matching model where the first two words of a sentence say all. The sentences "parking odd3 ..." sound like hours,
-// and only another one with odd3 says that they aren't.
+// kinds is a matching model that knows what our made up sentences are. "parking odd3 ..." sounds like hours to it, and only
+// another one with odd3 says that it isn't.
 type kinds struct{ asked map[string]bool }
 
 const odds = 8
+
+// meant is what a sentence that code made is.
+var meant = map[string]string{}
+
+// code writes a sentence with letters that say nothing, or its words would give its intent away.
+func code(meaning string) string {
+	text := fmt.Sprintf("%x", sha256.Sum256([]byte(meaning)))[:16]
+	meant[text] = meaning
+	return text
+}
 
 func (kinds) Model() spec.MatchModel {
 	return spec.MatchModel{Dimensions: 3 + odds}
@@ -32,7 +43,7 @@ func (k kinds) Embed(_ context.Context, clean string) ([]float32, error) {
 	}
 	v := make([]float32, 3+odds)
 	var n int
-	words := strings.Fields(clean)
+	words := strings.Fields(meant[clean])
 	if _, err := fmt.Sscanf(words[1], "odd%d", &n); err == nil {
 		v[0], v[3+n] = 0.7, float32(math.Sqrt(1-0.7*0.7))
 		return v, nil
@@ -43,7 +54,7 @@ func (k kinds) Embed(_ context.Context, clean string) ([]float32, error) {
 
 func sentences(kind string, n int) (all []string) {
 	for i := range n {
-		all = append(all, fmt.Sprintf("%s number %d", kind, i))
+		all = append(all, code(fmt.Sprintf("%s number %d", kind, i)))
 	}
 	return all
 }
@@ -57,12 +68,12 @@ func weakSource(t *testing.T) *Source {
 	}
 	parking := sentences("parking plain", 12)
 	for i := range odds {
-		parking = append(parking, fmt.Sprintf("parking odd%d first", i))
+		parking = append(parking, code(fmt.Sprintf("parking odd%d first", i)))
 	}
 	x := nlu.Examples{
-		"hours":     {Train: sentences("hours plain", 12), Check: []string{"hours kept for the test"}},
-		"parking":   {Train: parking, Check: []string{"parking kept for the test"}},
-		spec.OffMap: {Train: sentences("other plain", 12), Check: []string{"other kept for the test"}},
+		"hours":     {Train: sentences("hours plain", 12), Check: []string{code("hours kept for the test")}},
+		"parking":   {Train: parking, Check: []string{code("parking kept for the test")}},
+		spec.OffMap: {Train: sentences("other plain", 12), Check: []string{code("other kept for the test")}},
 	}
 	return &Source{Files: map[string][]byte{GraphPath: graph}, Examples: x}
 }
@@ -72,17 +83,18 @@ func teaches(odd ...int) string {
 	var all []string
 	for _, i := range odd {
 		for n := range 3 {
-			all = append(all, fmt.Sprintf("parking odd%d taught %d", i, n))
+			all = append(all, code(fmt.Sprintf("parking odd%d taught %d", i, n)))
 		}
 	}
-	answer, _ := json.Marshal(map[string][]string{"parking": all, "hours": {"hours plain taught"}, spec.OffMap: {"other plain taught"}})
+	answer, _ := json.Marshal(map[string][]string{"parking": all, "hours": {code("hours plain taught")}, spec.OffMap: {code("other plain taught")}})
 	return string(answer)
 }
 
 func TestCMP026_WritesMoreForTheWeakIntents(t *testing.T) {
 	a := readAgent(t, dental)
 	all := []int{0, 1, 2, 3, 4, 5, 6, 7}
-	const useless = `{"parking": ["parking plain again", "parking kept for the test", "hours plain number 1"], "hours": ["hours plain again"], "off_map": ["other plain again"]}`
+	useless := fmt.Sprintf(`{"parking": [%q, %q, %q], "hours": [%q], "off_map": [%q]}`, code("parking plain again"),
+		code("parking kept for the test"), code("hours plain number 1"), code("hours plain again"), code("other plain again"))
 	for name, c := range map[string]struct {
 		answers       []string
 		maxCost       float64
@@ -117,7 +129,7 @@ func TestCMP026_WritesMoreForTheWeakIntents(t *testing.T) {
 				t.Error("nothing helped, and the source changed")
 			}
 			if text := ask.asked[0].Messages[0].Text; !strings.Contains(text, "parking: 12 of 20 sentences understood") ||
-				!strings.Contains(text, `"parking odd0 first" wasn't sure, and nearest to hours`) && !strings.Contains(text, `"parking odd0 first" was taken for hours`) ||
+				!strings.Contains(text, code("parking odd0 first")) || !strings.Contains(text, "hours\n") ||
 				strings.Contains(text, "Safia Bennett") {
 				t.Errorf("asked %s", text[strings.Index(text, "What the small"):])
 			}
@@ -198,13 +210,15 @@ func TestCMP027_NothingReadsTheTest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for text := range k.asked {
-		if strings.Contains(text, "kept for the test") {
-			t.Errorf("the matching model read %q", text)
+		if strings.Contains(meant[text], "kept for the test") {
+			t.Errorf("the matching model read %q", meant[text])
 		}
 	}
 	for _, r := range ask.asked {
-		if strings.Contains(r.Messages[0].Text, "kept for the test") {
-			t.Error("the LLM read the test")
+		for text, meaning := range meant {
+			if strings.Contains(meaning, "kept for the test") && strings.Contains(r.Messages[0].Text, text) {
+				t.Errorf("the LLM read %q", meaning)
+			}
 		}
 	}
 	if tested, err := h.Test(t.Context(), k, got.Examples); err != nil || nlu.ScoreOf(tested) != (nlu.Score{Right: 3}) {

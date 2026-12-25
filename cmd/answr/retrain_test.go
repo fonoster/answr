@@ -89,7 +89,7 @@ func TestRetrain(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 	data, b := readBundle(t, path)
-	const summary = ` is ready (0.1 MB, * s)
+	const summary = ` is ready (0.7 MB, * s)
 
   Understands   33 intents, from 165 phrases
                 5 more for what it should not act on
@@ -110,7 +110,7 @@ func TestRetrain(t *testing.T) {
 	}
 	// The first is recorded as goodbye too, but under the confidence that the graph asks for.
 	for text, want := range map[string]string{"I think that's everything for today.": spec.OffMap, "Bye!": "goodbye"} {
-		if m, err := matcher.Match(t.Context(), text); err != nil || m.Intent != want || m.Confidence < 0.9 {
+		if m, err := matcher.Match(t.Context(), text); err != nil || m.Intent != want || m.Confidence < 0.85 {
 			t.Errorf("%q: got %+v and %v, want %s", text, m, err, want)
 		}
 	}

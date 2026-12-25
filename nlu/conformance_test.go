@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -48,6 +49,13 @@ type matchCase struct {
 	Vector     []float64 `json:"vector"`
 	Intent     string    `json:"intent"`
 	Confidence float64   `json:"confidence"`
+}
+
+type wordsCase struct {
+	caseHeader
+	Clean    string             `json:"clean"`
+	Features int                `json:"features"`
+	Values   map[string]float64 `json:"values"`
 }
 
 type trainCase struct {
@@ -125,6 +133,8 @@ func runCase(ctx context.Context, name string, data []byte) error {
 	switch h.Format {
 	case "clean":
 		return runClean(data)
+	case "words":
+		return runWords(data)
 	case "match":
 		return runMatch(ctx, data)
 	case "train":
@@ -170,6 +180,21 @@ func runClean(data []byte) error {
 		}
 	}
 	return err
+}
+
+func runWords(data []byte) error {
+	c, err := readCase[wordsCase](data)
+	if err != nil {
+		return err
+	}
+	got := map[string]float64{}
+	for _, f := range spell(c.Clean, c.Features) {
+		got[strconv.Itoa(f.at)] = f.value
+	}
+	if !maps.EqualFunc(got, c.Values, func(a, b float64) bool { return math.Abs(a-b) <= 1e-4 }) {
+		return fmt.Errorf("got %v, want %v", got, c.Values)
+	}
+	return nil
 }
 
 func runMatch(ctx context.Context, data []byte) error {
@@ -222,7 +247,7 @@ func runTrain(ctx context.Context, data []byte) error {
 			owner = append(owner, int32(i))
 		}
 	}
-	coef, bias, err := fit(ctx, vectors, owner, len(c.Vectors))
+	coef, bias, err := fit(ctx, newObjective(vectors, nil, 0, owner, len(c.Vectors)))
 	if err != nil {
 		return err
 	}

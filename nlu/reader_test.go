@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/fonoster/answr/internal/jsonpatch"
@@ -206,9 +207,8 @@ func readDentalTurns(t *testing.T) (turns []dentalTurn, matches fakeMatcher) {
 	return file.Turns, file.Matches
 }
 
-// checkDental reads every turn with a matcher. With unsure, a value may stand alone, without the intent that the matcher is only
-// half sure of: it takes the call to the same place.
-func checkDental(t *testing.T, m matcher, unsure bool) {
+// checkDental reads every turn with a matcher, and lets it give other intents than the recorded ones for a few of them.
+func checkDental(t *testing.T, m matcher, others int32) {
 	t.Helper()
 	g, err := readGraph(dentalGraph)
 	if err != nil {
@@ -220,6 +220,7 @@ func checkDental(t *testing.T, m matcher, unsure bool) {
 	}
 	turns, _ := readDentalTurns(t)
 	var wg sync.WaitGroup // a Reader is safe for concurrent use
+	var different atomic.Int32
 	for _, turn := range turns {
 		wg.Go(func() {
 			got, err := r.Read(t.Context(), typed(turn.Text, true), spec.Turn(turn.Turn))
@@ -231,8 +232,9 @@ func checkDental(t *testing.T, m matcher, unsure bool) {
 			for _, i := range got.Intents {
 				ids = append(ids, i.ID)
 			}
-			if !slices.Equal(ids, turn.Intents) && !(unsure && len(ids) == 0 && len(got.Values) > 0) {
-				t.Errorf("%s, %q: got the intents %v, want %v", turn.Scenario, turn.Text, got.Intents, turn.Intents)
+			if !slices.Equal(ids, turn.Intents) {
+				different.Add(1)
+				t.Logf("%s, %q: got the intents %v, want %v", turn.Scenario, turn.Text, got.Intents, turn.Intents)
 			}
 			if err := sameJSON(turn.Text, slices.Concat([]spec.ValueReading{}, got.Values), slices.Concat([]spec.ValueReading{}, turn.Values)); err != nil {
 				t.Errorf("%s, %v", turn.Scenario, err)
@@ -240,11 +242,14 @@ func checkDental(t *testing.T, m matcher, unsure bool) {
 		})
 	}
 	wg.Wait()
+	if n := different.Load(); n > others {
+		t.Errorf("%d turns have other intents, and the limit is %d", n, others)
+	}
 }
 
 func TestDental(t *testing.T) {
 	_, matches := readDentalTurns(t)
-	checkDental(t, matches, false)
+	checkDental(t, matches, 0)
 }
 
 // after is a call whose last turn was a text.

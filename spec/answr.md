@@ -126,11 +126,12 @@ These three keys, all required:
 ### The classifier
 
 `nlu/head.safetensors` is a [safetensors](https://github.com/huggingface/safetensors) file: 8 bytes with the length of the
-header (little-endian), a JSON header, then the data. With L intents, D dimensions and N training phrasings:
+header (little-endian), a JSON header, then the data. With L intents, D dimensions, W features of words and N
+training phrasings:
 
 | Tensor | Type and shape | What |
 | :--- | :--- | :--- |
-| `coef` | F32 [L, D] | Weights |
+| `coef` | F32 [L, D + W] | Weights |
 | `bias` | F32 [L] | |
 | `vectors` | F32 [N, D] | The training phrasings |
 | `owner` | I32 [N] | The intent of each vector, by position in `intents` |
@@ -139,7 +140,7 @@ Answr writes the tensors in this order with no gaps, and pads the header with sp
 classifier always has the same bytes. It reads them in any order, as long as there are no gaps or overlaps, because other
 safetensors writers choose their own. A header over 1 MB is refused.
 
-In `__metadata__` safetensors allows only strings. All five keys are required:
+In `__metadata__` safetensors allows only strings. All keys but `words` are required:
 
 | Key | Value |
 | :--- | :--- |
@@ -148,14 +149,25 @@ In `__metadata__` safetensors allows only strings. All five keys are required:
 | `model` | The same object as `nlu.model`, as JSON |
 | `minConfidence` | The lowest probability that counts, such as `0.45` |
 | `minSimilarity` | The lowest similarity that counts, such as `0.55` |
+| `words` | W, such as `4096`, at most 65536. Without it W is 0 |
 
-The best intent has the highest probability in the softmax of `coef·v + bias`, where `v` is the vector of the sentence. It
+The best intent has the highest probability in the softmax of `coef·(v, u) + bias`, where `v` is the vector of the sentence and `u`
+the features of its words. It
 counts when that probability is at least `minConfidence`, and the closest training phrasing **of that intent** has a dot
 product with `v` of at least `minSimilarity`. Otherwise the sentence is `off_map`.
 
 It is also `off_map` when a training phrasing of `off_map` has a dot product with `v` of at least 0.85, and more than any of
 the best intent. So the phrasings of `off_map` can be near misses: with "why was my visit canceled" there, "how come my visit
 got canceled" asks for no cancellation.
+
+**The features of the words** are how the sentence is spelled. The model knows what a sentence is about, and mixes up two intents
+that differ in one word. `u` has W numbers, made from the clean sentence:
+
+- Its parts are each word `w` as `w:w`, with a weight of 1; each two words that follow each other as `b:first second`, with 0.7;
+  and each 4 characters in a row of `^w$` as `c:....`, with 0.4. A part that is there twice counts once.
+- `h` is the FNV-1a hash of 32 bits of the part, in UTF-8. Its weight goes to the position `(h mod 2³¹) mod W`, and is taken away
+  there when the highest bit of `h` is 1.
+- The result is scaled to a length of 0.8, next to `v`, which has 1.
 
 ### The phrasings
 
