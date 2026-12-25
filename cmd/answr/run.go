@@ -45,12 +45,23 @@ func (c command) talk(ctx context.Context, args []string) error {
 		return misuse{fmt.Errorf("run takes one bundle, not %d", len(bundles)), runUsage}
 	}
 
-	// Everything that can be wrong is found before the model loads, which takes a while.
 	b, err := cli.OpenBundle(bundles[0])
 	if err != nil {
 		return err
 	}
-	rules, err := readRules(*rulesPath, b.Graph)
+	return c.withFakes(b, *rulesPath, func(m model, t session.Tools) error {
+		agent, err := session.Load(b, m, t)
+		if err != nil {
+			return err
+		}
+		return c.converse(ctx, agent)
+	})
+}
+
+// withFakes does something with the matching model, and with fake tools that answer from a file of rules.
+func (c command) withFakes(b *spec.Bundle, rulesPath string, do func(model, session.Tools) error) error {
+	// Everything that can be wrong is found before the model loads, which takes a while.
+	rules, err := readRules(rulesPath, b.Graph)
 	if err != nil {
 		return err
 	}
@@ -69,11 +80,7 @@ func (c command) talk(ctx context.Context, args []string) error {
 		return err
 	}
 	defer m.Close()
-	agent, err := session.Load(b, m, runner)
-	if err != nil {
-		return err
-	}
-	return c.converse(ctx, agent)
+	return do(m, runner)
 }
 
 func readRules(path string, g *spec.Graph) ([]fake.Rule, error) {
