@@ -59,7 +59,7 @@ jobs:
       - name: Tests of the matching model
         env:
           ANSWR_MODEL_TESTS: 1
-        run: go test -v -run TestModel ./nlu/... ./cmd/answr
+        run: go test -v -run TestModel ./nlu/... ./cmd/...
       - name: Concurrent matching with the race detector
         env:
           ANSWR_MODEL_TESTS: 1

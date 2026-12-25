@@ -67,7 +67,7 @@ type stream struct {
 	mu      sync.Mutex
 	written int     // bytes
 	script  []Heard // what is still to be heard, by AtMs
-	lastEnd int
+	lastEnd int     // of the last final transcript
 	due     []dueTranscript
 }
 
@@ -99,11 +99,17 @@ func (s *stream) hear(bytes int, finalize bool) error {
 		if h.AtMs > heardMs || h.OnFinalize && !finalize {
 			return false
 		}
-		s.due = append(s.due, dueTranscript{providers.Transcript{
+		t := providers.Transcript{
 			Text: h.Text, Final: h.Final == nil || *h.Final, Language: cmp.Or(h.Language, s.listen.Language),
 			Confidence: 0.9, StartMs: s.lastEnd, EndMs: h.AtMs,
-		}, time.Now().Add(s.delay)})
-		s.lastEnd = h.AtMs
+		}
+		if h.OnFinalize {
+			t.EndMs = heardMs
+		}
+		if t.Final {
+			s.lastEnd = t.EndMs
+		}
+		s.due = append(s.due, dueTranscript{t, time.Now().Add(s.delay)})
 		return true
 	})
 	select {

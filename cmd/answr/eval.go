@@ -32,9 +32,9 @@ func (c command) eval(ctx context.Context, args []string) error {
 	paths, err := cli.Parse(flags, args)
 	switch {
 	case err != nil:
-		return misuse{err, evalUsage}
+		return cli.Misuse(err, evalUsage)
 	case len(paths) != 2:
-		return misuse{fmt.Errorf("eval takes one bundle and one agent file, not %d arguments", len(paths)), evalUsage}
+		return cli.Misuse(fmt.Errorf("eval takes one bundle and one agent file, not %d arguments", len(paths)), evalUsage)
 	}
 	b, err := cli.OpenBundle(paths[0])
 	if err != nil {
@@ -57,7 +57,7 @@ func (c command) eval(ctx context.Context, args []string) error {
 	}
 
 	var results []evals.Result
-	err = c.withFakes(b, *rulesPath, func(m model, t session.Tools) error {
+	err = c.withFakes(b, *rulesPath, func(m cli.Model, t session.Tools) error {
 		results, err = evals.Scenarios(ctx, b, m, t, agent.Evals, today)
 		return err
 	})
