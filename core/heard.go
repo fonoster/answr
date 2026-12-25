@@ -26,9 +26,11 @@ type reading struct {
 	flow    string   // the flow it asks for, when that isn't the active one
 	answers []string // in the order of the reading
 
-	kept     bool // said during a call or a live turn, so before the open question was asked
-	corrects bool // kept, and it had a no
-	rest     bool // what is left of a sentence off the map, which never accepts a question
+	kept     bool     // said during a call or a live turn, so before the open question was asked
+	corrects bool     // kept, and it had a no
+	over     []string // kept: flows that finished since
+	place    int      // and how many sentences that still wait were said before it
+	rest     bool     // what is left of a sentence off the map, which never accepts a question
 
 	live    *spec.LiveTurn // the live model handed it back
 	unnamed bool           // and gave no values, so those of the caller don't accept an offer
@@ -80,6 +82,9 @@ func (t *turn) heard(h spec.Heard) error {
 // wins.
 func (t *turn) reply(r reading) error {
 	t.noteNo(r)
+	if t.isHeld() && r.only(greet, repeat, inform) && (r.has(greet) || r.has(repeat)) && len(r.Values) == 0 {
+		t.puzzled = true // they haven't heard us yet
+	}
 	if r.has(offMap) || len(r.Intents) == 0 && len(r.Values) == 0 { // row 2
 		return t.offMap(r)
 	}
@@ -184,9 +189,19 @@ func (t *turn) afterCompleted(r reading) error {
 	return t.stayOrBranch(t.graph.Completed.On[id], spec.Step{})
 }
 
+// asksYes says that a yes to the open question agrees to something. It has to be the last thing the caller hears, or their
+// yes could be to another line.
+func (t *turn) asksYes() bool {
+	waiting := t.state.Task.Waiting.For
+	return waiting == spec.WaitingConfirm || waiting == spec.WaitingOffer
+}
+
 func (t *turn) stayOrBranch(b spec.Branch, step spec.Step) error {
 	if b.Then == spec.ThenStay {
 		t.sayIfAny(b.Say)
+		if t.asksYes() {
+			t.backToQuestion()
+		}
 		return nil
 	}
 	return t.branch(b, step)
@@ -220,7 +235,6 @@ func (t *turn) backToQuestion() {
 
 // completed asks for anything else, once no task is open.
 func (t *turn) completed() {
-	t.state.Refused = false
 	t.state.Task.Waiting = spec.Waiting{For: spec.WaitingCompleted, Line: t.graph.Completed.Say}
 	t.say(t.graph.Completed.Say)
 }

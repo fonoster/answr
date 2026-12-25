@@ -118,6 +118,10 @@ func randomEvent(g *spec.Graph, s spec.State, calls map[string]string, random *r
 	if s.Live != nil && random.IntN(3) > 0 || s.Stale > 0 && random.IntN(3) == 0 {
 		return randomLiveDone(g, random)
 	}
+	if busy(s) && random.IntN(5) == 0 { // "it's for Leo Marsh", which can belong to several requests
+		slot := pick(slices.Sorted(maps.Keys(g.Slots)), random)
+		return sentence([]string{inform}, spec.ValueReading{Entity: g.Slots[slot].Entity, Value: valueOf(g, slot, random)})
+	}
 	intents := slices.Sorted(maps.Keys(g.Intents))
 	intents = append(intents, offMap, affirm, affirm, affirm, affirm, deny, stopTask, repeat, thanks, greet, inform, inform, inform)
 	if random.IntN(20) == 0 {

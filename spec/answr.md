@@ -198,6 +198,8 @@ overrides an entry only when it needs something else. The closest one wins.
   | `no` | A value changes, a yes is taken, or a flow starts, ends or is dropped |
 - Handlers use the same branches as outcomes, plus `retry` (the same call, with the same id), `stay` (say something and keep
   waiting) and `live` (the live model takes the turn).
+- **At a `confirm` or an `offer`, `stay` says its line and then asks the question again**, on a no too. A yes counts only after
+  that, so it is never to another line.
 - **A `live` branch names its backup line in `say`.** When the live model fails, times out or isn't configured, that line
   plays and the open question is asked again. While the live model works, the line isn't said.
 - **A handler never loses the task.** Slots stay filled, and the flow goes on from where it was, unless the branch clears a
@@ -208,12 +210,13 @@ overrides an entry only when it needs something else. The closest one wins.
 
 **`off_map`** uses the list of the step that asked the open question, else the graph's. **The rest** is what else the sentence
 has: another flow, answers, and values that aren't `invalid`. The rest runs after the handler as if it was said next, except
-that it never accepts a `confirm` or an `offer`. When there is no rest to run, the open question comes back:
+that it never accepts a `confirm` or an `offer`. With an `affirm` next to another flow there, nothing is left: we can't tell
+which of the two they meant. When there is no rest to run, the open question comes back:
 
 | `then` | On a sentence off the map |
 | :--- | :--- |
 | `live` | `ask_live`. Nothing is said yet |
-| `stay` | The line. The question stays open and isn't asked again. With no `say`, the open question |
+| `stay` | The line. The question stays open. It is asked again only at a `confirm` or an `offer`. With no `say`, the open question |
 | `ask` | As in a branch: the line, the `clear`. With no flow, as `stay` |
 | `finish` | The line. With a flow, a failed finish. With none, the open question |
 | `handoff`, `end` | As in a branch |
@@ -232,7 +235,7 @@ isn't known never goes out, and is an error too. So is an `offer` when a value o
 
 - **When `retry` can't be**, the next entry that isn't `retry` is used, or `finish` with no line. That is when the call never
   went out, when the list is used up, and for a `write` when the caller said `deny`, `stop_task` or another value for this
-  flow while it was pending.
+  flow while it was pending. A value that went to a request that waits is no objection.
 - **A failed finish** ends the flow and goes back to the one set aside, or says `completed.say`. It only passes on values of
   open entities, such as a name. A lookup that failed gives nothing to the flow it interrupted.
 
@@ -353,15 +356,23 @@ of [`wire.go`](wire.go).
    - With a `text`, its words are said, and then the rest of the sentence runs, without its answers. With `failed`, a blank
      `text`, or something the graph can't use, the backup line is said, and then the rest runs.
    - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a
-     `deny` heard meanwhile wins over it, and a sentence that had waited can't answer a question asked after it was said.
+     `deny` heard meanwhile wins over it.
+   - **What the live model hands back belongs to the moment its sentence was said.** For a sentence that had waited:
+     - It can't ask again for a flow that finished since. That request is dropped, with its values.
+     - It can't answer a question asked since, and `deny`, `thanks` and `goodbye` are answers too. If nothing else is left,
+       the open question is asked again.
+     - A request in it that has to wait takes its place among the sentences that wait, so the values said after it go with
+       it: "it's for Leo Marsh" is then the name for that request, and not for the active flow.
 7. A `write` is **held** when the walk has reached it and a sentence still waits or is with the live model.
    - After a sentence that was handled, or a `text`, the `write` goes out.
    - After a backup line, or any other line of `off_map`, it doesn't go out in that event. The agent has just said that it
-     didn't understand, so the caller's next sentence comes first.
+     didn't understand, so the caller's next sentence comes first. A sentence with only `repeat` or `greet` isn't an answer to
+     that, so the `write` stays held: `repeat` says the last reply again, and `greet` gets `common.how_help`.
    - **A no stops it**: a `deny` said during a call or a live turn, while the `write` is held, in a sentence off the map, or
      handed back. When the walk gets to the next `write`, the `no` handler runs in its place. There `stay` works as on
-     a tool error, and a branch with no line and nothing to clear is a failed finish. The no stops counting once a question is
-     asked, a value of the flow changes, or the flow is over.
+     a tool error, and a branch with no line and nothing to clear is a failed finish. The no stops counting once a question
+     about that flow is asked, a value of the flow changes, or the flow is over. A question of a lookup that interrupted it
+     doesn't count, but a yes to what the lookup offers for that flow does.
 
 ### The order of one turn
 
@@ -370,7 +381,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | # | When | Then |
 | :--- | :--- | :--- |
 | 1 | `aside`, or `complete` is false | Nothing. The host decides how long to wait |
-| 2 | The reading has `off_map`, or no intent and no value | The `off_map` handler. [The rest](#handlers) of the sentence runs after it: another flow, answers and values, never its yes or no |
+| 2 | The reading has `off_map`, or no intent and no value | The `off_map` handler. [The rest](#handlers) of the sentence runs after it: another flow, answers and values, never its yes or no. With an `affirm` next to another flow, at a `confirm` or an `offer`, there is no rest |
 | 3 | A `flow` intent that isn't the active flow | Start it, or go back to it if it was set aside. Take the values as in row 5. Walk |
 | 4 | `stop_task`, with a flow active | Drop the flow, and one set aside: `common.stopped`, then `completed.say` |
 | 5 | A value the active flow can use, and it is new, invalid or partial | Keep the good ones and walk. If one is invalid or partial, say its line and wait for that slot instead |
@@ -381,13 +392,14 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | 10 | An `answer` intent | Back to the open question |
 | 11 | `repeat` | The last reply again, word for word |
 | 12 | `thanks` | `common.welcome`, then back to the open question |
-| 13 | `greet` or `affirm` | With a flow, back to the open question; after "what would you like to change?", walk, so the confirm is asked again. With no flow, `common.how_help` |
+| 13 | `greet` or `affirm`, without the active flow's own intent after "what would you like to change?" | With a flow, back to the open question; after "what would you like to change?", walk, so the confirm is asked again. With no flow, `common.how_help` |
 | 14 | The active flow's own intent, or only values we already have | Back to the open question. After "what would you like to change?", the flow's own intent walks as in row 13, and with no `confirm` it sends the `write` |
 | 15 | Anything else | The `off_map` handler |
 
 - **Answers come first.** In rows 3 to 10, the lines of `answer` intents are said before anything else, in the order of the
   reading.
-- The active flow's own intent is ignored when the reading has anything else: "yes, book it" at the confirm is a yes.
+- The active flow's own intent is ignored when the reading has anything else: "yes, book it" at the confirm is a yes. **The
+  exception is after "what would you like to change?"**: there "yes, book it" is row 14, as "book it" is.
 - With an answer and no other flow named, only the value of the slot being asked for is taken: "how long is a whitening?"
   doesn't choose whitening. At a `confirm` or an `offer` no slot is being asked for, so an answer there takes no values.
   **With an `affirm` or a `deny` in the sentence, a different value is taken, question or not**: "yes, but make it eleven.
@@ -397,7 +409,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   other visit" books, then cancels. A value that the other flow can use goes to it. When such a value is different from what
   was asked, the sentence isn't a yes: a lookup runs and comes back to the question, and for any other flow the question is
   asked again.
-- **A yes only confirms what was asked.** After a refused offer or `confirm`, `affirm` never sends a `write`: the `confirm`
+- **A yes only confirms what was asked.** After a refused offer or `confirm`, `affirm` alone never sends a `write`: the `confirm`
   before it is asked again, or without one the open question.
 - **A yes with values.** At an `offer`, `affirm` accepts it unless the sentence has a different value for a slot in the
   offer's `set` or the call's `with`. At a `confirm`, unless it has a different value for a slot the line uses. Then row 5

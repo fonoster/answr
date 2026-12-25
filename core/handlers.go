@@ -78,16 +78,22 @@ func (t *turn) failedFinish() error {
 	return nil
 }
 
-// noteNo keeps a no that isn't about a question: it is about the write that comes next.
+// noteNo keeps a no that isn't about a question: it is about the write that comes next, also when a lookup interrupted it.
 func (t *turn) noteNo(r reading) {
-	if r.has(deny) && t.isHeld() {
-		t.state.Refused = true
+	if !r.has(deny) {
+		return
+	}
+	if t.isHeld() {
+		t.state.Task.Refused = true
+	}
+	if aside := t.state.Aside; r.kept && aside != nil {
+		aside.Refused = true
 	}
 }
 
 // refuse runs the `no` handler in place of a write.
 func (t *turn) refuse(step spec.Step) error {
-	t.state.Refused = false
+	t.state.Task.Refused = false
 	b := t.noHandler(step)
 	if b.Then == spec.ThenFinish && b.Say != "" {
 		return t.branch(b, step)
@@ -103,9 +109,7 @@ func (t *turn) noHandler(step spec.Step) spec.Branch {
 // valuesChanged notes that the active flow has another value than before.
 func (t *turn) valuesChanged() {
 	t.startOver(refusal)
-	if !t.isLookup(t.state.Task.Flow) {
-		t.state.Refused = false
-	}
+	t.state.Task.Refused = false
 }
 
 // isUnsure finds a write with the same tool and arguments that ended in an error.

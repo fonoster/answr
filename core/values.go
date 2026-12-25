@@ -189,7 +189,7 @@ func (t *turn) yesAnd(r reading, values []slotValue) error {
 	}
 	if t.state.Pending != nil {
 		request.Values = slices.Concat(t.takeRequest(r.flow), request.Values)
-		t.state.Kept = append(t.state.Kept, spec.Heard{Text: r.text, Reading: request})
+		t.state.Kept = append(t.state.Kept, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: request}})
 		return nil
 	}
 	next := t.read(spec.Heard{Text: r.text, Reading: request})

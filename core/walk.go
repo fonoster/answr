@@ -19,7 +19,7 @@ func (t *turn) walk() error {
 	case t.isWrite(step) && slices.ContainsFunc(t.state.Kept, t.canRun):
 		t.hold()
 		return nil
-	case t.isWrite(step) && t.state.Refused:
+	case t.isWrite(step) && t.state.Task.Refused:
 		return t.refuse(step)
 	case t.isWrite(step) && t.puzzled:
 		t.hold()
@@ -118,7 +118,7 @@ func (t *turn) wait(w spec.Waiting) {
 	}
 	t.state.Task.Waiting, t.state.Task.Before = w, nil
 	if w.For != "" {
-		t.state.Refused = false
+		t.state.Task.Refused = false
 	}
 }
 

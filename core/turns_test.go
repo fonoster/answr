@@ -29,6 +29,7 @@ func TestTurns(t *testing.T) {
 	invalid := spec.ProblemInvalid
 	noDay := spec.ValueReading{Entity: "weekday", Problem: &invalid}
 	name := sentence([]string{"inform"}, spec.ValueReading{Entity: "person_name", Value: "Ana Diaz"})
+	leo := sentence([]string{"inform"}, spec.ValueReading{Entity: "person_name", Value: "Leo Marsh"})
 	refused := []spec.Event{start, bookFriday, result("c1", "open", nil), name,
 		result("c2", "taken", map[string]any{"day": "friday", "time": "10:30"}), sentence([]string{"deny"})}
 	confirmed := []spec.Event{start, bookFriday, result("c1", "open", nil), name, sentence([]string{"affirm"})}
@@ -253,6 +254,42 @@ func TestTurns(t *testing.T) {
 			then(checking, sentence([]string{"deny", "opening"}, day("friday")), result("c1", "open", nil), result("c2", "last_one", map[string]any{"time": "09:00"}),
 				sentence([]string{"affirm"})),
 			[]string{"book"}},
+		{"but not one about the other flow", refusable[:1],
+			then(checking, sentence([]string{"deny", "opening"}), result("c1", "open", nil), sentence([]string{"inform"}, day("friday")), result("c2", "found", map[string]any{"time": "09:00"})),
+			[]string{"opening.found", "common.what_change"}},
+		{"a stop handed back after its flow finished doesn't stop anything", nil,
+			then(confirmed, parrot, result("c2", "booked", nil), handBack("stop_task")), []string{"common.anything_else"}},
+		{"and with another flow active, it does stop that one", nil,
+			then(confirmed, parrot, sentence([]string{"cancel"}), parrot, result("c2", "booked", nil), answered, handBack("stop_task")),
+			[]string{"common.stopped", "common.anything_else"}},
+		{"a request handed back with a question, after it was carried out, still answers the question", nil,
+			then(confirmed, sentence([]string{"off_map", "hours"}), result("c2", "booked", nil), handBack("book")),
+			[]string{"answer.hours", "common.anything_else"}},
+		{"a goodbye handed back while a write is held ends the call", refusable[:1],
+			then(asking, handBack("goodbye")), []string{"goodbye"}},
+		{"a thank-you handed back while a write is held lets it go out", refusable[:1],
+			then(asking, handBack("thanks")), []string{"book"}},
+		{"a no said while a lookup waited to ask its day stops the write too", refusable[:1],
+			then(checking, sentence([]string{"opening"}), sentence([]string{"deny"}), result("c1", "open", nil), sentence([]string{"inform"}, day("friday")), result("c2", "found", map[string]any{"time": "09:00"})),
+			[]string{"opening.found", "common.what_change"}},
+		{"a no to the lookup's own question doesn't", refusable[:1],
+			then(checking, sentence([]string{"opening"}), result("c1", "open", nil), sentence([]string{"deny"}, day("friday")), result("c2", "found", map[string]any{"time": "09:00"})),
+			[]string{"opening.found", "book"}},
+		{"a name said after a request that the live model didn't get is for that request", nil,
+			then(checking, sentence([]string{"off_map", "deny", "cancel"}), leo, result("c1", "open", nil), failed),
+			[]string{"common.not_understood", "book.confirm.again"}},
+		{"also when a no dropped the requests before it", unconfirmed[1:],
+			then(checking, sentence([]string{"cancel"}), sentence([]string{"cancel"}), parrot, result("c1", "open", nil), sentence([]string{"deny"}), leo, handBack("cancel")),
+			[]string{"book.confirm.again"}},
+		{"a request that waits next to the active one runs when that is stopped", nil,
+			then(checking, sentence([]string{"off_map", "deny", "cancel"}), result("c1", "open", nil), handBack("book"), sentence([]string{"stop_task"})),
+			[]string{"common.stopped", "common.anything_else", "cancel.confirm"}},
+		{"a no at a confirm, where a no stays, asks the question again",
+			[]jsonpatch.Patch{set("/handlers/no", map[string]any{"then": "stay", "say": "common.still_there"})},
+			then(confirmed[:len(confirmed)-1], sentence([]string{"deny"})), []string{"common.still_there", "book.confirm.again"}},
+		{"another day for the booking is an objection, also while a request waits", []jsonpatch.Patch{retry},
+			then(confirmed, sentence([]string{"cancel"}), sentence([]string{"inform"}, day("monday")), wrong("c2")),
+			[]string{"common.tool_error", "common.anything_else", "cancel.confirm", "ask_live"}},
 		{"a second no takes the second entry", []jsonpatch.Patch{twoNos},
 			then(confirmed[:len(confirmed)-1], sentence([]string{"deny"}), sentence([]string{"deny"})), []string{"common.still_there"}},
 		{"and the count starts over after a yes", []jsonpatch.Patch{twoNos, refusable[1],
@@ -344,5 +381,29 @@ func TestStepsRunAgain(t *testing.T) {
 			t.Fatalf("got %v, want %s", got, turn.want)
 		}
 		s = saveAndLoad(t, next)
+	}
+}
+
+func TestHandedBackRequestKeepsItsPlace(t *testing.T) {
+	g := loadGraph(t, dentalGraph)
+	s, _, err := Step(g, spec.State{}, spec.Start{Context: contextOf(g), Date: "2026-12-21"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := spec.ValueReading{Entity: "service", Value: "cleaning"}
+	day, at := spec.ValueReading{Entity: "weekday", Value: "friday"}, spec.ValueReading{Entity: "time", Value: "09:00"}
+	move, cancel := "move_visit", "cancel_visit"
+	for _, e := range []spec.Event{sentence([]string{"book_visit"}, service, day, at), sentence([]string{move}),
+		sentence([]string{"off_map"}), spec.ToolResult{Call: "c1", Outcome: "open"}, spec.LiveDone{Intent: &cancel}} {
+		if s, _, err = Step(g, s, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var waiting []string
+	for _, k := range s.Kept {
+		waiting = append(waiting, k.Heard.Reading.Intents[0].ID)
+	}
+	if want := []string{move, cancel}; !slices.Equal(waiting, want) {
+		t.Errorf("these wait: %v, want %v", waiting, want)
 	}
 }

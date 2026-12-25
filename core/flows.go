@@ -27,7 +27,7 @@ func (t *turn) startFlow(flow string) {
 	interrupted := t.state.Task
 	switch {
 	case !t.isLookup(flow):
-		t.state.Aside, t.state.Refused = nil, false
+		t.state.Aside = nil
 	case interrupted.Flow != "" && !t.isLookup(interrupted.Flow):
 		t.state.Aside = &interrupted
 	}
@@ -56,6 +56,9 @@ func (t *turn) finish() error {
 	t.state.Helped = true
 	done := t.state.Task
 	t.forgetRequests(done.Flow)
+	for i, k := range t.state.Kept {
+		t.state.Kept[i].Over = append(slices.Clone(k.Over), done.Flow)
+	}
 	if t.state.Aside != nil {
 		return t.goOn(t.goBack(done.Slots, done.Accepted))
 	}
@@ -80,6 +83,9 @@ func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
 		if !t.collects(slot) && !t.isLasting(slot) {
 			continue
 		}
+		if replace && !t.isLasting(slot) {
+			t.state.Task.Refused = false // they took an offer about this flow
+		}
 		if kept, filled := t.state.Task.Slots[slot]; filled && (!replace || kept == value) {
 			continue
 		}
@@ -93,7 +99,7 @@ func (t *turn) goBack(learned spec.Values, replace bool) map[string]bool {
 // drop leaves the active flow and one set aside. The values that outlive a flow stay.
 func (t *turn) drop() {
 	t.state.Task = spec.Task{Slots: t.lasting(t.state.Task.Slots)}
-	t.state.Aside, t.state.Refused = nil, false
+	t.state.Aside = nil
 	t.startOver(refusal)
 }
 
