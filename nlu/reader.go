@@ -13,19 +13,13 @@ import (
 	"github.com/fonoster/answr/nlu/lang"
 	"github.com/fonoster/answr/nlu/lang/en"
 	"github.com/fonoster/answr/nlu/lang/es"
+	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/spec"
 )
 
-// Understander turns what a caller said into a reading. It must be safe for concurrent use.
+// Understander turns the last words of a call into a reading. It must be safe for concurrent use.
 type Understander interface {
-	Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, error)
-}
-
-// Heard is what the caller said.
-type Heard struct {
-	Text    string
-	Final   bool // the host knows that the caller is done: typed text, or its own timer. The reading is then always complete
-	Unheard bool // the host knows that the last reply never reached the caller. It changes nothing in the reading
+	Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Reading, error)
 }
 
 // The intents that the reader treats apart.
@@ -141,8 +135,9 @@ func NewReader(g *spec.Graph, m interface {
 	return r, nil
 }
 
-// Read says what a sentence means, given the call around it.
-func (r *Reader) Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, error) {
+// Read says what the last words of a call mean, given its state.
+func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Reading, error) {
+	h := c.Words()
 	values, doubted, corrected := r.values(h.Text, t, true)
 	intents := []spec.IntentReading{{ID: inform, Confidence: 1}}
 	if !corrected {

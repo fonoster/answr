@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -85,7 +86,7 @@ func check(x spec.Evals) error {
 // play runs a call until a turn fails.
 func play(ctx context.Context, g *spec.Graph, s *session.Session, turns []spec.EvalTurn) *Failure {
 	for _, turn := range turns {
-		r, err := s.Hear(ctx, nlu.Heard{Text: turn.UserInput, Final: true})
+		r, err := s.Hear(ctx, notes.Words{Text: turn.UserInput, Final: true})
 		if err != nil {
 			got := err.Error()
 			if errors.Is(err, session.ErrOver) {

@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/fonoster/answr/internal/cli"
-	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
@@ -155,7 +155,7 @@ func (c command) converse(ctx context.Context, a *session.Agent) error {
 
 // hear gives a sentence to the agent. The error is one that the session doesn't survive.
 func (c command) hear(ctx context.Context, s *session.Session, text string) error {
-	r, err := s.Hear(ctx, nlu.Heard{Text: text, Final: true})
+	r, err := s.Hear(ctx, notes.Words{Text: text, Final: true})
 	switch {
 	case s.Status() == session.Failed:
 		return err

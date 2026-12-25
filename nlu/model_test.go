@@ -211,7 +211,7 @@ func TestModelNames(t *testing.T) {
 				continue
 			}
 			found++
-			got, err := r.Read(t.Context(), Heard{Text: text, Final: true}, turn)
+			got, err := r.Read(t.Context(), typed(text, true), turn)
 			if err != nil {
 				t.Fatal(err)
 			}
