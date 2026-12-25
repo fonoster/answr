@@ -126,7 +126,7 @@ func (r *Runner) run(ctx context.Context, session string, c spec.Call) (string, 
 	if !ok {
 		return "", nil, errors.New("the graph has no such tool with http")
 	}
-	if !validSession(session) {
+	if !ValidSession(session) {
 		return "", nil, errors.New("the session id must be printable ASCII without quotes or backslashes, and not empty")
 	}
 	ctx, cancel := context.WithTimeout(ctx, t.timeout)
@@ -160,8 +160,8 @@ func (r *Runner) run(ctx context.Context, session string, c spec.Call) (string, 
 	return outcome, fields, nil
 }
 
-// validSession says if a session id can go inside a quoted string of a header.
-func validSession(session string) bool {
+// ValidSession says if a session id can go inside a quoted string of a header.
+func ValidSession(session string) bool {
 	return session != "" && !strings.ContainsFunc(session, func(r rune) bool {
 		return r < ' ' || r > '~' || r == '"' || r == '\\'
 	})

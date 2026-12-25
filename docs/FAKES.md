@@ -66,6 +66,9 @@ the query, where they are compared as text.
 
 Nothing is remembered between calls. What was booked is in `p.Tools.Requests()`.
 
+`answr run <bundle> --tools <file>` answers every tool of the agent from a file with the same rules. For a tool whose
+outcomes have `when`, give a rule `status` and `body` as the real service would: `when` is tried before `outcome`.
+
 ### Voice
 
 ```go
