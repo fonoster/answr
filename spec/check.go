@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/fonoster/answr/internal/limit"
 )
 
 // The lines the runtime uses by name. Every graph has them.
@@ -359,7 +361,7 @@ func (c *checker) add(code, path, name, format string, args ...any) {
 	}
 	for i, arg := range args {
 		if text, ok := arg.(string); ok {
-			args[i] = short(text)
+			args[i] = limit.Short(text)
 		}
 	}
 	c.findings = append(c.findings, finding{Problem{code, path, fmt.Sprintf(format, args...)}, name})
@@ -402,7 +404,7 @@ func sortedKeys[M ~map[string]V, V any](m M) []string {
 func pointer(tokens ...string) string {
 	var p jsontext.Pointer
 	for _, token := range tokens {
-		p = p.AppendToken(short(token))
+		p = p.AppendToken(limit.Short(token))
 	}
 	return string(p)
 }

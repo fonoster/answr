@@ -12,13 +12,11 @@ import (
 	"io"
 	"io/fs"
 	"strings"
+
+	"github.com/fonoster/answr/internal/limit"
 )
 
-const (
-	manifestPath = "manifest.json"
-	maxFileSize  = 64 << 20
-	maxJSONSize  = 4 << 20 // decoded, JSON can take 50 times its size
-)
+const manifestPath = "manifest.json"
 
 // Bundle is what a .answr bundle has, checked.
 type Bundle struct {
@@ -135,35 +133,26 @@ func readFile(found map[string][]opener, path string) ([]byte, error) {
 		return nil, fmt.Errorf("reading %s: %w", path, err)
 	}
 	defer f.Close()
-	// The size in the header of a ZIP can be a lie, so it isn't used.
-	limit := maxFileSize
 	if strings.HasSuffix(path, ".json") {
-		limit = maxJSONSize
+		return limit.Read(f, path, limit.JSONSize)
 	}
-	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
-	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", path, err)
-	}
-	if len(data) > limit {
-		return nil, fmt.Errorf("%s is over the limit of %d MiB", path, limit>>20)
-	}
-	return data, nil
+	return limit.Read(f, path, limit.FileSize)
 }
 
 // checkIntents compares the intents of the phrasings with those of the graph and off_map.
 func checkIntents(g *Graph, examples []byte) error {
 	var phrasings map[string]jsontext.Value
 	if err := json.Unmarshal(examples, &phrasings); err != nil {
-		return err
+		return shortNames(err)
 	}
 	for _, intent := range append(sortedKeys(g.Intents), OffMap) {
 		if _, ok := phrasings[intent]; !ok {
-			return fmt.Errorf("no phrasings for the intent %q", intent)
+			return fmt.Errorf("no phrasings for the intent %q", limit.Short(intent))
 		}
 	}
 	for _, intent := range sortedKeys(phrasings) {
 		if _, ok := g.Intents[intent]; !ok && intent != OffMap {
-			return fmt.Errorf("the intent %q isn't in %s", intent, graphPath)
+			return fmt.Errorf("the intent %q isn't in %s", limit.Short(intent), graphPath)
 		}
 	}
 	return nil

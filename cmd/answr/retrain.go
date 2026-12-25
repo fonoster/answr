@@ -12,6 +12,7 @@ import (
 	"slices"
 
 	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/internal/limit"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/spec"
 )
@@ -79,7 +80,7 @@ func (c command) retrain(ctx context.Context, args []string) error {
 func readSource(dir string) (map[string][]byte, nlu.Examples, error) {
 	files := map[string][]byte{}
 	for _, path := range []string{graphPath, examplesPath} {
-		data, err := os.ReadFile(filepath.Join(dir, path))
+		data, err := readJSON(dir, path)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -95,15 +96,25 @@ func readSource(dir string) (map[string][]byte, nlu.Examples, error) {
 	}
 	for _, intent := range slices.Sorted(maps.Keys(g.Intents)) {
 		if _, ok := x[intent]; !ok {
-			return nil, nil, fmt.Errorf("%s: no phrasings for the intent %q", examplesPath, intent)
+			return nil, nil, fmt.Errorf("%s: no phrasings for the intent %q", examplesPath, limit.Short(intent))
 		}
 	}
 	for _, intent := range slices.Sorted(maps.Keys(x)) {
 		if _, ok := g.Intents[intent]; !ok && intent != spec.OffMap {
-			return nil, nil, fmt.Errorf("%s: the intent %q isn't in %s", examplesPath, intent, graphPath)
+			return nil, nil, fmt.Errorf("%s: the intent %q isn't in %s", examplesPath, limit.Short(intent), graphPath)
 		}
 	}
 	return files, x, nil
+}
+
+// readJSON reads a file with the limit it has in a bundle.
+func readJSON(dir, path string) ([]byte, error) {
+	f, err := os.Open(filepath.Join(dir, path))
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return limit.Read(f, path, limit.JSONSize)
 }
 
 func (c command) train(ctx context.Context, x nlu.Examples) (head []byte, _ spec.MatchModel, _ error) {

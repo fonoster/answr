@@ -76,12 +76,18 @@ func readInt(dec *jsontext.Decoder, i *int) error {
 }
 
 func syntaxProblem(err error) Problems {
-	if syntax, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
-		cut := *syntax // its message has the whole of a repeated name
-		cut.JSONPointer = jsontext.Pointer(pointer(slices.Collect(syntax.JSONPointer.Tokens())...))
-		err = &cut
+	return Problems{{Code: CodeSyntax, Message: strings.Join(strings.Fields(shortNames(err).Error()), " ")}}
+}
+
+// shortNames cuts the names in an error of the JSON library, which has the whole of a repeated one.
+func shortNames(err error) error {
+	syntax, ok := errors.AsType[*jsontext.SyntacticError](err)
+	if !ok {
+		return err
 	}
-	return Problems{{Code: CodeSyntax, Message: strings.Join(strings.Fields(err.Error()), " ")}}
+	cut := *syntax
+	cut.JSONPointer = jsontext.Pointer(pointer(slices.Collect(syntax.JSONPointer.Tokens())...))
+	return &cut
 }
 
 // toJSON turns YAML into JSON with its keys in the same order. JSON comes back as it is.

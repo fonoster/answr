@@ -3,6 +3,7 @@ package spec
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
@@ -228,6 +229,7 @@ func TestBundleRefuses(t *testing.T) {
 		return data
 	}
 	broken := change(t, files["graph.json"], patch{"remove", "/lines/goodbye", nil})
+	longIntent := strings.Repeat("i", 100)
 	tooBig := make([]byte, 64<<20+1)
 
 	for _, c := range []struct {
@@ -250,6 +252,14 @@ func TestBundleRefuses(t *testing.T) {
 		{"phrasings of an intent the graph lacks",
 			signed("nlu/examples.json", examples(func(x map[string]any) { x["jokes"] = x["hours"] })),
 			[]string{"nlu/examples.json", `the intent "jokes" isn't in graph.json`}},
+		{"a long intent with no phrasings", signed("graph.json", change(t, files["graph.json"],
+			patch{"add", jsontext.Pointer("/intents/" + longIntent), map[string]any{"kind": "control", "description": "x"}})),
+			[]string{`no phrasings for the intent "` + longIntent[:80] + `…"`}},
+		{"a long intent the graph lacks",
+			signed("nlu/examples.json", examples(func(x map[string]any) { x[longIntent] = x["hours"] })),
+			[]string{`the intent "` + longIntent[:80] + `…" isn't in graph.json`}},
+		{"a long intent twice", signed("nlu/examples.json", []byte(`{"`+longIntent+`": 1, "`+longIntent+`": 2}`)),
+			[]string{`nlu/examples.json: jsontext: duplicate object member name "` + longIntent[:80] + `…"`}},
 		{"a file over the limit", with("nlu/head.safetensors", tooBig), []string{"nlu/head.safetensors is over the limit of 64 MiB"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -460,6 +470,60 @@ func TestHostileBundles(t *testing.T) {
 			}
 		})
 	}
+
+	// A list with nothing but bad items, which held 64 to 330 MiB, and 16 times that in a file of 4 MiB. Each item makes
+	// garbage, so here only the most at one time counts.
+	for _, c := range []struct{ list, item, want string }{
+		{"/handlers/no", `{}`, "/handlers/no/0: missing properties 'from', 'say', 'option', 'set'"},
+		{"/flows/book_visit/steps", `{}`, "/flows/book_visit/steps/0: missing property 'id'"},
+		{"/flows/book_visit/steps", `{"id":1}`, "/flows/book_visit/steps/0/id: got number, want string"},
+		{"/tools/check_availability/outcomes/open/when/status", `0`,
+			"/tools/check_availability/outcomes/open/when/status/0: minimum: got 0, want 100"},
+		{"/slots/day/cues", `0`, "/slots/day/cues/0: got number, want string"},
+	} {
+		t.Run(c.list[1:]+" full of "+c.item, func(t *testing.T) {
+			graph := string(change(t, files["graph.json"],
+				patch{"add", "/tools/check_availability/outcomes/open/when", map[string]any{}},
+				patch{"add", jsontext.Pointer(c.list), "@"}))
+			items := strings.Repeat(","+c.item, (256<<10-len(graph))/(len(c.item)+1))
+			graph = replaceOnce(t, graph, `"@"`, "["+items[1:]+"]")
+			bundle := pack(t, withGraph([]byte(graph)))
+			graph, items = "", ""
+			err := measure(t, bundle)
+			wantError(t, err, "graph.json: "+c.want)
+		})
+	}
+}
+
+// measure reads a bundle and fails if it ever holds 50 MiB more than before.
+func measure(t *testing.T, bundle []byte) error {
+	t.Helper()
+	held := func() uint64 {
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	runtime.GC()
+	before, most := held(), uint64(0)
+	done, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-done:
+				return
+			case <-time.After(5 * time.Millisecond):
+				most = max(most, held())
+			}
+		}
+	}()
+	_, err := ReadBundle(bundle)
+	close(done)
+	<-stopped
+	if most > before+50<<20 {
+		t.Errorf("it held %d MiB", (most-before)>>20)
+	}
+	return err
 }
 
 func wantError(t *testing.T, err error, parts ...string) {
