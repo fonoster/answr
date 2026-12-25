@@ -10,7 +10,7 @@ import (
 var names = lang.Names{
 	Strong: lang.NewPhrases("me llamo", "nombre completo? es", "a nombre de", "se llama", "me dicen", "puede|puedes|pueden|podes llamarme"),
 	Weak:   lang.NewPhrases("habla", "soy", "es", "es para", "para"),
-	Middle: lang.NewPhrases("me puede|puedes|pueden|podes llamar"),
+	Reach:  lang.NewPhrases("me puede|puedes|pueden|podes llamar"),
 	Put:    lang.NewPhrases("me? puede|puedes|pueden|podes poner"),
 	Most:   6,
 

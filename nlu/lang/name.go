@@ -12,6 +12,7 @@ import (
 type Names struct {
 	Strong, Middle, Weak Phrases // what introduces a name, by how sure it is
 	Put                  Phrases // like Middle, for anything and not only names: "you can put". Unless we asked, a name is two words with capitals, none everyday
+	Reach                Phrases // like Middle, but it can also ask for a call back: "me puede llamar". Unless we asked, a name has a capital
 	Most                 int     // the words a name can have, besides particles and initials
 	Everyday             Words   // end a name
 	Common               Words   // end one too, but can be a surname: "park". Right after a name and at the end of a clause, they are
@@ -145,12 +146,13 @@ type namer struct {
 	*Names
 	grammar Grammar
 	things  Words // more everyday words
+	asked   bool  // we just asked for the name
 	instead bool  // the caller says which part is wrong, so an everyday word can be the right one: "it's Park, not Clark"
 }
 
 // hearName finds a person_name.
 func (l language) hearName(text string, e spec.Entity, h Hint) (Value, bool) {
-	n := namer{Names: l.grammar.Names(), grammar: l.grammar, things: Words{}}
+	n := namer{Names: l.grammar.Names(), grammar: l.grammar, things: Words{}, asked: h.Expected}
 	for _, thing := range h.Things {
 		for _, w := range Parse(thing) {
 			n.things[w.Text] = true
@@ -301,7 +303,7 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 	var out []found
 	for i := 1; i < len(w.Sentence); i++ {
 		from, start := w.start(i, n.Strong, true), i
-		strong, middle, put := from >= 0, false, false
+		strong, middle, put, reach := from >= 0, false, false, false
 		if strong {
 			for start < len(w.Sentence) && n.Filler[w.Text(start)] {
 				start++
@@ -310,6 +312,8 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 			middle = true
 		} else if from = w.start(i, n.Put, false); from >= 0 {
 			middle, put = true, true
+		} else if from = w.start(i, n.Reach, false); from >= 0 {
+			middle, reach = true, true
 		} else if from = w.start(i, n.Weak, false); from < 0 {
 			continue
 		}
@@ -346,7 +350,7 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 		case strong:
 		case before == nil && name[0].particles != "" && !w.upper(start): // "soy de Santo Domingo" is where they are from
 			ok = false
-		case expected:
+		case expected && (n.asked || !put && !reach):
 			ok = caps || (answers || !n.Seeks[w.Text(from-1)]) && !(count == 1 && like < alike && w.Stop(to) == 0 && n.Goes[w.Text(to)])
 		case middle:
 			ok = name[0].upper && (!put || count > 1 && caps && !slices.ContainsFunc(name, func(p piece) bool { return n.everyday(plain(p.word)) }))

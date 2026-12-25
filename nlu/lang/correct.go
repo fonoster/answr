@@ -13,7 +13,7 @@ import (
 const alike = 0.5
 
 func (l language) Correct(text string, c Correction) (Value, bool) {
-	n := namer{Names: l.grammar.Names(), grammar: l.grammar}
+	n := namer{Names: l.grammar.Names(), grammar: l.grammar, asked: c.Expected}
 	w := n.spell(n.write(text), c.Expected)
 	before := n.split(c.Before)
 	name, clear := n.correct(w, c, before)
