@@ -106,7 +106,8 @@ func New(g Grammar) Language { return language{g} }
 
 // About is what a yes answers.
 type About struct {
-	Said     []string // the values in the sentence, as they are spoken
+	Said     []string // the values so far and in the sentence, as they are spoken
+	Times    []string // the times among them, "10:30". Only a whole one is repeated: "ten" isn't ten thirty
 	Question string   // what it answers. Its words add nothing: "shall I move your visit?", "yes, move my visit"
 	When     bool     // it settles a day or a time, so one that doesn't suit is an objection. Else it is only a reason
 }

@@ -21,7 +21,7 @@ var talk = lang.Talk{
 		"need|have|want|got to check|ask|think|talk|look|see|call"),
 	When: lang.NewPhrases("too|bit|little early|late|soon|far", "earlier|later|sooner|earliest|latest|soonest", "what|any other times|time|days|day|options|openings",
 		"morning|afternoon|evening", "next week|month"),
-	Reasons: lang.NewPhrases("i|we cant|cannot|couldnt make|do|come|go|attend it|that|there|then?", "i|we cant|cannot come|go|attend", "i|we wont|cant be there|able|around",
+	Reasons: lang.NewPhrases("i|we wont make it|that", "i|we cant|cannot|couldnt make|do|come|go|attend it|that|there|then?", "i|we cant|cannot come|go|attend", "i|we wont|cant be there|able|around",
 		"i|we wont|cant be able to make|come|go|attend it|that|there?", "not going to be able? to? make? it|there|around|here|in? town?",
 		"im|were|i|we am|are? not going to be able? to? make|in|there|around|here it|town?", "im|i am? out of town", "something came up",
 		"im|i|were am|got? sick|ill|busy|working|away|unwell", "i|we have|need to work|travel|leave then|that? day?", "i|we need|have to be somewhere else",
@@ -38,7 +38,7 @@ var talk = lang.Talk{
 		"nothing|anything|everything to? change", "no need to? change? anything", "thats|its|that|it is? not too? early|late|bad|far|soon for? me?", "i cant wait", "anything|nothing else"),
 	Approves: lang.NewPhrases("thats|its|that|it|this is? all? totally|really|perfectly|actually|even|just? fine|good|better|great|okay|ok|alright|right|correct|perfect for? me|us?",
 		"that|it|this works|sounds good|great|fine|perfect?", "that|it|this works for me", "fine|good|okay|ok", "go ahead", "book|schedule|reserve|do it|that"),
-	Harmless: lang.NewPhrases("can|could|would|will you? please? just? book|schedule|reserve|confirm|do it|that|me for? me|us? in?",
+	Harmless: lang.NewPhrases("that|this one", "to|for me|us", "lets take it|that|this", "you can|may book|schedule|reserve it|that", "can|could|would|will you? please? just? book|schedule|reserve|confirm|do it|that|me for? me|us? in?",
 		"just? book|schedule|reserve|confirm|do it|that|this|me for? me|us? in|up?", "sign me up", "i|id want|like|love it|that|this?", "just that|this|it",
 		"make|book|schedule|confirm the|my|that appointment|booking|visit|reservation", "go for it|that", "lets do|go|book with? it|that|this?", "please? do", "let me do|take|have it|that|this", "is|looks|sounds|seems|works? much? right|correct|good|great|fine|perfect|better to|for|with? me|us?", "its|thats? my|our first time|visit",
 		"do it|that",
@@ -52,7 +52,7 @@ var talk = lang.Talk{
 		"there|theres are|is? no|nothing changes|change|else|wrong|problem", "why not", "thing", "maam|sir|madam|miss", "thats all|everything|it", "you got it|that", "at all", "very|so much", "for your|the|all help",
 		"i|we cant do|make|come any other day|time", "ive|weve been waiting for? a? weeks|months|days|ages|while|long|forever time?", "no changes|mistakes|errors|worries",
 		"i|we was|were hoping for that"),
-	Around: lang.NewWords("its it for on at a an the is my name and with under that thats this in am pm oclock one names i want id like works great good fine perfect to"),
+	Around: lang.NewWords("its it for on at a an the is my name and with under that thats this in am pm oclock names i want id like works great good fine perfect to"),
 	Asks:   lang.NewPhrases("what|whats|where|wheres|when|whens|who|whos|which|why|how|hows|do|does|did|is|are|am|will|should|may|can|could|would"),
 
 	Unsure: lang.NewPhrases("not really|actually|quite? sure", "dont|do really? know", "do not really? know", "no idea", "cant decide", "up to you", "you tell me"),
@@ -60,7 +60,7 @@ var talk = lang.Talk{
 		by about around until after before is are was be its im i id ill ive we he she they could would should has had
 		need want like get um uh er hmm well maybe just actually also not under`),
 	Stalls: lang.NewPhrases("let me see|think|check|look?", "hold|hang on", "one|a sec|second|moment|minute", "make it"),
-	Ends: lang.NewPhrases("go with that", "make that", "can|cant|cannot|could|couldnt|wont|didnt make it", "think|hope|guess|suppose|believe so", "of? course|absolutely|definitely|certainly|probably|rather|maybe|hope|guess|why not",
+	Ends: lang.NewPhrases("take that", "go with that", "make that", "can|cant|cannot|could|couldnt|wont|didnt make it", "think|hope|guess|suppose|believe so", "of? course|absolutely|definitely|certainly|probably|rather|maybe|hope|guess|why not",
 		"yes|yeah|yep|yup it|that|this|he|she|they|we is|are|was",
 		"all|what|everything|anything i|we need|want|get", "like|about|want|need|is|do that|this", "thats that"),
 

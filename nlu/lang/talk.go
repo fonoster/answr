@@ -1,6 +1,7 @@
 package lang
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -178,9 +179,23 @@ func (l language) harmless(w Written, i int, a About) bool {
 			asked[word.Text] = true
 		}
 	}
+	var times [][]string
+	for _, text := range a.Times {
+		times = append(times, l.ways(text)...)
+	}
+	var all []string
+	for _, word := range w.Sentence {
+		all = append(all, word.Text)
+	}
+	known := len(said)+len(asked)+len(times) > 0
 	for i < len(w.Sentence) {
 		word := w.Text(i)
 		to := i
+		for _, way := range times {
+			if slices.Equal(way, all[i:min(i+len(way), len(all))]) {
+				to = max(to, i+len(way))
+			}
+		}
 		for _, ps := range []Phrases{t.Yes, t.Harmless, t.Stays, t.Neither, t.Agree, t.Polite, t.Approves, t.Links} {
 			to = max(to, t.at(w, i, ps))
 		}
@@ -188,7 +203,7 @@ func (l language) harmless(w Written, i int, a About) bool {
 			to = max(to, t.at(w, i, t.Reasons))
 		}
 		if to == i && (t.Openers[word] || said[word] || said[strings.TrimSuffix(word, "s")] || asked[word] ||
-			len(said)+len(asked) > 0 && t.Around[word] || len(said) > 0 && strings.Trim(word, "0123456789") == "") {
+			known && t.Around[word]) {
 			to++
 		}
 		if no := t.at(w, i, t.No); no > to {
@@ -203,6 +218,26 @@ func (l language) harmless(w Written, i int, a About) bool {
 		i = to
 	}
 	return true
+}
+
+// ways are how a time can be written: in words, "10 30", "1030", and "10" on the hour. The clock can have 12 or 24 hours.
+func (l language) ways(text string) (ways [][]string) {
+	hour, minute, ok := clock(text)
+	if !ok {
+		return nil
+	}
+	var words []string
+	for _, word := range l.written(l.grammar.SayTime(hour, minute)).Sentence {
+		words = append(words, word.Text)
+	}
+	ways = append(ways, words)
+	for _, h := range []int{hour, (hour+11)%12 + 1} {
+		ways = append(ways, []string{fmt.Sprint(h), fmt.Sprintf("%02d", minute)}, []string{fmt.Sprintf("%d%02d", h, minute)})
+		if minute == 0 {
+			ways = append(ways, []string{fmt.Sprint(h)})
+		}
+	}
+	return ways
 }
 
 // opening is where the yes that opens a sentence ends, or 0.

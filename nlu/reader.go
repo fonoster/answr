@@ -273,12 +273,19 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		if e := r.graph.Entities[entity]; e.Type == typeTime || e.Type == typeWeekday {
 			about.When = true
 		}
+		add := func(value any) {
+			if e := r.graph.Entities[entity]; e.Type == typeTime {
+				about.Times = append(about.Times, fmt.Sprint(value))
+			} else {
+				about.Said = append(about.Said, r.lang.Say(e, value))
+			}
+		}
 		if v := t.Slots[s.Collect]; v != nil { // the agent just read it back
-			about.Said = append(about.Said, r.lang.Say(r.graph.Entities[entity], v))
+			add(v)
 		}
 		for _, v := range values {
 			if v.Entity == entity && v.Value != nil {
-				about.Said = append(about.Said, r.lang.Say(r.graph.Entities[entity], v.Value))
+				add(v.Value)
 			}
 		}
 	}
