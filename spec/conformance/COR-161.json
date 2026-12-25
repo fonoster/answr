@@ -1,0 +1,37 @@
+{
+  "id": "COR-161",
+  "title": "A question that nobody heard comes back with the values of now",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "replace", "path": "/lines/book.name", "value": {"text": "Good, {time} is open. What's your name?"}}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.name", "values": {"time": "09:00"}, "text": "Good, nine is open. What's your name?"}
+      ] },
+    { "event": {"type": "heard", "text": "what's the first opening on Friday?", "unheard": true, "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "heard", "text": "book it at ten thirty instead", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "time", "value": "10:30"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "found", "fields": {"time": "09:00"}},
+      "effects": [
+        {"type": "say", "line": "opening.found", "values": {"day": "friday", "offer_time": "09:00"}, "text": "The first one on Friday is nine."},
+        {"type": "call", "call": "c3", "tool": "check", "arguments": {"day": "friday", "time": "10:30"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c3", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.name", "values": {"time": "10:30"}, "text": "Good, ten thirty is open. What's your name?"}
+      ] }
+  ]
+}
