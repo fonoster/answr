@@ -82,8 +82,8 @@ func TestRequestsThatWait(t *testing.T) {
 		{"\"Tuesday\" and then \"no, Monday\" is Monday", nil,
 			[]spec.Event{say("cancel", ana), yes, say("book", "friday", "09:00"), say("inform", "tuesday"), say("deny", "monday"), result("c1", "canceled")},
 			[]string{"cancel Ana Diaz", "check monday 09:00"}, []string{"cancel.canceled", "check"}},
-		{"a no corrects the name of the request", noConfirm,
-			[]spec.Event{booking, say("cancel"), say("inform", leo), say("deny", sam), result("c1", "open"), result("c2", "booked")},
+		{"a no corrects the name of the request, and the booking waits until they agree to it again", noConfirm,
+			[]spec.Event{booking, say("cancel"), say("inform", leo), say("deny", sam), result("c1", "open"), say("book"), result("c2", "booked")},
 			[]string{check, bookAna, "cancel Sam Lee"}, []string{"book.booked", "cancel"}},
 		{"also when it names the request", noConfirm,
 			[]spec.Event{booking, say("cancel"), say("inform", leo), say("deny cancel", sam), result("c1", "open"), result("c2", "booked")},
@@ -424,6 +424,13 @@ func TestRequestsThatWait(t *testing.T) {
 			[]spec.Event{booking, result("c1", "open"), say("opening", "friday"), say("cancel"), say("deny", leo), result("c2", "booked"), found("c3"), answered, yes},
 			[]string{check, bookAna, "first_opening friday", "cancel Leo Marsh"}, []string{"cancel"}},
 
+		{"a lookup that fails drops nothing, also after a live turn", noConfirm,
+			[]spec.Event{say("off_map"), say("cancel", sam), say("opening", "monday"), answered, result("c1", spec.OutcomeError)},
+			[]string{"first_opening monday", "cancel Sam Lee"}, []string{"common.tool_error", "cancel"}},
+		{"nor a cancellation that came after it", noConfirm,
+			[]spec.Event{say("opening", "monday"), say("cancel", sam), result("c1", spec.OutcomeError)},
+			[]string{"first_opening monday", "cancel Sam Lee"}, []string{"common.tool_error", "cancel"}},
+
 		// What was said after a request that the live model finds is in its place too.
 		{"\"book\" after a cancellation that it finds is another booking", nil,
 			[]spec.Event{booking, result("c1", "open"), say("off_map"), say("book", "monday"), handBack("cancel", leo), yes, result("c2", "canceled")},
@@ -547,5 +554,52 @@ func TestNoAfterTheLiveModel(t *testing.T) {
 	}
 	if want := "check_availability friday 10:30"; calls[len(calls)-1] != want {
 		t.Errorf("sent %q, want %q at the end", calls, want)
+	}
+}
+
+// TestNoWithValuesForARequest has values that only the booking can use. The no next to them still stops the move.
+func TestNoWithValuesForARequest(t *testing.T) {
+	g := withoutConfirms(t, dentalGraph)
+	service := func(v string) spec.ValueReading { return spec.ValueReading{Entity: "service", Value: v} }
+	name := func(v string) spec.ValueReading { return spec.ValueReading{Entity: "person_name", Value: v} }
+	day := func(v string) spec.ValueReading { return spec.ValueReading{Entity: "weekday", Value: v} }
+	clock := func(v string) spec.ValueReading { return spec.ValueReading{Entity: "time", Value: v} }
+
+	book, cancel := sentence([]string{"book_visit"}, service("whitening")), sentence([]string{"cancel_visit"}, name("Mia Wood"))
+	for _, no := range []struct {
+		title   string
+		values  []spec.ValueReading
+		waiting []spec.Event
+		want    string
+	}{
+		{"the time", []spec.ValueReading{clock("13:30"), service("checkup")}, []spec.Event{book}, "common.what_change"},
+		{"the time, and two wait", []spec.ValueReading{clock("13:30"), service("checkup")}, []spec.Event{book, cancel}, "common.what_change"},
+		{"the day", []spec.ValueReading{day("friday"), service("checkup")}, []spec.Event{book}, "common.what_change"},
+		{"the day, and two wait", []spec.ValueReading{day("friday"), service("checkup")}, []spec.Event{book, cancel}, "common.what_change"},
+		{"the name", []spec.ValueReading{name("Sam Lee"), service("checkup")}, []spec.Event{book}, "common.what_change"},
+		// The name and the service would go to two places, so they are for the move, which looks for the visit of Sam Lee.
+		{"the name, and two wait", []spec.ValueReading{name("Sam Lee"), service("checkup")}, []spec.Event{book, cancel}, "find_visit"},
+		{"a value it had", []spec.ValueReading{service("whitening")}, []spec.Event{book}, "common.what_change"},
+		{"a value it had, and two wait", []spec.ValueReading{service("whitening")}, []spec.Event{book, cancel}, "common.what_change"},
+	} {
+		t.Run(no.title, func(t *testing.T) {
+			events := []spec.Event{
+				spec.Start{Date: "2026-12-21"}, sentence([]string{"move_visit"}, name("Leo Marsh"), day("wednesday"), clock("13:00")),
+				spec.ToolResult{Call: "c1", Outcome: "found", Fields: map[string]any{"current_day": "monday", "current_time": "09:00", "current_service": "checkup"}},
+			}
+			events = append(append(events, no.waiting...), sentence([]string{"deny"}, no.values...), spec.ToolResult{Call: "c2", Outcome: "open"})
+			var s spec.State
+			var last []spec.Effect
+			for _, e := range events {
+				next, effects, err := pureStep(t, g, s, e)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s, last = saveAndLoad(t, next), effects
+			}
+			if got := names(last); !slices.Contains(got, no.want) || slices.Contains(got, "move_visit") {
+				t.Errorf("got %v, want %s and no move", got, no.want)
+			}
+		})
 	}
 }

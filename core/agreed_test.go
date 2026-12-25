@@ -949,9 +949,9 @@ func (c *caller) forget(g *spec.Graph, s spec.State, values []spec.ValueReading)
 	}
 }
 
-// queue follows which requests wait, and says whether the values of a sentence went to one of them, and correct it. When that isn't certain,
+// queue follows which requests wait, and says whether the values of a sentence went to one of them. When that isn't certain,
 // neither is anything about those values.
-func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) (joins, corrects, certain bool) {
+func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) (joins, certain bool) {
 	flow, own := "", false
 	for _, intent := range r.Intents {
 		if g.Intents[intent.ID].Kind == spec.KindFlow {
@@ -966,26 +966,26 @@ func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) 
 	switch {
 	case stop || hasIntent(r, offMap):
 		c.unsure = c.unsure || len(c.waits) > 0
-		return false, false, len(c.waits) == 0 && !c.unsure
+		return false, len(c.waits) == 0 && !c.unsure
 	case flow != "" && writesIn(g, flow) && !aside:
 		again := slices.ContainsFunc(c.waits, func(q request) bool { return q.flow == flow })
 		if again || no {
 			c.unsure = true
-			return false, false, false
+			return false, false
 		}
 		if busy(before) || after.Task.Flow != flow {
 			q := request{flow: flow, at: c.now, given: spec.Values{}, got: map[string]int{}}
 			q.hear(g, r.Values, c.now)
 			c.waits = append(c.waits, q)
 		}
-		return false, false, false
+		return false, false
 	case len(c.waits) == 0 || len(r.Values) == 0:
-		return false, false, !c.unsure
+		return false, !c.unsure
 	case flow != "" || own || !busy(before):
-		return false, false, !c.unsure
+		return false, !c.unsure
 	case c.unsure || before.Aside != nil || !writesIn(g, before.Task.Flow):
 		c.unsure = true
-		return false, false, false
+		return false, false
 	}
 	since := c.waits[len(c.waits)-1].at
 	var got []int
@@ -1008,10 +1008,10 @@ func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) 
 		fits = got[0]
 	}
 	if fits < 0 {
-		return false, false, true
+		return false, true
 	}
 	c.waits[fits].hear(g, r.Values, c.now)
-	return true, len(got) > 0 || !no, true
+	return true, true
 }
 
 // hear gives a request its values. Only those with one slot to go to are certain.
@@ -1048,10 +1048,10 @@ func isBareNo(g *spec.Graph, s spec.State, r spec.Reading) bool {
 
 // dropUnconfirmed takes back the requests that wait and wouldn't ask before they write: after a stop, a failure or a no that
 // can be about them, they need to be asked for again. That may have been done already, when only the live model finds the no.
-func (c *caller) dropUnconfirmed(g *spec.Graph, s spec.State, said int) {
+func (c *caller) dropUnconfirmed(g *spec.Graph, s spec.State, said int, but ...string) {
 	c.waits = slices.DeleteFunc(c.waits, func(q request) bool {
 		since := slices.ContainsFunc(c.later, func(m meanwhile) bool { return m.at > said && hasIntent(m.r, q.flow) })
-		if since || slices.ContainsFunc(g.Flows[q.flow].Steps, func(s spec.Step) bool { return s.Confirm != "" }) {
+		if since || slices.Contains(but, q.flow) || slices.ContainsFunc(g.Flows[q.flow].Steps, func(s spec.Step) bool { return s.Confirm != "" }) {
 			return false
 		}
 		if c.asked[q.flow] = 0; q.flow == s.Task.Flow || s.Aside != nil && q.flow == s.Aside.Flow {
@@ -1158,13 +1158,11 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 		if before.Task.Waiting.For == spec.WaitingOffer && hasIntent(e.Reading, affirm) {
 			c.lastSaid[before.Task.Flow] = c.now
 		}
-		joins, corrects, certain := c.queue(g, before, after, e.Reading)
+		joins, certain := c.queue(g, before, after, e.Reading)
 		c.objected = c.objected || hasIntent(e.Reading, deny)
 		switch {
-		case joins && !corrects:
-			c.answer(g, before, spec.Reading{Intents: e.Reading.Intents}) // the value is for a request, the no can be for the task
 		case joins:
-			// A no in it is about that request.
+			c.answer(g, before, spec.Reading{Intents: e.Reading.Intents}) // the value is for a request, and a no counts for the task
 		case !certain && hasIntent(e.Reading, deny) && len(e.Reading.Values) > 0:
 			c.no = ""
 		default:
@@ -1230,10 +1228,17 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 			if failed {
 				c.overAt[before.Task.Flow] = c.now
 			}
-			stopped = stopped || slices.ContainsFunc(before.Requests, func(q spec.Request) bool { return q.Now > 0 })
 			if failed && !stopped {
 				c.asked[before.Task.Flow]--
-				c.dropUnconfirmed(g, after, c.now)
+				if writesIn(g, before.Task.Flow) {
+					var instead []string // "not that, cancel my visit": asked for in place of the task that failed
+					for _, q := range before.Requests {
+						if q.Now > 0 {
+							instead = append(instead, q.Flow)
+						}
+					}
+					c.dropUnconfirmed(g, after, c.now, instead...)
+				}
 			}
 			for _, step := range g.Flows[before.Task.Flow].Steps {
 				if step.ID == p.Step && g.Tools[step.Call].Effect == spec.EffectWrite && step.On[e.Outcome].Then == spec.ThenFinish {

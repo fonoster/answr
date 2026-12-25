@@ -72,7 +72,9 @@ func (t *turn) failedFinish() error {
 	if t.state.Aside != nil {
 		return t.goOn(t.goBack(t.lasting(done.Slots), 0))
 	}
-	t.forgetUnconfirmed(0)
+	if !t.isLookup(done.Flow) {
+		t.forgetUnconfirmed(0)
+	}
 	t.drop()
 	t.completed()
 	return nil

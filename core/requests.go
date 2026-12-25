@@ -63,15 +63,12 @@ func (t *turn) toRequests(r *reading, now bool) bool {
 	} else if r.flow != "" && !t.waitsForTask(r.flow) {
 		return false
 	}
-	keepsNo := false
 	switch {
 	case r.flow == "":
 		i := t.requestFor(*r)
 		if i < 0 {
 			return false
 		}
-		q := t.state.Requests[i]
-		keepsNo = !slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool { return q.Given[v.Entity] > 0 })
 		t.addValues(i, *r)
 	case !now && t.state.Pending == nil && t.state.Live == nil && !t.hasTask() && len(t.state.Requests) == 0:
 		return false // it only comes out of the live model now, and has nothing to wait for
@@ -86,7 +83,7 @@ func (t *turn) toRequests(r *reading, now bool) bool {
 		}
 	}
 	r.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool {
-		stays := i.ID == offMap || i.ID == deny && keepsNo // with nothing to correct in the request, the no can be about the task
+		stays := i.ID == offMap || i.ID == deny && r.flow == "" // the no can be about the task, wherever its values go
 		return !slices.Contains(r.answers, i.ID) && !stays && !(r.has(offMap) && i.ID == deny)
 	})
 	r.flow, r.Values = "", nil

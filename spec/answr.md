@@ -501,7 +501,10 @@ until it starts, it is in the list, and then it is the task.
 3. When neither did, to the last request whose flow collects them all. With a `deny`, or without such a request, to the active
    flow: after "cancel my other visit", "it's for Leo Marsh" is for the cancellation, and "no, it's for Leo Marsh" corrects the
    booking. When the active flow can't use the value, the request gets it with a `deny` too: "no, Monday" during a
-   cancellation is for the booking that waits. That `deny` can still be about the cancellation, so it counts there as well.
+   cancellation is for the booking that waits.
+
+**A `deny` that names no flow always counts for the active flow**, wherever its values go: it can be about the cancellation
+too. The cost is one more question, and never a `write` that nobody agreed to.
 
 A value belongs to the request it was said for, whatever is asked for again or dropped after that: when a "no" drops a
 cancellation, "it's for Leo Marsh" goes with it, and not to the booking. A name that was said for one request isn't kept for
@@ -525,7 +528,9 @@ place of the last one.
 - A `stop_task` with no task open takes all of them back, except what was asked for in that sentence or after it.
 - When the task failed, or the caller stopped it, they stay, and the first one starts. **A flow with a `write` that has no
   `confirm` before it doesn't**: nothing may be canceled right after "forget it" that nobody confirmed. It is the same after a
-  `deny` with no value and no flow, said during a call or a live turn. A lookup that fails inside a task doesn't end the task.
+  `deny` with no value and no flow, said during a call or a live turn.
+- A lookup that failed drops none of them. The agent says so and goes on with the first one, or with the task that it
+  interrupted.
 - The request that the caller names next to the `stop_task` isn't dropped, and starts with the values it had: "forget it, just
   cancel that visit". Nor is one that was asked for after a no or a stop which only the live model finds.
   One that doesn't wait isn't dropped either when the task fails: the caller asked for it in its place.
