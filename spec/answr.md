@@ -330,7 +330,8 @@ overrides an entry only when it needs something else. The closest one wins.
 **`off_map`** uses the list of the step that asked the open question, else the graph's. **The rest** is what else the sentence
 has: another flow, answers, and values that aren't `invalid`. The rest runs after the handler as if it was said next, except
 that it never accepts a `confirm` or an `offer`. With an `affirm` next to another flow there, nothing is left: we can't tell
-which of the two they meant. When there is no rest to run, the open question comes back:
+which of the two they meant. When there is no rest to run, the open question comes back, except after most
+[words of the live model](#walking-a-flow):
 
 | `then` | On a sentence off the map |
 | :--- | :--- |
@@ -434,7 +435,7 @@ step(graph, state, event) -> (state, effects)
 | :--- | :--- |
 | `say` | Line, values, final text. The words of the live model have no line |
 | `call` | Tool, arguments, call id |
-| `ask_live` | The sentence, the flow and the open question. The host answers each one with one `live_done`, in order |
+| `ask_live` | The sentence, the flow and the open question, and `repeats` when the flow asks its question after the words of the live model. The host answers each one with one `live_done`, in order |
 | `handoff`, `end` | For the host to carry out |
 
 State is plain JSON, so a session can be saved, moved or replayed. The exact JSON of each event and effect is in the Go types
@@ -496,8 +497,14 @@ of [`wire.go`](wire.go).
 6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
    - `goodbye` and `stop_task` are taken at once, and discard the sentences that wait. The answer that still comes is ignored,
      also after `end`.
-   - With a `text`, its words are said, and then the rest of the sentence runs, without its answers. With `failed`, a blank
-     `text`, or something the graph can't use, the backup line is said, and then the rest runs.
+   - With a `text`, its words are said, and then the rest of the sentence runs, without its answers. **The open question isn't
+     asked again**, and neither is `completed.say`: the live model ends its turn in its own words. The question stays open, so
+     a value still answers it.
+   - **The flow does ask its question after a `text` in three cases**: at a `confirm` or an `offer`, whose yes only counts right
+     after the question, when nobody has heard the question yet, and when the walk had stopped for the sentence and goes on
+     after it. `ask_live` then has `repeats: true`, and the live model must ask nothing.
+   - With `failed`, a blank `text`, or something the graph can't use, the backup line is said, and then the rest runs. Here the
+     open question does come back.
    - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a
      `deny` heard meanwhile wins over it.
    - **What the live model hands back belongs to the moment its sentence was said.** For a sentence that had waited:

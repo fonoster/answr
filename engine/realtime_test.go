@@ -116,21 +116,21 @@ func TestRealtime(t *testing.T) {
 		},
 		"a yes over a question that wasn't heard books nothing": {
 			says: after(
-				fake.Heard{AtMs: 16500, Text: "yep"}, // 1 s into the confirm, which then plays again until 22.1 s
+				fake.Heard{AtMs: 16000, Text: "yep"}, // 1 s into the confirm, which then plays again until 21.6 s
 				fake.Heard{AtMs: 23000, Text: "yep"}, fake.Heard{AtMs: 34000, Text: "bye"}),
 			heard:  []string{greeting, offer, askName, "So that's a |", confirm, allSet, anything, goodbye},
 			booked: []string{visit},
 		},
 		"a yes over the last words of a question books": {
-			says:   after(fake.Heard{AtMs: 20300, Text: "yep"}, fake.Heard{AtMs: 31000, Text: "bye"}),
+			says:   after(fake.Heard{AtMs: 19800, Text: "yep"}, fake.Heard{AtMs: 31000, Text: "bye"}),
 			heard:  []string{greeting, offer, askName, strings.TrimSuffix(confirm, " it?") + " |", allSet, anything, goodbye},
 			booked: []string{visit},
 		},
 		"a yes that comes late was said before the question": {
-			// The confirm plays from 29.5 s to 34.6 s. The yes was said 1 s into it, and comes when it is over.
+			// The confirm plays from 29 s to 34.1 s. The yes was said 1 s into it, and comes when it is over.
 			says: []fake.Heard{
 				untilConfirm[0], {AtMs: 16000, Text: "yeah that works"}, {AtMs: 24000, Text: "My name is Bob Smith"},
-				{AtMs: 30500, Text: "yep"}, {AtMs: 42000, Text: "bye"},
+				{AtMs: 30000, Text: "yep"}, {AtMs: 42000, Text: "bye"},
 			},
 			delay: 5000,
 			heard: append(slices.Clone(toConfirm), confirm, goodbye),
@@ -344,7 +344,7 @@ func TestENG052_AVoiceThatHangs(t *testing.T) {
 			booked: []string{visit}, status: websocket.StatusNormalClosure, by: 50 * time.Second,
 		},
 		"in the middle of a question": { // 1 s of it, and the caller answers over the apology
-			voice: stuckVoice{at: confirm, after: 48000}, clips: recorded, says: append(slices.Clone(untilConfirm), yes(21000), yes(30000), bye(41000)),
+			voice: stuckVoice{at: confirm, after: 48000}, clips: recorded, says: append(slices.Clone(untilConfirm), yes(20500), yes(30000), bye(41000)),
 			heard:  []string{greeting, offer, askName, confirm, "Sorry, I can't reach |", confirm, allSet, anything, goodbye},
 			booked: []string{visit}, status: websocket.StatusNormalClosure, by: 50 * time.Second,
 		},
@@ -631,7 +631,7 @@ func TestRealtimeLive(t *testing.T) {
 	var asked string
 	agent = agent.WithLive(parrots{&asked}, spec.Live{LLM: "groq/m", SystemPrompt: "You are a clinic."})
 	fakes.STT.Set(fake.Behavior[fake.Heard]{Script: []fake.Heard{
-		untilConfirm[0], {AtMs: 6500, Text: "can I bring my parrot?"}, {AtMs: 11000, Text: "bye"},
+		untilConfirm[0], {AtMs: 6000, Text: "can I bring my parrot?"}, {AtMs: 11000, Text: "bye"},
 	}})
 	synctest.Test(t, func(t *testing.T) {
 		p := connect(t, serveSpeech(t, agent, fakes, nil, nil)).call(t, formatPCM)

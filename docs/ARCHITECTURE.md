@@ -149,6 +149,10 @@ with no live model, it sends `failed`.
 values so far, names included. The model writes what to say, or calls `hand_back` with an intent or values that it found. It
 gets no other tool, so it can't book: only the graph calls a tool.
 
+**What it writes ends the turn in its own words**, with a question of its own when one is needed, so the caller never hears two
+questions in a row. When `ask_live` has `repeats`, as at a `confirm`, the program asks its own question after it, and the
+prompt says to ask nothing.
+
 ## Understanding
 
 ```go
@@ -160,6 +164,7 @@ type Understander interface {
 type Words struct {
 	Text    string
 	Start   int64 // of spoken words: where their audio starts
+	Ended   bool // of spoken words: the recognizer believes that the caller is done
 	Final   bool
 	Unheard bool
 }
@@ -170,6 +175,8 @@ type Words struct {
   the reading. When the turn says that the caller is done, both go to `core` in a `heard` event.
 - **`Final` says that the caller is done**: the text was typed, or the host's own timer ran out. The reading is then always
   complete. Without it, `complete` says whether to wait for more, and `Final` never changes the intents or the values.
+- **`Ended` only decides when the words don't.** With it, "Hello?" or a short answer that fits nothing is complete. A
+  spelling, half a name or "I want to" still waits, since many callers pause there.
 - **`Unheard` says that the last reply never reached the caller.** The reading is the same, and the `heard` event carries it.
 - **At a `confirm` or an `offer`, a yes with more behind it has to earn it**, because a yes that counts can write. The words
   behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone.
@@ -223,12 +230,17 @@ is the only place that combines end of turn, `complete` and the silence timer. T
 
 - **Spoken words end a turn after a pause**, counted from the last new word: 500 ms when the reading is `complete`, 1.5 seconds
   when it isn't. `complete` alone isn't enough, since a recognizer sends "a checkup" on the way to "a checkup on Friday".
-  Typed words that are `complete` end it at once.
+  Typed words that are `complete` end it at once, and so do spoken ones with `Ended`. Punctuation that comes late isn't a new
+  word.
 - **The recognizer has to send what it has so far** while the caller speaks. One that only sends whole sentences comes too late to
   keep the turn open.
 - **Words with the same `start` correct each other**, and a different `start` adds to the turn. When a turn is over, a
-  correction of its words is ignored, or one "yes" could answer two questions. Only what the recognizer adds after the same
-  words is new: "yes" and then "yes, wait" is a second turn with "wait".
+  correction of its words is ignored, or one "yes" could answer two questions. Only what the recognizer adds after them is
+  new: "yes" and then "yes, wait" is a second turn with "wait".
+  - Its words can be corrected at the same time: "Four Friday" and then "For Friday at nine" is a second turn with "at nine".
+    So the new words are looked for behind the last word that is the same, or starts with the same two letters.
+  - When no word is like one of before, nothing is new, or "oh sure" for "yes" would be a second yes.
+  - A recognizer that takes words back, and then hears a sentence that starts after them, has to give it another `start`.
 - **A reading only counts for the words it has read.** The note of intent says how many notes there were.
 
 The `TRN` cases in [`spec/conformance`](../spec/README.md#turn-cases) have these rules.
@@ -238,8 +250,8 @@ These rules keep the parts separate:
 1. **Only words and intent can hold up a reply.** End of turn can make it faster, never slower than the silence timer.
    Whatever isn't ready is left out.
 2. **A component knows the notes and the audio, and never another component.** Intent also gets the state. So each one can be
-   replaced, turned off or tested alone. None depends on the events of one vendor, such as a recognizer's own turn
-   detection.
+   replaced, turned off or tested alone. None needs the events of one vendor: a recognizer's own turn detection sets `Ended`,
+   which makes a reply faster, and without it the pauses decide.
 3. **Only the caller's words can agree to something.** Intent reads a yes from the sentence that has it, and earlier turns
    can't turn another sentence into one. What end of turn and caller matching find never answers a `confirm` or an `offer`,
    and it never proves who somebody is.

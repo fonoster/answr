@@ -1,0 +1,15 @@
+{
+  "id": "TRN-017",
+  "title": "Words behind the last word are a new turn, also when that word is corrected",
+  "format": "turn",
+  "steps": [
+    {"note": {"by": "speech", "at": 1000, "words": {"text": "I want a check"}}},
+    {"note": {"by": "intent", "at": 1000, "about": 1, "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 1500, "heard": {"text": "I want a check", "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
+    {"note": {"by": "speech", "at": 1700, "words": {"text": "I want a checkup"}}},
+    {"now": 1790},
+    {"note": {"by": "speech", "at": 1800, "words": {"text": "I want a checkup on Friday"}}},
+    {"note": {"by": "intent", "at": 1800, "about": 4, "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}},
+    {"now": 2300, "heard": {"text": "on Friday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "complete": true, "aside": false}}}
+  ]
+}

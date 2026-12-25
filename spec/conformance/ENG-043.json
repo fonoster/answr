@@ -9,7 +9,7 @@
   "llm": {"failNext": "provider_unavailable", "script": [{"content": "Sure, parrots are welcome."}]},
   "steps": [
     {"session": "s1", "body": {"model": "agent", "messages": [{"role": "user", "content": "can I bring my parrot?"}]}, "status": 200, "content": "Sorry, I didn't catch that. How can I help you?", "answr": {"status": "open"}},
-    {"session": "s1", "body": {"model": "agent", "messages": [{"role": "user", "content": "can I bring my parrot?"}, {"role": "assistant", "content": "Sorry, I didn't catch that. How can I help you?"}, {"role": "user", "content": "can I bring my parrot?"}]}, "status": 200, "content": "Sure, parrots are welcome. Is there anything else I can help you with?", "answr": {"status": "open"}},
+    {"session": "s1", "body": {"model": "agent", "messages": [{"role": "user", "content": "can I bring my parrot?"}, {"role": "assistant", "content": "Sorry, I didn't catch that. How can I help you?"}, {"role": "user", "content": "can I bring my parrot?"}]}, "status": 200, "content": "Sure, parrots are welcome.", "answr": {"status": "open"}},
     {"session": "s2", "body": {"model": "other", "messages": [{"role": "user", "content": "can I bring my parrot?"}]}, "status": 200, "content": "Sorry, I didn't catch that. How can I help you?", "answr": {"status": "open"}}
   ]
 }

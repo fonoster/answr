@@ -1,0 +1,19 @@
+{
+  "id": "NLU-171",
+  "title": "That the recognizer believes the caller is done decides only when the words don't",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"hello": {"intent": "greet", "confidence": 1}}, "text": "Hello?", "reading": {"intents": [{"id": "greet", "confidence": 1}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"hello": {"intent": "greet", "confidence": 1}}, "text": "Hello?", "ended": true, "reading": {"intents": [{"id": "greet", "confidence": 1}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day", "slots": {"service": "cleaning"}}, "matches": {"she is six": {"intent": "off_map", "confidence": 0.4}}, "text": "She is six.", "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day", "slots": {"service": "cleaning"}}, "matches": {"she is six": {"intent": "off_map", "confidence": 0.4}}, "text": "She is six.", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Ana Diaz"}}, "matches": {"the purple one": {"intent": "off_map", "confidence": 0.4}}, "text": "the purple one", "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "Ana Diaz"}}, "matches": {"the purple one": {"intent": "off_map", "confidence": 0.4}}, "text": "the purple one", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day", "slots": {"service": "cleaning"}}, "matches": {"i want to": {"intent": "off_map", "confidence": 0.4}}, "text": "I want to", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day", "slots": {"service": "cleaning"}}, "matches": {"she is six": {"intent": "off_map", "confidence": 0.4}}, "text": "She is six,", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "friday", "time": "09:00"}}, "matches": {"ana": {"intent": "off_map", "confidence": 0.4}}, "text": "Ana", "ended": true, "reading": {"intents": [], "values": [{"entity": "person_name", "value": "Ana", "problem": "partial"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "friday", "time": "09:00"}}, "matches": {"d i a z": {"intent": "off_map", "confidence": 0.4}}, "text": "D I A Z", "ended": true, "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Diaz", "problem": "partial"}], "complete": false, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "day", "slots": {"service": "cleaning"}}, "matches": {"one second": {"intent": "off_map", "confidence": 0.4}}, "text": "One second", "ended": true, "reading": {"intents": [{"id": "off_map", "confidence": 0.4}], "complete": false, "aside": true}}
+  ]
+}

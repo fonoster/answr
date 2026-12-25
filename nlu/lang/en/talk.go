@@ -104,6 +104,7 @@ var talk = lang.Talk{
 		by about around until after before is are was be its im i id ill ive we he she they could would should has had
 		need want like get um uh er hmm well maybe just actually also not under`),
 	Stalls: lang.NewPhrases("let me see|think|check|look?", "hold|hang on", "one|a sec|second|moment|minute", "make it"),
+	Opens:  lang.NewPhrases("can|could|would|will you|i|we", "i was|am wondering", "im wondering", "i think", "you know", "my|our "+kin, "i have a|another question", "quick question"),
 	Ends: lang.NewPhrases("take that", "go with that", "make that", "can|cant|cannot|could|couldnt|wont|didnt make it", "think|hope|guess|suppose|believe so", "of? course|absolutely|definitely|certainly|probably|rather|maybe|hope|guess|why not",
 		"yes|yeah|yep|yup it|that|this|he|she|they|we is|are|was",
 		"all|what|everything|anything i|we need|want|get", "like|about|want|need|is|do that|this", "thats that"),

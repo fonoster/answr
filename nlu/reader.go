@@ -182,7 +182,7 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 		out.Values = values
 	}
 	out.Aside = len(values) == 0 && !has(intents, affirm, deny) && !r.asks(intents) && r.lang.Aside(h.Text)
-	out.Complete = h.Final || r.complete(h.Text, t, out)
+	out.Complete = h.Final || r.complete(h.Text, t, out, h.Ended)
 	return out, nil
 }
 
@@ -739,8 +739,9 @@ func (r *Reader) onlyFlow(values []spec.ValueReading) string {
 	return only
 }
 
-// complete says whether the caller is done, given what we just asked.
-func (r *Reader) complete(text string, t spec.Turn, got spec.Reading) bool {
+// complete says whether the caller is done, given what we just asked. Ended says that the recognizer believes so. That only
+// decides when the words don't: many callers pause within a name or a spelling, or after "I want to".
+func (r *Reader) complete(text string, t spec.Turn, got spec.Reading, ended bool) bool {
 	size := len(strings.Fields(Clean(text)))
 	text = strings.TrimSpace(text)
 	cut := slices.ContainsFunc([]string{",", "...", "…", "-", "—"}, func(end string) bool { return strings.HasSuffix(text, end) })
@@ -772,13 +773,13 @@ func (r *Reader) complete(text string, t spec.Turn, got spec.Reading) bool {
 	switch {
 	case (t.Waiting == "" || t.Waiting == spec.WaitingCompleted) && len(got.Values) == 0 && size < 4 &&
 		only(got.Intents, spec.OffMap, inform, greet, affirm, repeat):
-		return false // "Hello?" opens a request
+		return ended // "Hello?" opens a request
 	case strings.HasSuffix(text, "?"):
 		return true
 	case slot:
-		return !only(got.Intents, spec.OffMap, inform, affirm, greet, t.Flow)
+		return ended || !only(got.Intents, spec.OffMap, inform, affirm, greet, t.Flow)
 	}
-	return len(got.Values) > 0 || !only(got.Intents, spec.OffMap, inform, greet) || size >= 5
+	return ended || len(got.Values) > 0 || !only(got.Intents, spec.OffMap, inform, greet) || size >= 5
 }
 
 // values hears every entity. Doubted are the entities of names that were heard only because we asked for one. Corrected says

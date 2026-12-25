@@ -295,3 +295,61 @@ func TestListenFails(t *testing.T) {
 		})
 	}
 }
+
+// TestStartOfATurn has the times that Deepgram gave for "She is six." It moves the start of a word as it hears more.
+func TestStartOfATurn(t *testing.T) {
+	word := func(start float64) string {
+		return fmt.Sprintf(`{"word":"She","confidence":1,"start":%g,"end":%g}`, start, start+0.2)
+	}
+	next := make(chan bool)
+	s := listen(t, t.Context(), newSTT(t, socket(t, func(ctx context.Context, c *websocket.Conn) {
+		for _, text := range []string{turn("EndOfTurn", "She is six.", word(0.48)), turn("StartOfTurn", "She", word(3))} {
+			<-next
+			c.Write(ctx, websocket.MessageText, []byte(text))
+		}
+		hearing(ctx, c)
+	}, turn("StartOfTurn", "She", word(0.4)))))
+	for i, want := range []int{400, 400, 3000} {
+		if got := <-s.Transcripts(); got.StartMs != want {
+			t.Errorf("%q starts at %d, want %d", got.Text, got.StartMs, want)
+		}
+		if i < 2 {
+			next <- true
+		}
+	}
+}
+
+// TestTakenBack has a sound that Deepgram takes back, and then a sentence in the same turn. That is another one only when it
+// starts after the sound: "yes" can come back too.
+func TestTakenBack(t *testing.T) {
+	word := func(text string, start float64) string {
+		return fmt.Sprintf(`{"word":%q,"confidence":1,"start":%g,"end":%g}`, text, start, start+0.3)
+	}
+	for name, c := range map[string]struct {
+		said, later string
+		at          float64
+		want        int
+	}{
+		"another sentence": {"Uh huh", "Cancel", 2.5, 2500},
+		"the same words":   {"yes", "Yes.", 0.48, 400},
+	} {
+		t.Run(name, func(t *testing.T) {
+			next := make(chan bool)
+			s := listen(t, t.Context(), newSTT(t, socket(t, func(ctx context.Context, c2 *websocket.Conn) {
+				for _, text := range []string{turn("Update", "", ""), turn("Update", c.later, word(c.later, c.at))} {
+					<-next
+					c2.Write(ctx, websocket.MessageText, []byte(text))
+				}
+				hearing(ctx, c2)
+			}, turn("StartOfTurn", c.said, word(c.said, 0.4)))))
+			for i, want := range []int{400, 400, c.want} {
+				if got := <-s.Transcripts(); got.StartMs != want {
+					t.Errorf("%q starts at %d, want %d", got.Text, got.StartMs, want)
+				}
+				if i < 2 {
+					next <- true
+				}
+			}
+		})
+	}
+}

@@ -118,7 +118,7 @@ func TestREC013_ACallOverAudioHasWhatWasHeard(t *testing.T) {
 		want []string
 	}{
 		"the caller speaks over the agent": {
-			says: append(slices.Clone(untilConfirm), fake.Heard{AtMs: 16500, Text: "yep"}, fake.Heard{AtMs: 23000, Text: "bye"}),
+			says: append(slices.Clone(untilConfirm), fake.Heard{AtMs: 16000, Text: "yep"}, fake.Heard{AtMs: 23000, Text: "bye"}),
 			want: []string{"ended", greeting, untilConfirm[0].Text, offer, untilConfirm[1].Text, askName, untilConfirm[2].Text,
 				"So that's a", "yep", confirm, "bye", goodbye},
 		},

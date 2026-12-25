@@ -37,6 +37,7 @@ type readingItem struct {
 	Matches fakeMatcher   `json:"matches"`
 	Text    *string       `json:"text"`
 	Final   bool          `json:"final"`
+	Ended   bool          `json:"ended"`
 	Reading *spec.Reading `json:"reading"`
 }
 
@@ -97,7 +98,11 @@ func (i readingItem) run(ctx context.Context, g *spec.Graph) error {
 	if err != nil {
 		return err
 	}
-	got, err := r.Read(ctx, typed(*i.Text, i.Final), spec.Turn(i.Turn))
+	said := typed(*i.Text, i.Final)
+	if i.Ended {
+		said = notes.Call{}.With(notes.Note{By: notes.Speech, Words: &notes.Words{Text: *i.Text, Ended: true}})
+	}
+	got, err := r.Read(ctx, said, spec.Turn(i.Turn))
 	if err != nil {
 		return fmt.Errorf("%q: %w", *i.Text, err)
 	}

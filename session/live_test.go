@@ -22,6 +22,7 @@ type recorder struct{ talk []string }
 
 func (l *recorder) Complete(_ context.Context, r providers.Request) (providers.Completion, error) {
 	_, talk, _ := strings.Cut(r.Messages[0].Text, "\n\n")
+	talk = talk[:strings.LastIndex(talk, "\n\n")] // without what the LLM is told to do
 	l.talk = strings.Split(talk, "\n")
 	return providers.Completion{Text: "Reply to " + l.talk[len(l.talk)-1]}, nil
 }
