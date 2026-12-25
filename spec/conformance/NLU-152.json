@@ -1,0 +1,17 @@
+{
+  "id": "NLU-152",
+  "title": "A question about what is agreed isn't a yes, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Díaz"}}, "matches": {"está bien": {"intent": "affirm", "confidence": 0.98}}, "text": "¿Está bien?", "reading": {"intents": [{"id": "off_map", "confidence": 0.98}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Díaz"}}, "matches": {"es correcto": {"intent": "affirm", "confidence": 0.98}}, "text": "¿Es correcto?", "reading": {"intents": [{"id": "off_map", "confidence": 0.98}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Díaz"}}, "matches": {"sí está bien": {"intent": "affirm", "confidence": 0.98}}, "text": "Sí, ¿está bien?", "reading": {"intents": [{"id": "off_map", "confidence": 0.98}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Díaz"}}, "matches": {"sí es correcto": {"intent": "affirm", "confidence": 0.98}}, "text": "Sí, ¿es correcto?", "reading": {"intents": [{"id": "off_map", "confidence": 0.98}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "offer", "slots": {"day": "friday", "time": "09:00"}}, "matches": {"está bien": {"intent": "affirm", "confidence": 0.98}}, "text": "¿Está bien?", "reading": {"intents": [{"id": "off_map", "confidence": 0.98}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "offer", "slots": {"day": "friday", "time": "09:00"}}, "matches": {"es correcto": {"intent": "affirm", "confidence": 0.98}}, "text": "¿Es correcto?", "reading": {"intents": [{"id": "off_map", "confidence": 0.98}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "offer", "slots": {"day": "friday", "time": "09:00"}}, "matches": {"sí está bien": {"intent": "affirm", "confidence": 0.98}}, "text": "Sí, ¿está bien?", "reading": {"intents": [{"id": "off_map", "confidence": 0.98}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "offer", "slots": {"day": "friday", "time": "09:00"}}, "matches": {"sí es correcto": {"intent": "affirm", "confidence": 0.98}}, "text": "Sí, ¿es correcto?", "reading": {"intents": [{"id": "off_map", "confidence": 0.98}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"service": "cleaning", "day": "monday", "time": "09:00", "name": "Ana Díaz"}}, "matches": {"está bien": {"intent": "affirm", "confidence": 0.98}}, "text": "Está bien.", "reading": {"intents": [{"id": "affirm", "confidence": 0.98}], "complete": true, "aside": false}}
+  ]
+}
