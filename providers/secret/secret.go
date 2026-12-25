@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/fonoster/answr/internal/envref"
@@ -58,7 +59,11 @@ func Resolve(text string) (Value, error) {
 		case "env":
 			out = os.Getenv(target)
 		case "file":
-			data, err := readFile("/" + target)
+			path := "/" + target
+			if filepath.VolumeName(target) != "" { // C:/run/key, on Windows
+				path = target
+			}
+			data, err := readFile(path)
 			if err != nil {
 				if e, ok := errors.AsType[*fs.PathError](err); ok {
 					err = e.Err // the path may come from a variable

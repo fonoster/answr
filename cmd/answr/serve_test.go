@@ -139,6 +139,8 @@ func TestServeMistakes(t *testing.T) {
 	}
 	defer taken.Close()
 	busy := taken.Addr().String()
+	_, err = net.Listen("tcp", busy)
+	inUse, _ := errors.AsType[syscall.Errno](err) // each system has its words
 	bank := unpack(t, bundle, patch("add", "/tools/find_visit/http/headers", map[string]string{"Authorization": "secret://bank"}))
 	relative := unpack(t, bundle, patch("replace", "/tools/find_visit/http/url", "/find_visit"))
 	zone := unpack(t, bundle, patch("replace", "/agent/timezone", "America/Old_York"))
@@ -173,7 +175,7 @@ func TestServeMistakes(t *testing.T) {
 			`agent "apiKey": there is no bundle at the path that answr.yaml gives it` + "\n"},
 		{"a secret that isn't there", billing(bank),
 			`agent "billing": tool "find_visit": the header Authorization: secret "bank": no secret has this name` + "\n"},
-		{"a taken address", good + "listen: " + busy + "\n", "listening on " + busy + ": address already in use\n"},
+		{"a taken address", good + "listen: " + busy + "\n", "listening on " + busy + ": " + inUse.Error() + "\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Chdir(filepath.Dir(writeConfig(t, c.config)))

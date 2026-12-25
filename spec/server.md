@@ -62,7 +62,7 @@ They are the same as in Routr and Roomr.
 | `${NAME}` | The environment variable, anywhere in a value: `"Bearer ${TOKEN}"`. Unset or empty is an error |
 | `${NAME:-default}` | The default when the variable is unset or empty. `${NAME:-}` gives an empty text |
 | `secret://env/NAME` | The variable, as the whole value. Only in a secret |
-| `secret://file/<path>` | A file, as the whole value. Only in a secret. The path is absolute: `secret://file/run/secrets/key` is `/run/secrets/key`. One line break at its end is dropped. It has to be a regular file of at most 1 MiB |
+| `secret://file/<path>` | A file, as the whole value. Only in a secret. The path is absolute: `secret://file/run/secrets/key` is `/run/secrets/key`, and on Windows `secret://file/C:/run/key` is `C:/run/key`. One line break at its end is dropped. It has to be a regular file of at most 1 MiB |
 
 - Variables are filled in after the YAML is read, so a value with `:` or `#` can't change the file. Keys aren't filled in.
 - A value that had a reference gets the type of what comes out: `enabled: "${LLM}"` works with `LLM=true`.
