@@ -1,0 +1,23 @@
+{
+  "id": "NLU-173",
+  "title": "The same in Spanish",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "change": [
+    {
+      "op": "replace",
+      "path": "/agent/language",
+      "value": "es-MX"
+    }
+  ],
+  "items": [
+    {"turn": {"date": "2026-12-21", "waiting": "completed", "answered": ["insurance"]}, "matches": {"pero aceptan el seguro de delta dental": {"intent": "insurance", "confidence": 0.95}}, "text": "¿Pero aceptan el seguro de Delta Dental?", "reading": {"intents": [{"id": "insurance", "confidence": 0.95}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed", "answered": ["insurance"]}, "matches": {"ah aceptan mi seguro": {"intent": "insurance", "confidence": 0.95}}, "text": "Ah, aceptan mi seguro.", "reading": {"intents": [{"id": "insurance", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed", "answered": ["insurance"]}, "matches": {"me repite lo del seguro por favor": {"intent": "insurance", "confidence": 0.95}}, "text": "¿Me repite lo del seguro, por favor?", "reading": {"intents": [{"id": "insurance", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed", "answered": ["insurance"]}, "matches": {"qué me dijo del seguro otra vez": {"intent": "insurance", "confidence": 0.95}}, "text": "¿Qué me dijo del seguro otra vez?", "reading": {"intents": [{"id": "insurance", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed", "answered": ["insurance"]}, "matches": {"qué me dijo del seguro": {"intent": "insurance", "confidence": 0.95}}, "text": "¿Qué me dijo del seguro?", "reading": {"intents": [{"id": "insurance", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed", "answered": ["insurance"]}, "matches": {"perdón aceptan seguro dental": {"intent": "insurance", "confidence": 0.95}}, "text": "Perdón, ¿aceptan seguro dental?", "reading": {"intents": [{"id": "insurance", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed", "answered": ["insurance"]}, "matches": {"no le escuché aceptan seguro": {"intent": "insurance", "confidence": 0.95}}, "text": "No le escuché, ¿aceptan seguro?", "reading": {"intents": [{"id": "insurance", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed", "answered": ["insurance"]}, "matches": {"perdón pero aceptan delta dental": {"intent": "insurance", "confidence": 0.95}}, "text": "Perdón, pero ¿aceptan Delta Dental?", "reading": {"intents": [{"id": "insurance", "confidence": 0.95}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}}
+  ]
+}

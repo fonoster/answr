@@ -50,6 +50,7 @@ type Call struct {
 	notes []Note
 	open  int    // where the open turn starts
 	heard *Words // the last spoken words that a turn took
+	last  string // what the caller said in the last turn
 }
 
 // With gives a call that also has n.
@@ -61,6 +62,9 @@ func (c Call) With(n Note) Call {
 // Words are what the caller has said in the open turn. Typed words replace all that came before them, since a host sends
 // the sentence again as it grows. Spoken words replace only those they correct.
 func (c Call) Words() Words { return c.turn().words }
+
+// Before is what the caller said in the turn before the open one.
+func (c Call) Before() string { return c.last }
 
 // Len is how many notes there are.
 func (c Call) Len() int { return len(c.notes) }
@@ -108,7 +112,7 @@ func Next(c Call, now int64) (next Call, h *spec.Heard, again int64) {
 	if done := t.at + wait; now < done {
 		return c, nil, done
 	}
-	c.open = len(c.notes)
+	c.open, c.last = len(c.notes), t.words.Text
 	if t.last != nil {
 		c.heard = t.last
 	}

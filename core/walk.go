@@ -165,7 +165,7 @@ func sameQuestion(a, b spec.Waiting) bool {
 func (t *turn) valuesOf(step spec.Step) spec.Values {
 	slots := slices.Collect(maps.Values(step.With))
 	if step.Confirm != "" {
-		slots = slotsIn(t.graph.Lines[step.Confirm])
+		slots = slotsIn(t.graph.Lines[step.Confirm].Text)
 	}
 	used := spec.Values{}
 	for _, slot := range slots {

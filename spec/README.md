@@ -355,6 +355,7 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | `matches` | What the matcher gives, by clean text, so no case needs a model. A sentence with a value is also matched in pieces, and they are listed too. A text that isn't listed fails the case |
 | `text` | What the caller said |
 | `final` | The host knows that the caller is done. Default false |
+| `before` | What the caller said in the turn before. Default none |
 | `ended` | The words are spoken, and the recognizer believes that the caller is done. Default false |
 | `reading` | The reading, compared whole. `confidence` must be equal |
 | `items` | For a table, a list instead of the keys from `turn` to `reading`. Each item has those keys |

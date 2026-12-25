@@ -111,6 +111,9 @@ var talk = lang.Talk{
 
 	Aside:     lang.NewPhrases("hold|hang on", "one|just sec|second|moment|minute", "just|gimme a sec|second|moment|minute", "give me a sec|second|moment|minute"),
 	FirstName: lang.NewPhrases("first name"),
+	Again: lang.NewPhrases("again", "one more time", "once more", "repeat", "say that", "what did|do you say", "what was that",
+		"couldnt|didnt|cant|dont hear|catch|understand", "could|did|can|do not hear|catch|understand", "didnt|dont get that", "did|do not get that", "missed that|it|what"),
+	Pardon: lang.NewPhrases("sorry", "im sorry", "pardon", "excuse me"),
 }
 
 func (english) Talk() *lang.Talk { return &talk }

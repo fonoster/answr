@@ -38,6 +38,7 @@ type readingItem struct {
 	Text    *string       `json:"text"`
 	Final   bool          `json:"final"`
 	Ended   bool          `json:"ended"`
+	Before  string        `json:"before"`
 	Reading *spec.Reading `json:"reading"`
 }
 
@@ -98,9 +99,10 @@ func (i readingItem) run(ctx context.Context, g *spec.Graph) error {
 	if err != nil {
 		return err
 	}
-	said := typed(*i.Text, i.Final)
+	call := after(i.Before)
+	said := call.With(notes.Note{By: notes.Typed, Words: &notes.Words{Text: *i.Text, Final: i.Final}})
 	if i.Ended {
-		said = notes.Call{}.With(notes.Note{By: notes.Speech, Words: &notes.Words{Text: *i.Text, Ended: true}})
+		said = call.With(notes.Note{By: notes.Speech, Words: &notes.Words{Text: *i.Text, Ended: true}})
 	}
 	got, err := r.Read(ctx, said, spec.Turn(i.Turn))
 	if err != nil {
@@ -243,6 +245,15 @@ func checkDental(t *testing.T, m matcher, unsure bool) {
 func TestDental(t *testing.T) {
 	_, matches := readDentalTurns(t)
 	checkDental(t, matches, false)
+}
+
+// after is a call whose last turn was a text.
+func after(text string) notes.Call {
+	if text == "" {
+		return notes.Call{}
+	}
+	call, _, _ := notes.Next(typed(text, true).With(notes.Note{By: notes.Intent, Reading: &spec.Reading{Complete: true}}), 0)
+	return call
 }
 
 // typed is a call with one sentence.
