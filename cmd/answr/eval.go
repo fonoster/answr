@@ -48,6 +48,9 @@ func (c command) eval(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", filepath.Base(paths[1]), err)
 	}
+	if agent.Name != b.Graph.Agent.Name {
+		return fmt.Errorf("%s is for the agent %q, and the bundle has %q", filepath.Base(paths[1]), agent.Name, b.Graph.Agent.Name)
+	}
 	today, err := session.New(b.Graph, nil, nil).Today(time.Now())
 	if err != nil {
 		return err

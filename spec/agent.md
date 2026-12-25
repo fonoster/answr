@@ -74,18 +74,25 @@ evals:
 ### A scripted call
 
 Each turn of a scenario has a sentence of the caller, and in `expected` what must follow. A scenario stops at its first turn
-that fails. A key that isn't there isn't checked:
+that fails. Two things fail a turn whatever is in `expected`, so that a pass means a pass:
+
+- **A `write` that the turn doesn't list in `tools`.** Listing it is how a scenario says that it expects one.
+- **A tool that ends in `error`**, `read` or `write`. One that fails and answers when it is sent again is fine.
+
+A key of `expected` that isn't there isn't checked:
 
 | Key | Passes when |
 | :--- | :--- |
 | `text` with `CONTAINS` | The reply contains it, whatever the case of the letters |
 | `text` with `EXACT` | The reply is exactly that, without spaces at the ends |
 | `text` with `SIMILAR` | A judge finds that it means the same. Not supported yet |
-| `tools` | Every call in the list was made in this turn, in that order, and no other `write` was. A `read` that isn't listed is fine. `parameters` must be equal to the arguments; without them, any will do. A call that was sent again counts once |
+| `tools` | Every call in the list was made in this turn, in that order. A `read` that isn't listed is fine, and a `write` never is. `parameters` must be equal to the arguments; without them, any will do. A call that was sent again counts once |
 | `offMap` | `true`: the turn left the map. `false`: it didn't |
 
 The reply is everything the agent said in that turn, with the first wording of every line. The first message isn't checked. A
 turn after the call is over fails.
+
+The agent file and the bundle must have the same `name`.
 
 **A call names a day, never "tomorrow".** Scenarios run with today's date, and must give the same result on any day.
 

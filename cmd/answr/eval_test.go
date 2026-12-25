@@ -60,6 +60,8 @@ func TestEval(t *testing.T) {
 			{[]string{"nothing.answr", dentalAgent, "--tools", dentalRules}, unused, "nothing.answr"},
 			{[]string{bundle, "nothing.yaml", "--tools", dentalRules}, unused, "nothing.yaml"},
 			{[]string{bundle, dentalRules, "--tools", dentalRules}, unused, "fake-tools.json: "},
+			{[]string{bundle, changed("name: Bright Smile Dental", "name: Another Clinic"), "--tools", dentalRules}, unused,
+				`agent.yaml is for the agent "Another Clinic", and the bundle has "Bright Smile Dental"` + "\n"},
 			{[]string{bundle, changed("  scenarios:\n", "  toolResults: {book_visit: {outcome: booked}}\n  scenarios:\n"), "--tools", dentalRules},
 				open, "evals.toolResults is not supported yet\n"},
 		} {

@@ -2,6 +2,7 @@
 package evals
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -99,8 +100,12 @@ func play(ctx context.Context, g *spec.Graph, s *session.Session, turns []spec.E
 	return nil
 }
 
-// compare checks each key that is there.
+// compare checks each key that is there. Two things fail a turn whatever its keys: a tool that ended in error, and a write
+// that isn't listed.
 func compare(g *spec.Graph, r session.Reply, x spec.EvalExpected) (expected, got string, ok bool) {
+	if err := toolError(r); err != nil {
+		return "every tool answers", err.Error(), false
+	}
 	if x.Text != nil && !says(r.Text(), *x.Text) {
 		verb := "contains"
 		if x.Text.Type == textExact {
@@ -112,7 +117,7 @@ func compare(g *spec.Graph, r session.Reply, x spec.EvalExpected) (expected, got
 		}
 		return fmt.Sprintf("text %s %q", verb, x.Text.Response), got, false
 	}
-	if made := calls(r); x.Tools != nil && !callsFit(g, made, x.Tools) {
+	if made := calls(r); !callsFit(g, made, x.Tools) {
 		var want, did []string
 		for _, tool := range x.Tools {
 			want = append(want, shown(tool.Tool, tool.Parameters))
@@ -120,7 +125,7 @@ func compare(g *spec.Graph, r session.Reply, x spec.EvalExpected) (expected, got
 		for _, call := range made {
 			did = append(did, shown(call.Tool, call.Arguments))
 		}
-		return "tools " + list(want), "tools " + list(did), false
+		return "tools " + list(want, "no write"), "tools " + list(did, "none"), false
 	}
 	if x.OffMap != nil && leftMap(r) != *x.OffMap {
 		return fmt.Sprintf("offMap %t", *x.OffMap), fmt.Sprintf("offMap %t", !*x.OffMap), false
@@ -133,6 +138,27 @@ func says(reply string, x spec.EvalText) bool {
 		return strings.TrimSpace(reply) == strings.TrimSpace(x.Response)
 	}
 	return strings.Contains(strings.ToLower(reply), strings.ToLower(x.Response))
+}
+
+// toolError is why the first call that never got an outcome failed. One that failed and was sent again may still get one.
+func toolError(r session.Reply) error {
+	for _, call := range calls(r) {
+		var last error
+		for _, step := range r.Steps {
+			result, ok := step.Event.(spec.ToolResult)
+			if !ok || result.Call != call.Call {
+				continue
+			}
+			last = nil
+			if result.Outcome == spec.OutcomeError {
+				last = cmp.Or(step.Err, fmt.Errorf("tool %q: %s", call.Tool, spec.OutcomeError))
+			}
+		}
+		if last != nil {
+			return last
+		}
+	}
+	return nil
 }
 
 // calls are the tool calls of a turn. One that was sent again has the same id, and counts once.
@@ -186,9 +212,9 @@ func shown(tool string, arguments map[string]any) string {
 	return tool + " " + string(data)
 }
 
-func list(calls []string) string {
+func list(calls []string, none string) string {
 	if len(calls) == 0 {
-		return "none"
+		return none
 	}
 	return strings.Join(calls, ", ")
 }
