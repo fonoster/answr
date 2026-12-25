@@ -61,7 +61,7 @@ go run ./cmd/answr-fake dental.answr
 go run ./examples/dental/clinic
 go run ./cmd/answr serve dental.answr
 
-# The archive of a release for this machine, in dist/, with the ready-made agents: every example that has recorded/.
+# The archive of a release for this machine, in dist/, with the ready-made agents: every example that has a graph.json.
 go build -o answr ./cmd/answr && .scripts/make-agents.sh ./answr
 .scripts/release.sh v0.0.0 macos-arm64
 ```

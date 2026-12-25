@@ -334,13 +334,13 @@ class AnswrRealtimeLLMService(OpenAIRealtimeLLMService):
 
 ## Build from source
 
-You need Go and a C compiler. This makes the dental agent from its agent file, talks to it, and runs its scripted calls.
-It is free, because the answers of the LLM are recorded:
+You need Go and a C compiler. This makes the same dental agent as in the download, talks to it, and runs its scripted
+calls:
 
 ```sh
 git clone https://github.com/fonoster/answr && cd answr
 go run ./cmd/answr setup
-go run ./cmd/answr compile examples/dental/agent.yaml -o dental.answr --tools examples/dental/fake-tools.json
+go run ./cmd/answr retrain examples/dental -o dental.answr
 go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
 ```
