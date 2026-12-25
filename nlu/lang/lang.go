@@ -31,8 +31,9 @@ type Language interface {
 	// Joins are the words where a sentence can be cut in two: "and", "but".
 	Joins() []string
 	// AsksAbout says that a clause has the form of a question about something, and gives what comes before it: "a cleaning" in
-	// "a cleaning, how much". Not "do you have anything on Friday", which asks for a value.
-	AsksAbout(text string) (before string, ok bool)
+	// "a cleaning, how much". Detail says that it asks for a price, a duration or the like. Not "do you have anything on
+	// Friday", which asks for a value.
+	AsksAbout(text string) (before string, detail, ok bool)
 	// PointsBack says that a clause chooses what was just said, as in "I'd like to book one for Friday", and gives the rest of
 	// it. Task says that it starts a task, so the choice can come anywhere: "when can I get one?"
 	PointsBack(text string, task bool) bool

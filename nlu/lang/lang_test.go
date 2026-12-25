@@ -1,6 +1,7 @@
 package lang_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/fonoster/answr/nlu/lang"
@@ -124,6 +125,17 @@ func TestAsksAbout(t *testing.T) {
 		{"en", "How early can I get a cleaning?", "", false},
 		{"en", "Why don't we do Friday?", "", false},
 		{"en", "Can I just get a checkup?", "", false},
+		{"en", "What if we did Friday?", "", false},
+		{"en", "Why not Friday?", "", false},
+		{"en", "Do you want to do Friday?", "", false},
+		{"en", "Do you think you could do Friday?", "", false},
+		{"en", "What I meant was Friday", "", false},
+		{"en", "When could I come on Friday?", "", false},
+		{"en", "Are you able to do Friday?", "", false},
+		{"en", "What time can I come on Friday?", "", false},
+		{"en", "What times do you have on Friday?", "", false},
+		{"en", "Are you guys free on Friday?", "", false},
+		{"en", "Is there parking on Friday?", "", true},
 		{"es", "¿Cuánto cuesta una limpieza?", "", true},
 		{"es", "¿Abren los viernes?", "", true},
 		{"es", "Limpieza, cuánto", "Limpieza", true},
@@ -132,9 +144,31 @@ func TestAsksAbout(t *testing.T) {
 		{"es", "¿Hay lugar el lunes?", "", false},
 		{"es", "Me gustaría una limpieza", "", false},
 		{"es", "Ponme el viernes", "", false},
+		{"es", "¿Dónde están?", "", true},
+		{"es", "¿A qué hora cierran el viernes?", "", true},
+		{"es", "¿Están abiertos el viernes?", "", true},
+		{"es", "¿Hay estacionamiento el viernes?", "", true},
+		{"es", "Limpieza, precio", "Limpieza", true},
+		{"es", "¿Qué le parece el viernes?", "", false},
+		{"es", "¿Qué día puedo ir por una limpieza?", "", false},
+		{"es", "Qué quise decir, el viernes", "", false},
 	} {
-		if before, ok := languages()[c.language].AsksAbout(c.text); before != c.before || ok != c.want {
+		if before, _, ok := languages()[c.language].AsksAbout(c.text); before != c.before || ok != c.want {
 			t.Errorf("%q: got %q %v, want %q %v", c.text, before, ok, c.before, c.want)
+		}
+	}
+}
+
+// What can follow a choice, so that "I'll take that in writing" isn't one.
+func TestPointsBackBefore(t *testing.T) {
+	for language, c := range map[string]struct{ choice, after string }{
+		"en": {"I'll take that", "for on at too also instead then please thanks and but today tomorrow this monday tuesday wednesday thursday friday saturday sunday"},
+		"es": {"Quiero una", "para el a también mejor entonces gracias y pero hoy mañana este esta"},
+	} {
+		for _, after := range strings.Fields(c.after) {
+			if text := c.choice + " " + after + " x"; !languages()[language].PointsBack(text, false) {
+				t.Errorf("%q: got false, want true", text)
+			}
 		}
 	}
 }
@@ -161,6 +195,12 @@ func TestPointsBack(t *testing.T) {
 		{"en", "I think I need one", false, true},
 		{"en", "I want one for Friday", false, true},
 		{"en", "Let's do that one next time", false, false},
+		{"en", "Sign me up for that", false, true},
+		{"en", "Let's go with that", false, true},
+		{"en", "I'll take one of those", false, true},
+		{"en", "I'll have those", false, true},
+		{"es", "La quiero", false, true},
+		{"es", "Resérvemela", false, true},
 		{"en", "I have one question", false, false},
 		{"en", "Make it Friday", false, false},
 		{"en", "I want to cancel it", true, false},

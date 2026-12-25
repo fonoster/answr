@@ -616,7 +616,7 @@ func (l language) PointsBack(text string, task bool) bool {
 	return false
 }
 
-func (l language) AsksAbout(text string) (before string, ok bool) {
+func (l language) AsksAbout(text string) (before string, detail, ok bool) {
 	t, w := l.grammar.Talk(), l.written(text)
 	i := 0
 	for next := 0; next < len(w.Sentence); i = next {
@@ -631,13 +631,14 @@ func (l language) AsksAbout(text string) (before string, ok bool) {
 		}
 	}
 	from := t.at(w, i, t.Maybe) // "how early can I"
+	d := w.Find(from, len(w.Sentence), t.Details)
 	if from == i && t.at(w, i, t.About) > i {
-		return "", true
+		return "", d >= 0, true
 	}
-	if i = w.Find(from, len(w.Sentence), t.Details); i < 0 {
-		return "", false
+	if d < 0 {
+		return "", false, false
 	}
-	return strings.Join(w.Raw[:i], " "), true
+	return strings.Join(w.Raw[:d], " "), true, true
 }
 
 // at is where the longest of the phrases ends when it starts at i, with no punctuation inside. It is i when there is none.

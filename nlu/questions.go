@@ -23,6 +23,9 @@ type clause struct {
 // maxClauses keeps a long sentence from taking long: each cut hears the rest again, and each clause asks the matcher.
 const maxClauses = 8
 
+// fewWords is too short for a value and a request for it: "and a cleaning", "a cleaning, how much".
+const fewWords = 3
+
 // said is a sentence with its questions apart.
 type said struct {
 	intents []spec.IntentReading
@@ -31,7 +34,8 @@ type said struct {
 	text    string // what isn't a question
 	apart   bool   // it has a question
 	long    bool   // it has too many clauses
-	goesOn  bool   // more comes after a question with a new value, or points back to it
+	ofIt    bool   // it asks about what another piece names: "a whitening, how much is it?"
+	goesOn  bool   // more comes after a question with a new value
 }
 
 // apart leaves out the values that are only part of a question: in "make it Monday, and how much is a whitening?" the
@@ -64,16 +68,15 @@ func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, v
 		return out, true, nil
 	}
 	out.intents = r.together(clauses, m)
+	out.ofIt = r.answers(m) && !slices.ContainsFunc(clauses, func(c clause) bool { return c.match.Intent == m.Intent })
 
 	var kept []clause
 	left := ""
 	for i, c := range clauses {
-		out.goesOn = out.goesOn || c.points || c.question && i < len(clauses)-1 && r.fresh(t, c.values)
+		out.goesOn = out.goesOn || c.question && i < len(clauses)-1 && r.fresh(t, c.values)
 		switch {
 		case c.question:
 			continue
-		case i > 0 && !clauses[i-1].question:
-			left += text[clauses[i-1].to:c.from] + c.text // as it was written
 		case left != "":
 			left += ", " + c.text
 		default:
@@ -84,19 +87,12 @@ func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, v
 	if len(kept) == 0 {
 		return out, true, nil
 	}
-	var doubted []string
 	out.text = left
-	out.values, doubted, _ = r.values(left, t, false)
-	switch {
-	case len(kept) == 1:
+	values, _, _ = r.values(left, t, false)
+	if len(kept) == 1 {
 		out.match = kept[0].match
-	case len(doubted) > 0:
-		var err error
-		if out.match, err = r.match(ctx, left); err != nil {
-			return said{}, false, err
-		}
 	}
-	out.values = r.take(clauses, without(out.values, doubted, out.match))
+	out.values = r.take(clauses, values)
 	return out, true, nil
 }
 
@@ -175,7 +171,7 @@ func without(values []spec.ValueReading, doubted []string, m Match) []spec.Value
 }
 
 // together is every intent of a sentence that has a question and more. A yes in a clause isn't taken: it can write, so it
-// has to come from the whole sentence.
+// has to come from the whole sentence. Neither is a "never mind", which is about the question.
 func (r *Reader) together(clauses []clause, m Match) []spec.IntentReading {
 	var out []spec.IntentReading
 	add := func(m Match) {
@@ -183,15 +179,12 @@ func (r *Reader) together(clauses []clause, m Match) []spec.IntentReading {
 			out = append(out, spec.IntentReading{ID: m.Intent, Confidence: m.Confidence})
 		}
 	}
-	if r.graph.Intents[m.Intent].Kind == spec.KindControl && m.Intent != inform {
-		add(m)
-	}
 	for i, c := range clauses {
 		// "That's all, but how much is it?" isn't over, and "hang on" alone sounds like a goodbye to the matcher.
 		if c.match.Intent == goodbye && (i < len(clauses)-1 || r.lang.Aside(c.text)) {
 			continue
 		}
-		if r.graph.Intents[c.match.Intent].Kind == spec.KindFlow || slices.Contains([]string{stopTask, goodbye, deny}, c.match.Intent) {
+		if r.graph.Intents[c.match.Intent].Kind == spec.KindFlow || slices.Contains([]string{goodbye, deny}, c.match.Intent) {
 			add(c.match)
 		}
 	}
@@ -200,7 +193,7 @@ func (r *Reader) together(clauses []clause, m Match) []spec.IntentReading {
 		return out
 	}
 	for _, c := range clauses {
-		if (c.question || c.points) && r.answers(c.match) {
+		if c.question && r.answers(c.match) {
 			add(c.match)
 		}
 	}
@@ -230,7 +223,7 @@ func (r *Reader) markQuestions(clauses []clause, t spec.Turn) {
 		}
 		// "How much is a checkup and a cleaning?"
 		c.question = i > 0 && clauses[i-1].question && !strings.ContainsAny(clauses[i-1].text[len(clauses[i-1].text)-1:], ".?!;") &&
-			(c.match.Intent == inform || c.match.Intent == spec.OffMap) &&
+			len(words(c.text)) <= fewWords &&
 			!slices.ContainsFunc(c.values, func(v spec.ValueReading) bool { return !about[v.Entity] })
 		if c.question {
 			last = append(last, *c)
@@ -243,9 +236,12 @@ func (r *Reader) markQuestions(clauses []clause, t spec.Turn) {
 // asksAbout says that a clause surely asks something about its value. In doubt it doesn't: "I'd like a cleaning if it
 // doesn't cost too much" gives the value before it asks, but "a cleaning, how much" has little more than the value there.
 func (r *Reader) asksAbout(text string, t spec.Turn) bool {
-	before, ok := r.lang.AsksAbout(text)
+	before, detail, ok := r.lang.AsksAbout(text)
+	if all, _, _ := r.values(text, t, false); !detail && slices.ContainsFunc(all, r.isThing) {
+		return false // "what's the soonest I could get a cleaning?"
+	}
 	values, _, _ := r.values(before, t, false)
-	return ok && (len(values) == 0 || len(words(before)) <= 3)
+	return ok && (len(values) == 0 || len(words(before)) <= fewWords)
 }
 
 // cut splits a sentence at its signs and joining words, except where that loses or changes a value: "las nueve y media".

@@ -155,14 +155,14 @@ func (r *Reader) Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, 
 			return spec.Reading{}, err
 		}
 		if !ok {
-			s = said{[]spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}, without(values, doubted, m), m, h.Text, false, s.long, false}
+			s = said{[]spec.IntentReading{{ID: m.Intent, Confidence: m.Confidence}}, without(values, doubted, m), m, h.Text, false, s.long, false, false}
 		}
 		if intents, values, err = r.intents(ctx, h.Text, t, m, s.values, s.intents); err != nil {
 			return spec.Reading{}, err
 		}
 		intents = r.ordinary(h.Text, t, s.match, values, intents)
 		intents = r.placed(t, values, intents)
-		if s.goesOn && commits(t) { // "yes, and how much is a whitening? Let's do that."
+		if s.goesOn { // "yes, and how much is a whitening? Let's do that."
 			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == affirm })
 		}
 		if r.replaces(s, t, values, intents) {
@@ -469,13 +469,20 @@ func (r *Reader) replaces(s said, t spec.Turn, values []spec.ValueReading, inten
 		return r.graph.Intents[i.ID].Kind == spec.KindFlow && i.ID != t.Flow
 	}
 	if !commits(t) && t.Waiting != spec.WaitingChange || !r.fresh(t, values) || !slices.ContainsFunc(intents, r.isAnswer) ||
-		has(intents, affirm, deny, stopTask, goodbye) || slices.ContainsFunc(intents, other) {
+		has(intents, affirm, deny, goodbye) || slices.ContainsFunc(intents, other) {
 		return false
 	}
 	about := r.about(t, values)
 	shape := r.lang.Shape(s.text, about)
-	asks := t.Waiting == spec.WaitingConfirm && r.lang.Behind(s.text, about).Asks && !shape.Changes && !(s.apart && shape.Leads)
-	if s.long || asks || r.asksAbout(s.text, t) {
+	confirm := t.Waiting == spec.WaitingConfirm
+	asks := (confirm || slices.ContainsFunc(values, r.isThing)) && r.lang.Behind(s.text, about).Asks &&
+		!shape.Changes && !(shape.Leads && (s.apart || !confirm))
+	// "A whitening, how much is it?" and "my wife had a whitening" only ask about it. "Actually, a checkup, please" doesn't.
+	first := strings.Fields(s.text)
+	opening, _, _ := r.values(strings.Join(first[:min(4, len(first))], " "), t, false) // "it's actually a checkup"
+	wants := s.goesOn || shape.Changes || shape.Leads
+	only := !wants && (s.ofIt || r.answers(s.match) && len(opening) == 0)
+	if s.long || asks || only {
 		return false
 	}
 	// Next to a deny, it also ignores a value that repeats the offer. It is safer to ask again.

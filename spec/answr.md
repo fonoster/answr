@@ -178,21 +178,29 @@ Three more follow from the open question:
 **The `values` of a reading are the ones the caller gives.** A value that is only part of a question isn't one of them, and
 no key says so: "yes, and how much is a whitening?" has no `service`. In doubt a value stays.
 
-- A piece of a sentence drops its value only when the matcher hears an `answer` and the piece has the form of a question about
-  something, such as "how much", "do you close" or "are you open". Each language has its list. "Can I just get a cleaning?",
-  "do you have anything on Friday?" and "is Monday at nine open?" ask for the value, so they give it. The value of another
-  piece stays: "I'd like a cleaning, and how much is a whitening?" is a cleaning.
+- A piece of a sentence drops its value when the matcher hears an `answer` and the piece has the form of a question about
+  something, such as "how much", "do you close" or "are you open". Each language has its list. A piece with a thing in it, such
+  as a service, drops it only for a price, a duration or the like: "what's the soonest I could get a cleaning?" is a cleaning.
+  "Do you have anything on Friday?" and "is Monday at nine open?" ask for the value, so they give it.
+- A piece of up to 3 words behind such a question, with no `.`, `?`, `!` or `;` between them, belongs to it, whatever the matcher
+  hears: "how much is a checkup, and a cleaning?" gives nothing.
+- The value of any other piece stays: "how much is a whitening, I'll take a cleaning" is a cleaning.
 - A piece that chooses and points back takes the thing, such as a service, of the last question with one: "how much is a
   cleaning? I'd like to book one for Friday" is a cleaning on Friday. It never takes a day or a time. It takes nothing when it
   names its own, or when the question has two: "a cleaning or a whitening? I'll take one".
 - When it isn't clear that a piece chooses, the thing stays if the open flow has none yet: "how much is a cleaning? Fine, sign
   me up". It never replaces one that way, and it doesn't stay when the caller refuses, stops or says goodbye.
+- "Never mind" next to a question is about the question: no `stop_task`.
 - A sentence with more than 8 pieces is matched as a whole, and nothing of this section applies to it.
 
 **A new value next to a question is a `deny`** at a `confirm`, after "what would you like to change?" and at an `offer`:
-"Friday. Where do I park?" changes the day. There are two exceptions: a yes that stands stays a yes, and at an `offer` there is
-no `deny` when another value repeats what is offered. A yes doesn't stand when more follows a question about a new value: "yes,
-and how much is a whitening? Let's do that" is a `deny` with whitening.
+"Friday. Where do I park?" changes the day. It isn't one when:
+
+- The caller only asks about the value: "a whitening, how much is it?", "my wife had a whitening. How much is it?". A request to
+  change, or a choice after the question, does replace what is open: "make it a whitening, how much is it?".
+- A yes stands. It doesn't when more follows a question about a new value: "yes, and how much is a whitening? Let's do that" is
+  a `deny` with whitening.
+- At an `offer`, another value repeats what is offered.
 
 ### Entities
 
