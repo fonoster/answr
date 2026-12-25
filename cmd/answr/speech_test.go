@@ -230,7 +230,8 @@ func TestCMP016_CompiledCall(t *testing.T) {
 	says := make(chan string)
 	command := serveCommand(agent.open)
 	command.addresses = map[string]string{"deepgram": fakeDeepgram(t, says), "elevenlabs": agent.voices.url}
-	s := startServe(t, command, "--config", writeConfig(t, anyPort+modeOn+"agents: { front-desk: "+agent.out+` }
+	records := receiveRecords(t)
+	s := startServe(t, command, "--config", writeConfig(t, anyPort+modeOn+records.config()+"agents: { front-desk: "+agent.out+` }
 providers:
   deepgram: { apiKey: "${ANSWR_TEST_DEEPGRAM}" }
   elevenlabs: { apiKey: "${ANSWR_TEST_ELEVENLABS}" }
@@ -287,6 +288,13 @@ providers:
 	}
 	if _, _, err := conn.Read(t.Context()); err == nil {
 		t.Error("the call went on")
+	}
+	kept := records.byStatus(t)
+	if len(kept["ended"]) != 1 || len(kept["open"]) != 3 || len(kept) != 2 {
+		t.Fatalf("got the records %v", kept)
+	}
+	if dialog := kept["ended"][0]; len(dialog) != len(caller)+len(want) || dialog[1] != caller[0] || !strings.Contains(dialog[len(dialog)-1], "Thanks for calling.") {
+		t.Errorf("the record of the call has %q", dialog)
 	}
 	log := s.log.String()
 	if !strings.Contains(log, "stopped with 1 open call") || !strings.Contains(log, "elevenlabs: auth") {

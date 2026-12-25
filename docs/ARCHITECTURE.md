@@ -132,11 +132,11 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
 | `speech` | One call over audio: the recognizer's words to `session`, and the replies as sound. Knows what the caller had heard | spec, notes, providers, session |
 | `session` | One call: gives the events to `core` in order, and runs the tools and the live LLM. The loop that every host shares | spec, core, notes, nlu, providers, providers/live, providers/tools |
-| `record` | Turns a call into a vCon, from the steps and notes of its session. Nothing stores it yet | spec, core, notes, session |
+| `record` | Turns a call into a vCon, from the steps and notes of its session, and sends it | spec, core, notes, providers/secret, session |
 | `internal/audio` | G.711, and the WAV files of the recordings | |
 | `compiler` | Source in, bundle out | spec, core, nlu, providers, internal/audio |
 | `evals` | Scenarios, simulated callers, judge | spec, core, notes, nlu, providers, session |
-| `engine` | The server | spec, core, notes, nlu, providers, providers/secret, providers/tools, session, speech |
+| `engine` | The server | spec, core, notes, nlu, providers, providers/secret, providers/tools, record, session, speech |
 | `cmd/answr`, `cmd/answr-fake` | The commands | all |
 
 The rule that matters: **`core` and `spec` never import a provider, a model or a network**.

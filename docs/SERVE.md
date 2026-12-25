@@ -220,6 +220,44 @@ secrets:
 
 `answr compile` puts it in the bundle. `retrain` reads `graph.json` instead, so write the same `http` there.
 
+### Call records
+
+Answr can send the record of each call to an address of yours, as a [vCon](../spec/answr.md#call-records): what each one said, and
+every step and tool call behind it. **It has everything the caller said, names included.** Without `records` in the file, nothing is
+kept or sent.
+
+```yaml
+records:
+  url: https://example.com/answr-records   # http only for this machine
+  key: "${RECORDS_KEY}"                     # optional
+```
+
+What receives it gets a POST with `Authorization: Bearer <key>` and the vCon as its body, of the type `application/vcon`. To see
+one, run this with Python and `url: http://127.0.0.1:9000`:
+
+```python
+import http.server, json
+
+class Records(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        vcon = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        with open(vcon["uuid"] + ".json", "w") as f:  # the same record can come twice, with the same uuid
+            json.dump(vcon, f, indent=2)
+        self.send_response(204)
+        self.end_headers()
+
+http.server.HTTPServer(("127.0.0.1", 9000), Records).serve_forever()
+```
+
+- **When:** the agent ends the call or hands it off, or it fails. A call over audio also when the caller leaves, and one in Chat Completions
+  1 hour after its last request. Stopping the server sends those of the calls that are open.
+- **Did it end?** `analysis[0].body.status` is `ended`, `handoff`, `failed`, or `open` when the agent didn't end it.
+- **Which call:** `analysis[0].body.session` starts with your `Answr-Session`, followed by `-` and 8 letters or digits. A call over audio has its own id.
+- **Answer with any 2xx**, within 10 seconds. On a 408, a 429, a 5xx or no answer Answr tries again after 1, 5 and 30 seconds. Any
+  other status is final, a redirect too.
+- **A record can be lost:** after the last try, when 1000 others are waiting, or when the process dies. The log then has its `uuid`
+  and the reason, except when the process dies, and never what was said. No reply waits for a record.
+
 ### Without a file
 
 `answr serve <bundle>` serves one agent on `127.0.0.1:8080`, without a key. Its name is the last part of its path, without
@@ -268,7 +306,7 @@ answr.example.com {
 ## Stop it
 
 Ctrl-C or SIGTERM. The server takes no new connection, and the turns that are running end first, so a booking isn't cut
-halfway. Calls over audio end at once, and a booking that was sent still gets its answer. After 20 seconds it stops anyway, says how many turns it cut, and exits with 1. A second Ctrl-C stops it at once.
+halfway. Calls over audio end at once, and a booking that was sent still gets its answer. After 20 seconds it stops anyway, says how many turns it cut, and exits with 1. The [records](#call-records) that wait are sent in the same time, or in 5 seconds more when a turn used it up. A second Ctrl-C stops it at once.
 
 **A restart forgets the calls that are open.** Their next sentence starts from the beginning, and nothing is booked without a new
 yes. The last line of the log says how many there were:

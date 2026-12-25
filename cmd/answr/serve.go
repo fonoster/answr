@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -27,6 +28,7 @@ import (
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/secret"
 	"github.com/fonoster/answr/providers/tools"
+	"github.com/fonoster/answr/record"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -63,6 +65,9 @@ type serving struct {
 	providers map[string]spec.Provider
 	keys      map[string]secret.Value // of providers
 	addresses map[string]string       // of command
+
+	records   *spec.ServerRecords // nil keeps none
+	recordKey secret.Value
 }
 
 type served struct {
@@ -130,7 +135,11 @@ func (c command) serve(ctx context.Context, args []string) error {
 		m.Close()
 		return nil
 	}
-	e, err := s.engine(m, log)
+	var sender *record.Sender
+	if s.records != nil {
+		sender = record.NewSender(s.records.URL, s.recordKey, log)
+	}
+	e, err := s.engine(m, log, sender)
 	if err != nil {
 		m.Close()
 		return err
@@ -154,6 +163,20 @@ func (c command) serve(ctx context.Context, args []string) error {
 	go func() { failed <- server.Serve(listener) }()
 	fmt.Fprintf(c.out, "answr listening on %s, %s\nagents: %s\nLLM mode: on, POST /v1/chat/completions\noff the map: %s\nspeech: %s\n",
 		listener.Addr(), access, strings.Join(s.agentNames(), ", "), s.offTheMap(), s.overAudio())
+	if sender != nil {
+		where, _ := url.Parse(s.records.URL) // the spec read it
+		fmt.Fprintf(c.out, "records: sent to %s\n", where.Host)
+		go func() { // or a call that nobody came back to would wait for the next request
+			for tick := time.Tick(time.Minute); ; {
+				select {
+				case <-ctx.Done():
+					return
+				case <-tick:
+					e.Calls()
+				}
+			}
+		}()
+	}
 	select {
 	case err = <-failed:
 	case <-ctx.Done():
@@ -166,6 +189,14 @@ func (c command) serve(ctx context.Context, args []string) error {
 	audio, cut := e.HangUp(patient) // Shutdown doesn't know them
 	open, running := e.Calls()
 	open, running = open+audio, running+cut
+	if sender != nil {
+		e.Close()
+		if patient.Err() != nil { // a turn used up the time, and the records of the other calls would be lost with it
+			patient, cancel = context.WithTimeout(context.Background(), c.patience/4)
+			defer cancel()
+		}
+		sender.Stop(patient)
+	}
 	log.Info(fmt.Sprintf("stopped with %s", count(open, "open call")))
 	if running > 0 {
 		// The model stays open, since a turn may be using it. The process ends now.
@@ -208,6 +239,11 @@ func readServing(config string) (*serving, error) {
 	for _, name := range slices.Sorted(maps.Keys(file.Secrets)) {
 		if _, err := secret.Resolve(file.Secrets[name]); err != nil {
 			return nil, fmt.Errorf("%s: /secrets/%s: %w", path, name, err)
+		}
+	}
+	if s.records = file.Records; s.records != nil && s.records.Key != "" {
+		if s.recordKey, err = resolveKey(s.records.Key); err != nil {
+			return nil, fmt.Errorf("%s: /records/key: %w", path, err)
 		}
 	}
 	if !file.LLM.Enabled {
@@ -313,17 +349,22 @@ func (s *serving) prepare(a *served, log *slog.Logger) error {
 	return nil
 }
 
-func (s *serving) engine(m cli.Model, log *slog.Logger) (*engine.Engine, error) {
+func (s *serving) engine(m cli.Model, log *slog.Logger, sender *record.Sender) (*engine.Engine, error) {
 	var agents []engine.Agent
 	for _, a := range s.agents {
 		agent, err := session.Load(a.bundle, m, a.tools, a.llm)
 		if err != nil {
 			return nil, fmt.Errorf("agent %q: %s: %w", a.name, a.path, err)
 		}
-		agents = append(agents, engine.Agent{Name: a.name, Agent: agent, Speech: a.speech})
+		agents = append(agents, engine.Agent{Name: a.name, Agent: agent, Speech: a.speech, Bundle: a.bundle})
+	}
+	var send func(record.VCon)
+	if sender != nil {
+		send = sender.Send
 	}
 	return engine.New(agents, engine.Options{
-		Seed: time.Now().UnixNano(), Log: log, Key: s.key,
+		Record: send,
+		Seed:   time.Now().UnixNano(), Log: log, Key: s.key,
 		// Calls are forgotten in a restart, and a client can use their keys again. Without this, a service would take a new
 		// booking for one that it already did.
 		CallID: func(key string) string {

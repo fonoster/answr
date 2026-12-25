@@ -705,7 +705,7 @@ the last `dialog`, without a `start`.
 
 - **Nothing is left out or hidden.** Redaction belongs to another component, and vCon has its own way to link a redacted
   copy to the original. Slots marked `sensitive` are named in the trace, to help it. So a record is never written to a log.
-- The engine doesn't store records. It hands them to the destination in its configuration.
+- The engine doesn't store records. It sends them to [`records.url`](server.md) in its configuration, or keeps none.
 - An implementation that doesn't know `answr_trace` can ignore it, so the vCon stays valid everywhere.
 - The vCon drafts for agent sessions and tool calls are weeks old. We follow them, and move to them once they settle.
 
