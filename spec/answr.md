@@ -5,23 +5,66 @@ names by digest.
 
 ## Contents
 
-A ZIP file. The same files in a plain directory are also valid, for development.
+A ZIP file. The same files in a plain directory are also valid, for development. Both are read with the same checks.
 
 | Path | Needed | What |
 | :--- | :--- | :--- |
-| `manifest.json` | yes | Format version, agent, digest of every file, matching model, voice, what the runtime must support |
+| `manifest.json` | yes | Format version, digest of every other file, matching model. [Schema](manifest.schema.json) |
 | `graph.json` | yes | The state machine. [Schema](answr.schema.json) |
 | `nlu/head.safetensors` | yes | The trained intent classifier: weights, example vectors, thresholds. [Format](#the-classifier) |
 | `nlu/examples.json` | yes | The phrasings it was trained on, so another model can be trained without an LLM. [Format](#the-phrasings) |
-| `live.json` | no | The system prompt, for turns the graph can't answer |
-| `speech/index.json`, `speech/clips/` | no | The recordings, one set per voice |
-| `report.json` | no | What was compiled, what stays live, what it cost |
+| `live.json` | later | The system prompt, for turns the graph can't answer |
+| `speech/index.json`, `speech/clips/` | later | The recordings, one set per voice |
+| `report.json` | later | What was compiled, what stays live, what it cost |
 
-A bundle without `speech/` is a **text** bundle. A runtime says which it supports: `text` or `speech`.
+**Today a 0.1 bundle has exactly the four files marked `yes`**, and any other is refused. The rest come with the features that
+need them.
+
+A bundle without `speech/` is a **text** bundle, and no key says it. A runtime says which it supports: `text` or `speech`.
+
+### The file
+
+The same files always give the same bytes, with any ZIP library:
+
+- `manifest.json` comes first, then the others in byte order of their path.
+- No compression, every date 1980-01-01 00:00, no extra fields and no comments. Sizes and CRC are in each file's own header,
+  before its data, since some unzippers refuse an uncompressed file without them.
+
+A reader takes a ZIP made by any other tool: in any order, compressed, with dates. It checks, in this order, and the first
+failure is the error:
+
+1. There is a `manifest.json`, and it is valid.
+2. Every file in `files` is there, and every file there is in `files`. A path with any part that starts with a dot, such as
+   `.DS_Store` or `__MACOSX/._graph.json`, is ignored, and so are directory entries. A name twice in a ZIP is an error.
+3. No file is over 64 MiB once unpacked, whatever size its header says.
+4. Every digest is right.
+5. `graph.json` is valid.
+6. The intents of `nlu/examples.json` are those of the graph and `off_map`, none missing and none extra.
+
+To change a bundle by hand, unzip it, edit a file, and run `answr retrain` on the directory.
 
 ### Rules for the manifest
 
-- A runtime refuses a bundle with a newer minor version while the format is 0.x.
+These three keys, all required:
+
+```json
+{
+  "answr": "0.1",
+  "files": {
+    "graph.json": "sha256:0f1c...",
+    "nlu/examples.json": "sha256:3f5f...",
+    "nlu/head.safetensors": "sha256:9ab2..."
+  },
+  "nlu": { "model": { "id": "..." } }
+}
+```
+
+- `answr` is the format version. A runtime refuses a newer one while the format is 0.x, and says so before it checks anything
+  else, since a newer bundle may have keys it doesn't know. Versions are compared as two whole numbers: `0.10` is newer than
+  `0.2`.
+- `files` has every file of the bundle except the manifest: `sha256:` and 64 lower-case hex digits.
+- **The digest of a bundle** is the sha256 of its `manifest.json`, as it is in the file. It covers every file.
+- The agent's name, language and time zone are in `graph.json` and nowhere else.
 - `nlu.model` names the matching model and how sentences are prepared for it. **A runtime refuses to run the classifier on
   any other model**, because its weights only mean something for that one. All seven keys must be equal:
 
@@ -55,8 +98,9 @@ header (little-endian), a JSON header, then the data. With L intents, D dimensio
 | `vectors` | F32 [N, D] | The training phrasings |
 | `owner` | I32 [N] | The intent of each vector, by position in `intents` |
 
-The tensors come in this order with no gaps, and the header is padded with spaces to a multiple of 8, so the same classifier
-always has the same bytes. A header over 1 MB is refused.
+Answr writes the tensors in this order with no gaps, and pads the header with spaces to a multiple of 8, so the same
+classifier always has the same bytes. It reads them in any order, as long as there are no gaps or overlaps, because other
+safetensors writers choose their own. A header over 1 MB is refused.
 
 In `__metadata__` safetensors allows only strings. All five keys are required:
 

@@ -34,6 +34,38 @@ func TestHeadRoundTrip(t *testing.T) {
 	}
 }
 
+func TestReadHeadWithTensorsInAnotherOrder(t *testing.T) {
+	h := trained(t)
+	h.bias = []float32{0.5, -0.5}
+	ours, err := h.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// owner, vectors, bias, coef
+	start := 8 + int(binary.LittleEndian.Uint64(ours))
+	header, data := string(ours[:start]), ours[start:]
+	theirs := []byte(strings.NewReplacer("[0,64]", "[116,180]", "[64,72]", "[108,116]", "[72,168]", "[12,108]", "[168,180]", "[0,12]").
+		Replace(header))
+	binary.LittleEndian.PutUint64(theirs, uint64(len(theirs)-8))
+	for _, part := range [][]byte{data[168:], data[72:168], data[64:72], data[:64]} {
+		theirs = append(theirs, part...)
+	}
+	read, err := ReadHead(theirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(read, h) {
+		t.Errorf("got %+v\nwant %+v", read, h)
+	}
+	again, err := read.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(again, ours) {
+		t.Error("the bytes differ from the ones in our order")
+	}
+}
+
 func TestFormatThreshold(t *testing.T) {
 	for v, want := range map[float64]string{0.45: "0.45", 0.5: "0.50", 1: "1.00", 0.125: "0.125"} {
 		if got := formatThreshold(v); got != want {
@@ -56,7 +88,6 @@ func TestReadHeadRefuses(t *testing.T) {
 	}
 
 	const coef = `"coef":{"dtype":"F32","shape":[2,8],"data_offsets":[0,64]}`
-	const bias = `"bias":{"dtype":"F32","shape":[2],"data_offsets":[64,72]}`
 	for _, c := range []struct{ name, old, new, want string }{
 		{"an unknown format", "answr-head-1", "answr-head-2", "unknown format"},
 		{"a missing key", `"minSimilarity":"0.30"`, "", "minSimilarity"},
@@ -74,7 +105,8 @@ func TestReadHeadRefuses(t *testing.T) {
 		{"an extra tensor", coef, coef + `,"extra":{"dtype":"F32","shape":[0],"data_offsets":[180,180]}`, "extra"},
 		{"a wrong type", `"I32"`, `"F32"`, "owner"},
 		{"a wrong shape", `"shape":[2,8]`, `"shape":[8,2]`, "coef"},
-		{"a wrong order", coef + "," + bias, strings.NewReplacer("[0,64]", "[8,72]", "[64,72]", "[0,8]").Replace(coef + "," + bias), "coef"},
+		{"a gap", `"data_offsets":[64,72]`, `"data_offsets":[68,76]`, "bias"},
+		{"an overlap", `"data_offsets":[72,168]`, `"data_offsets":[64,160]`, "overlap"},
 		{"offsets outside the file", `"data_offsets":[168,180]`, `"data_offsets":[168,184]`, "owner"},
 		{"a shape too big to multiply", `"shape":[3,8]`, `"shape":[4611686018427387904,8]`, "don't fit"},
 	} {

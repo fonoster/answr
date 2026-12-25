@@ -85,7 +85,8 @@ Speed doesn't decide: a few milliseconds hardly matter in a wait of 570. Rust wo
 Node, Python or a browser. They call the engine instead, so Go wins: people, CI and release tooling carry over from Roomr
 and Routr. Go doesn't check that every event is handled in every state, so a linter and the `COR` cases have to.
 
-Spanish sentences still have to pass the same comparison.
+Spanish passes the same comparison: 65 of the 526 sentences that the tests of the real model compare with Python are in
+Spanish.
 
 ## The pieces
 
@@ -115,6 +116,7 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `spec` | Types for both formats and for events, effects and state, validation, reading and writing bundles | |
 | `core` | The state machine. No I/O, no goroutines, no clock | spec |
 | `nlu` | Sentence and `spec.Turn` in, reading out. Trains the classifier. One package per language for values | spec |
+| `nlu/onnx` | Runs the matching model on this machine with ONNX Runtime, whose telemetry it turns off. The only package with cgo | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
 | `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | |
@@ -137,8 +139,8 @@ type Understander interface {
 - The default is the prototype's: a multilingual MiniLM embedding, a linear classifier, and rules for values.
 - `Heard` carries text, audio or both. The prototype's `listener` finds intents straight from audio, and can plug in here
   later without changing the core.
-- The classifier only fits the model it was trained on. `answr retrain --embedder <id>` trains it again from the
-  phrasings in the bundle, in seconds and without an LLM.
+- The classifier only fits the model it was trained on. `answr retrain <directory> -o <file>` trains it again from
+  the phrasings of an agent and writes a whole bundle, in seconds and without an LLM. There is only one model for now.
 - Rules for hearing and saying values depend on the language. English and Spanish are separate packages that pass the same
   numbered cases.
 
