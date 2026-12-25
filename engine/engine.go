@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -244,7 +245,7 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 	}
 	if said || c.session != nil {
 		var err error
-		reply, err = s.Hear(ctx, nlu.Heard{Text: sentence, Final: true, Unheard: unheard})
+		reply, err = s.Hear(ctx, notes.Words{Text: sentence, Final: true, Unheard: unheard})
 		e.logTools(req, reply)
 		if err != nil {
 			// A new call that heard nothing never started. One that failed may have sent a booking, so it stays.

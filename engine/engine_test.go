@@ -18,6 +18,7 @@ import (
 
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/session"
@@ -56,7 +57,7 @@ func TestDental(t *testing.T) {
 			}
 			c := caller{h: e, id: scenario.Ref}
 			for _, turn := range scenario.Conversation {
-				want, err := direct.Hear(t.Context(), nlu.Heard{Text: turn.UserInput, Final: true})
+				want, err := direct.Hear(t.Context(), notes.Words{Text: turn.UserInput, Final: true})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -418,7 +419,7 @@ func TestEngine(t *testing.T) {
 // impatient hears a greeting, unless its context is over.
 type impatient struct{}
 
-func (impatient) Read(ctx context.Context, _ nlu.Heard, _ spec.Turn) (spec.Reading, error) {
+func (impatient) Read(ctx context.Context, _ notes.Call, _ spec.Turn) (spec.Reading, error) {
 	return spec.Reading{Intents: []spec.IntentReading{{ID: "greet", Confidence: 1}}, Complete: true}, ctx.Err()
 }
 

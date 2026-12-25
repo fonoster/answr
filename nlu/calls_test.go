@@ -125,7 +125,7 @@ func TestModelNLU124_FirstCalls(t *testing.T) {
 			continue
 		}
 		turn, offered := row.turn(t)
-		got, err := r.Read(t.Context(), Heard{Text: row.Text, Final: true}, turn)
+		got, err := r.Read(t.Context(), typed(row.Text, true), turn)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,7 +159,7 @@ func TestModelNLU125_NotAYes(t *testing.T) {
 		}
 		rows++
 		for _, turn := range turns {
-			got, err := r.Read(t.Context(), Heard{Text: row.Text, Final: true}, turn)
+			got, err := r.Read(t.Context(), typed(row.Text, true), turn)
 			if err != nil {
 				t.Fatal(err)
 			}

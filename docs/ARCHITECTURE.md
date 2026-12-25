@@ -116,7 +116,8 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | :--- | :--- | :--- |
 | `spec` | Types for both formats and for events, effects and state, validation, reading and writing bundles | internal/envref |
 | `core` | The state machine. No I/O, no goroutines, no clock | spec |
-| `nlu` | Sentence and `spec.Turn` in, reading out. Trains the classifier. One package per language for values | spec |
+| `notes` | What the components of a call found, and the turn, which decides when the caller is done. No I/O, no goroutines, no clock | spec |
+| `nlu` | The notes of a call and `spec.Turn` in, reading out. Trains the classifier. One package per language for values | spec, notes |
 | `nlu/onnx` | Runs the matching model on this machine with ONNX Runtime, whose telemetry it turns off. The only package with cgo | spec |
 | `providers` | LLM, TTS and STT clients behind three interfaces | spec |
 | `providers/openai` | Asks an LLM over Chat Completions: OpenAI, Gemini, Groq or a server of one's own | providers, providers/secret |
@@ -124,10 +125,10 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | internal/envref |
 | `internal/envref` | The `${NAME}` references of `answr.yaml`, and how a secret may be written | |
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
-| `session` | One call: gives the events to `core` in order, and runs the tools. The loop that every host shares | spec, core, nlu, providers/tools |
+| `session` | One call: gives the events to `core` in order, and runs the tools. The loop that every host shares | spec, core, notes, nlu, providers/tools |
 | `compiler` | Source in, bundle out | spec, nlu, providers |
-| `evals` | Scenarios, simulated callers, judge | spec, core, nlu, providers, session |
-| `engine` | The server | spec, core, nlu, providers, providers/tools, session |
+| `evals` | Scenarios, simulated callers, judge | spec, core, notes, nlu, providers, session |
+| `engine` | The server | spec, core, notes, nlu, providers, providers/tools, session |
 | `cmd/answr`, `cmd/answr-fake` | The commands | all |
 
 The rule that matters: **`core` and `spec` never import a provider, a model or a network**.
@@ -140,10 +141,11 @@ with no live model, it sends `failed`.
 
 ```go
 type Understander interface {
-	Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, error) // intents, values, complete, aside
+	Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Reading, error) // intents, values, complete, aside
 }
 
-type Heard struct {
+// In package notes. c.Words() gives those of the open turn.
+type Words struct {
 	Text    string
 	Final   bool
 	Unheard bool
@@ -151,7 +153,8 @@ type Heard struct {
 ```
 
 - The default is the prototype's: a multilingual MiniLM embedding, a linear classifier, and rules for values.
-- A host passes what the caller said with `state.Turn()`, and puts the reading in a `heard` event.
+- A host gives the `Words` to `session`. It adds them to the notes of the call, passes those with `state.Turn()`, and adds
+  the reading. When the turn says that the caller is done, both go to `core` in a `heard` event.
 - **`Final` says that the caller is done**: the text was typed, or the host's own timer ran out. The reading is then always
   complete. Without it, `complete` says whether to wait for more, and `Final` never changes the intents or the values.
 - **`Unheard` says that the last reply never reached the caller.** The reading is the same, and the `heard` event carries it.
@@ -161,7 +164,7 @@ type Heard struct {
   surely a question about its value doesn't give it: "make it Monday, and how much is a whitening?" is Monday, and no service.
   In doubt the value stays, because requests have no end of forms and questions have few. With more than 8 pieces, nothing is cut.
   When a cut would lose or change a value, as in "las nueve y media", it isn't made.
-- `Heard` has only text for now. The prototype's `listener` finds intents straight from audio, and can plug in here later
+- `Words` has only text for now. The prototype's `listener` finds intents straight from audio, and can plug in here later
   without changing the core.
 - The classifier only fits the model it was trained on. `answr retrain <directory> -o <file>` trains it again from
   the phrasings of an agent and writes a whole bundle, in seconds and without an LLM. There is only one model for now.
@@ -170,7 +173,8 @@ type Heard struct {
 
 ## Listening to a call
 
-**Not built yet.** What we learn from a call comes from separate components, each with its own model. They write what they
+**Step 1 of [the order below](#in-what-order) is built:** the notes and the turn, for typed words and today's intent. The
+rest isn't. What we learn from a call comes from separate components, each with its own model. They write what they
 find in the notes of the call and never talk to each other. One part, the turn, reads the notes and decides when the agent
 answers.
 
@@ -201,7 +205,8 @@ added, in the order in which they arrive. A later one can replace an earlier one
 corrects a word.
 
 **The turn** is a pure function, like `core`: the notes and the time go in, and "wait" or "the caller is done" comes out. It
-is the only place that combines end of turn, `complete` and the silence timer. The host owns the clock.
+is the only place that combines end of turn, `complete` and the silence timer. The host owns the clock. Today only `complete`
+decides. The time comes in step 3, both in the notes and in the turn.
 
 These rules keep the parts separate:
 
@@ -246,7 +251,7 @@ Each step works on its own, and a component stays only if it does better than wh
 
 | | Step | Done when |
 | :--- | :--- | :--- |
-| 1 | The notes and the turn, with typed words and today's intent | Every reply is the same as before |
+| 1 (built) | The notes and the turn, with typed words and today's intent | Every reply is the same as before |
 | 2 | Intent sees the earlier turns | Fewer wrong intents on calls nobody tuned on, and no new wrong write |
 | 3 | Audio in: speech to text and the silence timer | Whole calls over audio, with local speech |
 | 4 | The end of turn model | Shorter waits, and no more callers cut off |
