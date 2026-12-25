@@ -29,6 +29,10 @@ const (
 type Source struct {
 	Files    map[string][]byte // graph.json, nlu/examples.json and maybe live.json, speech.json and the recordings
 	Examples nlu.Examples
+
+	// What the LLM wrote, for Mend. A source that was read from files has neither.
+	draft jsontext.Value
+	said  map[string][]string // by intent
 }
 
 // Write asks the LLM for everything that a bundle says and understands.
@@ -40,7 +44,7 @@ func Write(ctx context.Context, a *spec.Agent, l *LLM) (*Source, error) {
 	if _, err := time.LoadLocation(a.Timezone); err != nil {
 		return nil, fmt.Errorf("the time zone of the agent: %w", err)
 	}
-	graph, err := draft(ctx, a, l)
+	graph, written, err := draft(ctx, a, l)
 	if err != nil {
 		return nil, fmt.Errorf("writing the graph: %w", err)
 	}
@@ -48,15 +52,24 @@ func Write(ctx context.Context, a *spec.Agent, l *LLM) (*Source, error) {
 	if err != nil {
 		return nil, err
 	}
-	x, err := phrase(ctx, a, g, l)
+	said, err := phrase(ctx, a, g, l)
 	if err != nil {
 		return nil, fmt.Errorf("writing the phrasings: %w", err)
 	}
-	examples, err := write(x)
+	return source(a, graph, written, said)
+}
+
+// source puts together what the LLM wrote. It fails when an intent has too few sentences.
+func source(a *spec.Agent, graph []byte, draft jsontext.Value, said map[string][]string) (*Source, error) {
+	x, err := examples(said)
 	if err != nil {
 		return nil, err
 	}
-	s := &Source{Files: map[string][]byte{GraphPath: graph, ExamplesPath: examples}, Examples: x}
+	data, err := write(x)
+	if err != nil {
+		return nil, err
+	}
+	s := &Source{Files: map[string][]byte{GraphPath: graph, ExamplesPath: data}, Examples: x, draft: draft, said: said}
 	if a.Call.LLM != "" {
 		if s.Files[LivePath], err = write(spec.Live{LLM: a.Call.LLM, SystemPrompt: a.SystemPrompt}); err != nil {
 			return nil, err
@@ -100,7 +113,7 @@ func Read(files map[string][]byte) (*Source, error) {
 			return nil, fmt.Errorf("%s: %w", SpeechPath, err)
 		}
 	}
-	return &Source{files, x}, nil
+	return &Source{Files: files, Examples: x}, nil
 }
 
 // Pack trains the classifier and makes the bundle.
@@ -118,7 +131,8 @@ func (s *Source) Pack(ctx context.Context, e nlu.Embedder) ([]byte, error) {
 	return spec.WriteBundle(files, e.Model())
 }
 
-// about is what every prompt says about the agent. The evals stay out, or the compiler would write to the test.
+// about is what every prompt says about the agent. The evals stay out, or the compiler would write to the test. Only Mend
+// tells of those that fail.
 func about(a *spec.Agent) (string, error) {
 	type outcome struct {
 		Description string                 `json:"description,omitzero"`

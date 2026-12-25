@@ -39,7 +39,8 @@ func TestEval(t *testing.T) {
 		}
 	})
 	t.Run("one fails, and simulations", func(t *testing.T) {
-		agent := changed("Tuesday is nine", "Tuesday is ten")
+		const tuesday = "'ok what about Tuesday'\n      expected:\n        text:\n          type: CONTAINS\n          response: "
+		agent := changed(tuesday+"'nine'", tuesday+"'ten'")
 		data, err := os.ReadFile(agent)
 		if err != nil {
 			t.Fatal(err)
@@ -98,7 +99,7 @@ ok    change-of-mind
 ok    closed-day
 FAIL  openings
       heard     ok what about Tuesday
-      expected  text contains "Tuesday is ten"
+      expected  text contains "ten"
       got       The first open time on Tuesday is nine. Is there anything else I can help you with?
 ok    off-map
 ok    decline-the-offer

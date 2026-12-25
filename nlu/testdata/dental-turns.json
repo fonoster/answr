@@ -117,6 +117,7 @@
 "thanks": {"intent": "thanks", "confidence": 0.9913},
 "that's a terrible answer": {"intent": "deny", "confidence": 0.7585},
 "that's it thank you okay guys we're going": {"intent": "off_map", "confidence": 0.4794},
+"thursday at eleven": {"intent": "inform", "confidence": 0.9362},
 "thursday at ten thirty": {"intent": "inform", "confidence": 0.9329},
 "tuesday at eleven": {"intent": "inform", "confidence": 0.8733},
 "tuesday at ten": {"intent": "inform", "confidence": 0.8395},

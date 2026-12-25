@@ -94,6 +94,7 @@ type EvalExpected struct {
 	Text   *EvalText  `json:"text,omitzero"`
 	Tools  []EvalTool `json:"tools,omitzero"`
 	OffMap *bool      `json:"offMap,omitzero"`
+	Ended  *bool      `json:"ended,omitzero"`
 }
 
 // EvalText is the reply an eval expects: EXACT, CONTAINS or SIMILAR.

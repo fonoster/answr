@@ -182,6 +182,11 @@ func TestScenarios(t *testing.T) {
 		{"off the map", "{userInput: 'can I bring my parrot?', expected: {offMap: false}}",
 			&Failure{"can I bring my parrot?", "offMap false", "offMap true"}},
 		{"both as expected", "{userInput: 'can I bring my parrot?', expected: {offMap: true}}, " + friday("{offMap: false}"), nil},
+		{"the call ends", "{userInput: bye, expected: {ended: true}}", nil},
+		{"the call ends, and shouldn't", "{userInput: bye, expected: {ended: false}}", &Failure{"bye", "ended false", "ended true"}},
+		{"the call goes on", friday("{ended: false}"), nil},
+		{"the call goes on, and shouldn't", friday("{ended: true}"),
+			&Failure{"I want a checkup on Friday at nine", "ended true", "ended false"}},
 		{"the call was over", "{userInput: bye, expected: {}}, {userInput: bye, expected: {}}", &Failure{"bye", "a reply", "the call was over"}},
 		{"the session fails", "{userInput: nobody recorded this, expected: {}}", &Failure{"nobody recorded this", "a reply",
 			`the sentence could not be read: the matching model failed: embedding "nobody recorded this": nlutest doesn't know the sentence "nobody recorded this"`}},
@@ -192,7 +197,13 @@ func TestScenarios(t *testing.T) {
 			x := agentFile(t, small+"evals: {scenarios: [{ref: one, conversation: ["+c.turns+"]}, "+
 				"{ref: two, conversation: [{userInput: bye, expected: {}}]}]}")
 			got, err := Scenarios(t.Context(), d.bundle, d.embedder, runner, x, monday)
-			if want := []Result{{"one", c.want}, {"two", nil}}; err != nil || !reflect.DeepEqual(got, want) {
+			for i := range got {
+				if call := got[i].Call; len(call) < 1 || !strings.HasPrefix(call[0], "Agent: ") {
+					t.Errorf("the call has %q", call)
+				}
+				got[i].Call = nil
+			}
+			if want := []Result{{Ref: "one", Failure: c.want}, {Ref: "two"}}; err != nil || !reflect.DeepEqual(got, want) {
 				t.Errorf("got %v, and in the first %+v, and %v", got, got[0].Failure, err)
 			}
 		})

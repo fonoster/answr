@@ -78,7 +78,7 @@ evals:
   goodbye on a no or a thank-you. To change it, say so in the prompt: "when they need nothing else, remind them to
   arrive ten minutes early and say goodbye". It becomes [`completed`](answr.md#when-a-task-is-over) in the bundle.
 - **A list of options** is an outcome field of type `array` whose items are objects, such as the open times of a day.
-- **`evals.scenarios`**: scripted calls, which `answr eval` runs. See [a scripted call](#a-scripted-call).
+- **`evals.scenarios`**: scripted calls, which `answr eval` runs, and `answr compile --tools` to mend what fails. See [a scripted call](#a-scripted-call).
 - **`evals.simulations`**: a model plays the caller. Scenarios catch regressions; simulations find new failures.
 
 ### A scripted call
@@ -98,9 +98,14 @@ A key of `expected` that isn't there isn't checked:
 | `text` with `SIMILAR` | A judge finds that it means the same. Not supported yet |
 | `tools` | Every call in the list was made in this turn, in that order. A `read` that isn't listed is fine, and a `write` never is. `parameters` must be equal to the arguments; without them, any will do. A call that was sent again counts once |
 | `offMap` | `true`: the turn left the map. `false`: it didn't |
+| `ended` | `true`: the agent said goodbye and ended the call in this turn. `false`: it didn't |
 
 The reply is everything the agent said in that turn, with the first wording of every line. The first message isn't checked. A
 turn after the call is over fails.
+
+**A scenario checks facts, and not wording**, so that it holds for any agent that does the job. What was called with which values,
+and what was written, says more than a reply. Keep `text` for a value that the caller has to hear, such as `Thursday` or
+`ninety`, and never use it for a phrase such as "Shall I book it?".
 
 The agent file and the bundle must have the same `name`.
 

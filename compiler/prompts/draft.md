@@ -57,6 +57,16 @@ exist. The items of a list go to slots too: `{ "each": { "day": "offer_day" } }`
   one for prices in general. Also what the prompt forbids or refuses, such as advice. Its line uses no values. What needs a
   tool is a flow.
 
+**One task for each thing that callers get done.** The program knows a task by what the caller says, and by the values that only
+that task collects: "two seats for Sunday" starts the only task that collects seats and a day.
+- Never write a task that only repeats the first steps of another one. Asking if one certain table, room or time is free is the
+  start of booking it: the task that books it checks it anyway, says if it's free, and goes on. A task of its own would stop
+  there, and what the caller says next would be lost.
+- A lookup is for what no other task answers, such as what is free first, or what they have booked now. Let it collect only what
+  its tool needs.
+- The `description` tells the tasks apart by what the caller wants in the end, for every word that people use for it. To postpone,
+  delay, push back or bring forward something is to change it, and never to cancel it.
+
 **Steps**, each with an `id` that is unique in its flow:
 - `{ "id", "collect": slot, "ask": line, "invalid": line, "partial": line, "again": line }`
   - `invalid` says what is allowed, and asks again. For a name it answers "that's not my name": a short apology, and a request to
@@ -131,7 +141,13 @@ Follow the prompt: its order, its rules, its style. Where it says nothing, do wh
 - **What a lookup finds can be used.** When a caller could go on to book what a lookup finds, send its fields to the slots
   that the booking collects, and not to slots of their own: `"fields": { "first_opening": { "found": { "first_time": "time" } } }`.
   The program keeps those values for the next task. So "I'll take that one" books that day and that time, and asks only for
-  the rest. Say in the line that you can book it.
+  the rest. Say in the line that you can book it, so that the caller goes on with that, or with another time.
+- **Whatever the caller says at an offer goes somewhere.** A yes takes it, another value is checked in its place, and a no, "that's
+  too early" or "anything else?" gets the `no` handler. So its line asks for exactly what they can choose anew, and only that is
+  cleared: after a no to a time, the service and the name stay.
+- **A correction at a `confirm` is about its values.** The caller may only say the new one, or the old one and the new one. The
+  program takes it by itself when the task collects that value, so everything that the line reads back and that the caller chose
+  needs a `collect` in that task.
 - After a no to a `confirm`, ask what they would like instead, with the things that can change. After a no to an offer, clear
   what was offered and ask again.
 - When a line reports on a value that the caller gave, say the value: "Friday is full", not "that day is full". It is how they

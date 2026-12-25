@@ -332,438 +332,467 @@ evals:
   scenarios:
   - ref: book
     conversation:
-    - userInput: Hi, I'd like to book a cleaning
+    - userInput: 'Hi, I''d like to book a cleaning'
+      expected: {}
+    - userInput: 'Tuesday at ten'
+      expected:
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'tuesday'
+            time: '10:00'
+    - userInput: 'Ana Perez'
       expected:
         text:
           type: CONTAINS
-          response: What day
-    - userInput: Tuesday at ten
-      expected:
-        text:
-          type: CONTAINS
-          response: name
-    - userInput: Ana Perez
-      expected:
-        text:
-          type: CONTAINS
-          response: Tuesday at ten
-    - userInput: yes please
+          response: 'Tuesday'
+    - userInput: 'yes please'
       expected:
         tools:
         - tool: book_visit
           parameters:
-            service: cleaning
-            day: tuesday
+            service: 'cleaning'
+            day: 'tuesday'
             time: '10:00'
-            name: Ana Perez
-    - userInput: no that's all, thanks
+            name: 'Ana Perez'
+    - userInput: 'no that''s all, thanks'
       expected:
-        text:
-          type: CONTAINS
-          response: Have a great day
+        ended: true
   - ref: book-taken-offer-accepted
     conversation:
-    - userInput: I want a checkup on Friday at nine
+    - userInput: 'I want a checkup on Friday at nine'
       expected:
         text:
           type: CONTAINS
-          response: ten thirty
-    - userInput: yeah that works
-      expected:
-        text:
-          type: CONTAINS
-          response: name
-    - userInput: My name is Bob Smith
+          response: 'ten thirty'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'friday'
+            time: '09:00'
+    - userInput: 'yeah that works'
       expected: {}
-    - userInput: yep
+    - userInput: 'My name is Bob Smith'
+      expected: {}
+    - userInput: 'yep'
       expected:
         tools:
         - tool: book_visit
           parameters:
-            service: checkup
-            day: friday
+            service: 'checkup'
+            day: 'friday'
             time: '10:30'
-            name: Bob Smith
+            name: 'Bob Smith'
   - ref: correct-at-confirm
     conversation:
-    - userInput: I'd like to schedule a teeth whitening for Monday at 2 pm
-      expected: {}
-    - userInput: Sam Lee
+    - userInput: 'I''d like to schedule a teeth whitening for Monday at 2 pm'
+      expected:
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'monday'
+            time: '14:00'
+    - userInput: 'Sam Lee'
       expected:
         text:
           type: CONTAINS
-          response: Monday at two
-    - userInput: no, make it Thursday
+          response: 'Monday'
+    - userInput: 'no, make it Thursday'
       expected:
         text:
           type: CONTAINS
-          response: Thursday at two
-    - userInput: Actually three o'clock is better
+          response: 'Thursday'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'thursday'
+            time: '14:00'
+    - userInput: 'Actually three o''clock is better'
       expected:
         text:
           type: CONTAINS
-          response: Thursday at three
+          response: 'three'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'thursday'
+            time: '15:00'
     - userInput: 'yes'
       expected:
         tools:
         - tool: book_visit
           parameters:
-            service: whitening
-            day: thursday
+            service: 'whitening'
+            day: 'thursday'
             time: '15:00'
-            name: Sam Lee
+            name: 'Sam Lee'
   - ref: fix-the-name
     conversation:
-    - userInput: I'd like to book a cleaning on Tuesday at ten
+    - userInput: 'I''d like to book a cleaning on Tuesday at ten'
       expected: {}
-    - userInput: Safia Bennett.
-      expected:
-        text:
-          type: CONTAINS
-          response: The name is Safia Bennett.
-    - userInput: No, that's not my name.
-      expected:
-        text:
-          type: CONTAINS
-          response: spell
-    - userInput: s o f i a
-      expected:
-        text:
-          type: CONTAINS
-          response: The name is Sofia Bennett.
-    - userInput: Yes.
+    - userInput: 'Safia Bennett.'
+      expected: {}
+    - userInput: 'No, that''s not my name.'
+      expected: {}
+    - userInput: 's o f i a'
+      expected: {}
+    - userInput: 'Yes.'
       expected:
         tools:
         - tool: book_visit
           parameters:
-            service: cleaning
-            day: tuesday
+            service: 'cleaning'
+            day: 'tuesday'
             time: '10:00'
-            name: Sofia Bennett
+            name: 'Sofia Bennett'
   - ref: move
     conversation:
-    - userInput: I need to move my Thursday cleaning to Friday
+    - userInput: 'I need to move my Thursday cleaning to Friday'
+      expected: {}
+    - userInput: 'Maria Lopez'
+      expected:
+        tools:
+        - tool: find_visit
+          parameters:
+            name: 'Maria Lopez'
+    - userInput: 'two thirty'
       expected:
         text:
           type: CONTAINS
-          response: name
-    - userInput: Maria Lopez
-      expected:
-        text:
-          type: CONTAINS
-          response: Thursday at ten
-    - userInput: two thirty
-      expected:
-        text:
-          type: CONTAINS
-          response: Friday at two thirty
-    - userInput: yep
+          response: 'two thirty'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'friday'
+            time: '14:30'
+    - userInput: 'yep'
       expected:
         tools:
         - tool: move_visit
           parameters:
-            name: Maria Lopez
-            day: friday
+            name: 'Maria Lopez'
+            day: 'friday'
             time: '14:30'
   - ref: cancel-name-first
     conversation:
-    - userInput: Can I cancel my appointment? It's under John Carter
+    - userInput: 'Can I cancel my appointment? It''s under John Carter'
       expected:
         text:
           type: CONTAINS
-          response: Shall I cancel
-    - userInput: yes please
+          response: 'Tuesday'
+        tools:
+        - tool: find_visit
+          parameters:
+            name: 'John Carter'
+    - userInput: 'yes please'
       expected:
-        text:
-          type: CONTAINS
-          response: canceled
         tools:
         - tool: cancel_visit
           parameters:
-            name: John Carter
-    - userInput: bye
+            name: 'John Carter'
+    - userInput: 'bye'
       expected:
-        text:
-          type: CONTAINS
-          response: Have a great day
+        ended: true
   - ref: question-in-the-middle
     conversation:
-    - userInput: I'd like to book a cleaning
+    - userInput: 'I''d like to book a cleaning'
+      expected: {}
+    - userInput: 'how much is it?'
       expected:
         text:
           type: CONTAINS
-          response: What day
-    - userInput: how much is it?
+          response: 'ninety'
+    - userInput: 'Monday'
+      expected: {}
+    - userInput: 'do you take insurance?'
       expected:
-        text:
-          type: CONTAINS
-          response: What day
-    - userInput: Monday
-      expected:
-        text:
-          type: CONTAINS
-          response: time
-    - userInput: do you take insurance?
-      expected:
-        text:
-          type: CONTAINS
-          response: insurance plans
+        offMap: false
     - userInput: '9:30'
       expected:
-        text:
-          type: CONTAINS
-          response: name
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'monday'
+            time: '09:30'
   - ref: change-of-mind
     conversation:
-    - userInput: I want a whitening Thursday at 4
+    - userInput: 'I want a whitening Thursday at 4'
       expected:
-        text:
-          type: CONTAINS
-          response: name
-    - userInput: never mind, forget it
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'thursday'
+            time: '16:00'
+    - userInput: 'never mind, forget it'
+      expected: {}
+    - userInput: 'bye'
       expected:
-        text:
-          type: CONTAINS
-          response: anything else
-    - userInput: bye
-      expected:
-        text:
-          type: CONTAINS
-          response: Have a great day
+        ended: true
   - ref: closed-day
     conversation:
-    - userInput: book a checkup
+    - userInput: 'book a checkup'
+      expected: {}
+    - userInput: 'Saturday'
+      expected: {}
+    - userInput: 'ok Tuesday then'
+      expected: {}
+    - userInput: 'at seven'
+      expected: {}
+    - userInput: '9:30'
       expected:
-        text:
-          type: CONTAINS
-          response: What day
-    - userInput: Saturday
-      expected:
-        text:
-          type: CONTAINS
-          response: Monday to Friday
-    - userInput: ok Tuesday then
-      expected:
-        text:
-          type: CONTAINS
-          response: time
-    - userInput: at seven
-      expected:
-        text:
-          type: CONTAINS
-          response: nine to four thirty
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'tuesday'
+            time: '09:30'
   - ref: openings
     conversation:
-    - userInput: What times do you have on Wednesday?
+    - userInput: 'What times do you have on Wednesday?'
+      expected:
+        tools:
+        - tool: first_opening
+          parameters:
+            day: 'wednesday'
+    - userInput: 'ok what about Tuesday'
       expected:
         text:
           type: CONTAINS
-          response: fully booked
-    - userInput: ok what about Tuesday
-      expected:
-        text:
-          type: CONTAINS
-          response: Tuesday is nine
+          response: 'nine'
+        tools:
+        - tool: first_opening
+          parameters:
+            day: 'tuesday'
   - ref: off-map
     conversation:
-    - userInput: can I bring my parrot?
+    - userInput: 'can I bring my parrot?'
       expected:
-        text:
-          type: CONTAINS
-          response: didn't catch
         offMap: true
-    - userInput: I'd like to book a cleaning
+    - userInput: 'I''d like to book a cleaning'
       expected:
-        text:
-          type: CONTAINS
-          response: What day
+        offMap: false
   - ref: decline-the-offer
     conversation:
-    - userInput: book a cleaning Friday at nine
+    - userInput: 'book a cleaning Friday at nine'
       expected:
         text:
           type: CONTAINS
-          response: ten thirty
+          response: 'ten thirty'
     - userInput: 'no'
+      expected: {}
+    - userInput: 'Tuesday at ten'
       expected:
-        text:
-          type: CONTAINS
-          response: What day
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'tuesday'
+            time: '10:00'
   - ref: switch-at-confirm
     conversation:
-    - userInput: I'd like to book a checkup on Monday at nine
-      expected: {}
-    - userInput: Marco Santos
+    - userInput: 'I''d like to book a checkup on Monday at nine'
+      expected:
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'monday'
+            time: '09:00'
+    - userInput: 'Marco Santos'
       expected:
         text:
           type: CONTAINS
-          response: checkup on Monday at nine
-    - userInput: No. Actually, let's just switch it to a cleaning.
+          response: 'checkup'
+    - userInput: 'No. Actually, let''s just switch it to a cleaning.'
       expected:
         text:
           type: CONTAINS
-          response: cleaning on Monday at nine
-    - userInput: Yeah, let's do it.
+          response: 'cleaning'
+    - userInput: 'Yeah, let''s do it.'
       expected:
         tools:
         - tool: book_visit
           parameters:
-            service: cleaning
-            day: monday
-            time: 09:00
-            name: Marco Santos
+            service: 'cleaning'
+            day: 'monday'
+            time: '09:00'
+            name: 'Marco Santos'
   - ref: only-a-first-name
     conversation:
-    - userInput: Hi. My name is Marco, and I wanna book a cleaning on Monday at nine
+    - userInput: 'Hi. My name is Marco, and I wanna book a cleaning on Monday at nine'
+      expected: {}
+    - userInput: 'Santos'
       expected:
         text:
           type: CONTAINS
-          response: first and last name
-    - userInput: Santos
-      expected:
-        text:
-          type: CONTAINS
-          response: The name is Marco Santos.
+          response: 'Monday'
     - userInput: 'yes'
       expected:
         tools:
         - tool: book_visit
           parameters:
-            service: cleaning
-            day: monday
-            time: 09:00
-            name: Marco Santos
+            service: 'cleaning'
+            day: 'monday'
+            time: '09:00'
+            name: 'Marco Santos'
   - ref: last-name-asked
     conversation:
-    - userInput: book a cleaning on Monday at nine
+    - userInput: 'book a cleaning on Monday at nine'
+      expected: {}
+    - userInput: 'Marco'
+      expected: {}
+    - userInput: 'It''s Santos'
       expected:
         text:
           type: CONTAINS
-          response: first and last name
-    - userInput: Marco
+          response: 'Monday'
+    - userInput: 'yes'
       expected:
-        text:
-          type: CONTAINS
-          response: last name
-    - userInput: It's Santos
-      expected:
-        text:
-          type: CONTAINS
-          response: The name is Marco Santos.
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'monday'
+            time: '09:00'
+            name: 'Marco Santos'
   - ref: only-the-question-after-a-detour
     conversation:
-    - userInput: book a cleaning on Monday at nine
+    - userInput: 'book a cleaning on Monday at nine'
+      expected:
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'monday'
+            time: '09:00'
+    - userInput: 'thanks'
+      expected: {}
+    - userInput: 'Leo Marsh'
       expected:
         text:
           type: CONTAINS
-          response: Good news, nine is open
-    - userInput: thanks
+          response: 'Monday'
+    - userInput: 'Yes'
       expected:
-        text:
-          type: CONTAINS
-          response: You're welcome! What's your first and last name?
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'monday'
+            time: '09:00'
+            name: 'Leo Marsh'
   - ref: the-same-first-name-twice
     conversation:
-    - userInput: Oh, hey. My name is Marco, and I'm looking into booking an appointment.
+    - userInput: 'Oh, hey. My name is Marco, and I''m looking into booking an appointment.'
+      expected: {}
+    - userInput: 'a checkup on Monday at nine'
+      expected:
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'monday'
+            time: '09:00'
+    - userInput: 'First name, Marco.'
+      expected: {}
+    - userInput: 'Santos.'
       expected:
         text:
           type: CONTAINS
-          response: cleaning, a checkup, or whitening
-    - userInput: a checkup on Monday at nine
+          response: 'Monday'
+    - userInput: 'yes'
       expected:
-        text:
-          type: CONTAINS
-          response: first and last name
-    - userInput: First name, Marco.
-      expected:
-        text:
-          type: CONTAINS
-          response: And your last name?
-    - userInput: Santos.
-      expected:
-        text:
-          type: CONTAINS
-          response: The name is Marco Santos.
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'checkup'
+            day: 'monday'
+            time: '09:00'
+            name: 'Marco Santos'
   - ref: only-one-name
     conversation:
-    - userInput: book a checkup on Monday at nine
+    - userInput: 'book a checkup on Monday at nine'
+      expected: {}
+    - userInput: 'Marco'
+      expected: {}
+    - userInput: 'Marco.'
       expected:
         text:
           type: CONTAINS
-          response: first and last name
-    - userInput: Marco
+          response: 'Monday'
+    - userInput: 'yes'
       expected:
-        text:
-          type: CONTAINS
-          response: And your last name?
-    - userInput: Marco.
-      expected:
-        text:
-          type: CONTAINS
-          response: The name is Marco.
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'checkup'
+            day: 'monday'
+            time: '09:00'
+            name: 'Marco'
   - ref: a-complaint-is-not-goodbye
     conversation:
-    - userInput: How much is a checkup?
+    - userInput: 'How much is a checkup?'
       expected:
         text:
           type: CONTAINS
-          response: sixty
-    - userInput: Wow. That's a terrible answer.
+          response: 'sixty'
+    - userInput: 'Wow. That''s a terrible answer.'
+      expected: {}
+    - userInput: 'book a cleaning on Monday at nine'
       expected:
-        offMap: true
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'monday'
+            time: '09:00'
   - ref: another-opening-at-confirm
     conversation:
-    - userInput: cleaning tuesday at nine
-      expected: {}
-    - userInput: Leo Marsh
-      expected:
-        text:
-          type: CONTAINS
-          response: cleaning on Tuesday at nine
-    - userInput: No, when is the first opening?
-      expected:
-        text:
-          type: CONTAINS
-          response: day
-    - userInput: On Friday
-      expected:
-        text:
-          type: CONTAINS
-          response: book the cleaning on Tuesday at nine?
-    - userInput: 'Yes'
+    - userInput: 'cleaning tuesday at nine'
       expected:
         tools:
-        - tool: book_visit
+        - tool: check_availability
           parameters:
-            service: cleaning
-            day: tuesday
-            time: 09:00
-            name: Leo Marsh
+            day: 'tuesday'
+            time: '09:00'
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Tuesday'
+    - userInput: 'No, when is the first opening?'
+      expected: {}
+    - userInput: 'On Friday'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'ten thirty'
+        tools:
+        - tool: first_opening
+          parameters:
+            day: 'friday'
   - ref: price-at-confirm
     conversation:
-    - userInput: cleaning tuesday at nine
+    - userInput: 'cleaning tuesday at nine'
       expected: {}
-    - userInput: Leo Marsh
-      expected: {}
-    - userInput: How much is a whitening?
+    - userInput: 'Leo Marsh'
       expected:
         text:
           type: CONTAINS
-          response: book the cleaning on Tuesday at nine?
-    - userInput: I'll take the whitening, how much is it?
+          response: 'Tuesday'
+    - userInput: 'How much is a whitening?'
       expected:
         text:
           type: CONTAINS
-          response: whitening on Tuesday at nine
+          response: 'two hundred'
+    - userInput: 'I''ll take the whitening, how much is it?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'whitening'
     - userInput: 'Yes'
       expected:
         tools:
         - tool: book_visit
           parameters:
-            service: whitening
-            day: tuesday
-            time: 09:00
-            name: Leo Marsh
+            service: 'whitening'
+            day: 'tuesday'
+            time: '09:00'
+            name: 'Leo Marsh'
   - ref: another-time-after-booking
     conversation:
     - userInput: 'cleaning tuesday at nine'
@@ -780,16 +809,12 @@ evals:
             time: '09:00'
             name: 'Leo Marsh'
     - userInput: 'No, Friday at ten thirty'
+      expected: {}
+    - userInput: 'How much is a checkup?'
       expected:
         text:
           type: CONTAINS
-          response: 'anything else'
-        offMap: true
-    - userInput: 'No, that''s all'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'have a great day'
+          response: 'sixty'
   - ref: take-the-first-opening
     conversation:
     - userInput: 'What''s the first opening on Friday?'
@@ -797,21 +822,20 @@ evals:
         text:
           type: CONTAINS
           response: 'ten thirty'
+        tools:
+        - tool: first_opening
+          parameters:
+            day: 'friday'
     - userInput: 'I''ll take it'
       expected:
-        text:
-          type: CONTAINS
-          response: 'cleaning, a checkup, or whitening'
+        offMap: false
     - userInput: 'cleaning'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'first and last name'
+      expected: {}
     - userInput: 'Leo Marsh'
       expected:
         text:
           type: CONTAINS
-          response: 'cleaning on Friday at ten thirty'
+          response: 'ten thirty'
     - userInput: 'Yes'
       expected:
         tools:
@@ -828,16 +852,18 @@ evals:
         text:
           type: CONTAINS
           response: 'ten thirty'
+        tools:
+        - tool: first_opening
+          parameters:
+            day: 'friday'
     - userInput: 'Yes, book that for a cleaning'
       expected:
-        text:
-          type: CONTAINS
-          response: 'first and last name'
+        offMap: false
     - userInput: 'Leo Marsh'
       expected:
         text:
           type: CONTAINS
-          response: 'cleaning on Friday at ten thirty'
+          response: 'ten thirty'
     - userInput: 'Yes'
       expected:
         tools:
@@ -854,23 +880,34 @@ evals:
         text:
           type: CONTAINS
           response: 'ten thirty'
+        tools:
+        - tool: first_opening
+          parameters:
+            day: 'friday'
     - userInput: 'OK, can I book it?'
       expected:
-        text:
-          type: CONTAINS
-          response: 'cleaning, a checkup, or whitening'
+        offMap: false
     - userInput: 'What''s the first opening on Monday?'
       expected:
         text:
           type: CONTAINS
-          response: 'open time on Monday'
+          response: 'nine'
+        tools:
+        - tool: first_opening
+          parameters:
+            day: 'monday'
   - ref: no-to-the-day-of-an-offer
     conversation:
     - userInput: 'cleaning friday at nine'
       expected:
         text:
           type: CONTAINS
-          response: 'Friday at ten thirty'
+          response: 'ten thirty'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'friday'
+            time: '09:00'
     - userInput: 'No, Thursday at ten thirty'
       expected:
         tools:
@@ -882,7 +919,7 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'cleaning on Thursday at ten thirty'
+          response: 'Thursday'
     - userInput: 'Yes'
       expected:
         tools:
@@ -898,12 +935,30 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Friday at ten thirty'
+          response: 'ten thirty'
     - userInput: 'Ten thirty works but not Friday'
+      expected: {}
+    - userInput: 'Thursday at eleven'
+      expected:
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'thursday'
+            time: '11:00'
+    - userInput: 'Leo Marsh'
       expected:
         text:
           type: CONTAINS
-          response: 'what day'
+          response: 'Thursday'
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'thursday'
+            time: '11:00'
+            name: 'Leo Marsh'
   - ref: see-you-then-is-a-yes
     conversation:
     - userInput: 'cleaning thursday at nine'
@@ -912,7 +967,7 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Shall I book it'
+          response: 'Thursday'
     - userInput: 'Great, see you Thursday'
       expected:
         tools:
@@ -930,7 +985,7 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Shall I book it'
+          response: 'Tuesday'
     - userInput: 'Make it eleven, and where are you located?'
       expected:
         text:
@@ -958,12 +1013,17 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Shall I book it'
+          response: 'Thursday'
     - userInput: 'Yes, book it for 3'
       expected:
         text:
           type: CONTAINS
-          response: 'checkup on Thursday at three'
+          response: 'three'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'thursday'
+            time: '15:00'
     - userInput: 'Yes'
       expected:
         tools:
@@ -981,10 +1041,18 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Shall I book it'
+          response: 'Thursday'
     - userInput: 'Yes, for 2 people'
+      expected: {}
+    - userInput: 'Yes'
       expected:
-        offMap: true
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'checkup'
+            day: 'thursday'
+            time: '11:00'
+            name: 'Leo Marsh'
   - ref: no-is-never-a-yes
     conversation:
     - userInput: 'cleaning thursday at eleven'
@@ -993,19 +1061,16 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Shall I book it'
+          response: 'Thursday'
     - userInput: 'No, that''ll do it, thanks'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'what day, time or service'
+      expected: {}
   - ref: opening-in-the-morning
     conversation:
     - userInput: 'Do you have an opening Monday morning?'
       expected:
         text:
           type: CONTAINS
-          response: 'open time on Monday is nine'
+          response: 'nine'
         tools:
         - tool: first_opening
           parameters:
@@ -1018,12 +1083,17 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Noah Pell'
+          response: 'Thursday'
     - userInput: 'Ooh, can we make it two instead?'
       expected:
         text:
           type: CONTAINS
-          response: 'Noah Pell'
+          response: 'two'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'thursday'
+            time: '14:00'
     - userInput: 'Yes'
       expected:
         tools:
@@ -1038,15 +1108,12 @@ evals:
     - userInput: 'cleaning thursday at eleven'
       expected: {}
     - userInput: 'Super quick, how much is it?'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'first and last name'
+      expected: {}
     - userInput: 'Leo Marsh'
       expected:
         text:
           type: CONTAINS
-          response: 'Leo Marsh'
+          response: 'Thursday'
     - userInput: 'Yes'
       expected:
         tools:
@@ -1064,12 +1131,13 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Shall I cancel it?'
+          response: 'Thursday'
+        tools:
+        - tool: find_visit
+          parameters:
+            name: 'Maria Lopez'
     - userInput: 'alright, thank you so much'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'Shall I cancel the visit of Maria Lopez'
+      expected: {}
     - userInput: 'yes, cancel it'
       expected:
         tools:
@@ -1079,19 +1147,21 @@ evals:
   - ref: a-day-next-month
     conversation:
     - userInput: 'I''d like a whitening Tuesday the twelfth of next month at ten'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'Which of those days'
+      expected: {}
     - userInput: 'Monday then'
       expected: {}
     - userInput: 'ten thirty'
-      expected: {}
+      expected:
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'monday'
+            time: '10:30'
     - userInput: 'Ida Wells'
       expected:
         text:
           type: CONTAINS
-          response: 'Monday at ten thirty'
+          response: 'Monday'
     - userInput: 'yes'
       expected:
         tools:
@@ -1104,20 +1174,23 @@ evals:
   - ref: delay-is-a-move
     conversation:
     - userInput: 'could we delay my appointment'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'What name'
+      expected: {}
     - userInput: 'Emily Stone'
       expected:
-        text:
-          type: CONTAINS
-          response: 'move it to'
+        tools:
+        - tool: find_visit
+          parameters:
+            name: 'Emily Stone'
     - userInput: 'same day at two'
       expected:
         text:
           type: CONTAINS
-          response: 'Monday at two'
+          response: 'two'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'monday'
+            time: '14:00'
     - userInput: 'yes'
       expected:
         tools:
@@ -1134,7 +1207,7 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Ida Wells'
+          response: 'Monday'
     - userInput: 'yes'
       expected:
         tools:
@@ -1146,14 +1219,16 @@ evals:
             name: 'Ida Wells'
     - userInput: 'now my son needs a checkup, Tuesday at eleven'
       expected:
-        text:
-          type: CONTAINS
-          response: 'first and last name'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'tuesday'
+            time: '11:00'
     - userInput: 'Noah Wells'
       expected:
         text:
           type: CONTAINS
-          response: 'Noah Wells'
+          response: 'Tuesday'
     - userInput: 'yes'
       expected:
         tools:
@@ -1171,7 +1246,7 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Ida Wells'
+          response: 'Monday'
     - userInput: 'yes'
       expected:
         tools:
@@ -1182,15 +1257,12 @@ evals:
             time: '10:00'
             name: 'Ida Wells'
     - userInput: 'no, you got the wrong day'
+      expected: {}
+    - userInput: 'How much is a checkup?'
       expected:
         text:
           type: CONTAINS
-          response: 'anything else'
-    - userInput: 'no that''s all'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'Have a great day'
+          response: 'sixty'
   - ref: a-bare-hour-at-the-end
     conversation:
     - userInput: 'cleaning monday at ten'
@@ -1199,12 +1271,17 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Ida Wells'
+          response: 'Monday'
     - userInput: 'actually eleven'
       expected:
         text:
           type: CONTAINS
-          response: 'Monday at eleven'
+          response: 'eleven'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'monday'
+            time: '11:00'
     - userInput: 'yes'
       expected:
         tools:
@@ -1222,12 +1299,9 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Mary Price'
+          response: 'Monday'
     - userInput: 'no, it''s for George Street'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'George Street'
+      expected: {}
     - userInput: 'yes'
       expected:
         tools:
@@ -1245,12 +1319,17 @@ evals:
       expected:
         text:
           type: CONTAINS
-          response: 'Ida Wells'
+          response: 'Monday'
     - userInput: 'perfect, see you Tuesday'
       expected:
         text:
           type: CONTAINS
-          response: 'Tuesday at ten'
+          response: 'Tuesday'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'tuesday'
+            time: '10:00'
     - userInput: 'yes'
       expected:
         tools:
@@ -1263,20 +1342,14 @@ evals:
   - ref: free-at-a-time
     conversation:
     - userInput: 'Is Tuesday at three free?'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'cleaning, a checkup, or whitening'
+      expected: {}
     - userInput: 'a cleaning'
-      expected:
-        text:
-          type: CONTAINS
-          response: 'first and last name'
+      expected: {}
     - userInput: 'Ida Wells'
       expected:
         text:
           type: CONTAINS
-          response: 'Tuesday at three'
+          response: 'three'
     - userInput: 'yes'
       expected:
         tools:
