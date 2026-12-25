@@ -329,6 +329,11 @@ func (c command) listenOn(network, address string) (net.Listener, error) {
 	l, err := c.listen(network, address)
 	if cause, ok := errors.AsType[syscall.Errno](err); ok {
 		err = cause // the rest of it has the address again
+
+		if windows := syscall.Errno(10048); cause == syscall.EADDRINUSE || cause == windows {
+			_, port, _ := net.SplitHostPort(address)
+			err = fmt.Errorf("another program uses port %s. Stop it first", port)
+		}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("listening on %s: %w", address, err)
