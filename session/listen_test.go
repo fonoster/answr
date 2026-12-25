@@ -77,7 +77,7 @@ func TestListen(t *testing.T) {
 	want := []string{
 		"Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?",
 		"What's your first and last name?",
-		"So that's a checkup on Friday at ten thirty. The name is Bob Smith. Shall I book it?",
+		"So that's a checkup on Friday at ten thirty. Shall I book it?",
 		"You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?",
 	}
 	if !slices.Equal(said, want) {

@@ -1,0 +1,115 @@
+// Command kokoro copies an agent, with everything that it says recorded by Kokoro. It is for the ready-made agents of a release:
+// go run ./internal/kokoro <directory of the agent> <new directory> <directory that keeps the recordings>
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/binary"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/providers"
+	"github.com/fonoster/answr/spec"
+)
+
+const voice = "kokoro/af_heart"
+
+func main() {
+	if len(os.Args) != 4 {
+		fmt.Fprintln(os.Stderr, "usage: kokoro <agent> <new directory> <directory of the recordings>")
+		os.Exit(2)
+	}
+	if err := copyAgent(os.Args[1], os.Args[2], os.Args[3]); err != nil {
+		fmt.Fprintln(os.Stderr, "kokoro:", err)
+		os.Exit(1)
+	}
+}
+
+func copyAgent(from, to, clips string) error {
+	s := &compiler.Source{Files: map[string][]byte{}}
+	for _, path := range []string{compiler.GraphPath, compiler.ExamplesPath, compiler.LivePath, compiler.SpeechPath} {
+		data, err := os.ReadFile(filepath.Join(from, path))
+		if err != nil {
+			return err
+		}
+		s.Files[path] = data
+	}
+	speech, err := spec.ParseSpeech(s.Files[compiler.SpeechPath])
+	if err != nil {
+		return err
+	}
+	speech.Voice = voice // recordings have to be in the voice of the agent
+	if s.Files[compiler.SpeechPath], err = json.Marshal(speech); err != nil {
+		return err
+	}
+	k, err := start(clips)
+	if err != nil {
+		return err
+	}
+	v := &compiler.Voice{Name: voice, TTS: k, Dir: clips}
+	if err := errors.Join(v.Record(context.Background(), s), k.stop()); err != nil {
+		return err
+	}
+	if v.Live > 0 {
+		return fmt.Errorf("%d lines can't be recorded", v.Live)
+	}
+	fmt.Printf("%d recordings, %d of them new\n", v.Recorded, v.Asked)
+	for path, data := range s.Files {
+		path = filepath.Join(to, path)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, data, 0o644)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// kokoro is kokoro.py: a text goes in as a line of JSON, and its sound comes out as PCM after its size.
+type kokoro struct {
+	cmd *exec.Cmd
+	in  io.WriteCloser
+	out *bufio.Reader
+}
+
+func start(clips string) (*kokoro, error) {
+	cmd := exec.Command("uv", "run", "internal/kokoro/kokoro.py", clips)
+	cmd.Stderr = os.Stderr
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	return &kokoro{cmd, in, bufio.NewReader(out)}, cmd.Start()
+}
+
+func (k *kokoro) stop() error {
+	k.in.Close()
+	return k.cmd.Wait()
+}
+
+func (k *kokoro) Speak(_ context.Context, s providers.Speech) (io.ReadCloser, error) {
+	line, err := json.Marshal(s.Text)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := k.in.Write(append(line, '\n')); err != nil {
+		return nil, err
+	}
+	var size uint32
+	if err := binary.Read(k.out, binary.LittleEndian, &size); err != nil {
+		return nil, err
+	}
+	pcm := make([]byte, size)
+	_, err = io.ReadFull(k.out, pcm)
+	return io.NopCloser(bytes.NewReader(pcm)), err
+}

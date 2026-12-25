@@ -147,7 +147,7 @@ func TestModelRun(t *testing.T) {
 	want := "Agent: Thanks for calling Bright Smile Dental. How can I help you?\n" +
 		"You: Agent: What day works for you?\n" +
 		"You: Agent: Good news, ten is open. What's your first and last name?\n" +
-		"You: Agent: So that's a cleaning on Tuesday at ten. The name is Ana Perez. Shall I book it?\n" +
+		"You: Agent: So that's a cleaning on Tuesday at ten. Shall I book it?\n" +
 		"You: Agent: You're all set for Tuesday at ten. If you're new here, please come ten minutes early to fill in a form. " +
 		"Is there anything else I can help you with?\n" +
 		"You: Agent: Thanks for calling. Have a great day!\n"

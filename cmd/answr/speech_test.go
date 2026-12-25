@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +23,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/providers"
 )
 
 const (
@@ -400,4 +402,43 @@ func talk(t *testing.T, s *server, says chan<- string, caller []string) []string
 func onAnyPort(c command) command {
 	c.listen = func(network, _ string) (net.Listener, error) { return net.Listen(network, "127.0.0.1:0") }
 	return c
+}
+
+// The ready-made agent has everything recorded, in a voice that Answr can't ask for more. It needs only a key to hear.
+func TestServeOnlyRecordings(t *testing.T) {
+	open, bundle := dentalBundle(t)
+	const voice = "kokoro/af_heart"
+	source := &compiler.Source{Files: map[string][]byte{compiler.GraphPath: readFile(t, filepath.Join(repo, "examples/dental/graph.json"))}}
+	if err := (&compiler.Voice{Name: voice, TTS: blip{}, Dir: t.TempDir()}).Record(t.Context(), source); err != nil {
+		t.Fatal(err)
+	}
+	delete(source.Files, compiler.GraphPath)
+	source.Files[compiler.SpeechPath] = []byte(`{"stt": "deepgram/flux-general-en-v1.5", "voice": "` + voice + `"}`)
+	path := filepath.Join(t.TempDir(), "front-desk")
+	if err := os.Rename(unpackWith(t, bundle, source.Files, on(clinicTools(t), nil)...), path); err != nil {
+		t.Fatal(err)
+	}
+
+	says := make(chan string)
+	command := onAnyPort(serveCommand(open))
+	command.addresses = map[string]string{"deepgram": fakeDeepgram(t, says)}
+	if s := startServe(t, command, path); !strings.HasSuffix(s.lines[4], "set DEEPGRAM_API_KEY to use it") {
+		t.Errorf("without a key: got %q", s.lines[4])
+	}
+	t.Setenv("DEEPGRAM_API_KEY", deepgramKey)
+	s := startServe(t, command, path)
+	said := talk(t, s, says, []string{checkup, "yes please", "Ana Perez", "yes"})
+	if len(said) != 5 || !strings.Contains(said[3], "Shall I book it?") || !strings.Contains(said[4], "You're all set") {
+		t.Errorf("the agent said %q: %s", said, s.log)
+	}
+	if strings.Contains(s.log.String(), "WARN") {
+		t.Errorf("got the log %s", s.log)
+	}
+}
+
+// blip says everything in 40 ms.
+type blip struct{}
+
+func (blip) Speak(context.Context, providers.Speech) (io.ReadCloser, error) {
+	return io.NopCloser(bytes.NewReader(make([]byte, 40*48))), nil
 }

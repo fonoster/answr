@@ -40,7 +40,7 @@ const (
 	greeting = "Thanks for calling Bright Smile Dental. How can I help you?"
 	offer    = "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
 	askName  = "What's your first and last name?"
-	confirm  = "So that's a checkup on Friday at ten thirty. The name is Bob Smith. Shall I book it?"
+	confirm  = "So that's a checkup on Friday at ten thirty. Shall I book it?"
 	allSet   = "You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form."
 	anything = "Is there anything else I can help you with?"
 	goodbye  = "Thanks for calling. Have a great day!"
@@ -49,7 +49,7 @@ const (
 	visit = `{"day":"friday","name":"Bob Smith","service":"checkup","time":"10:30"}`
 )
 
-// untilConfirm gets the agent to say the confirm from 15.5 s to 20.6 s. Each character of a reply takes 60 ms.
+// untilConfirm gets the agent to say the confirm from 15.5 s to 19.2 s. Each character of a reply takes 60 ms.
 var untilConfirm = []fake.Heard{
 	{AtMs: 4500, Text: "I want a checkup on Friday at nine"},
 	{AtMs: 11000, Text: "yeah that works"},
@@ -122,12 +122,12 @@ func TestRealtime(t *testing.T) {
 			booked: []string{visit},
 		},
 		"a yes over the last words of a question books": {
-			says:   after(fake.Heard{AtMs: 20300, Text: "yep"}, fake.Heard{AtMs: 31000, Text: "bye"}),
+			says:   after(fake.Heard{AtMs: 18900, Text: "yep"}, fake.Heard{AtMs: 31000, Text: "bye"}),
 			heard:  []string{greeting, offer, askName, strings.TrimSuffix(confirm, " it?") + " |", allSet, anything, goodbye},
 			booked: []string{visit},
 		},
 		"a yes that comes late was said before the question": {
-			// The confirm plays from 29.5 s to 34.6 s. The yes was said 1 s into it, and comes when it is over.
+			// The confirm plays from 29.5 s to 33.2 s. The yes was said 1 s into it, and comes when it is over.
 			says: []fake.Heard{
 				untilConfirm[0], {AtMs: 16000, Text: "yeah that works"}, {AtMs: 24000, Text: "My name is Bob Smith"},
 				{AtMs: 30500, Text: "yep"}, {AtMs: 42000, Text: "bye"},
@@ -257,7 +257,7 @@ func TestENG051_Silence(t *testing.T) {
 		"a yes after it books once": {
 			says: append(slices.Clone(untilConfirm), fake.Heard{AtMs: 38500, Text: "yep"}, fake.Heard{AtMs: 50000, Text: "bye"}),
 			at: map[int][]string{
-				30000: {greeting, offer, askName, confirm},
+				29000: {greeting, offer, askName, confirm},
 				31000: {greeting, offer, askName, confirm, there, again},
 				51000: {greeting, offer, askName, confirm, there, again, allSet, anything, goodbye},
 			},

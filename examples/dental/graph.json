@@ -2559,7 +2559,7 @@
       ]
     },
     "book_visit.confirm": {
-      "text": "So that's a {service} on {day} at {time}. The name is {name}. Shall I book it?"
+      "text": "So that's a {service} on {day} at {time}. Shall I book it?"
     },
     "book_visit.confirm.again": {
       "text": "Shall I book the {service} on {day} at {time}?",
@@ -2987,10 +2987,10 @@
       ]
     },
     "move_visit.confirm": {
-      "text": "Shall I move the visit of {name} to {day} at {time}?"
+      "text": "Shall I move your visit to {day} at {time}?"
     },
     "move_visit.confirm.again": {
-      "text": "Shall I move the visit of {name} to {day} at {time}?"
+      "text": "Shall I move your visit to {day} at {time}?"
     },
     "move_visit.confirm.no": {
       "text": "No problem. What day or time would you like instead?"
@@ -3186,21 +3186,21 @@
       ]
     },
     "cancel_visit.confirm": {
-      "text": "The visit of {name} is on {current_day} at {current_time}. Shall I cancel it?"
+      "text": "Your visit is on {current_day} at {current_time}. Shall I cancel it?"
     },
     "cancel_visit.confirm.again": {
-      "text": "Shall I cancel the visit of {name} on {current_day} at {current_time}?",
+      "text": "Shall I cancel your visit on {current_day} at {current_time}?",
       "ways": [
         {
-          "text": "So, shall I cancel the visit of {name} on {current_day} at {current_time}?",
+          "text": "So, shall I cancel your visit on {current_day} at {current_time}?",
           "weight": 38
         },
         {
-          "text": "Shall I go ahead and cancel the visit of {name} on {current_day} at {current_time}?",
+          "text": "Shall I go ahead and cancel your visit on {current_day} at {current_time}?",
           "weight": 32
         },
         {
-          "text": "So, would you like me to cancel the visit of {name} on {current_day} at {current_time}?",
+          "text": "So, would you like me to cancel your visit on {current_day} at {current_time}?",
           "weight": 32
         }
       ]

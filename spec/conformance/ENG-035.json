@@ -60,7 +60,7 @@
         ]
       },
       "status": 200,
-      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "content": "So that's a checkup on Friday at two. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -79,7 +79,7 @@
         ]
       },
       "status": 200,
-      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "content": "So that's a checkup on Friday at two. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -99,7 +99,7 @@
         ]
       },
       "status": 200,
-      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "content": "So that's a checkup on Friday at two. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -120,7 +120,7 @@
         ]
       },
       "status": 200,
-      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "content": "So that's a checkup on Friday at two. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -140,7 +140,7 @@
           {"role": "user", "content": "yes"},
           {
             "role": "assistant",
-            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+            "content": "So that's a checkup on Friday at two. Shall I book it?"
           },
           {"role": "user", "content": "yes"}
         ]
@@ -166,7 +166,7 @@
           {"role": "user", "content": "yes"},
           {
             "role": "assistant",
-            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+            "content": "So that's a checkup on Friday at two. Shall I book it?"
           },
           {"role": "user", "content": "yes"},
           {"role": "user", "content": "thanks"}
@@ -193,7 +193,7 @@
           {"role": "user", "content": "yes"},
           {
             "role": "assistant",
-            "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?"
+            "content": "So that's a checkup on Friday at two. Shall I book it?"
           },
           {"role": "user", "content": "yes"},
           {"role": "user", "content": "thanks"},
@@ -278,7 +278,7 @@
         ]
       },
       "status": 200,
-      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "content": "So that's a checkup on Friday at two. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -297,7 +297,7 @@
         ]
       },
       "status": 200,
-      "content": "Good news, two is open. So that's a checkup on Tuesday at two. The name is Ana Perez. Shall I book it?",
+      "content": "Good news, two is open. So that's a checkup on Tuesday at two. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 1
     },
@@ -315,7 +315,7 @@
           {"role": "user", "content": "No, Tuesday"},
           {
             "role": "assistant",
-            "content": "Good news, two is open. So that's a checkup on Tuesday at two. The name is Ana Perez. Shall I book it?"
+            "content": "Good news, two is open. So that's a checkup on Tuesday at two. Shall I book it?"
           },
           {"role": "user", "content": "yes"}
         ]
@@ -350,7 +350,7 @@
         ]
       },
       "status": 200,
-      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "content": "So that's a checkup on Friday at two. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -398,7 +398,7 @@
         ]
       },
       "status": 200,
-      "content": "So that's a checkup on Friday at two. The name is Ana Perez. Shall I book it?",
+      "content": "So that's a checkup on Friday at two. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -480,7 +480,7 @@
         ]
       },
       "status": 200,
-      "content": "So that's a checkup on Friday at two. The name is Bob Lee. Shall I book it?",
+      "content": "So that's a checkup on Friday at two. Shall I book it?",
       "answr": {"status": "open"},
       "calls": 0
     },
@@ -497,7 +497,7 @@
           {"role": "user", "content": "Bob Lee"},
           {
             "role": "assistant",
-            "content": "So that's a checkup on Friday at two. The name is Bob Lee. Shall I book it?"
+            "content": "So that's a checkup on Friday at two. Shall I book it?"
           },
           {"role": "user", "content": "yes"}
         ]
@@ -520,7 +520,7 @@
           {"role": "user", "content": "Bob Lee"},
           {
             "role": "assistant",
-            "content": "So that's a checkup on Friday at two. The name is Bob Lee. Shall I book it?"
+            "content": "So that's a checkup on Friday at two. Shall I book it?"
           },
           {"role": "user", "content": "yes"},
           {"role": "user", "content": "yes"}

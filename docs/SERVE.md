@@ -34,7 +34,7 @@ go run ./cmd/answr serve front-desk.answr
 ```console
 answr listening on 127.0.0.1:8080, this machine only and without a key
 agents: front-desk
-LLM mode: on, POST /v1/chat/completions
+Chat Completions: POST /v1/chat/completions
 off the map: backup lines only. front-desk wants groq/openai/gpt-oss-20b: set GROQ_API_KEY to use it
 speech: text only. front-desk wants deepgram/flux-general-en-v1.5 and deepgram/aura-2-thalia-en: set DEEPGRAM_API_KEY to use it
 ```
@@ -61,7 +61,7 @@ say "no that's all, thanks"
 ```text
 open: Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?
 open: What's your first and last name?
-open: So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?
+open: So that's a checkup on Friday at ten thirty. Shall I book it?
 open: You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?
 ended: Thanks for calling. Have a great day!
 ```
@@ -81,7 +81,7 @@ say "yes please"
 say "bye"
 ```
 ```text
-open: I found your checkup. The visit of Ana Perez is on Friday at ten thirty. Shall I cancel it?
+open: I found your checkup. Your visit is on Friday at ten thirty. Shall I cancel it?
 open: Okay, your visit is canceled. Is there anything else I can help you with?
 ended: Thanks for calling. Have a great day!
 ```
@@ -139,7 +139,7 @@ go run ./cmd/answr serve
 ```console
 answr listening on 127.0.0.1:8080, clients need the key
 agents: front-desk
-LLM mode: on, POST /v1/chat/completions
+Chat Completions: POST /v1/chat/completions
 off the map: front-desk asks groq/openai/gpt-oss-20b
 speech: on, GET /v1/realtime. front-desk hears with deepgram/flux-general-en-v1.5 and speaks with deepgram/aura-2-thalia-en
 ```
@@ -200,6 +200,8 @@ providers:
 - A provider that isn't in the file, or a key that is missing, stops the server, as for the live LLM. **The audio of the caller goes to
   Deepgram**, and what the agent says goes to the one with the voice.
 - **What was recorded by `answr compile --paid` plays from the bundle**, and doesn't ask the voice. The rest is spoken live.
+- **An agent with recordings in a voice that Answr can't ask for more**, as the ready-made dental one, plays those. What isn't
+  recorded counts as a voice that failed: the agent says that it can't, and the call goes on.
 - For text only, take `speech.json` out of the directory of the agent, or leave out `call.stt`.
 
 ### A service with a key
@@ -266,6 +268,9 @@ http.server.HTTPServer(("127.0.0.1", 9000), Records).serve_forever()
 `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY`, and those of speech from `DEEPGRAM_API_KEY` and `ELEVENLABS_API_KEY`. Without
 them the server starts anyway, with backup lines or text only.
 
+**With an `<agent>-tools.json` next to `<agent>.answr`, the tools are fake**: they answer [what the file says](FAKES.md#tools), and no
+real service is called. The last line at the start says so. The ready-made agents have one. An `answr.yaml` doesn't use it.
+
 ### A tool that can't be called
 
 A tool without `http`, or without its secret when there is no file, doesn't stop the server. The log says so at the start.
@@ -302,7 +307,7 @@ answr.example.com {
   heard the answer.
 - **Use a new `Answr-Session` for each call**, and read [`answr.status`](FAKES.md#read-answrstatus) to know when to hang up.
 
-[Connect Pipecat](../README.md#connect-pipecat) has a bot that does all three.
+[Connect Pipecat](PIPECAT.md) has a bot that does all three.
 
 ## Stop it
 

@@ -57,7 +57,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 	live("nothing is recorded", graph, 0)
 	voice := new(sound)
 	v, first, err := record(thalia, graph, voice)
-	if err != nil || v.Recorded != 808 || v.Texts != 808 || v.Asked != 808 || v.Live != 5 || v.Characters != 46494 || v.Spent < 1.39 || v.Spent > 1.40 {
+	if err != nil || v.Recorded != 1288 || v.Texts != 1288 || v.Asked != 1288 || v.Live != 0 || v.Characters != 73210 || v.Spent < 2.19 || v.Spent > 2.20 {
 		t.Fatalf("got %+v, %v", v, err)
 	}
 	for _, text := range voice.texts {
@@ -76,8 +76,8 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 
 	voice = new(sound)
 	changed := bytes.ReplaceAll(graph, []byte(greeting), []byte("Dental. What can I do for you?"))
-	live("a new greeting", changed, 807)
-	if v, _, err := record(thalia, changed, voice); err != nil || v.Recorded != 808 || len(voice.texts) != 1 || !strings.Contains(voice.texts[0], "What can I do") {
+	live("a new greeting", changed, 1287)
+	if v, _, err := record(thalia, changed, voice); err != nil || v.Recorded != 1288 || len(voice.texts) != 1 || !strings.Contains(voice.texts[0], "What can I do") {
 		t.Errorf("a new greeting: recorded %q, %v", voice.texts, err)
 	}
 
@@ -90,7 +90,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 	if err := os.WriteFile(clip, data[:len(data)/2], 0o644); err != nil {
 		t.Fatal(err)
 	}
-	live("a broken file", graph, 807)
+	live("a broken file", graph, 1287)
 	voice = new(sound)
 	if _, s, err := record(thalia, graph, voice); err != nil || len(voice.texts) != 1 || !maps.EqualFunc(first.Files, s.Files, bytes.Equal) {
 		t.Errorf("a broken file: recorded %q, %v", voice.texts, err)
@@ -112,7 +112,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 		}
 	}
 	voice = new(sound)
-	if v, _, err := record("deepgram/aura-2-luna-en", graph, voice); err != nil || v.Asked != 808 {
+	if v, _, err := record("deepgram/aura-2-luna-en", graph, voice); err != nil || v.Asked != 1288 {
 		t.Errorf("another voice, after those errors: got %+v, %v", v, err)
 	}
 }

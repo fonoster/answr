@@ -99,8 +99,7 @@ func TestCheck(t *testing.T) {
 			set("/handlers/silence/0/say", "book_visit.confirm"),
 		}, []string{
 			"value_not_known /flows/book_visit/steps/2/handlers/silence/0/say", // {time}
-			"value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say",
-			"value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say",
+			"value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say", "value_not_known /handlers/silence/0/say",
 		}},
 		{"a call with no branch that goes on makes nothing known", []patch{set(check+"/on/open/then", "finish"), set(check+"/on/taken/then", "finish"), line("book_visit.name", "{offer_day}")},
 			[]string{"value_not_known /flows/book_visit/steps/4/ask"}},

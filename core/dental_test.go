@@ -186,8 +186,8 @@ func TestDentalSaysWhatItWrites(t *testing.T) {
 	g := loadGraph(t, dentalGraph)
 	written := map[string][]string{
 		"book_visit":   {"service", "day", "time"},
-		"move_visit":   {"name", "day", "time"},
-		"cancel_visit": {"name", "current_day", "current_time"},
+		"move_visit":   {"day", "time"},
+		"cancel_visit": {"current_day", "current_time"},
 	}
 	check := func(line string, slots []string) {
 		wordings := append([]spec.Way{{Text: g.Lines[line].Text}}, slices.Concat(g.Lines[line].Ways, g.Lines[line].Closing)...)
@@ -217,6 +217,17 @@ func TestDentalSaysWhatItWrites(t *testing.T) {
 					check(branch.Again, offered)
 				}
 			}
+		}
+	}
+}
+
+// TestDentalIsAllRecorded has no line with a value that can be anything, such as a name. The example has to work without a text
+// to speech.
+func TestDentalIsAllRecorded(t *testing.T) {
+	g := loadGraph(t, dentalGraph)
+	for id, line := range g.Lines {
+		if Texts(g, id, 1000) == nil {
+			t.Errorf("%s can't be recorded: %q", id, line.Text)
 		}
 	}
 }

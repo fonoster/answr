@@ -49,7 +49,7 @@ func TestSession(t *testing.T) {
 			`{"type":"heard","text":"yeah that works","reading":{"intents":[{"id":"affirm","confidence":1}],"complete":true,"aside":false}}`,
 			`  {"type":"say","line":"book_visit.name","text":"What's your first and last name?"}`,
 			`{"type":"heard","text":"My name is Bob Smith","reading":{"intents":[{"id":"inform","confidence":1}],"values":[{"entity":"person_name","value":"Bob Smith"}],"complete":true,"aside":false}}`,
-			`  {"type":"say","line":"book_visit.confirm","values":{"day":"friday","name":"Bob Smith","service":"checkup","time":"10:30"},"text":"So that's a checkup on Friday at ten thirty. The name is Bob Smith. Shall I book it?"}`,
+			`  {"type":"say","line":"book_visit.confirm","values":{"day":"friday","service":"checkup","time":"10:30"},"text":"So that's a checkup on Friday at ten thirty. Shall I book it?"}`,
 			`{"type":"heard","text":"yep","reading":{"intents":[{"id":"affirm","confidence":1}],"complete":true,"aside":false}}`,
 			`  {"type":"call","call":"c2","tool":"book_visit","arguments":{"day":"friday","name":"Bob Smith","service":"checkup","time":"10:30"}}`,
 			`{"type":"tool_result","call":"c2","outcome":"booked"}`,

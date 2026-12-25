@@ -59,7 +59,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 		if want := []string{
 			"answr listening on " + strings.TrimPrefix(s.url, "http://") + ", clients need the key",
 			"agents: front-desk, billing",
-			"LLM mode: on, POST /v1/chat/completions",
+			"Chat Completions: POST /v1/chat/completions",
 			"off the map: backup lines only",
 			"speech: text only",
 		}; !slices.Equal(s.lines, want) {
@@ -119,13 +119,45 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 		if want := []string{
 			"answr listening on " + strings.TrimPrefix(s.url, "http://") + ", this machine only and without a key",
 			"agents: front-desk",
-			"LLM mode: on, POST /v1/chat/completions",
+			"Chat Completions: POST /v1/chat/completions",
 			"off the map: backup lines only",
 			"speech: text only",
 		}; !slices.Equal(s.lines, want) || !slices.Equal(asked, []string{localAddress, localAddress}) {
 			t.Errorf("got %q, on %q", s.lines, asked)
 		}
 		(&conversation{server: s, model: "front-desk"}).says(t, checkup, tenThirty)
+	})
+
+	t.Run("with fake tools next to the bundle", func(t *testing.T) {
+		dir := t.TempDir()
+		path, rules := filepath.Join(dir, "front-desk.answr"), filepath.Join(dir, "front-desk-tools.json")
+		clinic := clinicTools(t) // the real one, which nobody may call
+		if err := os.CopyFS(path, os.DirFS(unpack(t, bundle, on(clinic, nil)...))); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(rules, []byte(`[{"tool": "nope", "outcome": "full"}]`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := run(t, open, "serve", path); got.code != 1 || !strings.Contains(got.err, `front-desk-tools.json: the agent has no tool "nope"`) {
+			t.Errorf("with a wrong rule: got %+v", got)
+		}
+		data, err := os.ReadFile(filepath.Join(repo, "examples/dental/fake-tools.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(rules, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		c := serveCommand(open)
+		c.listen = func(network, _ string) (net.Listener, error) { return net.Listen(network, "127.0.0.1:0") }
+		s := startServe(t, c, path)
+		if want := "tools: fake, they answer from " + rules; s.lines[len(s.lines)-1] != want {
+			t.Errorf("got %q, want %q", s.lines, want)
+		}
+		(&conversation{server: s, model: "front-desk"}).says(t, checkup, tenThirty)
+		if n := len(clinic.Tools.Requests()); n != 0 {
+			t.Errorf("the real service got %d requests", n)
+		}
 	})
 }
 
@@ -532,6 +564,9 @@ func startServe(t *testing.T, c command, args ...string) *server {
 	t.Cleanup(func() { s.stop() })
 	want := 5
 	if config, err := os.ReadFile(args[len(args)-1]); err == nil && bytes.Contains(config, []byte("\nrecords:")) {
+		want = 6
+	}
+	if _, err := os.Stat(strings.TrimSuffix(args[len(args)-1], ".answr") + "-tools.json"); err == nil {
 		want = 6
 	}
 	for lines := bufio.NewScanner(out); len(s.lines) < want && lines.Scan(); {

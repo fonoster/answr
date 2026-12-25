@@ -6,7 +6,7 @@ on:
     tags: ["v*"]
   workflow_dispatch:
   pull_request:
-    paths: [".github/workflows/release.yaml", ".scripts/*", "examples/**", "nlu/onnx/**"]
+    paths: [".github/workflows/release.yaml", ".scripts/*", "examples/**", "nlu/onnx/**", "internal/kokoro/**"]
 
 permissions:
   contents: read
@@ -34,6 +34,13 @@ jobs:
           cache: false
       - run: go build -o answr ./cmd/answr
       - run: ./answr setup
+      - name: Keep the recordings of the dental agent
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .kokoro
+          key: kokoro-${{ hashFiles('examples/dental/graph.json', 'internal/kokoro/*') }}
+          restore-keys: kokoro-
+      - run: pipx install uv==0.14.0
       - run: .scripts/make-agents.sh ./answr
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -91,7 +98,7 @@ jobs:
             echo "Hello" | ./answr run "$agent" "$@" | tee said.txt
             grep -q '^Agent: ' said.txt
           done
-      - name: The commands of the README for Windows
+      - name: The commands of docs/INSTALL.md for Windows
         if: runner.os == 'Windows'
         shell: powershell
         run: |
@@ -99,10 +106,10 @@ jobs:
           tar -xf $env:GITHUB_WORKSPACE\dist\answr-windows-x64.zip
           cd answr-windows-x64
           "Hello" | .\answr run agents/dental.answr --tools agents/dental-tools.json
-          Start-Process .\answr-fake agents/dental.answr
+          Start-Process .\answr -ArgumentList serve, agents/dental.answr
           Start-Sleep 20
-          '{"script":' + (Get-Content -Raw agents/dental-tools.json) + '}' | Set-Content -Encoding ascii script.json
-          curl.exe -f -X PUT 127.0.0.1:8080/providers/tools -d '@script.json'
+          '{"model":"dental","messages":[{"role":"user","content":"Hello"}]}' | Set-Content -Encoding ascii hello.json
+          curl.exe -f 127.0.0.1:8080/v1/chat/completions -H "Content-Type: application/json" -d '@hello.json'
           if ($LASTEXITCODE) { exit 1 }
       - name: Tests, with the real matching model
         env:

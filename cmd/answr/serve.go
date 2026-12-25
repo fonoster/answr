@@ -26,6 +26,7 @@ import (
 	"github.com/fonoster/answr/engine"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/providers"
+	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/providers/secret"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/record"
@@ -47,6 +48,8 @@ With no arguments, it reads answr.yaml in the current directory: the agents, whe
 need. With a bundle it needs no file: it serves that agent on 127.0.0.1:8080, to this machine only and without a key. The
 keys of its models then come from OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, DEEPGRAM_API_KEY and ELEVENLABS_API_KEY.
 A bundle is a .answr file, or a directory with its files. The name of its agent is the last part of its path, without .answr.
+When there is an agent-tools.json next to agent.answr, the tools are fake and answer what it says, as in docs/FAKES.md. No
+real service is called then. The ready-made agents have one.
 
 Ctrl-C or SIGTERM stops it once the turns that are running end. A second Ctrl-C stops it at once.
 
@@ -74,10 +77,12 @@ type served struct {
 	name, path string
 	bundle     *spec.Bundle
 	tools      *tools.Runner
-	llm        providers.LLM  // nil for backup lines only
-	missing    string         // what to do to get the live LLM that the bundle asks for
-	speech     *engine.Speech // nil for text only
-	mute       string         // what to do to get the speech that the bundle asks for
+	rules      string          // what its fake tools answer from, or "" for the real ones
+	fakes      *fake.Providers // nil for the real ones
+	llm        providers.LLM   // nil for backup lines only
+	missing    string          // what to do to get the live LLM that the bundle asks for
+	speech     *engine.Speech  // nil for text only
+	mute       string          // what to do to get the speech that the bundle asks for
 }
 
 func (c command) serve(ctx context.Context, args []string) error {
@@ -112,8 +117,12 @@ func (c command) serve(ctx context.Context, args []string) error {
 		return err
 	}
 	for i := range s.agents {
-		if err := s.prepare(&s.agents[i], log); err != nil {
+		a := &s.agents[i]
+		if err := s.prepare(a, log); err != nil {
 			return err
+		}
+		if a.fakes != nil {
+			defer a.fakes.Close()
 		}
 	}
 	s.addresses = c.addresses
@@ -161,8 +170,13 @@ func (c command) serve(ctx context.Context, args []string) error {
 	}
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
-	fmt.Fprintf(c.out, "answr listening on %s, %s\nagents: %s\nLLM mode: on, POST /v1/chat/completions\noff the map: %s\nspeech: %s\n",
+	fmt.Fprintf(c.out, "answr listening on %s, %s\nagents: %s\nChat Completions: POST /v1/chat/completions\noff the map: %s\nspeech: %s\n",
 		listener.Addr(), access, strings.Join(s.agentNames(), ", "), s.offTheMap(), s.overAudio())
+	for _, a := range s.agents {
+		if a.fakes != nil {
+			fmt.Fprintf(c.out, "tools: fake, they answer from %s\n", a.rules)
+		}
+	}
 	if sender != nil {
 		where, _ := url.Parse(s.records.URL) // the spec read it
 		fmt.Fprintf(c.out, "records: sent to %s\n", where.Host)
@@ -218,7 +232,12 @@ func withoutFile(path string) (*serving, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &serving{listen: localAddress, agents: []served{{name: name, path: path}}}, nil
+	a := served{name: name, path: path}
+	rules := strings.TrimSuffix(filepath.Clean(path), ".answr") + "-tools.json"
+	if _, err := os.Stat(rules); err == nil {
+		a.rules = rules
+	}
+	return &serving{listen: localAddress, agents: []served{a}}, nil
 }
 
 // readServing reads the file and its secrets. "" is answr.yaml in the current directory.
@@ -332,7 +351,19 @@ func (s *serving) prepare(a *served, log *slog.Logger) error {
 	if a.bundle, err = cli.OpenBundle(a.path); err != nil {
 		return fail(err)
 	}
-	if a.tools, err = tools.New(a.bundle.Graph, s.names); err == nil {
+	graph := a.bundle.Graph
+	if a.rules != "" {
+		rules, err := readRules(a.rules, graph)
+		if err != nil {
+			return fail(err)
+		}
+		if a.fakes, err = fake.Start(); err != nil {
+			return fail(err)
+		}
+		a.fakes.Tools.Set(fake.Behavior[fake.Rule]{Script: rules})
+		graph = cli.OnFakes(graph, a.fakes.Tools)
+	}
+	if a.tools, err = tools.New(graph, s.names); err == nil {
 		err = cli.Check(a.bundle, a.tools)
 	}
 	if err != nil {

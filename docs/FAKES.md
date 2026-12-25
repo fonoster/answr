@@ -10,7 +10,7 @@ agent converses is for the benchmark agents and their evals.
 
 `answr-fake` is for an app that talks to Answr. It is the real [engine](ARCHITECTURE.md#llm-interface) and the real matching
 model, with fake providers. It asks for no key, and ignores one that is sent. It comes with [the
-download](../README.md#try-it). With Go, a C compiler and a checkout of this repository (the first command downloads up to
+download](INSTALL.md). With Go, a C compiler and a checkout of this repository (the first command downloads up to
 349 MB, once):
 
 ```bash
@@ -65,7 +65,7 @@ say "no that's all, thanks"
 ```text
 open: Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?
 open: What's your first and last name?
-open: So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?
+open: So that's a checkup on Friday at ten thirty. Shall I book it?
 open: You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?
 ended: Thanks for calling. Have a great day!
 ```
@@ -108,7 +108,7 @@ curl -X PUT localhost:8080/providers/stt -d '{"script": [{"atMs": 5000, "text": 
 
 ### Pipecat
 
-[Connect Pipecat](../README.md#connect-pipecat) has a bot that works with `answr-fake` as it does with `answr serve`.
+[Connect Pipecat](PIPECAT.md) has a bot that works with `answr-fake` as it does with `answr serve`.
 
 ## Start them from a Go test
 
