@@ -32,6 +32,9 @@ is 1, and a mistake in the arguments is 2.
 
 The same call always has the same words. The day of a call is today.
 
+It has the [limits of the engine](ARCHITECTURE.md#llm-interface): a sentence has at most 2,000 characters, and a call is forgotten 1
+hour after its last request, or 10 minutes after it once it is over.
+
 ### Hold a call
 
 First say what the tools answer, over the [control API](#control-api). It is on the same address, and there is no other way to

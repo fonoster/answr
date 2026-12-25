@@ -121,8 +121,9 @@ Idempotency-Key: "s-81f3/c1"
   `true`. An argument with the name of a parameter in the URL replaces it.
 - **`Idempotency-Key`**: on every call, as in the
   [IETF draft](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), a quoted string: the session id,
-  `/`, the call id. Call ids start at `c1` in every session, so the call id alone would make two callers look like one. A
-  `retry` sends the same key, so a service that honors it never books twice.
+  `/`, the call id. The session id is new each time that a call starts, even when the client uses its key again. Only
+  `answr-fake` sends the client's key as it is, so that a test can know it. Call ids start at `c1` in every session, so the call
+  id alone would make two callers look like one. A `retry` sends the same key, so a service that honors it never books twice.
 - **`url`**: absolute, `http` or `https`, with no user, password or secret in it.
 - **`headers`**: a value is one whole `secret://name`, `Bearer` included in the secret, or has no secret. The agent can't
   set `Idempotency-Key` or `Content-Type`.

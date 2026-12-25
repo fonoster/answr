@@ -3,6 +3,7 @@ package engine
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -13,14 +14,20 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
 
-// maxBody is how many bytes a request can have.
-const maxBody = 1 << 20
+const (
+	maxBody     = 1 << 20 // bytes of a request
+	maxSentence = 2000    // characters. Reading one takes time that grows with the square of its length
+
+	maxIgnored     = 100 // names of fields that are logged for each agent
+	maxIgnoredName = 80  // characters
+)
 
 // Agent is an agent and the name that clients use for it, as `model`.
 type Agent struct {
@@ -33,6 +40,8 @@ type Options struct {
 	Now  func() time.Time // the day of each call and `created`. nil is time.Now
 	Seed int64            // of every session
 	Log  *slog.Logger     // nil logs nothing
+	// CallID gives the id that a new session sends to its tools, from the key of the client. nil uses the key itself.
+	CallID func(key string) string
 }
 
 // Engine is an http.Handler with POST /v1/chat/completions and GET /v1/models.
@@ -43,25 +52,13 @@ type Engine struct {
 	mux     *http.ServeMux
 
 	turns sync.RWMutex // held for reading by every turn, so that Reset can wait for them
-	mu    sync.Mutex   // for the two maps
-	calls map[string]*call
-	// ignored has the fields that were already logged.
-	ignored map[ignoredField]bool
+	mu    sync.Mutex   // for the two below
+	calls calls
+	// ignored has the fields that were already logged, by agent.
+	ignored map[string]map[string]bool
 }
 
-type ignoredField struct{ agent, field string }
-
-// call is one session. The state is only for whoever has the turn.
-type call struct {
-	turn    chan struct{} // holds one value during a turn. Unlike a mutex, it is first come, first served
-	agent   string
-	session *session.Session // nil until the call starts
-	count   int              // of answers
-	last    *answer          // nil when the first turn failed
-	warned  bool             // that the app says other words
-}
-
-// answer is what a turn gave, and the messages it was for.
+// answer is what a turn gave, and what it was for.
 type answer struct {
 	id       string
 	created  int64
@@ -69,7 +66,9 @@ type answer struct {
 	says     []string
 	proof    string // the words that show it was heard
 	status   session.Status
-	messages []message
+	request  [sha256.Size]byte // the digest of its messages
+	sentence string
+	said     bool // there was a sentence
 }
 
 // New serves the agents. Two with one name, or one with none, is an error.
@@ -92,7 +91,7 @@ func New(agents []Agent, o Options) (*Engine, error) {
 	}
 	e := &Engine{
 		Options: o, agents: slices.Clone(agents), started: o.Now(), mux: http.NewServeMux(),
-		calls: map[string]*call{}, ignored: map[ignoredField]bool{},
+		calls: calls{byID: map[string]*call{}}, ignored: map[string]map[string]bool{},
 	}
 	e.mux.HandleFunc("POST /v1/chat/completions", e.chat)
 	e.mux.HandleFunc("GET /v1/models", e.models)
@@ -105,7 +104,9 @@ func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) { e.mux.Serve
 func (e *Engine) Reset() {
 	e.turns.Lock()
 	defer e.turns.Unlock()
-	clear(e.calls)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.calls.clear()
 }
 
 func (e *Engine) models(w http.ResponseWriter, _ *http.Request) {
@@ -153,39 +154,60 @@ func (e *Engine) chat(w http.ResponseWriter, r *http.Request) {
 func (e *Engine) logIgnored(req *request) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	logged := e.ignored[req.model]
+	if logged == nil {
+		logged = map[string]bool{}
+		e.ignored[req.model] = logged
+	}
 	for _, field := range req.ignored {
-		if key := (ignoredField{req.model, field}); !e.ignored[key] {
-			e.ignored[key] = true
+		if utf8.RuneCountInString(field) > maxIgnoredName {
+			field = string([]rune(field)[:maxIgnoredName])
+		}
+		switch {
+		case len(logged) > maxIgnored:
+			return
+		case logged[field]:
+			continue
+		case len(logged) == maxIgnored:
+			e.Log.Info("ignoring more fields that mean nothing to Answr. Their names are not logged", "agent", req.model)
+		default:
 			e.Log.Info("ignoring a field that means nothing to Answr", "agent", req.model, "field", field)
 		}
+		logged[field] = true
 	}
 }
 
-func (e *Engine) callOf(id string) *call {
+func (e *Engine) enter(id string) *call {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	c, ok := e.calls[id]
-	if !ok {
-		c = &call{turn: make(chan struct{}, 1)}
-		e.calls[id] = c
-	}
-	return c
+	return e.calls.enter(id, e.Now())
+}
+
+func (e *Engine) leave(c *call) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.calls.leave(c, e.Now())
 }
 
 // answer runs a turn, or gives the last answer again when the caller said nothing new.
 func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *failure) {
 	e.turns.RLock()
 	defer e.turns.RUnlock()
-	c := e.callOf(req.session)
+	c := e.enter(req.session)
+	if c == nil {
+		return nil, &failure{http.StatusServiceUnavailable, "too_many_sessions", "", "there are too many open calls to start another one"}
+	}
+	defer e.leave(c)
 	c.turn <- struct{}{}
 	defer func() { <-c.turn }()
 
 	sentence, said := req.sentence()
+	digest := req.digest()
 	if c.session != nil {
 		switch {
 		case c.agent != a.Name:
 			return nil, invalid("other_model", "model", "this session started with another agent")
-		case c.last != nil && slices.Equal(c.last.messages, req.messages):
+		case c.last != nil && c.last.request == digest:
 			e.Log.Info("the same messages again: nothing was heard, and the last answer was sent again", "session", req.session)
 			return c.last, nil
 		case c.last != nil && !said:
@@ -193,28 +215,37 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 		}
 	}
 
-	s := c.session
-	var reply session.Reply
-	if s == nil {
-		now := e.Now()
-		date, err := a.Agent.Today(now)
-		if err == nil {
-			s, reply, err = a.Agent.Start(ctx, session.Options{ID: req.session, Date: date, Seed: e.Seed})
-		}
-		if err != nil {
-			return nil, e.failed(req, err)
-		}
-	}
 	unheard := said && e.isUnheard(c, req)
-	if s.Status() == session.Ended || s.Status() == session.Handoff {
+	if c.isOver() {
 		if unheard { // or the caller would get no goodbye, and the client wouldn't know that the call is over
 			return c.last, nil
 		}
 		return nil, invalid("session_ended", "", "the call of this session is over")
 	}
+	if said && utf8.RuneCountInString(sentence) > maxSentence {
+		return nil, badField("messages", fmt.Sprintf("must end with a sentence of at most %d characters", maxSentence))
+	}
+
+	s := c.session
+	var reply session.Reply
+	if s == nil {
+		id := req.session
+		if e.CallID != nil {
+			id = e.CallID(id)
+		}
+		now := e.Now()
+		date, err := a.Agent.Today(now)
+		if err == nil {
+			s, reply, err = a.Agent.Start(ctx, session.Options{ID: id, Date: date, Seed: e.Seed})
+		}
+		if err != nil {
+			return nil, e.failed(req, err)
+		}
+	}
 	if said || c.session != nil {
 		var err error
 		reply, err = s.Hear(ctx, nlu.Heard{Text: sentence, Final: true, Unheard: unheard})
+		e.logTools(req, reply)
 		if err != nil {
 			// A new call that heard nothing never started. One that failed may have sent a booking, so it stays.
 			if s.Status() == session.Failed {
@@ -223,11 +254,15 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 			return nil, e.failed(req, err)
 		}
 	}
+	if c.session == nil && req.sentences() > 1 {
+		e.Log.Warn("a new session with an earlier conversation: it starts from the beginning", "agent", a.Name, "session", req.session)
+	}
 	c.agent, c.session = a.Name, s
 	c.count++
 	c.last = &answer{
 		id: fmt.Sprintf("chatcmpl-%s-%d", req.session, c.count), created: e.Now().Unix(), model: a.Name,
-		says: says(reply.Steps), proof: proof(reply), status: s.Status(), messages: req.messages,
+		says: says(reply.Steps), proof: proof(reply), status: s.Status(),
+		request: digest, sentence: sentence, said: said,
 	}
 	return c.last, nil
 }
@@ -235,17 +270,13 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 // isUnheard says that the caller spoke again before the last answer reached them. The request then has the sentence that was
 // answered and, after it, none of the words of the answer.
 func (e *Engine) isUnheard(c *call, req *request) bool {
-	if c.last == nil {
-		return false
-	}
-	sentence, said := (&request{messages: c.last.messages}).sentence()
-	if !said {
+	if c.last == nil || !c.last.said {
 		return false
 	}
 	// The last message is the new sentence, which can have the same words. The history can be cut at the start.
 	earlier := req.messages[:len(req.messages)-1]
 	i := len(earlier) - 1
-	for i >= 0 && earlier[i] != (message{user, sentence}) {
+	for i >= 0 && earlier[i] != (message{user, c.last.sentence}) {
 		i--
 	}
 	if i < 0 {
@@ -296,6 +327,15 @@ func hasWordsOf(text, answer string) bool {
 func words(text string) []string {
 	text = strings.NewReplacer("'", "", "’", "").Replace(strings.ToLower(text))
 	return strings.FieldsFunc(text, func(r rune) bool { return !unicode.In(r, unicode.L, unicode.M, unicode.N) })
+}
+
+// logTools logs why each tool failed.
+func (e *Engine) logTools(req *request, r session.Reply) {
+	for _, step := range r.Steps {
+		if result, ok := step.Event.(spec.ToolResult); ok && step.Err != nil {
+			e.Log.Warn("a tool failed", "agent", req.model, "session", req.session, "call", result.Call, "reason", step.Err)
+		}
+	}
 }
 
 // failed logs why a turn failed, without what the caller said: an error of nlu can quote it, so only its kind is logged.

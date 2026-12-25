@@ -1,0 +1,34 @@
+{
+  "id": "ENG-038",
+  "title": "A session key has at most 200 characters",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {},
+  "tools": [],
+  "steps": [
+    {
+      "session": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "body": {
+        "model": "agent",
+        "messages": []
+      },
+      "status": 200,
+      "content": "Thanks for calling Bright Smile Dental. How can I help you?",
+      "answr": {
+        "status": "open"
+      }
+    },
+    {
+      "session": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "body": {
+        "model": "agent",
+        "messages": []
+      },
+      "status": 400,
+      "error": {
+        "code": "bad_session"
+      }
+    }
+  ]
+}
