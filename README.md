@@ -59,14 +59,15 @@ Closing that gap is the main job here. We will publish the results for
 ## How it will look
 
 > [!NOTE]
-> **Only `answr retrain` and `answr run` work so far.** `retrain` turns a finished graph and its example phrasings into a
-> bundle, with no LLM. `run` talks to it in your terminal. The other commands below show where we are going. To talk to the
-> dental agent, with Go and a C compiler:
+> **Only `answr retrain`, `answr run` and `answr eval` work so far.** `retrain` turns a finished graph and its example
+> phrasings into a bundle, with no LLM. `run` talks to it in your terminal. `eval` runs the scripted calls of the agent file.
+> The other commands below show where we are going. To talk to the dental agent, with Go and a C compiler:
 >
 > ```sh
 > .scripts/fetch-model.sh   # the matching model: 252 MB, once
 > go run ./cmd/answr retrain examples/dental -o dental.answr
 > go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
+> go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
 > ```
 
 You write an agent file:
@@ -99,10 +100,10 @@ tools:
 You compile it, test it and serve it:
 
 ```sh
-answr compile agent.yaml -o front-desk.answr   # the LLM and the voice work here, once
-answr eval front-desk.answr                    # scripted calls and simulated callers
-answr run front-desk.answr --tools rules.json  # talk to it in your terminal, with fake tools
-answr serve                                    # OpenAI-style APIs for your app
+answr compile agent.yaml -o front-desk.answr                # the LLM and the voice work here, once
+answr eval front-desk.answr agent.yaml --tools rules.json   # its scripted calls, with fake tools
+answr run front-desk.answr --tools rules.json               # talk to it in your terminal, with fake tools
+answr serve                                                 # OpenAI-style APIs for your app
 ```
 
 Your app calls it like any OpenAI-style API:
