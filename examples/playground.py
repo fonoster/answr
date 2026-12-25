@@ -47,9 +47,8 @@ from pipecat.workers.runner import WorkerRunner
 
 ANSWR = "http://127.0.0.1:8080/v1"
 PAGE = "http://localhost:7860"
-HERE = pathlib.Path(__file__).parent
-AGENT = HERE / "agents" / "dental.answr"
-WHISPER = HERE / "whisper"
+AGENT = pathlib.Path("agents/dental.answr")  # in the current folder
+WHISPER = pathlib.Path("whisper")
 SERVE = "    ./answr serve agents/dental.answr"
 RATE = 24000  # samples per second of the recordings
 
@@ -105,7 +104,7 @@ def get_whisper():
     except httpx.HTTPError as err:
         sys.exit(f"\nThe download stopped. Check your connection, and run this again.\n({err or type(err).__name__})")
     part.rename(WHISPER)
-    tell(f"To choose another one later, delete {WHISPER}")
+    tell(f"To choose another one later, delete {WHISPER.resolve()}")
 
 
 def hear(sound):
@@ -224,6 +223,8 @@ def check_port():
 
 
 def check_answr():
+    if not AGENT.exists():
+        sys.exit("This needs agents/dental.answr, which isn't in this folder. Run it in the folder of the Answr download.")
     try:
         agents = [agent["id"] for agent in json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"]]
     except (OSError, ValueError):

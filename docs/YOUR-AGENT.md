@@ -1,6 +1,11 @@
 # Your agent in one file
 
-An agent is one file. This one is in the download, as `my-agent.yaml`:
+An agent is one file. Get this example, and the pretend answers of its tool, in the folder of Answr:
+
+```sh
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent.yaml
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent-tools.json
+```
 
 ```yaml
 # my-agent.yaml

@@ -9,7 +9,7 @@ root=dist/$name
 rm -rf "$root"
 mkdir -p "$root"
 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$root/" ./cmd/answr ./cmd/answr-fake
-cp LICENSE examples/playground{,-live}.py examples/my-agent{.yaml,-tools.json} "$root/"
+cp LICENSE "$root/"
 cp -R agents "$root/agents"
 
 # The licenses of what is compiled in: Go itself, and each module.

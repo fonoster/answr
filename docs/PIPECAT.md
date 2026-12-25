@@ -2,8 +2,8 @@
 
 [Pipecat](https://docs.pipecat.ai) can connect to Answr in two ways: speech to speech, or with Answr as its LLM.
 
-Two scripts in the download are ready to run, and to copy from: `playground-live.py` for the first way, and `playground.py` for
-the second, with Whisper on your computer and the recordings of the dental agent. Below is the least that each way needs.
+Two scripts are ready to run, and to copy from: [`playground-live.py`](../examples/playground-live.py) for the first way, and
+[`playground.py`](../examples/playground.py) for the second, with Whisper on your computer and the recordings of the dental agent. Below is the least that each way needs.
 
 ## Speech to speech
 

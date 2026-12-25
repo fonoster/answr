@@ -26,7 +26,7 @@ cd answr-windows-x64
 
 On Windows, write `.\answr` wherever the documentation has `./answr`, and `$env:NAME = "..."` instead of `export NAME=...`.
 
-`uv run playground.py` is the same everywhere.
+Then call the dental agent as in the [README](../README.md#quick-start). On Windows, write `curl.exe` instead of `curl`.
 
 ## Talk to an agent by typing
 

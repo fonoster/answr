@@ -34,6 +34,7 @@ tar -xzf answr-macos-arm64.tar.gz && cd answr-macos-arm64
 **4. Call it**, from a second terminal in the same folder.
 
 ```sh
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/playground.py
 uv run playground.py
 ```
 
@@ -50,7 +51,14 @@ Your own agent, with a live LLM for what nobody planned. It uses paid services.
 export ANTHROPIC_API_KEY=... GROQ_API_KEY=... DEEPGRAM_API_KEY=...
 ```
 
-**2. Edit `my-agent.yaml`**, which is in the download:
+**2. Get an example to start from**, in the same folder:
+
+```sh
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent.yaml
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent-tools.json
+```
+
+Edit it as you like. This is its start:
 
 ```yaml
 # my-agent.yaml
@@ -86,6 +94,7 @@ Then compile it. This spends 5 dollars at most.
 **4. Call it**, from the second terminal.
 
 ```sh
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/playground-live.py
 uv run playground-live.py
 ```
 

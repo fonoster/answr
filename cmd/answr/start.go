@@ -6,9 +6,6 @@ import (
 	"strings"
 )
 
-// playground is the script of a release that calls its ready-made agent from a browser.
-const playground = "playground.py"
-
 // started says what is served. An agent that needs no key says only what somebody new has to know. The rest gets a line for
 // each thing that can be off, and why.
 func (s *serving) started(address string) string {
@@ -25,7 +22,7 @@ func (s *serving) started(address string) string {
 		}
 		out.WriteString("\n")
 		if a.missing != "" {
-			out.WriteString("No live LLM: it only knows what was planned. To add one: https://github.com/fonoster/answr#full-experience\n")
+			out.WriteString("No live LLM: it only knows what was planned.\n")
 		}
 	} else {
 		fmt.Fprintf(&out, "agents: %s\nChat Completions: POST /v1/chat/completions\noff the map: %s\nspeech: %s\n",
@@ -33,9 +30,6 @@ func (s *serving) started(address string) string {
 		if a.rules != "" {
 			fmt.Fprintf(&out, "tools: fake, they answer from %s\n", a.rules)
 		}
-	}
-	if _, err := os.Stat(playground); err == nil && s.file == "" && s.agents[0].onlyRecordings() {
-		fmt.Fprintf(&out, "To talk to it, in a second terminal: uv run %s\n", playground)
 	}
 	return out.String()
 }

@@ -431,17 +431,14 @@ func TestServeOnlyRecordings(t *testing.T) {
 		}
 	}
 	t.Chdir(dir)
-	for name, data := range map[string][]byte{"front-desk-tools.json": readFile(t, filepath.Join(repo, "examples/dental/fake-tools.json")), playground: nil} {
-		if err := os.WriteFile(name, data, 0o644); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile("front-desk-tools.json", readFile(t, filepath.Join(repo, "examples/dental/fake-tools.json")), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	s := startServe(t, command, path)
 	if want := []string{
 		"Answr is running on " + s.url + ", for this machine only",
 		"Agent: front-desk. Its bookings are pretend.",
-		"No live LLM: it only knows what was planned. To add one: https://github.com/fonoster/answr#full-experience",
-		"To talk to it, in a second terminal: uv run playground.py",
+		"No live LLM: it only knows what was planned.",
 	}; !slices.Equal(s.lines, want) {
 		t.Errorf("without a key: got %q", s.lines)
 	}
