@@ -240,7 +240,7 @@ func withoutFile(path string) (*serving, error) {
 func readServing(config string) (*serving, error) {
 	path, file, err := readServer(config)
 	if config == "" && errors.Is(err, fs.ErrNotExist) {
-		return nil, errors.New("there is no answr.yaml here. Write one, name another with --config, or serve one agent with: answr serve <bundle>")
+		return nil, fmt.Errorf("there is no answr.yaml here. Write one, name another with --config, or serve one agent with: %s serve <bundle>", cli.Command())
 	} else if err != nil {
 		return nil, err
 	}

@@ -55,7 +55,9 @@ type Model interface {
 // OpenModel opens the model that answr setup downloaded.
 func OpenModel() (Model, error) {
 	files, err := onnx.Cached()
-	if err != nil {
+	if errors.Is(err, onnx.ErrMissing) {
+		return nil, fmt.Errorf("%w. To download it, once, run: %s setup", err, Command())
+	} else if err != nil {
 		return nil, err
 	}
 	return onnx.Open(files)

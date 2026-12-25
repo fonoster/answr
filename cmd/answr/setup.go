@@ -44,7 +44,9 @@ func (c command) setup(ctx context.Context, args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) // so that it still deletes what it has of a file
 	defer stop()
-	if err := missing.Get(ctx, c.out); err != nil {
+	if err := missing.Get(ctx, c.out); errors.Is(err, onnx.ErrStopped) {
+		return fmt.Errorf("%w. To go on, run: %s setup", err, cli.Command())
+	} else if err != nil {
 		return err
 	}
 	// A library of the system may be missing, and here is the best place to hear of it.

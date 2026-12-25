@@ -9,7 +9,7 @@ import (
 func TestCached(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("ANSWR_CACHE", dir)
-	missing := "the matching model isn't in " + dir + ". To download it, once, run: answr setup"
+	missing := "the matching model is missing from " + dir
 	if _, err := Cached(); err == nil || err.Error() != missing {
 		t.Errorf("got %v", err)
 	}

@@ -38,7 +38,10 @@ func cache() (string, error) {
 	return filepath.Join(home, ".cache", "answr"), nil
 }
 
-// Cached finds what Setup downloaded.
+// ErrMissing is for a model that wasn't downloaded yet.
+var ErrMissing = errors.New("the matching model is missing")
+
+// Cached finds what was downloaded, or gives ErrMissing.
 func Cached() (Config, error) {
 	dir, err := cache()
 	if err != nil {
@@ -51,7 +54,7 @@ func Cached() (Config, error) {
 	}
 	for _, path := range []string{c.Model, c.Tokenizer, c.Library} {
 		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-			return Config{}, fmt.Errorf("the matching model isn't in %s. To download it, once, run: answr setup", dir)
+			return Config{}, fmt.Errorf("%w from %s", ErrMissing, dir)
 		} else if err != nil {
 			return Config{}, fmt.Errorf("looking for the matching model: %w", err)
 		}
