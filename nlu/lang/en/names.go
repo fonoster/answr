@@ -1,13 +1,22 @@
 package en
 
-import "github.com/fonoster/answr/nlu/lang"
+import (
+	"strings"
+
+	"github.com/fonoster/answr/nlu/lang"
+)
 
 var names = lang.Names{
-	Strong: lang.NewPhrases("my|the name is", "my|the names", "name is", "under the name of?", "his|her|their|full name is", "his|her|full names", "can|could|may call me", "people call me"),
-	Middle: lang.NewPhrases("just|please|and? call me", "call me", "this is", "under", "put it under", "its under"),
-	Weak:   lang.NewPhrases("its", "it is", "thats", "that is", "that would be", "im", "i am", "its|it for", "it is for", "for"),
-	Put:    lang.NewPhrases("you can|could? put"),
-	Most:   3,
+	Strong:  lang.NewPhrases("my|the name is", "my|the names", "name is", "under the name of?", "his|her|their|full name is", "his|her|full names", "can|could|may call me", "people call me"),
+	Middle:  lang.NewPhrases("just|please|and? call me", "call me", "this is", "under", "put it under", "its under"),
+	Weak:    lang.NewPhrases("its", "it is", "thats", "that is", "that would be", "im", "i am", "its|it for", "it is for", "for"),
+	Put:     lang.NewPhrases("you can|could? put"),
+	Try:     lang.NewPhrases("try"),
+	Doing:   "ing",
+	Moves:   lang.NewPhrases("move|moving|cancel|canceling|cancelling|reschedule|rescheduling|change|changing"),
+	Visit:   lang.NewPhrases("_? " + strings.Join(visits, "|")),
+	Towards: lang.NewWords("to"),
+	Most:    3,
 
 	Everyday: lang.NewWords(`a an the and or but if because cause as at on in of to from with without under over about by for off out up down into i im
 		ive id ill me my mine myself we were weve our us you your yours youre youve he hes his him she shes her they theyre their
@@ -72,6 +81,7 @@ var names = lang.Names{
 	Particles: lang.NewWords("de del della di da dos das do du la las los el al van von der den ter bin ibn bint abu st y"),
 	Given:     lang.NewWords("van al den la st y"),
 	Titles:    lang.NewWords("mr mrs ms miss mister dr doctor prof professor"),
+	Doctors:   lang.NewWords("dr doctor"),
 	Short:     lang.NewWords("mr mrs ms dr prof st"),
 	Articles:  lang.NewWords("my his her our the"),
 	Own:       "'s",
@@ -89,6 +99,7 @@ var names = lang.Names{
 	Breaks:    lang.NewWords("and but"),
 	Refuse:    lang.NewWords("not"),
 	Fix:       lang.NewWords("no sorry wait mean actually correction"),
+	Thanks:    lang.NewPhrases("thanks a? lot|again?", "thank you so|very? much?", "bye|goodbye"),
 	Seeks: lang.NewWords("looking waiting asking searching ready time pay paying paid covered good bad reason need here what how that room place",
 		"it not think"),
 	Goes: lang.NewWords("to about in of with that because if at on by when than"),
@@ -103,6 +114,7 @@ var names = lang.Names{
 	Spelling:  lang.NewWords("its it is thats that with a an the my name names first last surname spelled spelling spell letters letter capital space for me you"),
 	Naming:    lang.NewWords("a an with letter"),
 	About:     lang.NewWords("name names surname lastname"),
+	Spares:    lang.NewPhrases("not the first|last? name|surname", "its not the name", "it is not the name", "it isnt the name"),
 	NotAbout:  lang.NewPhrases("of"),
 	Mistake:   lang.NewWords("not isnt wasnt arent wrong incorrect misspelled misspelt mispronounced mistake error typo"),
 	Fine:      lang.NewWords("right fine good correct ok okay great perfect"),

@@ -302,6 +302,18 @@ func (s Sentence) Forth(i int, words ...string) int {
 	return i
 }
 
+// Phrase is the words around the word at i, up to the punctuation or to where opens says that a clause starts.
+func (s Sentence) Phrase(i int, opens func(i int) bool) Clause {
+	c := Clause{From: i, To: i + 1}
+	for s.Stop(c.From) == 0 && !opens(c.From) {
+		c.From--
+	}
+	for s.Stop(c.To) == 0 && !opens(c.To) {
+		c.To++
+	}
+	return c
+}
+
 // Alone says that the words from from up to to are a whole phrase, with nothing around them but the filler.
 func (s Sentence) Alone(from, to int, filler ...string) bool {
 	return s.Stop(s.Back(from, filler...)) != 0 && s.Stop(s.Forth(to, filler...)) != 0
