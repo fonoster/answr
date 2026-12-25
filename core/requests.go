@@ -16,10 +16,17 @@ func (t *turn) hasTask() bool {
 func (t *turn) waitsForTask(flow string) bool { return !t.isLookup(flow) && !t.isAside(flow) }
 
 // nextRequest finds the request that can start, or -1: one that doesn't wait, else the first once no task is open. One said
-// during a lookup that interrupted nothing doesn't wait for more than its call.
+// during a lookup that interrupted nothing doesn't wait for more than its call. A lookup that has made no call
+// yet comes first, unless they asked for the request in place of its question.
 func (t *turn) nextRequest() int {
-	next, flow := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.Now > 0 }), t.state.Task.Flow
-	if next < 0 && len(t.state.Requests) > 0 && (flow == "" || flow == t.freed && !t.hasTask()) {
+	flow := t.state.Task.Flow
+	replaces := func(q spec.Request) bool { return askedIn(q, t.replied) }
+	if step, _ := t.next(); len(t.state.Requests) == 0 ||
+		flow != "" && t.isLookup(flow) && step.Collect != "" && !slices.ContainsFunc(t.state.Requests, replaces) {
+		return -1
+	}
+	next := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.Now > 0 })
+	if next < 0 && (flow == "" || flow == t.freed && !t.hasTask()) {
 		return 0
 	}
 	return next
@@ -56,12 +63,15 @@ func (t *turn) toRequests(r *reading, now bool) bool {
 	} else if r.flow != "" && !t.waitsForTask(r.flow) {
 		return false
 	}
+	keepsNo := false
 	switch {
 	case r.flow == "":
 		i := t.requestFor(*r)
 		if i < 0 {
 			return false
 		}
+		q := t.state.Requests[i]
+		keepsNo = !slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool { return q.Given[v.Entity] > 0 })
 		t.addValues(i, *r)
 	case !now && t.state.Pending == nil && t.state.Live == nil && !t.hasTask() && len(t.state.Requests) == 0:
 		return false // it only comes out of the live model now, and has nothing to wait for
@@ -71,16 +81,24 @@ func (t *turn) toRequests(r *reading, now bool) bool {
 			now = true // "no, cancel my visit instead". With another name it corrects the one that waits
 		}
 		i := t.addRequest(*r)
-		if now && t.state.Requests[i].Now == 0 {
-			t.state.Requests[i].Now = r.at
-			t.moveLater(r.at) // "book" after it isn't about the task any more
+		if now {
+			t.dontWait(i, r.at)
 		}
 	}
 	r.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool {
-		return !slices.Contains(r.answers, i.ID) && !(r.has(offMap) && (i.ID == offMap || i.ID == deny))
+		stays := i.ID == offMap || i.ID == deny && keepsNo // with nothing to correct in the request, the no can be about the task
+		return !slices.Contains(r.answers, i.ID) && !stays && !(r.has(offMap) && i.ID == deny)
 	})
 	r.flow, r.Values = "", nil
 	return true
+}
+
+// dontWait makes a request start as soon as no sentence waits, in place of the task.
+func (t *turn) dontWait(i, at int) {
+	if t.state.Requests[i].Now == 0 {
+		t.state.Requests[i].Now = at
+		t.moveLater(at) // "book" after it isn't about the task any more
+	}
 }
 
 // isTakenBack says that the caller gave the task up before a sentence, for a request that starts as soon as it can.
@@ -111,24 +129,21 @@ func (t *turn) addRequest(r reading) int {
 	t.state.Requests = slices.Insert(t.state.Requests, i, spec.Request{Flow: r.flow, At: r.at})
 	t.addValues(i, r)
 	t.state.Requests[i].Own = len(r.Values)
+	t.join(i)
 	t.moveLater(r.at)
-	return t.join(i)
+	return slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.Flow == r.flow && askedIn(q, r.at) })
 }
 
-// join makes one request of two that don't differ, and returns its index. One that was made later may have been corrected
-// since.
-func (t *turn) join(i int) int {
-	mine := t.state.Requests[i]
-	values := t.fitIn(mine.Flow, mine.Values)
-	j := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool {
-		return q.At != mine.At && q.Flow == mine.Flow && (agree(values, t.fitIn(q.Flow, q.Values)) ||
-			q.At > mine.At && within(values, t.fitIn(q.Flow, q.Values[:q.Own])))
+// join adds a request to one from before it, when they didn't differ yet at the time it was made.
+func (t *turn) join(j int) {
+	mine := t.state.Requests[j]
+	i := slices.IndexFunc(t.state.Requests[:j], func(q spec.Request) bool {
+		return q.Flow == mine.Flow && agree(t.fitIn(q.Flow, q.Values), t.fitIn(q.Flow, mine.Values[:mine.Own]))
 	})
-	if j < 0 {
-		return i
+	if i < 0 {
+		return
 	}
-	i, j = min(i, j), max(i, j)
-	first, again := &t.state.Requests[i], t.state.Requests[j]
+	first, again := &t.state.Requests[i], mine
 	first.Own = len(first.Values) + again.Own
 	first.Values = slices.Concat(first.Values, again.Values)
 	for entity, at := range again.Given {
@@ -137,7 +152,6 @@ func (t *turn) join(i int) int {
 	first.Again = append(slices.Concat(first.Again, again.Again), again.At)
 	first.Now = max(first.Now, again.Now)
 	t.state.Requests = slices.Delete(t.state.Requests, j, j+1)
-	return i
 }
 
 // addValues gives a request more values. The last ones said win, also over some that come out of the live model later.
@@ -158,6 +172,11 @@ func (t *turn) addValues(i int, r reading) {
 
 // askedIn says that a sentence asked for a request, by its number.
 func askedIn(q spec.Request, at int) bool { return q.At == at || slices.Contains(q.Again, at) }
+
+// askedSince says that a sentence, or a later one, asked for a request.
+func askedSince(q spec.Request, at int) bool {
+	return slices.Max(append([]int{q.At}, q.Again...)) >= at
+}
 
 // requestFor finds the request that the values of a sentence without a flow are for, or -1 when they are for the active flow.
 // What was said last wins: "no, Sam Lee" goes where the name before it went, since the last request was made.
@@ -191,7 +210,7 @@ func (t *turn) requestFor(r reading) int {
 	switch {
 	case got >= 0 && t.canUseAll(t.state.Requests[got].Flow, r.Values):
 		return got
-	case got >= 0 || r.has(deny):
+	case got >= 0 || r.has(deny) && !t.isTakenBack(r.at) && t.canUseAll(t.state.Task.Flow, r.Values):
 		return -1
 	}
 	return last
@@ -254,8 +273,7 @@ func (t *turn) forgetUnconfirmed(at int) {
 	t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool {
 		steps := t.graph.Flows[q.Flow].Steps
 		unconfirmed := slices.ContainsFunc(steps, func(s spec.Step) bool { return t.isWrite(s) && closestConfirm(steps, s) == "" })
-		asked := slices.Max(append([]int{q.At}, q.Again...))
-		if !unconfirmed || at > 0 && asked >= at || at == 0 && q.Now > 0 {
+		if !unconfirmed || at > 0 && askedSince(q, at) || at == 0 && q.Now > 0 {
 			return false
 		}
 		t.state.Kept = slices.DeleteFunc(t.state.Kept, func(k spec.Kept) bool { return askedIn(q, k.At) })

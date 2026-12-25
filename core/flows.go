@@ -1,6 +1,7 @@
 package core
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/fonoster/answr/spec"
@@ -10,10 +11,18 @@ import (
 func (t *turn) enter(r reading) error {
 	if t.isAside(r.flow) {
 		changed := t.goBack(t.lasting(t.state.Task.Slots), 0)
+		for _, v := range t.fit(r) {
+			t.forgetOlder(v.slot, r.at)
+		}
 		return t.takeFirst(r, changed)
 	}
 	if t.waitsForTask(r.flow) {
-		return t.startRequest(t.addRequest(r), r)
+		i := t.addRequest(r)
+		if !slices.ContainsFunc(t.state.Kept, t.canRun) {
+			return t.startRequest(i, r)
+		}
+		t.dontWait(i, r.at) // for the task. What was said since comes first
+		return nil
 	}
 	if r.has(stopTask) {
 		t.drop() // or a lookup would come back to the task the caller stopped
@@ -81,6 +90,7 @@ func (t *turn) finish() error {
 	t.drop()
 	if lookup {
 		t.state.Carried = done.Slots
+		maps.DeleteFunc(t.state.Carried, func(slot string, _ any) bool { return t.isLasting(slot) }) // the task has those
 	}
 	t.completed()
 	return nil
@@ -107,7 +117,9 @@ func (t *turn) goBack(learned spec.Values, accepted int) map[string]bool {
 			continue
 		}
 		if replace && !t.isLasting(slot) {
-			t.state.Task.Refused = 0 // they took an offer about this flow
+			if accepted > t.state.Task.Refused {
+				t.state.Task.Refused = 0 // they took an offer about this flow, after the no
+			}
 			t.forgetOlder(slot, accepted)
 		}
 		if kept, filled := t.state.Task.Slots[slot]; filled && (!replace || kept == value) {

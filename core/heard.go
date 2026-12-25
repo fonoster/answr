@@ -58,10 +58,20 @@ func (r reading) has(id string) bool {
 	return slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == id })
 }
 
-// takeBack takes back what waits, on a no or a stop, except what the sentence itself asks for.
+// takeBack takes back what waits, on a no or a stop, except what the sentence itself asks for. Without a task, a stop is about
+// all of them.
 func (t *turn) takeBack(r reading) {
 	if r.flow != "" && t.waitsForTask(r.flow) {
 		t.addRequest(r)
+	} else if named := r; r.flow == "" && r.has(t.state.Task.Flow) && len(r.Values) > 0 {
+		named.flow = t.state.Task.Flow
+		if i := t.sameRequest(named); i >= 0 {
+			t.addValues(i, named) // the task is for another name, and this one waits
+		}
+	}
+	if waited := len(t.state.Requests); r.has(stopTask) && !t.hasTask() {
+		t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool { return !askedSince(q, r.at) })
+		t.stopped = len(t.state.Requests) < waited
 	}
 	t.forgetUnconfirmed(r.at)
 }
@@ -121,7 +131,7 @@ func (t *turn) reply(r reading) error {
 		t.backToQuestion()
 		return nil
 	}
-	if t.state.Task.Flow == "" {
+	if !t.hasTask() {
 		t.renew(r.Values)
 	}
 	inFlow, waiting, held := t.state.Task.Flow != "", t.state.Task.Waiting.For, t.isHeld()
@@ -136,7 +146,7 @@ func (t *turn) reply(r reading) error {
 		return t.andRequest(r, values) // rows 5 and 6, and then row 3
 	case r.flow != "": // row 3
 		return t.enter(r)
-	case r.has(stopTask) && inFlow: // row 4
+	case r.has(stopTask) && (inFlow || t.stopped): // row 4
 		t.stop()
 	case slices.ContainsFunc(values, t.isNew) && !accepted: // row 5
 		return t.take(r, values, nil)

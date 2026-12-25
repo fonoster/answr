@@ -27,10 +27,6 @@ func (t *turn) heardMeanwhile(r reading) error {
 		})
 		t.state.Kept = []spec.Kept{{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at}}
 	case r.has(stopTask):
-		if !t.hasTask() {
-			// They were asked for next to what the caller stops.
-			t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool { return !askedIn(q, r.at) })
-		}
 		forAside := slices.DeleteFunc(slices.Clone(t.state.Kept), t.canRun)
 		t.forgetCall()
 		if t.isAside(r.flow) {
@@ -182,6 +178,9 @@ func (t *turn) runKept(i int) error {
 	r.kept, r.corrects, r.over, r.at = true, r.has(deny), k.Over, k.At
 	r.given, r.forTask = k.Given, k.Task
 	t.noteNo(r)
+	if r.flow != "" || r.has(t.state.Task.Flow) {
+		t.replied = 0 // they asked for a lookup since
+	}
 	left := without(r.Intents, append(meaningless, deny)...)
 	stripped := len(left) < len(r.Intents)
 	r.Intents = left
@@ -319,28 +318,32 @@ func without(intents []spec.IntentReading, ids ...string) []spec.IntentReading {
 	return slices.DeleteFunc(slices.Clone(intents), func(i spec.IntentReading) bool { return slices.Contains(ids, i.ID) })
 }
 
-// moveLater looks again at the sentences said after a request that only came out of the live model now. One that moves no
-// longer counts as said about the task.
+// moveLater goes through what was said after a request that is only known now, in the order it was said. A sentence can be for
+// that request, and no longer counts as said about the task then. A later request can be the same one.
 func (t *turn) moveLater(at int) {
-	var kept []spec.Kept
-	moved := map[int]bool{}
-	for _, k := range t.state.Kept {
-		if k.At > at && k.Given != nil {
-			k.Given = maps.Clone(k.Given)
-			maps.DeleteFunc(k.Given, func(_ string, at int) bool { return moved[at] })
+	for at++; at <= t.state.Heard; at++ {
+		if j := slices.IndexFunc(t.state.Requests, func(q spec.Request) bool { return q.At == at }); j >= 0 {
+			t.join(j)
 		}
+		i := slices.IndexFunc(t.state.Kept, func(k spec.Kept) bool { return k.At == at })
+		if i < 0 {
+			continue
+		}
+		k := t.state.Kept[i]
 		r := t.read(k.Heard)
 		r.at, r.given = k.At, k.Given
-		if k.At > at && !r.has(offMap) && t.toRequests(&r, false) {
-			moved[k.At] = true
-			if len(r.answers) == 0 {
-				continue
-			}
-			k.Heard.Reading = r.Reading
+		if r.has(offMap) || !t.toRequests(&r, false) {
+			continue
 		}
-		kept = append(kept, k)
+		for j, later := range t.state.Kept {
+			t.state.Kept[j].Given = maps.Clone(later.Given)
+			maps.DeleteFunc(t.state.Kept[j].Given, func(_ string, given int) bool { return given == at })
+		}
+		i = slices.IndexFunc(t.state.Kept, func(k spec.Kept) bool { return k.At == at })
+		if t.state.Kept[i].Heard.Reading = r.Reading; len(r.answers) == 0 {
+			t.state.Kept = slices.Delete(t.state.Kept, i, i+1)
+		}
 	}
-	t.state.Kept = kept
 }
 
 // saysNothing says that a reading has no value, and no intent besides inform and these.

@@ -85,7 +85,7 @@ func (t *turn) restOf(r reading) spec.Reading {
 		return rest
 	}
 	for _, intent := range r.Intents {
-		if intent.ID == r.flow || slices.Contains(r.answers, intent.ID) {
+		if intent.ID == r.flow || r.flow == "" && intent.ID == t.state.Task.Flow || slices.Contains(r.answers, intent.ID) {
 			rest.Intents = append(rest.Intents, intent)
 		}
 	}
@@ -141,6 +141,9 @@ func (t *turn) liveDone(e spec.LiveDone) error {
 	t.freed = t.state.Task.Flow
 	live := *t.state.Live
 	t.state.Live = nil
+	if !live.Waited {
+		t.replied = live.Rest.At
+	}
 	if err := t.takeLive(live, e); err != nil {
 		return err
 	}
@@ -208,6 +211,9 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 		t.startOver(offMap)
 	}
 	if len(r.Intents)+len(r.Values) < before && saysNothing(r.Reading) {
+		if t.stopped {
+			t.say(spec.LineStopped)
+		}
 		t.backToQuestion()
 		return nil
 	}

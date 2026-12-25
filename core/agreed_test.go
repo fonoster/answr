@@ -326,8 +326,12 @@ func (c *canceler) meanwhile(writing bool) spec.Event {
 		}
 		return h
 	}
-	return pick([]spec.Heard{sentence([]string{"hours"}), sentence([]string{"opening"}, c.value("day")), sentence([]string{offMap}),
+	h := pick([]spec.Heard{sentence([]string{"hours"}), sentence([]string{"opening"}, c.value("day")), sentence([]string{offMap}),
 		sentence([]string{"book"})}, c.random)
+	if hasIntent(h.Reading, "book") {
+		c.last = "" // the next name can be for this booking
+	}
+	return h
 }
 
 // atQuestion asks for a cancellation at an open question of the booking.
@@ -945,9 +949,9 @@ func (c *caller) forget(g *spec.Graph, s spec.State, values []spec.ValueReading)
 	}
 }
 
-// queue follows which requests wait, and says whether the values of a sentence went to one of them. When that isn't certain,
+// queue follows which requests wait, and says whether the values of a sentence went to one of them, and correct it. When that isn't certain,
 // neither is anything about those values.
-func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) (joins, certain bool) {
+func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) (joins, corrects, certain bool) {
 	flow, own := "", false
 	for _, intent := range r.Intents {
 		if g.Intents[intent.ID].Kind == spec.KindFlow {
@@ -962,26 +966,26 @@ func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) 
 	switch {
 	case stop || hasIntent(r, offMap):
 		c.unsure = c.unsure || len(c.waits) > 0
-		return false, len(c.waits) == 0 && !c.unsure
+		return false, false, len(c.waits) == 0 && !c.unsure
 	case flow != "" && writesIn(g, flow) && !aside:
 		again := slices.ContainsFunc(c.waits, func(q request) bool { return q.flow == flow })
 		if again || no {
 			c.unsure = true
-			return false, false
+			return false, false, false
 		}
 		if busy(before) || after.Task.Flow != flow {
 			q := request{flow: flow, at: c.now, given: spec.Values{}, got: map[string]int{}}
 			q.hear(g, r.Values, c.now)
 			c.waits = append(c.waits, q)
 		}
-		return false, false
+		return false, false, false
 	case len(c.waits) == 0 || len(r.Values) == 0:
-		return false, !c.unsure
+		return false, false, !c.unsure
 	case flow != "" || own || !busy(before):
-		return false, !c.unsure
+		return false, false, !c.unsure
 	case c.unsure || before.Aside != nil || !writesIn(g, before.Task.Flow):
 		c.unsure = true
-		return false, false
+		return false, false, false
 	}
 	since := c.waits[len(c.waits)-1].at
 	var got []int
@@ -998,16 +1002,16 @@ func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) 
 	switch {
 	case task || len(got) > 1:
 		fits = -1
-	case len(got) == 1 && !collects(g, c.waits[got[0]].flow, r.Values), len(got) == 0 && no:
+	case len(got) == 1 && !collects(g, c.waits[got[0]].flow, r.Values), len(got) == 0 && no && collects(g, before.Task.Flow, r.Values):
 		fits = -1
 	case len(got) == 1:
 		fits = got[0]
 	}
 	if fits < 0 {
-		return false, true
+		return false, false, true
 	}
 	c.waits[fits].hear(g, r.Values, c.now)
-	return true, true
+	return true, len(got) > 0 || !no, true
 }
 
 // hear gives a request its values. Only those with one slot to go to are certain.
@@ -1154,9 +1158,11 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 		if before.Task.Waiting.For == spec.WaitingOffer && hasIntent(e.Reading, affirm) {
 			c.lastSaid[before.Task.Flow] = c.now
 		}
-		joins, certain := c.queue(g, before, after, e.Reading)
+		joins, corrects, certain := c.queue(g, before, after, e.Reading)
 		c.objected = c.objected || hasIntent(e.Reading, deny)
 		switch {
+		case joins && !corrects:
+			c.answer(g, before, spec.Reading{Intents: e.Reading.Intents}) // the value is for a request, the no can be for the task
 		case joins:
 			// A no in it is about that request.
 		case !certain && hasIntent(e.Reading, deny) && len(e.Reading.Values) > 0:
@@ -1177,9 +1183,13 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 			c.later = append(c.later, meanwhile{c.now, before.Task.Flow, e.Reading, known})
 			c.mayObject = c.mayObject || hasIntent(e.Reading, deny) || hasIntent(e.Reading, stopTask) || len(e.Reading.Values) > 0 && !joins
 		}
-		lookupWaits := slices.ContainsFunc(before.Kept, func(k spec.Kept) bool { // it can lose a value it has no slot for
+		lookupWaits := slices.ContainsFunc(before.Kept, func(k spec.Kept) bool { // it can take a value that it wasn't asked with
 			return slices.ContainsFunc(k.Heard.Reading.Intents, func(i spec.IntentReading) bool {
-				return g.Intents[i.ID].Kind == spec.KindFlow && !writesIn(g, i.ID)
+				return g.Intents[i.ID].Kind == spec.KindFlow && !writesIn(g, i.ID) && slices.ContainsFunc(e.Reading.Values, func(v spec.ValueReading) bool {
+					return collects(g, i.ID, []spec.ValueReading{v}) && !slices.ContainsFunc(k.Heard.Reading.Values, func(has spec.ValueReading) bool {
+						return has.Entity == v.Entity && has.Problem == nil
+					})
+				})
 			})
 		})
 		if busy(before) && hasIntent(e.Reading, stopTask) {
@@ -1220,6 +1230,7 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 			if failed {
 				c.overAt[before.Task.Flow] = c.now
 			}
+			stopped = stopped || slices.ContainsFunc(before.Requests, func(q spec.Request) bool { return q.Now > 0 })
 			if failed && !stopped {
 				c.asked[before.Task.Flow]--
 				c.dropUnconfirmed(g, after, c.now)

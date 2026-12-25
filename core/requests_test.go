@@ -54,6 +54,18 @@ func TestRequestsThatWait(t *testing.T) {
 	noName := sentence([]string{"inform"}, spec.ValueReading{Entity: "person_name", Problem: &invalid})
 
 	noConfirm := []jsonpatch.Patch{{Op: "remove", Path: "/flows/book/steps/4"}, {Op: "remove", Path: "/flows/cancel/steps/1"}}
+	// The lookup of a day makes a call after its offer, and then has a question.
+	longer := append(slices.Clone(noConfirm[:1]),
+		jsonpatch.Patch{Op: "add", Path: "/flows/opening/steps/2", Value: map[string]any{
+			"id": "check", "call": "check", "with": map[string]any{"day": "day", "time": "time"},
+			"on": map[string]any{"open": map[string]any{"then": "next"}, "taken": map[string]any{"then": "finish"}, "full": map[string]any{"then": "finish"}}}},
+		jsonpatch.Patch{Op: "add", Path: "/flows/opening/steps/3", Value: map[string]any{"id": "name", "collect": "name", "ask": "book.name", "invalid": "book.name"}})
+	// A call comes before the cancellation, which has no confirm.
+	longCancel := append(slices.Clone(noConfirm),
+		jsonpatch.Patch{Op: "add", Path: "/tools/find", Value: map[string]any{"description": "Find the visit.", "effect": "read",
+			"parameters": map[string]any{"type": "object", "properties": map[string]any{"name": map[string]any{"type": "string"}}}, "outcomes": map[string]any{"found": map[string]any{}}}},
+		jsonpatch.Patch{Op: "add", Path: "/flows/cancel/steps/1", Value: map[string]any{
+			"id": "find", "call": "find", "with": map[string]any{"name": "name"}, "on": map[string]any{"found": map[string]any{"then": "next"}}}})
 	const ana, leo, sam = "Ana Diaz", "Leo Marsh", "Sam Lee"
 	const check, bookAna = "check friday 09:00", "book friday Ana Diaz 09:00"
 	booking := say("book", "friday", "09:00", ana)
@@ -192,7 +204,7 @@ func TestRequestsThatWait(t *testing.T) {
 			[]string{check, "first_opening friday"}, []string{"opening.found", "common.what_change"}},
 		{"the last no counts, whichever ran first", noConfirm[:1],
 			[]spec.Event{say("book", "friday", "09:00", leo), say("deny opening"), say("deny", ana), say("inform", "friday"), say("deny hours"), result("c1", "open"), found("c2")},
-			[]string{check, "first_opening friday"}, []string{"opening.found", "common.what_change"}},
+			[]string{check, "first_opening friday"}, []string{"opening.found", "answer.hours", "common.what_change"}},
 		{"\"stop, just book it\" during the lookup keeps the name for the booking", noConfirm[:1],
 			[]spec.Event{say("book", "friday", "09:00", leo), say("opening", "friday"), result("c1", "open"), say("inform", ana), say("stop_task book")},
 			[]string{check, "first_opening friday", bookAna}, []string{"book"}},
@@ -275,8 +287,8 @@ func TestRequestsThatWait(t *testing.T) {
 			[]spec.Event{booking, say("off_map cancel", leo), say("book"), result("c1", "open"), handBack("deny"), yes, result("c2", "canceled")},
 			[]string{check, "cancel Leo Marsh"}, []string{"cancel.canceled", "book.day"}},
 		{"and in the middle of a lookup", nil,
-			[]spec.Event{booking, say("opening", "friday"), say("off_map cancel", leo), say("book"), result("c1", "open"), handBack("deny"), yes, result("c2", "canceled")},
-			[]string{check, "cancel Leo Marsh"}, []string{"cancel.canceled", "book.day"}},
+			[]spec.Event{booking, say("opening", "friday"), say("off_map cancel", leo), say("book"), result("c1", "open"), found("c2"), handBack("deny"), yes, result("c3", "canceled")},
+			[]string{check, "first_opening friday", "cancel Leo Marsh"}, []string{"cancel.canceled", "book.day"}},
 		{"a no that it finds later takes back nothing that was asked for since", noConfirm,
 			[]spec.Event{booking, say("off_map"), say("cancel", leo), result("c1", "open"), handBack("deny"), say("book"), result("c2", "booked")},
 			[]string{check, bookAna, "cancel Leo Marsh"}, []string{"book.booked", "cancel"}},
@@ -376,6 +388,70 @@ func TestRequestsThatWait(t *testing.T) {
 		{"a failed live turn still asks the question at the end", nil,
 			[]spec.Event{booking, say("off_map"), say("hours"), result("c1", "open"), failed},
 			[]string{check}, []string{"common.not_understood", "answer.hours", "book.confirm"}},
+
+		// A lookup that was asked for is looked up, before what waits for the task.
+		{"a day said after the lookup is for the booking too, once it was looked up", noConfirm,
+			[]spec.Event{booking, say("opening", "monday"), say("inform", "monday"), result("c1", "open"), found("c2"), result("c3", "open")},
+			[]string{check, "first_opening monday", "check monday 09:00", "book monday Ana Diaz 09:00"}, []string{"book"}},
+		{"another booking doesn't take its place", noConfirm,
+			[]spec.Event{booking, say("opening", "friday"), say("inform", leo), say("book", sam), result("c1", "open"), found("c2")},
+			[]string{check, "first_opening friday", "book friday Sam Lee 09:00"}, []string{"opening.found", "book"}},
+		{"nor does \"book it\"", noConfirm,
+			[]spec.Event{booking, say("opening", "monday"), say("book"), result("c1", "open"), found("c2")},
+			[]string{check, "first_opening monday", bookAna}, []string{"opening.found", "book"}},
+		{"nor a cancellation that doesn't wait", nil,
+			[]spec.Event{booking, say("opening", "friday"), say("deny cancel", leo), result("c1", "open"), found("c2"), yes},
+			[]string{check, "first_opening friday", "cancel Leo Marsh"}, []string{"cancel"}},
+		{"one without a day gets its question first", nil,
+			[]spec.Event{booking, say("opening"), say("deny cancel", leo), result("c1", "open"), say("inform", "friday"), found("c2")},
+			[]string{check, "first_opening friday"}, []string{"opening.found", "cancel.confirm"}},
+		{"a cancellation that the live model finds at that question takes its place", nil,
+			[]spec.Event{booking, say("opening"), result("c1", "open"), say("off_map"), say("book"), handBack("cancel", leo)},
+			[]string{check}, []string{"cancel.confirm"}},
+		{"but not that of a lookup asked for since", nil,
+			[]spec.Event{booking, say("opening"), result("c1", "open"), say("off_map"), say("opening"), handBack("cancel", leo)},
+			[]string{check}, []string{"opening.day"}},
+		{"a no after the yes to its offer counts", longer,
+			[]spec.Event{say("book", "friday"), say("opening", "friday"), lastOne("c1"), yes, say("deny"), result("c2", "open"), say("inform", ana), result("c3", "open")},
+			[]string{"first_opening friday", "check friday 10:30", "check friday 10:30"}, []string{"common.what_change"}},
+		{"its question also comes before a request that the live model finds in an older sentence", nil,
+			[]spec.Event{booking, say("opening"), say("off_map cancel", leo), result("c1", "open"), handBack("deny")},
+			[]string{check}, []string{"opening.day"}},
+		{"a name for a cancellation that waits for it is the one that counts", noConfirm[:1],
+			[]spec.Event{booking, result("c1", "open"), say("opening"), say("cancel"), say("deny", leo), result("c2", "booked"), answered, say("inform", "friday"), found("c3"), yes},
+			[]string{check, bookAna, "first_opening friday", "cancel Leo Marsh"}, []string{"cancel"}},
+		{"also when the lookup had its day", noConfirm[:1],
+			[]spec.Event{booking, result("c1", "open"), say("opening", "friday"), say("cancel"), say("deny", leo), result("c2", "booked"), found("c3"), answered, yes},
+			[]string{check, bookAna, "first_opening friday", "cancel Leo Marsh"}, []string{"cancel"}},
+
+		// What was said after a request that the live model finds is in its place too.
+		{"\"book\" after a cancellation that it finds is another booking", nil,
+			[]spec.Event{booking, result("c1", "open"), say("off_map"), say("book", "monday"), handBack("cancel", leo), yes, result("c2", "canceled")},
+			[]string{check, "cancel Leo Marsh"}, []string{"cancel.canceled", "book.time"}},
+		{"a \"forget it\" that it finds leaves one booking, not two", noConfirm[:1],
+			[]spec.Event{booking, say("off_map"), say("book", "monday"), say("book", "10:30"), say("inform", "tuesday"), result("c1", "open"), handBack("stop_task")},
+			[]string{check, "check tuesday 10:30"}, []string{"common.stopped", "check"}},
+		{"a name said before another one doesn't win", nil,
+			[]spec.Event{booking, result("c1", "open"), say("cancel", leo), say("opening"), say("deny", leo), say("cancel", sam), answered, yes},
+			[]string{check, "cancel Sam Lee"}, []string{"cancel"}},
+		{"\"no, Monday\" is for the booking that waits when nothing else has a day", nil,
+			[]spec.Event{booking, result("c1", "open"), say("cancel", leo), yes, say("book"), say("deny", "monday"), result("c2", "canceled")},
+			[]string{check, "cancel Leo Marsh"}, []string{"cancel.canceled", "book.time"}},
+		{"but the no can still be about the cancellation", longCancel,
+			[]spec.Event{say("cancel", leo), say("book"), say("deny", "monday"), result("c1", "found")},
+			[]string{"find Leo Marsh"}, []string{"common.what_change"}},
+		{"or when the booking before it was given up", nil,
+			[]spec.Event{booking, say("deny"), result("c1", "open"), say("off_map cancel", leo), say("book"), say("deny", "monday"), answered, yes, result("c2", "canceled")},
+			[]string{check, "cancel Leo Marsh"}, []string{"cancel.canceled", "book.time"}},
+		{"a name next to something off the map stays with the cancellation", nil,
+			[]spec.Event{booking, result("c1", "open"), say("cancel", sam), say("opening", "friday"), say("book"), say("off_map cancel", leo), found("c2"), answered, yes},
+			[]string{check, "first_opening friday", "cancel Leo Marsh"}, []string{"cancel"}},
+		{"\"forget it, just cancel that visit\" while another one is canceled keeps the one it names", noConfirm,
+			[]spec.Event{booking, say("deny cancel", sam), say("cancel", leo), result("c1", "open"), say("stop_task cancel", leo), result("c2", "canceled"), result("c3", "canceled")},
+			[]string{check, "cancel Sam Lee", "cancel Leo Marsh"}, []string{"cancel.canceled", "common.anything_else"}},
+		{"a \"forget it\" with no task open takes back what waits", nil,
+			[]spec.Event{say("off_map"), say("cancel", leo), say("off_map"), answered, handBack("stop_task")},
+			nil, []string{"common.stopped", "common.anything_else"}},
 	} {
 		t.Run(c.title, func(t *testing.T) {
 			g := loadGraph(t, cases+"/graphs/visits.json", c.change...)

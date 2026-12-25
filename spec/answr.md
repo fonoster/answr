@@ -358,7 +358,8 @@ of [`wire.go`](wire.go).
      first, and then it walks again: "no, make it Monday", said while Friday is being checked, never books Friday. The open
      question and `completed.say` wait too, and so does an `invalid` or `partial` line. The question is asked after the last
      sentence, unless one of them led to another question or a call. The lines of a branch are said at once, since they have the
-     news. An `ask_live` sent before the question has none, unless a branch has just asked one.
+     news. An `ask_live` sent before the question has none, unless a branch has just asked one. Only the call of a lookup
+     doesn't wait: once it has its values it goes out, so what was said after it can't take its place.
    - A request for another flow that isn't a lookup waits for the task: see [Requests that wait](#requests-that-wait).
    - Asking again for a flow that has finished by then is dropped, with its values: it was about what was just done.
    - **With `unheard`, a sentence is taken in the same way when no call is pending**, since it can't answer a question that
@@ -366,8 +367,8 @@ of [`wire.go`](wire.go).
      - The open question comes back in full, not as its `again`, also when a lookup comes first. The question of a task that is
        set aside does too. Only one that said a value that was cleared since comes back as its `again`.
      - When nothing else is left of it, the last reply is said again, with its question in full.
-     - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn). With an `affirm` it waits. The
-       requests that already wait go on waiting.
+     - A request for another flow starts at once, as in row 3 [below](#the-order-of-one-turn), also when it already waits:
+       saying it again over the reply is insisting. With an `affirm` it waits. The other requests go on waiting.
      - When the last reply ended with `completed.say`, that reply is said again before anything else, so the caller learns what
        was done. A `stop_task` is then dropped.
 6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
@@ -469,7 +470,8 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 A flow that isn't a lookup would replace the task, so one that is asked for in the middle of it waits. The requests are one
 list, in the order they were said. The first one starts when no flow is active or set aside, after the sentences that wait,
 and with no "anything else?" before it. A request is in that list until it starts, is taken back or can't be done. It never
-goes because another one starts.
+goes because another one starts. **It only starts when nothing else has to run first**, so a flow never starts and then waits:
+until it starts, it is in the list, and then it is the task.
 
 **Which ones wait**
 
@@ -479,11 +481,16 @@ goes because another one starts.
   Monday" cancel first, and then ask for the time and the name. Two such requests wait for each other.
 - During a lookup that interrupted nothing there is no task to wait for. The first request starts right after the result or the
   live turn, and the others wait for it.
+- **A lookup that was asked for comes before a request**, also one that doesn't wait: its question is asked, and its call made,
+  first. When the request is said at that open question, it takes the place of the lookup.
 - A request for the active flow, or for the one set aside, is about that task.
+- A sentence asks for one flow: of two, the first one counts. Next to `off_map` and a yes to a `confirm`, a request isn't added
+  either, since we didn't understand what they said yes to.
 - **None is there twice.** A request with the same values as one for that flow, or with none, isn't added. One with a value
   takes the place of one with none: "cancel my other visit" and "cancel the visit of Leo Marsh" are one cancellation. It is
-  another only when a slot has another value. A `partial` value counts as none. It keeps the place of the sentence that asked
-  for it first, also when the live model only finds that out later.
+  another only when a slot has another value. A `partial` value counts as none. Two are compared as they were when the second
+  one was said, so "book Monday", "book at ten thirty" and "make it Tuesday" are one booking, for Tuesday at ten thirty. It
+  keeps the place of the sentence that asked for it first, also when the live model only finds that out later.
 - When a flow starts or ends, a request for it goes too, unless it has a value that is different from those of the flow.
 
 **What was said last wins.** Values said during a call or a live turn, in a sentence that names no flow, go together:
@@ -493,7 +500,8 @@ goes because another one starts.
 2. To the active flow, when that got a value of the same entity after it, or when they would go to two places.
 3. When neither did, to the last request whose flow collects them all. With a `deny`, or without such a request, to the active
    flow: after "cancel my other visit", "it's for Leo Marsh" is for the cancellation, and "no, it's for Leo Marsh" corrects the
-   booking.
+   booking. When the active flow can't use the value, the request gets it with a `deny` too: "no, Monday" during a
+   cancellation is for the booking that waits. That `deny` can still be about the cancellation, so it counts there as well.
 
 A value belongs to the request it was said for, whatever is asked for again or dropped after that: when a "no" drops a
 cancellation, "it's for Leo Marsh" goes with it, and not to the booking. A name that was said for one request isn't kept for
@@ -514,6 +522,7 @@ place of the last one.
 
 **When they are dropped**
 
+- A `stop_task` with no task open takes all of them back, except what was asked for in that sentence or after it.
 - When the task failed, or the caller stopped it, they stay, and the first one starts. **A flow with a `write` that has no
   `confirm` before it doesn't**: nothing may be canceled right after "forget it" that nobody confirmed. It is the same after a
   `deny` with no value and no flow, said during a call or a live turn. A lookup that fails inside a task doesn't end the task.

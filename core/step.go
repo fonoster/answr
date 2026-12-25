@@ -28,6 +28,8 @@ type turn struct {
 	effects []spec.Effect
 	puzzled bool   // we just said that we didn't understand, so no write goes out in this event
 	at      int    // the number of the sentence that runs
+	replied int    // the sentence at the open question that the live model just read. A request in it replaces the question
+	stopped bool   // a stop just took back a request, with no task open
 	freed   string // the flow whose call, or live turn, just got its answer
 
 	owed     func()     // asks the open question, which comes once nothing waits
@@ -111,7 +113,7 @@ func (t *turn) goAhead() error {
 		var err error
 		next, request := slices.IndexFunc(t.state.Kept, t.canRun), t.nextRequest()
 		switch {
-		case next >= 0 && !(request >= 0 && t.isTakenBack(t.state.Kept[next].At)):
+		case next >= 0:
 			err = t.runKept(next)
 		case request >= 0:
 			err = t.startRequest(request, reading{kept: true, at: t.state.Requests[request].At})
@@ -140,8 +142,12 @@ func (t *turn) moreToDo() bool {
 	return t.afterYes != nil || slices.ContainsFunc(t.state.Kept, t.canRun) || t.nextRequest() >= 0
 }
 
-// comesFirst says that what the caller said runs before a step. What they asked for next to a yes lets the call go first.
+// comesFirst says that what the caller said runs before a step. What they asked for next to a yes lets the call go first. The
+// call of a lookup waits for nothing, or the next sentence would find a flow that has started and did nothing yet.
 func (t *turn) comesFirst(step spec.Step) bool {
+	if step.Call != "" && t.isLookup(t.state.Task.Flow) {
+		return false
+	}
 	if t.afterYes != nil && step.Call != "" {
 		return slices.ContainsFunc(t.state.Kept, t.canRun)
 	}
