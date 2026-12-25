@@ -91,7 +91,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 	if err := os.WriteFile(clip, data[:len(data)/2], 0o644); err != nil {
 		t.Fatal(err)
 	}
-	live("a broken file", graph, 1287)
+	live("a broken file", graph, 1547)
 	voice = new(sound)
 	if _, s, err := record(thalia, graph, voice); err != nil || len(voice.texts) != 1 || !maps.EqualFunc(first.Files, s.Files, bytes.Equal) {
 		t.Errorf("a broken file: recorded %q, %v", voice.texts, err)
