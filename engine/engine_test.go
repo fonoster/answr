@@ -226,13 +226,37 @@ func TestEngine(t *testing.T) {
 				t.Errorf("the answer has what the caller said: %s", w.Body)
 			}
 		}
-		if got := log.String(); strings.Contains(got, "555 0100") || strings.Count(got, "matching the sentence") != 2 {
+		if got := log.String(); strings.Contains(got, "555 0100") || strings.Count(got, `reason="the sentence could not be read: the matching model failed"`) != 2 {
 			t.Errorf("got the log %s", got)
 		}
 		// The call never started, so the first message is still to come.
 		c.messages = nil
 		if got := readCompletion(t, c.send(t, nil)); !strings.HasPrefix(got.content, "Thanks for calling") || got.id != "chatcmpl-call-1-1" {
 			t.Errorf("then got %+v", got)
+		}
+	})
+
+	t.Run("the words behind a yes that can't be read", func(t *testing.T) {
+		var log bytes.Buffer
+		g := readGraph(t, dental+"graph.json")
+		reader, err := nlu.NewReader(g, matches{ // which quotes what it doesn't know: "my number is..."
+			"i want a checkup on friday at nine": {"book_visit", 1}, "yes and my number is 555 0100": {"affirm", 1},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := monday
+		o.Log = slog.New(slog.NewTextHandler(&log, nil))
+		c := caller{id: "call-1", h: serve(t, o, session.New(g, reader, toolsFunc(func() (spec.ToolResult, error) {
+			fields := map[string]any{"offer_day": "friday", "offer_time": "10:30"}
+			return spec.ToolResult{Call: "c1", Outcome: "taken", Fields: fields}, nil
+		})))}
+		c.say(t, booking[0])
+		c.messages = append(c.messages, said("user", "Yes, and my number is 555 0100"))
+		w := c.send(t, nil)
+		if got := log.String(); w.Code != http.StatusInternalServerError || !strings.Contains(got, "the matching model failed") ||
+			strings.Contains(got+w.Body.String(), "number") {
+			t.Errorf("got %d, %s and the log %s", w.Code, w.Body, got)
 		}
 	})
 

@@ -202,12 +202,16 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 			return nil, e.failed(req, err)
 		}
 	}
+	unheard := c.last != nil && c.last.isUnheard(req.messages)
 	if s.Status() == session.Ended || s.Status() == session.Handoff {
+		if unheard { // or the caller would get no goodbye, and the client wouldn't know that the call is over
+			return c.last, nil
+		}
 		return nil, invalid("session_ended", "", "the call of this session is over")
 	}
 	if said || c.session != nil {
 		var err error
-		reply, err = s.Hear(ctx, nlu.Heard{Text: sentence, Final: true})
+		reply, err = s.Hear(ctx, nlu.Heard{Text: sentence, Final: true, Unheard: unheard})
 		if err != nil {
 			// A new call that heard nothing never started. One that failed may have sent a booking, so it stays.
 			if s.Status() == session.Failed {
@@ -225,17 +229,26 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 	return c.last, nil
 }
 
-// failed logs why a turn failed, without what the caller said: the errors of nlu quote it.
+// isUnheard says that the caller spoke again before this answer reached them: a request repeats its messages and goes on
+// with no assistant message.
+func (a *answer) isUnheard(messages []message) bool {
+	n := len(a.messages)
+	return n > 0 && len(messages) > n && slices.Equal(messages[:n], a.messages) &&
+		!slices.ContainsFunc(messages[n:], func(m message) bool { return m.role == assistant })
+}
+
+// failed logs why a turn failed, without what the caller said: an error of nlu can quote it, so only its kind is logged.
 func (e *Engine) failed(req *request, err error) *failure {
-	reason := err.Error()
-	if sentence, _ := req.sentence(); sentence != "" {
-		for _, text := range []string{sentence, nlu.Clean(sentence)} {
-			if text != "" {
-				reason = strings.ReplaceAll(reason, text, "…")
+	if errors.Is(err, session.ErrReading) {
+		kind := session.ErrReading
+		for _, cause := range []error{nlu.ErrModel, context.DeadlineExceeded} {
+			if errors.Is(err, cause) {
+				kind = fmt.Errorf("%w: %w", kind, cause)
 			}
 		}
+		err = kind
 	}
-	e.Log.Error("a turn failed", "agent", req.model, "session", req.session, "reason", reason)
+	e.Log.Error("a turn failed", "agent", req.model, "session", req.session, "reason", err)
 	return &failure{http.StatusInternalServerError, "engine_error", "", "the turn failed"}
 }
 

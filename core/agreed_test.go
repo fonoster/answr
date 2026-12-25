@@ -155,6 +155,24 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 	questions := questionsOf(g)
 	purposeful := random.IntN(2) == 0
 	for range 40 {
+		if !busy(s) && random.IntN(5) == 0 { // a yes to a reply that never reached the caller, which agrees to nothing
+			yes := sentence([]string{affirm})
+			yes.Unheard = true
+			next, effects, err := Step(g, s, yes)
+			if err != nil {
+				t.Fatal(err)
+			}
+			log = append(log, encode(t, yes)+"\n    "+encode(t, effects))
+			if len(effects) == 0 || slices.ContainsFunc(effects, func(e spec.Effect) bool { _, say := e.(spec.Say); return !say }) {
+				t.Errorf("a yes to a reply that nobody heard did more than say it again\n%s", strings.Join(log, "\n"))
+				return writes
+			}
+			if waiting := s.Task.Waiting; waiting.For == spec.WaitingConfirm && effects[len(effects)-1].(spec.Say).Line != waiting.Line {
+				t.Errorf("a question that nobody heard didn't come back in full\n%s", strings.Join(log, "\n"))
+				return writes
+			}
+			s = next
+		}
 		e := randomEvent(g, s, calls, random)
 		if purposeful && random.IntN(2) == 0 {
 			e = purposefulEvent(g, s, calls, random)
@@ -666,7 +684,7 @@ func (c *caller) queue(g *spec.Graph, before, after spec.State, r spec.Reading) 
 			yes = true
 		case intent.ID == deny, intent.ID == stopTask:
 			onlyValues, now = false, true
-			if intent.ID == stopTask && before.Pending != nil {
+			if intent.ID == stopTask && busy(before) {
 				c.waits = nil
 			}
 		case !slices.Contains([]string{inform, thanks, greet, repeat}, intent.ID):

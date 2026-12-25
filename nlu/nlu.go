@@ -16,6 +16,9 @@ import (
 // ErrOtherModel says that a classifier can't run on a model, because it was trained on another one.
 var ErrOtherModel = errors.New("the classifier was trained on another model")
 
+// ErrModel says that the matching model gave no answer for a sentence. What it wraps can quote the sentence.
+var ErrModel = errors.New("the matching model failed")
+
 // Embedder turns a clean sentence into a vector of length 1. It must be safe for concurrent use.
 type Embedder interface {
 	Model() spec.MatchModel

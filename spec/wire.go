@@ -30,6 +30,7 @@ type Start struct {
 // Heard is a sentence of the caller and how it was read.
 type Heard struct {
 	Text    string  `json:"text"`
+	Unheard bool    `json:"unheard,omitzero"` // the last reply never reached the caller, so this can't answer it
 	Reading Reading `json:"reading"`
 }
 

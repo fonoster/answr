@@ -141,8 +141,9 @@ type Understander interface {
 }
 
 type Heard struct {
-	Text  string
-	Final bool
+	Text    string
+	Final   bool
+	Unheard bool
 }
 ```
 
@@ -150,6 +151,7 @@ type Heard struct {
 - A host passes what the caller said with `state.Turn()`, and puts the reading in a `heard` event.
 - **`Final` says that the caller is done**: the text was typed, or the host's own timer ran out. The reading is then always
   complete. Without it, `complete` says whether to wait for more, and `Final` never changes the intents or the values.
+- **`Unheard` says that the last reply never reached the caller.** The reading is the same, and the `heard` event carries it.
 - **At a `confirm` or an `offer`, a yes with more behind it has to earn it**, because a yes that counts can write. The words
   behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone. That is the only second
   call of the matcher.
@@ -238,11 +240,13 @@ OpenAI's API. The turn runs first and is sent when it is over, so an error is al
 | The last one isn't from the `user`, or there is none | Started | Nothing new was said. Also the last answer again |
 | The last one isn't from the `user`, or there is none | New | The call starts, and the answer is the agent's first message |
 | The last one is from the `user` | New | The call starts and hears it. The first message isn't said: the app has greeted already, or doesn't want to |
+| Those of the last request, and then more from the `user` with none of the `assistant` between | Started | The last answer never reached the caller. It hears the last message, but a yes, a no or a thanks in it answers nothing, and the question is asked again. If the call is over, the last answer again |
 | The last one is from the `user` | Started | It hears that message. Those before it are ignored |
 
 **So an app sends the whole conversation, as Chat Completions asks.** Clients send a request again when it takes long, and a
 "yes" heard twice could book what nobody confirmed. Only the messages tell those requests from a new sentence. With only the
-last sentence in each request, a second "yes" in a row gets the first answer again.
+last sentence in each request, a second "yes" in a row gets the first answer again. And without the `assistant` messages, no
+answer counts as heard. A part of one does count.
 
 Requests of one session run one after the other. A client that leaves doesn't stop its turn.
 
@@ -270,7 +274,7 @@ A field that is `null` counts as not there. A `content` is a string or a list of
 | 400 | `unsupported_parameter` | See the fields above. `param` names it: `n`, `messages[2].content[0]` |
 | 400 | `bad_request` | Not JSON, over 1 MiB, no `model` or `messages`, an unknown `role`, a wrong type in a field we use, a sentence with no text |
 | 404 | `model_not_found` | No agent has that name. The message lists those there are |
-| 500 | `engine_error` | The turn failed. The reason goes to the log |
+| 500 | `engine_error` | The turn failed. The reason goes to the log, without what the caller said |
 
 A refused request changes nothing and starts no session. Every error has the header `x-should-retry: false`, because OpenAI's
 libraries send a 500 twice more by themselves.

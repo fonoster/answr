@@ -40,6 +40,53 @@ func (t *turn) heardMeanwhile(r reading) error {
 	return nil
 }
 
+// unheard takes a sentence that was said before the last reply was heard, as one said during a call. The open question then
+// comes back in full. What the reply said about a finished task is said again first, or nobody would know it was done.
+func (t *turn) unheard(r reading) error {
+	last, answered := t.state.Reply, t.state.Answered
+	t.state.Reply, t.state.Answered = nil, nil
+	if t.isHeld() && len(r.Intents) > 0 && saysNothing(r.Reading, meaningless...) {
+		t.puzzled = true // they haven't heard that we didn't understand, so the write stays held
+		t.repeat(last, answered)
+		return t.goAhead()
+	}
+	waiting := t.state.Task.Waiting
+	finished := waiting.For == spec.WaitingCompleted
+	switch {
+	case finished:
+		for _, line := range last {
+			t.effects = append(t.effects, line)
+		}
+	case waiting.Line != "":
+		full := t.render(waiting.Line)
+		if n := len(last); n > 0 && last[n-1].Line == waiting.Again.Line {
+			last = append(slices.Clone(last[:n-1]), full)
+		}
+		t.state.Task.Waiting.Again = full
+	}
+	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished. With a no, the
+	// one starts now and the other does nothing. "Yes, and cancel the other one" waits: the yes needs the question first.
+	if r.flow != "" && !r.has(affirm) || finished && r.has(stopTask) {
+		if r.flow != "" {
+			r.Values = slices.Concat(t.takeRequest(r.flow), r.Values)
+		}
+		r.Intents = append(without(r.Intents, stopTask), spec.IntentReading{ID: deny, Confidence: 1})
+	}
+	if err := t.heardMeanwhile(r); err != nil {
+		return err
+	}
+	if err := t.goAhead(); err != nil {
+		return err
+	}
+	if finished {
+		t.state.Reply = slices.Concat(last, t.state.Reply)
+		t.state.Answered = slices.Concat(answered, t.state.Answered)
+	} else if len(t.effects) == 0 { // nobody may be left in silence
+		t.repeat(last, answered)
+	}
+	return nil
+}
+
 func (t *turn) writePending() bool {
 	return t.state.Pending != nil && t.isWrite(t.step(t.state.Pending.Step))
 }
