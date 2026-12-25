@@ -24,6 +24,15 @@ type Server struct {
 	Agents  Ordered[string]   `json:"agents"`           // the path of each bundle. A relative one starts at the directory of the file
 	LLM     ServerLLM         `json:"llm"`              // Chat Completions
 	Secrets map[string]string `json:"secrets,omitzero"` // as they are written, for secret.Names
+
+	Providers map[string]Provider `json:"providers,omitzero"` // by the name that call.llm of an agent starts with
+}
+
+// Provider is how to reach the models of a provider. Type and BaseURL are only for one of your own.
+type Provider struct {
+	Type    string `json:"type,omitzero"` // "openai" is the only one
+	BaseURL string `json:"baseUrl,omitzero"`
+	APIKey  string `json:"apiKey,omitzero"` // as it is written, for secret.Resolve
 }
 
 // ServerLLM is the mode that speaks Chat Completions.
@@ -37,6 +46,8 @@ const defaultListen = "127.0.0.1:8080"
 const (
 	listenAdvice = "write host:port, such as " + defaultListen
 	speechAdvice = "Answr has no speech-to-speech yet. Leave this section out"
+	unusedAdvice = "nothing uses this provider yet. Leave it out"
+	ownAdvice    = "a provider of your own needs type: openai and a baseUrl"
 	secretAdvice = "write a reference, such as ${NAME}, secret://env/NAME or secret://file/<path>, and not the secret itself"
 )
 
@@ -79,6 +90,14 @@ func advise(p *Problem) {
 		p.Message = listenAdvice
 	case p.Path == "/speechToSpeech":
 		p.Message = speechAdvice
+	case p.Path == "/providers/deepgram", p.Path == "/providers/elevenlabs":
+		p.Message = unusedAdvice
+	case slices.Contains(knownProviders, p.Path):
+		if strings.Contains(p.Message, "baseUrl") {
+			p.Message = strings.TrimPrefix(p.Path, "/providers/") + " has its own address. Give a server of yours another name"
+		}
+	case strings.HasPrefix(p.Path, "/providers/") && strings.Count(p.Path, "/") == 2 && strings.HasPrefix(p.Message, "missing"):
+		p.Message = ownAdvice
 	case isSecret(jsontext.Pointer(p.Path)):
 		empty := strings.HasPrefix(p.Message, "got null") || strings.HasPrefix(p.Message, "minLength")
 		p.Code, p.Message = CodeBadSecret, secretAdvice // such as a key of only digits
@@ -88,7 +107,12 @@ func advise(p *Problem) {
 	}
 }
 
+var knownProviders = []string{"/providers/openai", "/providers/gemini", "/providers/groq"}
+
 func isSecret(place jsontext.Pointer) bool {
+	if parts := strings.Split(string(place), "/"); len(parts) >= 4 && parts[1] == "providers" && parts[3] == "apiKey" {
+		return true
+	}
 	return strings.HasPrefix(string(place)+"/", "/apiKey/") || strings.HasPrefix(string(place), "/secrets/")
 }
 
@@ -108,6 +132,11 @@ func (s *Server) checkSecrets() Problems {
 	}
 	for _, name := range sortedKeys(s.Secrets) {
 		check(pointer("secrets", name), s.Secrets[name])
+	}
+	for _, name := range sortedKeys(s.Providers) {
+		if key := s.Providers[name].APIKey; key != "" {
+			check(pointer("providers", name, "apiKey"), key)
+		}
 	}
 	return problems
 }

@@ -59,7 +59,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 			"answr listening on " + strings.TrimPrefix(s.url, "http://") + ", clients need the key",
 			"agents: front-desk, billing",
 			"LLM mode: on, POST /v1/chat/completions",
-			"off the map: backup lines",
+			"off the map: backup lines only",
 		}; !slices.Equal(s.lines, want) {
 			t.Errorf("got %q\nwant %q", s.lines, want)
 		}
@@ -118,7 +118,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 			"answr listening on " + strings.TrimPrefix(s.url, "http://") + ", this machine only and without a key",
 			"agents: front-desk",
 			"LLM mode: on, POST /v1/chat/completions",
-			"off the map: backup lines",
+			"off the map: backup lines only",
 		}; !slices.Equal(s.lines, want) || !slices.Equal(asked, []string{localAddress, localAddress}) {
 			t.Errorf("got %q, on %q", s.lines, asked)
 		}

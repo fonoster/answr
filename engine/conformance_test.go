@@ -20,6 +20,7 @@ import (
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/providers/fake"
+	"github.com/fonoster/answr/providers/openai"
 	"github.com/fonoster/answr/providers/secret"
 	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
@@ -38,7 +39,10 @@ type conformanceCase struct {
 	Key     string            `json:"key"`
 	Matches matches           `json:"matches"`
 	Tools   jsontext.Value    `json:"tools"`
-	Steps   []caseStep        `json:"steps"`
+
+	LLM *fake.Behavior[fake.Reply] `json:"llm"`
+
+	Steps []caseStep `json:"steps"`
 }
 
 type caseStep struct {
@@ -128,6 +132,15 @@ func runCase(t *testing.T, id string, data []byte) {
 		t.Fatal(err)
 	}
 	agent := session.New(g, reader, runner)
+	other := agent
+	if c.LLM != nil {
+		fakes.LLM.Set(*c.LLM)
+		llm, err := openai.New(openai.Config{Provider: "fake", Model: "fake", BaseURL: fakes.LLM.URL() + "/v1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		agent = agent.WithLive(llm, spec.Live{LLM: "fake/fake", SystemPrompt: "You answer the phone."})
+	}
 	// Noon in UTC is the same day in every time zone of the graphs.
 	options := Options{Now: func() time.Time { return day.Add(12 * time.Hour) }}
 	if c.Key != "" {
@@ -136,7 +149,7 @@ func runCase(t *testing.T, id string, data []byte) {
 			t.Fatal(err)
 		}
 	}
-	e, err := New([]Agent{{"agent", agent}, {"other", agent}}, options)
+	e, err := New([]Agent{{"agent", agent}, {"other", other}}, options)
 	if err != nil {
 		t.Fatal(err)
 	}

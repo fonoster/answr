@@ -54,7 +54,8 @@ evals:
 - **`build` and `call`**: which model works before the call, and which one during it. Every key is optional, and so are both
   sections. A value is `provider/model`: the provider ends at the first `/`, so `groq/openai/gpt-oss-20b` is the model
   `openai/gpt-oss-20b` at Groq. It is never a credential. `call.llm` goes in the bundle, with the prompt, as
-  [`live.json`](answr.md#the-live-llm).
+  [`live.json`](answr.md#the-live-llm). The live LLM gets the prompt, the day, the task, the values so far, the open question
+  and the last 40 things said. It answers the caller, or hands the turn back with an intent or values.
 - **`outcomes`**: everything a tool can answer. The compiler writes a reply for each one before any call happens, so an
   outcome that isn't listed can't be answered from the graph. `error` is always implied: a timeout, a failed request, or
   an answer that matches no outcome.
