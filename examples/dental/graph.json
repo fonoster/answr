@@ -134,10 +134,6 @@
       "entity": "time",
       "filledBy": "tool"
     },
-    "first_time": {
-      "entity": "time",
-      "filledBy": "tool"
-    },
     "current_service": {
       "entity": "service",
       "filledBy": "tool"
@@ -254,7 +250,7 @@
         "found": {
           "description": "The first open time that day.",
           "fields": {
-            "first_time": "first_time"
+            "first_time": "time"
           }
         },
         "full": {
@@ -3234,7 +3230,7 @@
       ]
     },
     "find_opening.first_opening.found": {
-      "text": "The first open time on {day} is {first_time}."
+      "text": "The first open time on {day} is {time}."
     },
     "find_opening.first_opening.full": {
       "text": "Sorry, we're fully booked on {day}. What other day should I check?",

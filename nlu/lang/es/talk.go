@@ -60,6 +60,7 @@ var talk = lang.Talk{
 	Suits:    lang.NewPhrases("me|nos? va|viene|queda|sirve|funciona|parece muy? bien|mejor|perfecto|excelente?", "esta|es|seria muy? bien|perfecto|excelente para? mi?"),
 	Near:     lang.NewWords("el la las los a de para y en"),
 	Farewell: lang.NewPhrases("adios", "hasta luego", "chao|chau|bye", "que tenga|tengas? un? buen|buena dia|tarde|noche"),
+	Then:     lang.NewPhrases("ahi? nos vemos entonces|ahi"),
 	Meet:     lang.NewPhrases("ahi? nos vemos entonces|pronto|luego|ahi?", "hasta entonces|pronto|manana"),
 	Done:     lang.NewPhrases("eso|esto es|seria todo", "es todo", "nada mas", "todo bien|listo|perfecto", "asi? esta? todo? bien"),
 	Fine:     lang.NewPhrases("todo esta? muy? bien|perfecto|correcto|listo"),

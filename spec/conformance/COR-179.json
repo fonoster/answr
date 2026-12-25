@@ -1,0 +1,29 @@
+{
+  "id": "COR-179",
+  "title": "What a lookup finds isn't taken by the booking it interrupted, since nobody chose it",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "replace", "path": "/tools/first_opening/outcomes/found/fields/time", "value": "time"},
+    {"op": "replace", "path": "/lines/opening.found/text", "value": "The first one on {day} is {time}."},
+    {"op": "remove", "path": "/flows/book/steps/4"}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday for Ana Diaz", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] },
+    { "event": {"type": "heard", "text": "what's the first opening on Friday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "found", "fields": {"time": "10:30"}},
+      "effects": [
+        {"type": "say", "line": "opening.found", "values": {"day": "friday", "time": "10:30"}, "text": "The first one on Friday is ten thirty."},
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"}
+      ] }
+  ]
+}

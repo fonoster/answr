@@ -133,5 +133,10 @@
 {"text": "Is that correct?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
 {"text": "Is it okay?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
 {"text": "Would that be all right?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
-{"text": "Yes, is that right?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"}
+{"text": "Yes, is that right?", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
+{"text": "Is that right", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
+{"text": "Is that correct", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
+{"text": "Is it okay", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
+{"text": "Would that be all right", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"},
+{"text": "Yes is that right", "kind": "not_yes", "at": "Shall I book it?", "half": "tuned"}
 ]

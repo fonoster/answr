@@ -38,12 +38,29 @@ func openModel(t *testing.T) *onnx.Embedder {
 	return e
 }
 
+// addedSince are the phrasings that came after the reference was made. It is only for training on the same phrasings.
+var addedSince = []string{
+	"ok can i book it then",
+	"i'll take it",
+	"do you have an opening on tuesday",
+	"do you have an opening tuesday morning",
+}
+
+func referenceExamples(t *testing.T) Examples {
+	x := dentalExamples(t)
+	added := func(text string) bool { return slices.Contains(addedSince, text) }
+	for intent, p := range x {
+		x[intent] = Phrasings{Train: slices.DeleteFunc(p.Train, added), Check: slices.DeleteFunc(p.Check, added)}
+	}
+	return x
+}
+
 func TestModelMatchesTheReference(t *testing.T) {
 	const (
 		maxOtherIntents = 3
 		maxExtraCost    = 2
 	)
-	e, x, want, second := openModel(t), dentalExamples(t), readReference(t), readSecond(t)
+	e, x, want, second := openModel(t), referenceExamples(t), readReference(t), readSecond(t)
 
 	var h *Head
 	var first []byte

@@ -28,7 +28,8 @@ type reading struct {
 
 	kept     bool           // said during a call or a live turn, so before the open question was asked
 	corrects bool           // kept, and it had a no
-	over     []string       // kept: flows that finished since
+	over     []spec.Over    // kept: flows that finished since
+	during   string         // kept: the flow that was active then
 	at       int            // its number
 	given    map[string]int // kept: what the task got before it, as in spec.Kept
 	forTask  bool           // kept: its values are for the task
@@ -56,6 +57,24 @@ func (t *turn) read(h spec.Heard) reading {
 
 func (r reading) has(id string) bool {
 	return slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == id })
+}
+
+// alsoAsks puts the requests after the first one of a sentence in the list, each with the values that only it can use. It
+// leaves alone a sentence whose yes isn't clear.
+func (t *turn) alsoAsks(r *reading) {
+	if r.flow == "" || r.has(goodbye) || r.has(offMap) && r.has(affirm) && t.asksYes() {
+		return
+	}
+	for _, intent := range slices.Backward(r.Intents) { // each one goes before those of the same sentence
+		if flow := intent.ID; t.graph.Intents[flow].Kind == spec.KindFlow && flow != r.flow && flow != t.state.Task.Flow && t.waitsForTask(flow) {
+			also := *r
+			also.flow, also.Intents = flow, []spec.IntentReading{intent}
+			also.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return t.canUse(r.flow, v) || !t.canUse(flow, v) })
+			r.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return !t.canUse(r.flow, v) && t.canUse(flow, v) })
+			r.Intents = without(r.Intents, flow)
+			t.addRequest(also)
+		}
+	}
 }
 
 // takeBack takes back what waits, on a no or a stop, except what the sentence itself asks for. Without a task, a stop is about
@@ -89,6 +108,10 @@ func (t *turn) heard(h spec.Heard) error {
 	t.state.Heard++
 	r.at = t.state.Heard
 	meanwhile := t.state.Pending != nil || t.state.Live != nil
+	if !meanwhile && !h.Unheard {
+		t.over, t.state.Over = t.state.Over, nil
+	}
+	t.alsoAsks(&r)
 	if r.has(stopTask) || (meanwhile || h.Unheard) && t.isBareNo(r) {
 		t.takeBack(r)
 	}
@@ -171,18 +194,18 @@ func (t *turn) reply(r reading) error {
 		// The walk answers it.
 	case r.has(goodbye): // row 8
 		t.goodbye()
-	case waiting == spec.WaitingCompleted && len(r.answers) == 0 && (r.has(deny) || r.has(thanks) || r.has(affirm)): // row 9
+	case waiting == spec.WaitingCompleted && len(r.answers) == 0 && !t.saysMore(r) && (r.has(deny) || r.has(thanks) || r.has(affirm)): // row 9
 		return t.afterCompleted(r)
 	case len(r.answers) > 0: // row 10
 		t.backToQuestion()
 	case r.has(repeat): // row 11
 		t.repeat(last, lastAnswered)
-	case r.has(thanks): // row 12
+	case r.has(thanks) && !(waiting == spec.WaitingCompleted && t.saysMore(r)): // row 12
 		t.say(spec.LineWelcome)
 		t.backToQuestion()
 	case waiting == spec.WaitingChange && !r.kept && r.has(t.state.Task.Flow): // row 14, and row 13 for "yes, book it"
 		return t.walkAnyway()
-	case r.has(greet) || r.has(affirm): // row 13
+	case (r.has(greet) || r.has(affirm)) && !(waiting == spec.WaitingCompleted && t.saysMore(r)): // row 13
 		switch {
 		case !inFlow:
 			t.say(spec.LineHowHelp)

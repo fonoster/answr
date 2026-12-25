@@ -78,6 +78,23 @@ func TestRequestsThatWait(t *testing.T) {
 		calls  []string
 		last   []string
 	}{
+		// What was said about a flow that is over by now.
+		{"another visit, with only its day, asks for the time", nil,
+			[]spec.Event{booking, result("c1", "open"), yes, say("book", "monday"), result("c2", "booked")},
+			[]string{check, bookAna}, []string{"book.booked", "book.time"}},
+		{"the same day again, with a question, only gets the answer", nil,
+			[]spec.Event{booking, result("c1", "open"), yes, say("hours", "friday"), result("c2", "booked")},
+			[]string{check, bookAna}, []string{"book.booked", "answer.hours", "common.anything_else"}},
+		{"a booking that failed starts again for another day", nil,
+			[]spec.Event{booking, result("c1", "open"), yes, say("book", "monday"), result("c2", "error")},
+			[]string{check, bookAna}, []string{"common.tool_error", "book.time"}},
+		{"and the day alone goes to the live model", nil,
+			[]spec.Event{booking, result("c1", "open"), yes, say("inform", "monday"), result("c2", "error"), failed},
+			[]string{check, bookAna}, []string{"common.not_understood", "common.how_help"}},
+		{"a cancellation that waits still runs after the second booking", nil,
+			[]spec.Event{booking, result("c1", "open"), yes, say("cancel", leo), say("book", "monday", "11:00"), result("c2", "booked"), result("c3", "open"), yes, result("c4", "booked")},
+			[]string{check, bookAna, "check monday 11:00", "book monday Ana Diaz 11:00"}, []string{"book.booked", "cancel.confirm"}},
+
 		// What was said last wins.
 		{"\"Tuesday\" and then \"no, Monday\" is Monday", nil,
 			[]spec.Event{say("cancel", ana), yes, say("book", "friday", "09:00"), say("inform", "tuesday"), say("deny", "monday"), result("c1", "canceled")},
@@ -227,7 +244,7 @@ func TestRequestsThatWait(t *testing.T) {
 			[]spec.Event{booking, say("cancel", leo), result("c1", "open"), say("deny cancel", sam), yes, result("c2", "canceled")},
 			[]string{check, "cancel Sam Lee"}, []string{"cancel.canceled", "common.anything_else"}},
 		{"a name that the lookup can't use doesn't count as said for it", noConfirm,
-			[]spec.Event{say("opening", "friday"), say("cancel"), say("hours", "monday", leo), say("inform", ana), found("c1")},
+			[]spec.Event{say("opening", "friday"), say("cancel"), say("hours", "friday", leo), say("inform", ana), found("c1")},
 			[]string{"first_opening friday", "cancel Ana Diaz"}, []string{"opening.found", "answer.hours", "cancel"}},
 		{"two that became the same start once", nil,
 			[]spec.Event{booking, say("cancel", leo), say("cancel", sam), say("deny", leo), result("c1", "open"), yes, result("c2", "booked"), say("inform", ana), yes, result("c3", "canceled")},
@@ -345,8 +362,8 @@ func TestRequestsThatWait(t *testing.T) {
 			[]spec.Event{booking, say("deny"), noDay, say("opening", "monday"), result("c1", "open"), found("c2"), result("c3", "open")},
 			[]string{check, "first_opening monday", "check monday 09:00"}, []string{"common.what_change"}},
 		{"nor is one that could be for the lookup", noConfirm[:1],
-			[]spec.Event{booking, say("opening", "friday"), result("c1", "open"), say("deny", "monday"), found("c2"), result("c3", "open")},
-			[]string{check, "first_opening friday", "check monday 09:00"}, []string{"common.what_change"}},
+			[]spec.Event{booking, say("opening", "friday"), result("c1", "open"), say("deny", "monday"), found("c2"), found("c3")},
+			[]string{check, "first_opening friday", "first_opening monday"}, []string{"opening.found", "common.what_change"}},
 		{"a name said with the lookup isn't either", noConfirm[:1],
 			[]spec.Event{booking, say("deny opening"), result("c1", "open"), say("opening", "friday", leo), found("c2")},
 			[]string{check, "first_opening friday"}, []string{"opening.found", "common.what_change"}},
@@ -542,7 +559,7 @@ func TestNoAfterTheLiveModel(t *testing.T) {
 	var calls []string
 	for _, e := range []spec.Event{
 		sentence([]string{"book_visit"}, spec.ValueReading{Entity: "service", Value: "checkup"}, tuesday, time, spec.ValueReading{Entity: "person_name", Value: "Ana Diaz"}),
-		spec.ToolResult{Call: "c1", Outcome: "open"}, sentence([]string{"move_visit"}, friday, time), sentence([]string{"cancel_visit"}), sentence([]string{"deny"}, tuesday),
+		spec.ToolResult{Call: "c1", Outcome: "open"}, sentence([]string{"move_visit"}, friday, time), sentence([]string{"cancel_visit"}), sentence([]string{"deny"}, spec.ValueReading{Entity: "weekday", Value: "monday"}),
 		spec.ToolResult{Call: "c2", Outcome: "booked"}, spec.LiveDone{Text: &text},
 		spec.ToolResult{Call: "c3", Outcome: "found", Fields: map[string]any{"current_day": "monday", "current_time": "09:00", "current_service": "checkup"}},
 	} {

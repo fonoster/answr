@@ -1,0 +1,28 @@
+{
+  "id": "COR-185",
+  "title": "A cancellation asked for again over a reply that nobody heard isn't made twice",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "remove", "path": "/flows/cancel/steps/1"}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "cancel the visit of Ana Diaz", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "cancel", "arguments": {"name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "canceled"},
+      "effects": [
+        {"type": "say", "line": "cancel.canceled", "text": "It's canceled."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "cancel the visit of Ana Diaz", "unheard": true, "reading": {"intents": [{"id": "cancel", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "cancel.canceled", "text": "It's canceled."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

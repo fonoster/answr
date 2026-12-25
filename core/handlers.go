@@ -69,7 +69,7 @@ func (t *turn) asksNothing(b spec.Branch) bool {
 // failedFinish leaves a flow that didn't work out. Only what outlives any flow, such as a name, is passed on.
 func (t *turn) failedFinish() error {
 	done := t.state.Task
-	t.markOver(done.Flow)
+	t.markOver(done.Flow, true)
 	if t.state.Aside != nil {
 		return t.goOn(t.goBack(t.lasting(done.Slots), 0))
 	}

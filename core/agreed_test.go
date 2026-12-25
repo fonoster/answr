@@ -1066,6 +1066,11 @@ func (c *caller) dropUnconfirmed(g *spec.Graph, s spec.State, said int, but ...s
 	})
 }
 
+// confirmed says that a flow asks for a yes before it writes.
+func confirmed(g *spec.Graph, flow string) bool {
+	return slices.ContainsFunc(g.Flows[flow].Steps, func(s spec.Step) bool { return s.Confirm != "" })
+}
+
 func writesIn(g *spec.Graph, flow string) bool {
 	return slices.ContainsFunc(g.Flows[flow].Steps, func(s spec.Step) bool { return g.Tools[s.Call].Effect == spec.EffectWrite })
 }
@@ -1150,7 +1155,8 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 		stopped := slices.ContainsFunc(before.Kept, func(k spec.Kept) bool { return hasIntent(k.Heard.Reading, stopTask) }) ||
 			slices.ContainsFunc(before.Requests, func(q spec.Request) bool { return q.Now > 0 })
 		for _, intent := range e.Reading.Intents {
-			if g.Intents[intent.ID].Kind == spec.KindFlow && (intent.ID != before.Task.Flow || !busy(before) || stopped) {
+			another := len(e.Reading.Values) > 0 && confirmed(g, intent.ID) // "and one on Monday", which asks for its own yes
+			if g.Intents[intent.ID].Kind == spec.KindFlow && (intent.ID != before.Task.Flow || !busy(before) || stopped || another) {
 				c.asked[intent.ID]++
 			}
 			c.lastSaid[intent.ID] = c.now
@@ -1203,7 +1209,8 @@ func (c *caller) follow(g *spec.Graph, before, after spec.State, e spec.Event) {
 				delete(c.given, slot) // they may have accepted it
 			}
 		}
-		if !certain || hasIntent(e.Reading, offMap) || busy(before) && lookupWaits || before.Pending != nil && hasIntent(e.Reading, stopTask) || before.Live != nil && (joins || len(e.Reading.Intents) > 0 && !onlyInforms(e.Reading)) {
+		again := busy(before) && hasIntent(e.Reading, before.Task.Flow) // it can be for this run or for another one
+		if !certain || again || hasIntent(e.Reading, offMap) || busy(before) && lookupWaits || before.Pending != nil && hasIntent(e.Reading, stopTask) || before.Live != nil && (joins || len(e.Reading.Intents) > 0 && !onlyInforms(e.Reading)) {
 			c.forget(g, before, e.Reading.Values) // it isn't certain when these run, and for which flow
 		} else if !joins {
 			c.hear(g, before, after, e.Reading)

@@ -32,6 +32,7 @@ func (t *turn) enter(r reading) error {
 
 // begin starts a flow with these values, so the same request no longer waits.
 func (t *turn) begin(r reading) error {
+	t.forgetFound(r)
 	t.startFlow(r.flow)
 	values := t.fit(r)
 	has := slices.DeleteFunc(t.known(), func(k slotValue) bool {
@@ -39,6 +40,18 @@ func (t *turn) begin(r reading) error {
 	})
 	t.dropRequests(r.flow, slices.Concat(has, values))
 	return t.takeFirst(r, nil)
+}
+
+// forgetFound leaves out what a lookup found when the next request is about something else: an opening on Friday says nothing
+// about a visit on Monday.
+func (t *turn) forgetFound(r reading) {
+	if slices.ContainsFunc(t.fitIn(r.flow, r.Values), func(v slotValue) bool {
+		had, ok := t.state.Carried[v.slot]
+		return ok && had != v.value && !slices.Contains(t.state.Found, v.slot)
+	}) {
+		t.state.Carried = maps.Clone(t.state.Carried)
+		maps.DeleteFunc(t.state.Carried, func(slot string, _ any) bool { return slices.Contains(t.state.Found, slot) })
+	}
 }
 
 // takeFirst takes the values of the sentence that started a flow, or went back to it.
@@ -64,7 +77,7 @@ func (t *turn) startFlow(flow string) {
 			t.fill(slot, value)
 		}
 	}
-	t.state.Carried = nil
+	t.state.Carried, t.state.Found = nil, nil
 	t.startOver(refusal)
 }
 
@@ -82,18 +95,35 @@ func (t *turn) isLookup(flow string) bool {
 func (t *turn) finish() error {
 	t.state.Helped = true
 	done := t.state.Task
-	t.markOver(done.Flow)
+	t.markOver(done.Flow, false)
 	if t.state.Aside != nil {
-		return t.goOn(t.goBack(done.Slots, done.Accepted))
+		learned := done.Slots
+		if done.Accepted == 0 {
+			learned = t.toldTo(done)
+		}
+		return t.goOn(t.goBack(learned, done.Accepted))
 	}
 	lookup := t.isLookup(done.Flow)
 	t.drop()
 	if lookup {
 		t.state.Carried = done.Slots
 		maps.DeleteFunc(t.state.Carried, func(slot string, _ any) bool { return t.isLasting(slot) }) // the task has those
+		t.state.Found = nil
+		if told := t.toldTo(done); done.Accepted == 0 {
+			t.state.Found = slices.DeleteFunc(slices.Sorted(maps.Keys(done.Slots)), func(slot string) bool { _, ok := told[slot]; return ok })
+		}
 	}
 	t.completed()
 	return nil
+}
+
+// toldTo are the values of a flow that the caller gave it. The others come from its tools.
+func (t *turn) toldTo(done spec.Task) spec.Values {
+	told := maps.Clone(done.Slots)
+	maps.DeleteFunc(told, func(slot string, _ any) bool {
+		return !t.isLasting(slot) && !slices.ContainsFunc(t.graph.Flows[done.Flow].Steps, func(s spec.Step) bool { return s.Collect == slot })
+	})
+	return told
 }
 
 // goBack returns to the flow set aside with what was learned since, and tells which of its slots changed. Unless the caller
@@ -109,8 +139,9 @@ func (t *turn) goBack(learned spec.Values, accepted int) map[string]bool {
 		t.state.Task.Unclear = t.state.Heard
 	}
 	t.startOver(refusal)
-	question := t.state.Task.Waiting
-	t.state.Task.Before = &question
+	if question := t.state.Task.Waiting; question.For != "" || t.state.Task.Before == nil {
+		t.state.Task.Before = &question
+	}
 	changed := map[string]bool{}
 	for slot, value := range learned {
 		if !t.collects(slot) && !t.isLasting(slot) {

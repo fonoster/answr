@@ -68,7 +68,7 @@ var names = lang.Names{
 		insurance medicare medicaid copay deductible network policy language accent hearing listening trying wondering hoping
 		planning thinking considering getting becoming having being moving walking parked parking confusing disappointing exhausting
 		exciting surprising overdue due pending damn hell whoa oops makes sense enough anytime tricky`),
-	Common: lang.NewWords(`church january february march april may june july august october november december early long short new old big small little
+	Common: lang.NewWords(`super real church january february march april may june july august october november december early long short new old big small little
 		good best great fine cool hard slow fast quick free able day days week night case price cost cash bill card park
 		street school class lunch car bus boy man boss friend neighbor snow rain cold warm loud volume
 		polish filling crown root gum bird company idea lot city town country state place area north south east west
@@ -90,7 +90,7 @@ var names = lang.Names{
 	Firms: lang.NewWords("pharmacy bank clinic hospital dental dentistry orthodontics insurance healthcare health company corporation inc llc services",
 		"service center centre group lab labs laboratory associates foundation university college school hotel restaurant store shop studio agency solutions"),
 
-	Filler: lang.NewWords("oh ah sure yes yeah yep yup ok okay alright um uh er hmm well now so hi hello hey no nope actually sorry please thanks thank wait maam sir",
+	Filler: lang.NewWords("oh ooh ah sure yes yeah yep yup ok okay alright um uh er hmm well now so hi hello hey no nope actually sorry please thanks thank wait maam sir",
 		"here speaking again dear buddy right correct"),
 	Hesitates: lang.NewWords("um uh er hmm"),
 	Means:     lang.NewPhrases("i mean|meant", "make that", "or rather"),

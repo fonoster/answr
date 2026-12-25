@@ -42,6 +42,7 @@ type Talk struct {
 	Coming     Phrases // the same, only when the yes settles a day or a time: "I'll be there". Else they object
 	Around     Words   // can be next to a value that is said again: "it's for Ana"
 	Asks       Phrases // open a question: "how much"
+	Inverts    Phrases // open a question by their order, which "that is right" doesn't have: "is that". Empty where the order says nothing
 	Holds      Phrases // ask what a yes would cost: "is there a fee"
 
 	Requests Phrases // ask to do something, without saying to what: "cancel it"
@@ -58,6 +59,7 @@ type Talk struct {
 	Suits    Phrases // say that the value before them is good: "works for me"
 	Near     Words   // can be next to a value: "at"
 	Farewell Phrases // "goodbye"
+	Then     Phrases // those of Meet that are a yes by themselves, when the question has a time: "I'll see you then"
 	Meet     Phrases // the same, from someone who is coming: "see you then". So it isn't a yes to a cancel
 	Vague    Phrases // agree, but not before a goodbye: "good, bye" sounds like "good bye"
 	Done     Phrases // "that's it", after "anything else?"
@@ -140,6 +142,7 @@ func (l language) Behind(text string, a About) Behind {
 		}
 		i = to
 	}
+	b.Marked = b.Marked || t.at(w, i, t.Inverts) > i
 	b.Asks = b.Asks || t.at(w, i, t.Asks) > i
 	b.Alters, b.To = l.alters(w, first)
 	b.Holds = w.Find(first, len(w.Sentence), t.Holds) >= 0
@@ -340,7 +343,11 @@ func (l language) Shape(text string, a About) Shape {
 	agrees := false
 	for i := 0; i < end; {
 		if whole(i, t.Farewell) || whole(i, t.Meet) {
-			s.Leaves = agrees && (a.When || !whole(i, t.Meet))
+			s.Leaves = agrees && (a.When || !whole(i, t.Meet)) || a.When && whole(i, t.Then)
+			break
+		}
+		if meets := t.at(w, i, t.Meet); meets > i && l.repeats(w, meets, end, a) { // "great, see you Thursday"
+			s.Leaves = a.When
 			break
 		}
 		to := t.at(w, i, t.Agree)
@@ -530,6 +537,22 @@ func (t *Talk) approves(w Written, i int) bool {
 	}
 	to := max(t.at(w, i, t.Agree), t.at(w, i, t.Approves))
 	return to > i && (w.Stop(to) != 0 || t.at(w, to, t.Polite) > to)
+}
+
+// repeats says that the words from i up to end are only values that we know.
+func (l language) repeats(w Written, i, end int, a About) bool {
+	t, told, value := l.grammar.Talk(), l.told(w, a), false
+	for i < end {
+		switch to := told.at(i); {
+		case to > i:
+			i, value = to, true
+		case t.Near[w.Text(i)]:
+			i++
+		default:
+			return false
+		}
+	}
+	return value
 }
 
 // answer is the yes or no at i, and where it ends.

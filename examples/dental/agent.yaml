@@ -764,3 +764,295 @@ evals:
             day: tuesday
             time: 09:00
             name: Leo Marsh
+  - ref: another-time-after-booking
+    conversation:
+    - userInput: 'cleaning tuesday at nine'
+      expected: {}
+    - userInput: 'Leo Marsh'
+      expected: {}
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'tuesday'
+            time: '09:00'
+            name: 'Leo Marsh'
+    - userInput: 'No, Friday at ten thirty'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'anything else'
+        offMap: true
+    - userInput: 'No, that''s all'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'have a great day'
+  - ref: take-the-first-opening
+    conversation:
+    - userInput: 'What''s the first opening on Friday?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'ten thirty'
+    - userInput: 'I''ll take it'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'cleaning, a checkup, or whitening'
+    - userInput: 'cleaning'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'first and last name'
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'cleaning on Friday at ten thirty'
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'friday'
+            time: '10:30'
+            name: 'Leo Marsh'
+  - ref: book-the-first-opening
+    conversation:
+    - userInput: 'What''s the first opening on Friday?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'ten thirty'
+    - userInput: 'Yes, book that for a cleaning'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'first and last name'
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'cleaning on Friday at ten thirty'
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'friday'
+            time: '10:30'
+            name: 'Leo Marsh'
+  - ref: ask-to-book-the-opening
+    conversation:
+    - userInput: 'What''s the first opening on Friday?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'ten thirty'
+    - userInput: 'OK, can I book it?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'cleaning, a checkup, or whitening'
+    - userInput: 'What''s the first opening on Monday?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'open time on Monday'
+  - ref: no-to-the-day-of-an-offer
+    conversation:
+    - userInput: 'cleaning friday at nine'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Friday at ten thirty'
+    - userInput: 'No, Thursday at ten thirty'
+      expected:
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'thursday'
+            time: '10:30'
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'cleaning on Thursday at ten thirty'
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'thursday'
+            time: '10:30'
+            name: 'Leo Marsh'
+  - ref: not-the-day-of-an-offer
+    conversation:
+    - userInput: 'cleaning friday at nine'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Friday at ten thirty'
+    - userInput: 'Ten thirty works but not Friday'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'what day'
+  - ref: see-you-then-is-a-yes
+    conversation:
+    - userInput: 'cleaning thursday at nine'
+      expected: {}
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Shall I book it'
+    - userInput: 'Great, see you Thursday'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'thursday'
+            time: '09:00'
+            name: 'Leo Marsh'
+  - ref: change-next-to-a-question
+    conversation:
+    - userInput: 'cleaning tuesday at nine'
+      expected: {}
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Shall I book it'
+    - userInput: 'Make it eleven, and where are you located?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Main Street'
+        tools:
+        - tool: check_availability
+          parameters:
+            day: 'tuesday'
+            time: '11:00'
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'tuesday'
+            time: '11:00'
+            name: 'Leo Marsh'
+  - ref: yes-with-another-hour
+    conversation:
+    - userInput: 'checkup thursday at eleven'
+      expected: {}
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Shall I book it'
+    - userInput: 'Yes, book it for 3'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'checkup on Thursday at three'
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'checkup'
+            day: 'thursday'
+            time: '15:00'
+            name: 'Leo Marsh'
+  - ref: yes-with-an-unknown-number
+    conversation:
+    - userInput: 'checkup thursday at eleven'
+      expected: {}
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Shall I book it'
+    - userInput: 'Yes, for 2 people'
+      expected:
+        offMap: true
+  - ref: no-is-never-a-yes
+    conversation:
+    - userInput: 'cleaning thursday at eleven'
+      expected: {}
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Shall I book it'
+    - userInput: 'No, that''ll do it, thanks'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'what day, time or service'
+  - ref: opening-in-the-morning
+    conversation:
+    - userInput: 'Do you have an opening Monday morning?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'open time on Monday is nine'
+        tools:
+        - tool: first_opening
+          parameters:
+            day: 'monday'
+  - ref: ooh-is-not-a-name
+    conversation:
+    - userInput: 'checkup thursday at eleven'
+      expected: {}
+    - userInput: 'Noah Pell'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Noah Pell'
+    - userInput: 'Ooh, can we make it two instead?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Noah Pell'
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'checkup'
+            day: 'thursday'
+            time: '14:00'
+            name: 'Noah Pell'
+  - ref: super-quick-is-not-a-name
+    conversation:
+    - userInput: 'cleaning thursday at eleven'
+      expected: {}
+    - userInput: 'Super quick, how much is it?'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'first and last name'
+    - userInput: 'Leo Marsh'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Leo Marsh'
+    - userInput: 'Yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'thursday'
+            time: '11:00'
+            name: 'Leo Marsh'
