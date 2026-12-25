@@ -34,9 +34,7 @@ func (c command) setup(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if list := missing.String(); list == "" {
-		fmt.Fprintf(c.out, "Everything is already in %s\n", missing.Dir)
-	} else {
+	if list := missing.String(); list != "" {
 		fmt.Fprintf(c.out, "Answr needs these files, once. They go to %s\n%s", missing.Dir, list)
 		if !c.agrees() {
 			return errors.New("nothing was downloaded")

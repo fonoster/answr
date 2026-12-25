@@ -41,3 +41,12 @@ func TestSetupAsks(t *testing.T) {
 		t.Errorf("after a no: got %+v, and %v is there", got, left)
 	}
 }
+
+func TestModelSetupAgain(t *testing.T) {
+	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
+		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
+	}
+	if got := run(t, cli.OpenModel, "setup"); got.code != 0 || got.out != "Answr is ready\n" {
+		t.Errorf("got %+v", got)
+	}
+}
