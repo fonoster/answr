@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"unicode"
@@ -154,6 +155,7 @@ func (r *Reader) Read(ctx context.Context, h Heard, t spec.Turn) (spec.Reading, 
 		if intents, err = r.intents(ctx, h.Text, t, m, values); err != nil {
 			return spec.Reading{}, err
 		}
+		intents = r.ordinary(h.Text, t, m, values, intents)
 	}
 	out := spec.Reading{Intents: intents}
 	if len(values) > 0 {
@@ -261,35 +263,7 @@ const (
 // complete, and a yes that counts can write. So they count only when they are harmless by themselves, and the matcher hears
 // them alone, because an opening yes outweighs what follows it.
 func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, values []spec.ValueReading) (verdict, error) {
-	about := lang.About{}
-	for _, s := range r.graph.Flows[t.Flow].Steps {
-		if s.Confirm != "" && t.Waiting == spec.WaitingConfirm {
-			about.Question = r.graph.Lines[s.Confirm].Text
-		}
-		entity := r.graph.Slots[s.Collect].Entity
-		if s.Collect == "" {
-			continue
-		}
-		if e := r.graph.Entities[entity]; e.Type == typeTime || e.Type == typeWeekday {
-			about.When = true
-		}
-		add := func(value any) {
-			if e := r.graph.Entities[entity]; e.Type == typeTime {
-				about.Times = append(about.Times, fmt.Sprint(value))
-			} else {
-				about.Said = append(about.Said, r.lang.Say(e, value))
-			}
-		}
-		if v := t.Slots[s.Collect]; v != nil { // the agent just read it back
-			add(v)
-		}
-		for _, v := range values {
-			if v.Entity == entity && v.Value != nil {
-				add(v.Value)
-			}
-		}
-	}
-	b := r.lang.Behind(text, about)
+	b := r.lang.Behind(text, r.about(t, values))
 	switch {
 	case b.Objects == lang.TakenBack:
 		return refused, nil
@@ -307,6 +281,8 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		return refused, nil
 	case b.Objects == lang.Objects, b.Objects == lang.But && !b.Asks:
 		return refused, nil
+	case b.Holds:
+		return unclear, nil
 	}
 	rest, err := r.match(ctx, b.Text, deny) // less sure of a no is enough: a yes that is a no can write
 	if err != nil {
@@ -333,6 +309,114 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		return refused, nil
 	}
 	return unclear, nil
+}
+
+// about is the question that is open, with the values that an answer to it can say again.
+func (r *Reader) about(t spec.Turn, values []spec.ValueReading) lang.About {
+	about := lang.About{}
+	add := func(entity string, value any) {
+		switch e := r.graph.Entities[entity]; {
+		case value == nil:
+		case e.Type == typeTime:
+			about.Times = append(about.Times, fmt.Sprint(value))
+		default:
+			about.Said = append(about.Said, r.lang.Say(e, value))
+		}
+	}
+	for _, s := range r.graph.Flows[t.Flow].Steps {
+		if s.Confirm != "" && t.Waiting == spec.WaitingConfirm {
+			about.Question = r.graph.Lines[s.Confirm].Text
+			for slot, v := range t.Slots { // also what a tool gave: "your visit is on {current_day}"
+				if strings.Contains(about.Question, "{"+slot+"}") {
+					add(r.graph.Slots[slot].Entity, v)
+				}
+			}
+		}
+		if s.Collect == "" {
+			continue
+		}
+		entity := r.graph.Slots[s.Collect].Entity
+		if e := r.graph.Entities[entity]; e.Type == typeTime || e.Type == typeWeekday {
+			about.When = true
+		}
+		add(entity, t.Slots[s.Collect])
+		for _, v := range values {
+			if v.Entity == entity {
+				add(entity, v.Value)
+			}
+		}
+	}
+	return about
+}
+
+// ordinary reads the whole sentences that answer the open question in other words than a yes or a no. The matcher can't:
+// "cancel it" and "don't cancel it" are the same request to it.
+func (r *Reader) ordinary(text string, t spec.Turn, m Match, values []spec.ValueReading, intents []spec.IntentReading) []spec.IntentReading {
+	is := func(ids ...string) []spec.IntentReading {
+		out := []spec.IntentReading{}
+		for _, id := range ids {
+			i := slices.IndexFunc(intents, func(i spec.IntentReading) bool { return i.ID == id })
+			if i < 0 {
+				out = append(out, spec.IntentReading{ID: id, Confidence: 1})
+			} else {
+				out = append(out, intents[i])
+			}
+		}
+		return out
+	}
+	about := r.about(t, values)
+	s := r.lang.Shape(text, about)
+	commits := t.Waiting == spec.WaitingConfirm || t.Waiting == spec.WaitingOffer
+	open := !has(intents, affirm, deny, stopTask) // a yes or a no was read already
+	unsure := only([]spec.IntentReading{{ID: m.Intent}}, spec.OffMap, inform, affirm)
+	switch {
+	case commits && open && len(values) == 0 && s.Requests && (m.Intent == t.Flow || s.Offered && unsure):
+		return is(affirm)
+	case s.Changes && !has(intents, affirm, stopTask, goodbye) && (has(intents, deny) || r.lang.Answer(text) != "yes") &&
+		(unsure || has(intents, deny) || r.changes(m.Intent, t.Flow)):
+		switch {
+		case commits, t.Waiting == spec.WaitingChange:
+			if r.graph.Intents[m.Intent].Kind == spec.KindFlow && !r.changes(m.Intent, t.Flow) {
+				return intents // "yes, but can we move it to Friday?", at a cancel
+			}
+			if m.Intent == t.Flow && len(values) > 0 && !r.fresh(t, values) {
+				return intents // "move it to Friday", after "shall I move it to Friday?"
+			}
+			return is(deny)
+		case t.Waiting == spec.WaitingSlot && len(values) > 0 && r.changes(m.Intent, t.Flow):
+			return is(inform)
+		}
+	case commits && open && about.When && s.Suits:
+		return is(affirm)
+	case commits && !has(intents, deny, stopTask) && s.Leaves:
+		return is(affirm, goodbye)
+	case t.Waiting == spec.WaitingCompleted && !has(intents, deny, stopTask) && s.Done:
+		return is(goodbye)
+	case commits && open && s.Fine:
+		return is(affirm)
+	}
+	return intents
+}
+
+// fresh says that a value isn't what its slot of the open flow already has.
+func (r *Reader) fresh(t spec.Turn, values []spec.ValueReading) bool {
+	return slices.ContainsFunc(values, func(v spec.ValueReading) bool {
+		return !slices.ContainsFunc(r.graph.Flows[t.Flow].Steps, func(s spec.Step) bool {
+			return s.Collect != "" && r.graph.Slots[s.Collect].Entity == v.Entity && reflect.DeepEqual(t.Slots[s.Collect], v.Value)
+		})
+	})
+}
+
+// changes says that a request for a flow can be about what the open one asked: it fills the same kind of slot. A name
+// doesn't count, since almost every flow asks for one.
+func (r *Reader) changes(flow, open string) bool {
+	return slices.ContainsFunc(r.graph.Flows[open].Steps, func(s spec.Step) bool {
+		entity := r.graph.Slots[s.Collect].Entity
+		return s.Collect != "" && r.graph.Entities[entity].Type != typeName &&
+			slices.ContainsFunc(r.graph.Flows[flow].Steps, func(s spec.Step) bool {
+				return s.Collect != "" && r.graph.Slots[s.Collect].Entity == entity
+			})
+	})
 }
 
 func (r *Reader) answers(m Match) bool { return r.graph.Intents[m.Intent].Kind == spec.KindAnswer }

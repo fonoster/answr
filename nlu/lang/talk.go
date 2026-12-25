@@ -30,9 +30,26 @@ type Talk struct {
 	TurnsFirst Phrases // the same, only where a clause starts: "wait"
 	Stays      Phrases // leave a yes as it is, although a part of them is in the lists above or in No: "no need to"
 	Approves   Phrases // a clause that takes back a turn: "but that's fine"
-	Harmless   Phrases // add nothing to a yes: "book it", "I'll be there"
+	Harmless   Phrases // add nothing to a yes: "book it"
+	Coming     Phrases // the same, only when the yes settles a day or a time: "I'll be there". Else they object
 	Around     Words   // can be next to a value that is said again: "it's for Ana"
 	Asks       Phrases // open a question: "how much"
+	Holds      Phrases // ask what a yes would cost: "is there a fee"
+	Pointing   Words   // are about what was just asked, in a question: "that"
+
+	Requests Phrases // ask to do something, without saying to what: "cancel it"
+	NoVerb   Words   // fit there and ask for nothing: "not that one"
+	Wants    Phrases // can open such a request: "I want to". Not a question: "can I cancel it" isn't a yes
+	Offers   Phrases // come before the verb of a question that takes a yes: "shall I"
+	Leads    Phrases // can open a request to change something: "can we"
+	Change   Phrases // what comes after them: "change it"
+	Another  Phrases // the same, only as a whole sentence: "a different time"
+	Suits    Phrases // say that the value before them is good: "works for me"
+	Near     Words   // can be next to a value: "at"
+	Farewell Phrases // "goodbye"
+	Vague    Phrases // agree, but not before a goodbye: "good, bye" sounds like "good bye"
+	Done     Phrases // "that's it", after "anything else?"
+	Fine     Phrases // "all good", after a question that takes a yes
 
 	Unsure  Phrases // end a sentence: "I don't know"
 	Hanging Words   // end a sentence that isn't over: "the". With an accent it is another word: "él"
@@ -107,6 +124,8 @@ func (l language) Behind(text string, a About) Behind {
 		i = to
 	}
 	b.Asks = b.Asks || t.at(w, i, t.Asks) > i
+	b.Holds = w.Find(first, len(w.Sentence), t.Holds) >= 0 ||
+		!a.When && b.Asks && slices.ContainsFunc(w.Sentence[first:], func(word Word) bool { return t.Pointing[word.Text] })
 	return b
 }
 
@@ -115,7 +134,8 @@ func (l language) objection(w Written, first int, a About) (found Objection, app
 	t := l.grammar.Talk()
 	but := false
 	for i := first; i < len(w.Sentence); i++ {
-		if to := max(t.at(w, i, t.Neither), t.at(w, i, t.Stays), t.at(w, i, t.Harmless)); to > i {
+		coming := t.at(w, i, t.Coming)
+		if to := max(t.at(w, i, t.Neither), t.at(w, i, t.Stays), t.at(w, i, t.Harmless)); to > i && (a.When || to >= coming) {
 			i = to - 1
 			continue
 		}
@@ -137,7 +157,7 @@ func (l language) objection(w Written, first int, a About) (found Objection, app
 			i = to - 1
 			continue
 		}
-		if t.at(w, i, t.Objects) > i || reason > i || a.When && t.at(w, i, t.When) > i {
+		if t.at(w, i, t.Objects) > i || reason > i || a.When && t.at(w, i, t.When) > i || !a.When && coming > i {
 			found = Objects
 		}
 		turn := t.at(w, i, t.Turns)
@@ -167,42 +187,26 @@ func (l language) objection(w Written, first int, a About) (found Objection, app
 // harmless says that everything from i on is polite, agrees, or repeats a value.
 func (l language) harmless(w Written, i int, a About) bool {
 	t := l.grammar.Talk()
-	said := Words{}
-	for _, text := range a.Said {
-		for _, word := range l.written(text).Sentence {
-			said[word.Text] = true
-		}
-	}
+	told := l.told(w, a)
 	asked := Words{}
 	if n := len(w.Sentence); n > 0 && w.Sentence[n-1].Stop != '?' {
 		for _, word := range l.written(blank.ReplaceAllString(a.Question, "")).Sentence {
 			asked[word.Text] = true
 		}
 	}
-	var times [][]string
-	for _, text := range a.Times {
-		times = append(times, l.ways(text)...)
-	}
-	var all []string
-	for _, word := range w.Sentence {
-		all = append(all, word.Text)
-	}
-	known := len(said)+len(asked)+len(times) > 0
+	known := len(told.said)+len(asked)+len(told.times) > 0
 	for i < len(w.Sentence) {
 		word := w.Text(i)
-		to := i
-		for _, way := range times {
-			if slices.Equal(way, all[i:min(i+len(way), len(all))]) {
-				to = max(to, i+len(way))
-			}
-		}
+		to := told.at(i)
 		for _, ps := range []Phrases{t.Yes, t.Harmless, t.Stays, t.Neither, t.Agree, t.Polite, t.Approves, t.Links} {
 			to = max(to, t.at(w, i, ps))
 		}
-		if !a.When {
+		if a.When {
+			to = max(to, t.at(w, i, t.Coming))
+		} else {
 			to = max(to, t.at(w, i, t.Reasons))
 		}
-		if to == i && (t.Openers[word] || said[word] || said[strings.TrimSuffix(word, "s")] || asked[word] ||
+		if to == i && (t.Openers[word] || asked[word] ||
 			known && t.Around[word]) {
 			to++
 		}
@@ -218,6 +222,147 @@ func (l language) harmless(w Written, i int, a About) bool {
 		i = to
 	}
 	return true
+}
+
+// told are the values that a sentence can say again.
+type told struct {
+	said  Words
+	times [][]string
+	words []string // of the sentence
+}
+
+func (l language) told(w Written, a About) told {
+	v := told{said: Words{}}
+	for _, text := range a.Said {
+		for _, word := range l.written(text).Sentence {
+			v.said[word.Text] = true
+		}
+	}
+	for _, text := range a.Times {
+		v.times = append(v.times, l.ways(text)...)
+	}
+	for _, word := range w.Sentence {
+		v.words = append(v.words, word.Text)
+	}
+	return v
+}
+
+// at is where the value at i ends, or i.
+func (v told) at(i int) int {
+	to := i
+	if v.said[v.words[i]] || v.said[strings.TrimSuffix(v.words[i], "s")] {
+		to++
+	}
+	for _, way := range v.times {
+		if slices.Equal(way, v.words[i:min(i+len(way), len(v.words))]) {
+			to = max(to, i+len(way))
+		}
+	}
+	return to
+}
+
+func (l language) Shape(text string, a About) Shape {
+	t, w := l.grammar.Talk(), l.written(text)
+	end := len(w.Sentence)
+	for end > 0 {
+		from := w.start(end, t.Polite, true)
+		if from < 0 {
+			break
+		}
+		end = from
+	}
+	skip := func(i int, words Words, lists ...Phrases) int {
+		for i < end {
+			to := i
+			for _, ps := range lists {
+				to = max(to, t.at(w, i, ps))
+			}
+			if to == i && words[w.Text(i)] {
+				to++
+			}
+			if to == i || to > end {
+				break
+			}
+			i = to
+		}
+		return i
+	}
+	whole := func(i int, ps Phrases) bool { return i < end && w.Whole(Clause{From: i, To: end}, ps) }
+
+	var s Shape
+	for i := 0; i < end && !s.Changes; {
+		at := max(i, t.at(w, i, t.Leads))
+		s.Changes = whole(i, t.Another) || at < end && t.at(w, at, t.Change) > at
+		to := i
+		for _, ps := range []Phrases{t.Yes, t.No, t.Agree, t.Polite, t.Turns, t.TurnsFirst} {
+			to = max(to, t.at(w, i, ps))
+		}
+		if to == i && !t.Openers[w.Text(i)] {
+			break
+		}
+		i = max(to, i+1)
+	}
+	if asks(text) {
+		return s
+	}
+
+	from := skip(0, t.Openers, t.Yes, t.Polite)
+	after := skip(0, t.Openers, t.Yes, t.Polite, t.Agree)
+	s.Done, s.Fine = whole(from, t.Done) || whole(after, t.Done), whole(from, t.Fine)
+	if verb := skip(after, nil, t.Wants, t.Polite); whole(verb, t.Requests) && !t.NoVerb[w.Text(verb)] {
+		s.Requests = true
+		s.Offered = w.Text(verb) != "" && w.Text(verb) == l.offered(a.Question)
+	}
+	s.Suits = l.suits(w, from, end, a)
+
+	agrees := false
+	for i := 0; i < end; {
+		if whole(i, t.Farewell) {
+			s.Leaves = agrees
+			break
+		}
+		to := t.at(w, i, t.Agree)
+		agrees = agrees || to > i && t.at(w, i, t.Vague) < to
+		if to = max(to, t.at(w, i, t.Polite)); to == i && t.Openers[w.Text(i)] {
+			to++
+		}
+		if to == i {
+			break
+		}
+		i = to
+	}
+	return s
+}
+
+// offered is the verb of a question that takes a yes: "book", in "Shall I book it?".
+func (l language) offered(question string) string {
+	t, w := l.grammar.Talk(), l.written(blank.ReplaceAllString(question, ""))
+	for i := range w.Sentence {
+		if to := t.at(w, i, t.Offers); to > i {
+			return w.Text(to)
+		}
+	}
+	return ""
+}
+
+// suits says that a clause is one or more values and then words that they are good.
+func (l language) suits(w Written, i, end int, a About) bool {
+	t, told, some := l.grammar.Talk(), l.told(w, a), false
+	for i < end {
+		if some && w.Whole(Clause{From: i, To: end}, t.Suits) {
+			return true
+		}
+		to := told.at(i)
+		some = some || to > i
+		if to == i && t.Near[w.Text(i)] {
+			to++
+		}
+		if to == i {
+			return false
+		}
+		i = to
+	}
+	return false
 }
 
 // ways are how a time can be written: in words, "10 30", "1030", and "10" on the hour. The clock can have 12 or 24 hours.

@@ -26,6 +26,8 @@ type Language interface {
 	Answer(text string) string
 	// Behind is what a sentence says after the yes that opens it.
 	Behind(text string, a About) Behind
+	// Shape is what a whole sentence does as an answer. One word that doesn't belong to it, and it does nothing.
+	Shape(text string, a About) Shape
 	// Unfinished says that a sentence stops in the middle ("I'd like to"), or thinks aloud ("let me see").
 	Unfinished(text string) bool
 	// Unsure says that a sentence has no answer, and that no more is coming: "I don't know".
@@ -119,6 +121,18 @@ type Behind struct {
 	Objects Objection
 	Asks    bool // it is a question
 	Joined  bool // it starts with "and"
+	Holds   bool // it asks about what they say yes to, so they may not want it after the answer: "is there a fee for that?"
+}
+
+// Shape is what a whole sentence does as an answer to a question. A question or a negation is none of them, except in Changes.
+type Shape struct {
+	Requests bool // asks to do something to it, in words that don't say what: "cancel it"
+	Offered  bool // the same, with the verb of the question: "book it", after "shall I book it?"
+	Changes  bool // opens by asking to change what was just said: "can we change it to Thursday?"
+	Suits    bool // only says that a value is good: "Friday works"
+	Leaves   bool // agrees, and says goodbye: "okay, bye"
+	Done     bool // needs nothing else, after "anything else?": "that's it"
+	Fine     bool // agrees, after a question that takes a yes: "all good"
 }
 
 // Objection is how the words behind a yes turn it around, by the words alone. They are never a complete list.
