@@ -36,7 +36,7 @@ import (
 
 const (
 	serverFile   = "answr.yaml"
-	localAddress = "127.0.0.1:8080"
+	localAddress = "127.0.0.1:26797"
 )
 
 const serveUsage = `Usage: answr serve [--config <file>]
@@ -45,7 +45,7 @@ const serveUsage = `Usage: answr serve [--config <file>]
 Serves agents over HTTP, as OpenAI's Chat Completions, and over audio at GET /v1/realtime. See docs/SERVE.md.
 
 With no arguments, it reads answr.yaml in the current directory: the agents, where to listen, and the key that clients
-need. With a bundle it needs no file: it serves that agent on 127.0.0.1:8080, to this machine only and without a key. The
+need. With a bundle it needs no file: it serves that agent on 127.0.0.1:26797, to this machine only and without a key. The
 keys of its models then come from OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, DEEPGRAM_API_KEY and ELEVENLABS_API_KEY.
 A bundle is a .answr file, or a directory with its files. The name of its agent is the last part of its path, without .answr.
 When there is an agent-tools.json next to agent.answr, the tools are fake and answer what it says, as in docs/FAKES.md. A tool

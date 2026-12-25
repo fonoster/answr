@@ -61,7 +61,7 @@ Talk to it in your terminal, and serve it to your app. `answr serve` takes the s
 Your app calls it like any OpenAI-style API:
 
 ```sh
-curl localhost:8080/v1/chat/completions \
+curl localhost:26797/v1/chat/completions \
   -H "Content-Type: application/json" -H "Answr-Session: call-1" \
   -d '{"model": "my-agent", "messages": [{"role": "user", "content": "Are you open on Friday?"}]}'
 ```

@@ -11,7 +11,7 @@ func TestServerErrors(t *testing.T) {
 	env := lookup(map[string]string{"HUSH": hidden, "LIST": "[" + hidden + "]", "EMPTY": ""})
 	const agents = "agents: { a: a.answr }\n"
 	const reference = "write a reference, such as ${NAME}, secret://env/NAME or secret://file/<path>, and not the secret itself"
-	const address = "write host:port, such as 127.0.0.1:8080 (schema)"
+	const address = "write host:port, such as 127.0.0.1:26797 (schema)"
 	for text, want := range map[string]string{
 		"agent: { a: a.answr }":                      "document: additional properties 'agent' not allowed (schema)",
 		agents + "speechToSpeech: { enabled: true }": "/speechToSpeech: an agent with call.stt and call.voice takes audio without it. Leave this section out (schema)",

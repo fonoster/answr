@@ -12,7 +12,7 @@
     {
       "env": {"LLM": ""},
       "text": "agents: { a: a.answr }\nllm: { enabled: \"${LLM:-false}\" }\n",
-      "value": {"listen": "127.0.0.1:8080", "agents": {"a": "a.answr"}, "llm": {"enabled": false}},
+      "value": {"listen": "127.0.0.1:26797", "agents": {"a": "a.answr"}, "llm": {"enabled": false}},
       "problems": []
     },
     {

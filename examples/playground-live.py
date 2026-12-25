@@ -29,7 +29,7 @@ from pipecat.runner.utils import create_transport
 from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
 from pipecat.workers.runner import WorkerRunner
 
-ANSWR = "http://127.0.0.1:8080/v1"
+ANSWR = "http://127.0.0.1:26797/v1"
 PAGE = "http://localhost:7860"
 SERVE = "    ./answr serve my-agent.answr"
 

@@ -399,7 +399,7 @@ func talk(t *testing.T, s *server, says chan<- string, caller []string) []string
 	}
 }
 
-// onAnyPort is for a server without a file, which asks for port 8080.
+// onAnyPort is for a server without a file, which asks for port 26797.
 func onAnyPort(c command) command {
 	c.listen = func(network, _ string) (net.Listener, error) { return net.Listen(network, "127.0.0.1:0") }
 	return c

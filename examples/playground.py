@@ -45,7 +45,7 @@ from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
 from pipecat.utils.time import time_now_iso8601
 from pipecat.workers.runner import WorkerRunner
 
-ANSWR = "http://127.0.0.1:8080/v1"
+ANSWR = "http://127.0.0.1:26797/v1"
 PAGE = "http://localhost:7860"
 AGENT = pathlib.Path("agents/dental.answr")  # in the current folder
 WHISPER = pathlib.Path("whisper")

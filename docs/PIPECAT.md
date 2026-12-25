@@ -34,7 +34,7 @@ async def bot(runner_args):
     transport = await create_transport(runner_args)
     answr = Answr(
         api_key="unused",
-        base_url="ws://127.0.0.1:8080/v1/realtime",
+        base_url="ws://127.0.0.1:26797/v1/realtime",
         settings=Answr.Settings(model="dental"),
     )
     user, assistant = LLMContextAggregatorPair(LLMContext())
@@ -122,7 +122,7 @@ async def bot(runner_args):  # one call
     transport = await create_transport(runner_args)
     llm = AnswrLLMService(
         api_key="unused",  # or the apiKey of answr.yaml
-        base_url="http://127.0.0.1:8080/v1",
+        base_url="http://127.0.0.1:26797/v1",
         default_headers={"Answr-Session": str(uuid.uuid4())},  # a new one for each call
         settings=AnswrLLMService.Settings(model="dental"),
     )

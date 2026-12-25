@@ -32,7 +32,7 @@ go run ./cmd/answr retrain examples/dental -o front-desk.answr
 go run ./cmd/answr serve front-desk.answr
 ```
 ```console
-Answr is running on http://127.0.0.1:8080, for this machine only
+Answr is running on http://127.0.0.1:26797, for this machine only
 agents: front-desk
 Chat Completions: POST /v1/chat/completions
 off the map: backup lines only. front-desk wants groq/openai/gpt-oss-20b: set GROQ_API_KEY to use it
@@ -46,7 +46,7 @@ call() { session=$1; talk='[]'; }
 say() {
   talk=$(jq -c --arg text "$1" '. + [{role: "user", content: $text}]' <<< "$talk")
   answer=$(jq '{model: "front-desk", messages: .}' <<< "$talk" |
-    curl -s localhost:8080/v1/chat/completions -H "Content-Type: application/json" \
+    curl -s localhost:26797/v1/chat/completions -H "Content-Type: application/json" \
       -H "Authorization: Bearer $ANSWR_API_KEY" -H "Answr-Session: $session" -d @-)
   talk=$(jq -c --argjson answer "$answer" '. + [$answer.choices[0].message | {role, content}]' <<< "$talk")
   jq -r '"\(.answr.status): \(.choices[0].message.content)"' <<< "$answer"
@@ -116,7 +116,7 @@ asks for a model at [Groq](https://console.groq.com/keys), and for a recognizer 
 
 ```yaml
 # answr.yaml
-listen: 127.0.0.1:8080
+listen: 127.0.0.1:26797
 apiKey: "${ANSWR_API_KEY}"
 
 agents:
@@ -137,7 +137,7 @@ echo "$ANSWR_API_KEY"
 go run ./cmd/answr serve
 ```
 ```console
-Answr is running on http://127.0.0.1:8080, clients need the key
+Answr is running on http://127.0.0.1:26797, clients need the key
 agents: front-desk
 Chat Completions: POST /v1/chat/completions
 off the map: front-desk asks groq/openai/gpt-oss-20b
@@ -147,7 +147,7 @@ speech: on, GET /v1/realtime. front-desk hears with deepgram/flux-general-en-v1.
 The fourth command prints the key, for the clients. In another terminal, set `ANSWR_API_KEY` to it:
 
 ```bash
-curl localhost:8080/v1/chat/completions \
+curl localhost:26797/v1/chat/completions \
   -H "Authorization: Bearer $ANSWR_API_KEY" -H "Content-Type: application/json" -H "Answr-Session: call-4" \
   -d '{"model": "front-desk", "messages": [{"role": "user", "content": "How much is a checkup?"}]}'
 ```
@@ -263,8 +263,11 @@ http.server.HTTPServer(("127.0.0.1", 9000), Records).serve_forever()
 
 ### Without a file
 
-`answr serve <bundle>` serves one agent on `127.0.0.1:8080`, without a key. Its name is the last part of its path, without
-`.answr`. An `answr.yaml` there isn't read, so a tool that needs a secret can't be called. The key of the live LLM comes from
+`answr serve <bundle>` serves one agent on `127.0.0.1:26797`, without a key. Its name is the last part of its path, without
+`.answr`. The port spells ANSWR on a phone keypad. To use another, [write a file](#write-a-file) with `listen`, such as
+`listen: 127.0.0.1:9000`.
+
+With a bundle, an `answr.yaml` isn't read, so a tool that needs a secret can't be called. The key of the live LLM comes from
 `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY`, and those of speech from `DEEPGRAM_API_KEY` and `ELEVENLABS_API_KEY`. Without
 them the server starts anyway, with backup lines or text only, and says which key is missing. A ready-made agent with recordings
 needs none, so for that one the start is shorter until you set a key.
@@ -296,7 +299,7 @@ level=WARN msg="a tool can't be called" agent=front-desk reason="tool \"book_vis
 
 ```text
 answr.example.com {
-  reverse_proxy 127.0.0.1:8080
+  reverse_proxy 127.0.0.1:26797
 }
 ```
 
