@@ -66,6 +66,10 @@ open: You're all set for Friday at ten thirty. If you're new here, please come t
 ended: Thanks for calling. Have a great day!
 ```
 
+Send the whole history, with the words that the agent gave, and not only the last messages. It is how Answr knows
+[which answers the caller heard](ARCHITECTURE.md#llm-interface). If your app says something by itself while it waits, keep it
+generic, such as "One moment, please.": a filler with the agent's own words counts as proof that the caller heard the answer.
+
 `curl localhost:8080/providers/tools/requests` then lists what was asked of the tools. The `Idempotency-Key` tells the calls
 apart: `"call-1/c1"` is the first request of `call-1`. `POST /reset` starts again, with no sessions and no rules.
 

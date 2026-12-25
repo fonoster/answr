@@ -55,27 +55,27 @@ func TestFake(t *testing.T) {
 		}
 
 		// With no rules, every tool fails.
-		f.says(t, "call-0", backup, checkup)
+		f.call("call-0").says(t, checkup, backup)
 
 		rules, err := os.ReadFile(dental + "fake-tools.json")
 		if err != nil {
 			t.Fatal(err)
 		}
 		f.want(t, 204, http.MethodPut, "/providers/tools", `{"script": `+string(rules)+`}`)
-		f.says(t, "call-1", taken, checkup)
+		call := f.call("call-1")
+		call.says(t, checkup, taken)
 		if got := f.want(t, 200, http.MethodGet, "/providers/tools/requests", ""); !strings.Contains(got, `"\"call-1/c1\""`) {
 			t.Errorf("the requests: %s", got)
 		}
-		first := f.says(t, "call-1", "What's your first and last name?", checkup, "yes please")
-		if first.ID != "chatcmpl-call-1-2" {
-			t.Errorf("the id of the second answer is %s", first.ID)
+		if second := call.says(t, "yes please", "What's your first and last name?"); second.ID != "chatcmpl-call-1-2" {
+			t.Errorf("the id of the second answer is %s", second.ID)
 		}
 
 		f.want(t, 204, http.MethodPost, "/reset", "")
 		if got := f.want(t, 200, http.MethodGet, "/providers/tools/requests", ""); got != `{"requests":[]}` {
 			t.Errorf("the requests after a reset: %s", got)
 		}
-		if again := f.says(t, "call-1", backup, checkup); again.ID != "chatcmpl-call-1-1" {
+		if again := f.call("call-1").says(t, checkup, backup); again.ID != "chatcmpl-call-1-1" {
 			t.Errorf("the id after a reset is %s", again.ID)
 		}
 	})
@@ -151,16 +151,12 @@ func TestModelFake(t *testing.T) {
 	}
 	f := start(t, cli.OpenModel, path, "--listen", "127.0.0.1:0")
 	f.want(t, 204, http.MethodPut, "/providers/tools", `{"script": `+string(rules)+`}`)
-	call := []string{"Hi, I'd like to book a cleaning"}
-	f.says(t, "call-1", "What day works for you?", call...)
-	call = append(call, "Tuesday at ten")
-	f.says(t, "call-1", "first and last name?", call...)
-	call = append(call, "Ana Perez")
-	f.says(t, "call-1", "Shall I book it?", call...)
-	call = append(call, "yes please")
-	f.says(t, "call-1", "You're all set for Tuesday at ten.", call...)
-	call = append(call, "no that's all, thanks")
-	if got := f.says(t, "call-1", "Have a great day!", call...); got.Answr.Status != "ended" {
+	call := f.call("call-1")
+	call.says(t, "Hi, I'd like to book a cleaning", "What day works for you?")
+	call.says(t, "Tuesday at ten", "first and last name?")
+	call.says(t, "Ana Perez", "Shall I book it?")
+	call.says(t, "yes please", "You're all set for Tuesday at ten.")
+	if got := call.says(t, "no that's all, thanks", "Have a great day!"); got.Answr.Status != "ended" {
 		t.Errorf("the status is %q", got.Answr.Status)
 	}
 	if got := f.want(t, 200, http.MethodGet, "/providers/tools/requests", ""); strings.Count(got, `"/tools/book_visit"`) != 1 {
@@ -289,22 +285,34 @@ type completion struct {
 	} `json:"answr"`
 }
 
-// says sends everything the caller said so far, and checks a part of the answer.
-func (f *running) says(t *testing.T, session, want string, caller ...string) completion {
+// call is a conversation, which an app sends whole each time.
+type call struct {
+	*running
+	session  string
+	messages []message
+}
+
+type message struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+func (f *running) call(session string) *call { return &call{running: f, session: session} }
+
+// says sends what the caller says next, and checks a part of the answer.
+func (c *call) says(t *testing.T, text, want string) completion {
 	t.Helper()
-	var messages []map[string]string
-	for _, text := range caller {
-		messages = append(messages, map[string]string{"role": "user", "content": text})
-	}
-	body, err := json.Marshal(map[string]any{"model": "front-desk", "messages": messages})
+	c.messages = append(c.messages, message{"user", text})
+	body, err := json.Marshal(map[string]any{"model": "front-desk", "messages": c.messages})
 	if err != nil {
 		t.Fatal(err)
 	}
-	status, answer := f.send(t, http.MethodPost, "/v1/chat/completions", session, string(body))
+	status, answer := c.send(t, http.MethodPost, "/v1/chat/completions", c.session, string(body))
 	var got completion
 	if err := json.Unmarshal([]byte(answer), &got); err != nil || status != 200 || len(got.Choices) != 1 ||
 		!strings.Contains(got.Choices[0].Message.Content, want) {
-		t.Fatalf("%q: %d %s, %v\nwant %s", caller, status, answer, err, want)
+		t.Fatalf("%q: %d %s, %v\nwant %s", text, status, answer, err, want)
 	}
+	c.messages = append(c.messages, message{"assistant", got.Choices[0].Message.Content})
 	return got
 }
