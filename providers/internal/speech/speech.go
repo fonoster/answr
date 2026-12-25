@@ -1,4 +1,5 @@
 // Package speech is what the clients of the voice providers share: one request, and the audio of its answer or a WebSocket.
+// The one of Anthropic uses the request too.
 package speech
 
 import (
@@ -53,6 +54,7 @@ type Request struct {
 	Path              string
 	Query             url.Values
 	Body              any
+	Headers           map[string]string
 	KeyHeader, Scheme string // the key goes after the scheme
 	RequestIDHeader   string
 	// WrongAudio says why a 200 with this Content-Type isn't the audio that was asked for, or "".
@@ -81,35 +83,47 @@ func (p *Provider) BadRequest(why string) error {
 	return &providers.Error{Provider: p.name, Kind: providers.KindBadRequest, Message: why}
 }
 
-// Speak makes one request, and never tries again. The audio is read as it arrives.
-func (p *Provider) Speak(ctx context.Context, rate int, r Request) (io.ReadCloser, error) {
+// Post makes one request, and never tries again. Its answer is a 200, and id is safe to show.
+func (p *Provider) Post(ctx context.Context, r Request) (resp *http.Response, id string, _ error) {
 	body, err := json.Marshal(r.Body, json.Deterministic(true))
 	if err != nil {
-		return nil, p.BadRequest("the text isn't valid UTF-8")
+		return nil, "", p.BadRequest("the text isn't valid UTF-8")
 	}
 	u := p.base.JoinPath(r.Path)
 	u.RawQuery = r.Query.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", p.name, err)
+		return nil, "", fmt.Errorf("%s: %w", p.name, err)
 	}
 	req.GetBody = nil // with it, the transport could send the request again by itself
 	req.Header.Set("Content-Type", "application/json")
+	for name, value := range r.Headers {
+		req.Header.Set(name, value)
+	}
 	if key := p.key.Reveal(); key != "" {
 		req.Header.Set(r.KeyHeader, r.Scheme+key)
 	}
-	resp, err := p.http.Do(req)
+	resp, err = p.http.Do(req)
 	if err != nil {
-		return nil, p.Unanswered(ctx, err, "")
+		return nil, "", p.Unanswered(ctx, err, "")
 	}
-	id := p.HideKey(resp.Header.Get(r.RequestIDHeader))
+	id = p.HideKey(resp.Header.Get(r.RequestIDHeader))
 	if resp.StatusCode != http.StatusOK {
 		defer resp.Body.Close()
 		data, err := io.ReadAll(io.LimitReader(resp.Body, maxFailure))
 		if err != nil && ctx.Err() != nil {
-			return nil, p.Unanswered(ctx, err, id)
+			return nil, "", p.Unanswered(ctx, err, id)
 		}
-		return nil, p.refused(resp.StatusCode, id, data, r)
+		return nil, "", p.refused(resp.StatusCode, id, data, r)
+	}
+	return resp, id, nil
+}
+
+// Speak is Post for audio, which is read as it arrives.
+func (p *Provider) Speak(ctx context.Context, rate int, r Request) (io.ReadCloser, error) {
+	resp, id, err := p.Post(ctx, r)
+	if err != nil {
+		return nil, err
 	}
 	fail := &providers.Error{Provider: p.name, Kind: providers.KindBadAnswer, Status: resp.StatusCode, RequestID: id}
 	if why := r.WrongAudio(resp.Header.Get("Content-Type")); why != "" {

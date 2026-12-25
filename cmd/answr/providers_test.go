@@ -80,6 +80,15 @@ func TestServeLive(t *testing.T) {
 		}
 	})
 
+	t.Run("anthropic only compiles", func(t *testing.T) {
+		s := startServe(t, onAnyPort(serveCommand(open)), "--config",
+			writeConfig(t, agents+`providers: { groq: { apiKey: "${ANSWR_TEST_KEY}" }, anthropic: { apiKey: "${ANSWR_TEST_UNSET}" } }`))
+		if got := offTheMap(s); got != "off the map: front-desk asks "+gpt {
+			t.Errorf("with its key unset: got %q", got)
+		}
+		s.stop()
+	})
+
 	t.Run("without a file", func(t *testing.T) {
 		for _, c := range []struct{ llm, key, want string }{
 			{gpt, serverKey, "front-desk asks " + gpt},

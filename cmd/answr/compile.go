@@ -27,7 +27,7 @@ the directory recorded/ next to the agent file. While nothing they depend on cha
 
 With --paid it asks the LLM for the answers that aren't recorded. Each one is recorded as soon as it arrives, so you don't pay
 for it twice. The key of the LLM comes from the same place as in answr serve: the providers of answr.yaml in the current
-directory, or without that file OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY.
+directory, or without that file ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY.
 
 Flags:
   -o <file>                The .answr file to write. One that is already there is replaced
@@ -38,8 +38,8 @@ Flags:
 `
 
 // compilerLLM finds the LLM as serve does for an agent that asks for it live.
-func compilerLLM(config, agent, model string) (providers.LLM, error) {
-	s := &serving{agents: []served{{name: agent, bundle: &spec.Bundle{Live: &spec.Live{LLM: model}}}}}
+func (c command) compilerLLM(config, agent, model string) (providers.LLM, error) {
+	s := &serving{addresses: c.addresses, agents: []served{{name: agent, bundle: &spec.Bundle{Live: &spec.Live{LLM: model}}}}}
 	path, file, err := readServer(config)
 	if err == nil {
 		s.file, s.providers = path, file.Providers
@@ -95,7 +95,7 @@ func (c command) compile(ctx context.Context, args []string) error {
 		if llm.Price, err = compiler.PriceOf(llm.Model); err != nil {
 			return err
 		}
-		if llm.Ask, err = c.llm(*config, filepath.Base(paths[0]), llm.Model); err != nil {
+		if llm.Ask, err = c.compilerLLM(*config, filepath.Base(paths[0]), llm.Model); err != nil {
 			return err
 		}
 		llm.MaxCost = *maxCost

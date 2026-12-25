@@ -104,7 +104,7 @@ func advise(p *Problem) {
 	}
 }
 
-var knownProviders = []string{"/providers/openai", "/providers/gemini", "/providers/groq", "/providers/deepgram", "/providers/elevenlabs"}
+var knownProviders = []string{"/providers/openai", "/providers/gemini", "/providers/groq", "/providers/anthropic", "/providers/deepgram", "/providers/elevenlabs"}
 
 func isSecret(place jsontext.Pointer) bool {
 	if parts := strings.Split(string(place), "/"); len(parts) >= 4 && parts[1] == "providers" && parts[3] == "apiKey" {

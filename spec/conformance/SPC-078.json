@@ -1,0 +1,11 @@
+{
+  "id": "SPC-078",
+  "title": "Anthropic compiles and judges, and never answers during a call",
+  "format": "agent",
+  "base": "../../examples/dental/agent.yaml",
+  "rows": [
+    { "change": [{ "op": "add", "path": "/build", "value": { "llm": "anthropic/claude-opus-5-6", "judge": "anthropic/claude-opus-5-6" } }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/call/llm", "value": "anthropic/claude-opus-5-6" }], "problems": [{ "code": "schema", "path": "/call/llm" }] },
+    { "change": [{ "op": "add", "path": "/call/llm", "value": "our-claude/anthropic/claude-opus-5-6" }], "problems": [] }
+  ]
+}

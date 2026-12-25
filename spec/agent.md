@@ -53,7 +53,7 @@ evals:
 
 - **`build` and `call`**: which model works before the call, and which one during it. Every key is optional, and so are both
   sections. A value is `provider/model`: the provider ends at the first `/`, so `groq/openai/gpt-oss-20b` is the model
-  `openai/gpt-oss-20b` at Groq. It is never a credential. `call.llm` goes in the bundle, with the prompt, as
+  `openai/gpt-oss-20b` at Groq. It is never a credential. `anthropic` only compiles, so it can't be in `call.llm`. `call.llm` goes in the bundle, with the prompt, as
   [`live.json`](answr.md#the-live-llm). The live LLM gets the prompt, the day, the task, the values so far, the open question
   and the last 40 things said. It answers the caller, or hands the turn back with an intent or values.
 - **`call.voice`** is `deepgram/<voice>`, or `elevenlabs/<model>/<voice id>`, such as `elevenlabs/eleven_flash_v2_5/<voice id>`:

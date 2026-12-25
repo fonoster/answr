@@ -120,7 +120,7 @@ func TestCMP011_Prices(t *testing.T) {
 			t.Errorf("%s: got %+v and %v", model, got, err)
 		}
 	}
-	for _, model := range []string{"anthropic/claude-opus-5-6", "openai/gpt-6.2", "gpt-6.2-sol", "our-llama/openai/gpt-6.2-sol", ""} {
+	for _, model := range []string{"anthropic/claude-opus-5", "claude-opus-5-6", "openai/gpt-6.2", "gpt-6.2-sol", "our-llama/openai/gpt-6.2-sol", ""} {
 		if _, err := PriceOf(model); !errors.Is(err, ErrNoPrice) {
 			t.Errorf("%q: got %v", model, err)
 		}

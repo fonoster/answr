@@ -12,7 +12,6 @@ import (
 
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/nlutest"
-	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/spec"
 )
@@ -71,17 +70,20 @@ func compileAgent(t *testing.T, source []byte) compiling {
 	}
 	p.LLM.Set(fake.Behavior[fake.Reply]{Script: script})
 	t.Setenv("ANSWR_TEST_KEY", serverKey)
-	config := writeConfig(t, "agents: { none: none.answr }\nproviders: { our-llama: { type: openai, baseUrl: \""+p.LLM.URL()+"/v1\", apiKey: \"${ANSWR_TEST_KEY}\" } }\n")
+	config := writeConfig(t, `agents: { none: none.answr }
+providers:
+  anthropic: { apiKey: "${ANSWR_TEST_KEY}" }
+  openai: { apiKey: "${ANSWR_TEST_KEY}" }
+  groq: { apiKey: "${ANSWR_TEST_KEY}" }
+`)
+	addresses := map[string]string{"anthropic": p.LLM.URL(), "openai": p.LLM.URL() + "/v1", "groq": p.LLM.URL() + "/v1"}
 
 	dir := t.TempDir()
 	agent, out := filepath.Join(dir, "agent.yaml"), filepath.Join(dir, "dental.answr")
 	write(t, agent, source)
 	run := func(args ...string) result {
 		var stdout, stderr strings.Builder
-		c := command{out: &stdout, err: &stderr, open: open}
-		c.llm = func(config, agent, model string) (providers.LLM, error) {
-			return compilerLLM(config, agent, "our-llama/"+model) // the fake, at the price of the model
-		}
+		c := command{out: &stdout, err: &stderr, open: open, addresses: addresses}
 		code := c.run(t.Context(), append([]string{"compile", agent, "-o", out}, args...))
 		if strings.Contains(stdout.String()+stderr.String(), serverKey) {
 			t.Errorf("%q: the key is in the output:\n%s%s", args, stdout.String(), stderr.String())
@@ -98,23 +100,23 @@ func (c compiling) paid(llm, limit string) result {
 
 func TestCMP005_Compile(t *testing.T) {
 	c := compileAgent(t, readFile(t, dentalAgent))
-	p, out, compile, paid, config := c.llm, c.out, c.run, c.paid, c.config
-	const sol, astra = "openai/gpt-6.2-sol", "openai/gpt-6.2-astra"
+	p, out, compile, paid := c.llm, c.out, c.run, c.paid
+	const opus, astra = "anthropic/claude-opus-5-6", "openai/gpt-6.2-astra" // the first is the one of the agent file
 	behaves := func(script ...fake.Reply) {
 		p.LLM.Set(fake.Behavior[fake.Reply]{Script: script})
 	}
 	if got := compile(); got.code != 1 || !strings.Contains(got.err, "--paid") || len(p.LLM.Requests()) != 0 {
 		t.Errorf("without --paid: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
-	if got := compile("--paid", "--max-cost", "5", "--config", config); got.code != 1 || len(p.LLM.Requests()) != 0 ||
-		!strings.Contains(got.err, "there is no price for anthropic/claude-opus-5-6") {
+	if got := paid("openai/gpt-6.2", "5"); got.code != 1 || len(p.LLM.Requests()) != 0 ||
+		!strings.Contains(got.err, "there is no price for openai/gpt-6.2,") {
 		t.Errorf("without a price: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
-	if got := paid(sol, "0.10"); got.code != 1 || got.out != "" || len(p.LLM.Requests()) != 0 || !strings.Contains(got.err, "draft could cost up to $0.") {
+	if got := paid(opus, "1.28"); got.code != 1 || got.out != "" || len(p.LLM.Requests()) != 0 || !strings.Contains(got.err, "draft could cost up to $1.") {
 		t.Errorf("the first request could go over the limit: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
-	got := paid(sol, "1")
-	if got.code != 0 || !strings.HasPrefix(got.err, "asked openai/gpt-6.2-sol 9 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+": 34 intents, 170 phrasings, ") {
+	got := compile("--paid", "--max-cost", "2", "--config", c.config)
+	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 9 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+": 34 intents, 170 phrasings, ") {
 		t.Fatalf("got %+v", got)
 	}
 	_, b := readBundle(t, out)
@@ -134,7 +136,7 @@ func TestCMP005_Compile(t *testing.T) {
 			t.Errorf("a request with %q", r.Headers.Get("Authorization"))
 		}
 	}
-	if again := compile("--llm", sol); again.code != 0 || again.err != "" || again.out != got.out || len(p.LLM.Requests()) != 9 {
+	if again := compile(); again.code != 0 || again.err != "" || again.out != got.out || len(p.LLM.Requests()) != 9 {
 		t.Errorf("the second time: got %+v and %d requests", again, len(p.LLM.Requests()))
 	}
 	if other := compile("--llm", astra); other.code != 1 || !strings.Contains(other.err, "has changed since") {
@@ -202,7 +204,7 @@ func TestCMP009_WhereTheKeyComesFrom(t *testing.T) {
 			}
 			t.Chdir(dir)
 			t.Setenv("GROQ_API_KEY", c.variable)
-			llm, err := compilerLLM(c.config, "agent.yaml", model)
+			llm, err := command{}.compilerLLM(c.config, "agent.yaml", model)
 			switch {
 			case c.want == "" && (err != nil || llm == nil):
 				t.Errorf("got %v", err)
@@ -210,6 +212,32 @@ func TestCMP009_WhereTheKeyComesFrom(t *testing.T) {
 				t.Errorf("got %v\nwant %s", err, c.want)
 			}
 		})
+	}
+}
+
+func TestCMP012_TheKeyOfAnthropic(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	const opus = "anthropic/claude-opus-5-6"
+	if _, err := (command{}).compilerLLM("", "agent.yaml", opus); err == nil || err.Error() != "agent.yaml wants "+opus+": set ANTHROPIC_API_KEY to use it" {
+		t.Errorf("without a key: got %v", err)
+	}
+	unset := writeConfig(t, "agents: { none: none.answr }\nproviders: { anthropic: { apiKey: \"${ANTHROPIC_API_KEY}\" } }\n")
+	if _, err := (command{}).compilerLLM(unset, "agent.yaml", opus); err == nil || !strings.Contains(err.Error(), "/providers/anthropic/apiKey: ${ANTHROPIC_API_KEY}: unset or empty") {
+		t.Errorf("a file with an unset key: got %v", err)
+	}
+	t.Setenv("ANTHROPIC_API_KEY", serverKey)
+	for _, config := range []string{"", unset} {
+		if llm, err := (command{}).compilerLLM(config, "agent.yaml", opus); err != nil || llm == nil {
+			t.Errorf("with a key and %q: got %v", config, err)
+		}
+	}
+
+	live := strings.Replace(string(readFile(t, filepath.Join(repo, "examples/dental/agent.yaml"))), "llm: groq/openai/gpt-oss-20b", "llm: "+opus, 1)
+	write(t, "agent.yaml", []byte(live))
+	if got := run(t, nil, "compile", "agent.yaml", "-o", "x.answr"); got.code != 1 || !strings.Contains(got.err, "/call/llm") ||
+		!strings.Contains(got.err, "Anthropic only compiles: it can't answer during a call") {
+		t.Errorf("as the live LLM: got %+v", got)
 	}
 }
 

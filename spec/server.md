@@ -41,8 +41,10 @@ letters, digits and `-`.
 
 | Name | Keys |
 | :--- | :--- |
-| `openai`, `gemini`, `groq`, and `deepgram`, `elevenlabs` for speech | `apiKey`, required. Answr knows the address, so `baseUrl` is refused |
+| `openai`, `gemini`, `groq`, `anthropic` for `answr compile`, and `deepgram`, `elevenlabs` for speech | `apiKey`, required. Answr knows the address, so `baseUrl` is refused |
 | One of your own | `type: openai` and `baseUrl`, required: a server that speaks OpenAI's Chat Completions. `apiKey` is optional |
+
+`answr serve` ignores `anthropic`, even when its key is unset: no agent can ask it during a call.
 
 ## References
 

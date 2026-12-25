@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/fonoster/answr/internal/cli"
-	"github.com/fonoster/answr/providers"
 )
 
 const usage = `Usage: answr <command>
@@ -28,7 +27,7 @@ Run "answr <command> -h" for the flags of one.
 `
 
 func main() {
-	c := command{in: os.Stdin, out: os.Stdout, err: os.Stderr, open: cli.OpenModel, llm: compilerLLM, listen: net.Listen, patience: 20 * time.Second}
+	c := command{in: os.Stdin, out: os.Stdout, err: os.Stderr, open: cli.OpenModel, listen: net.Listen, patience: 20 * time.Second}
 	os.Exit(c.run(context.Background(), os.Args[1:]))
 }
 
@@ -36,13 +35,12 @@ func main() {
 type command struct {
 	in       io.Reader
 	out, err io.Writer
-	open     func() (cli.Model, error)                                // the matching model
-	llm      func(config, agent, model string) (providers.LLM, error) // for compile
+	open     func() (cli.Model, error) // the matching model
 
 	// For serve.
 	listen   func(network, address string) (net.Listener, error)
 	patience time.Duration // with the turns that run when it is stopped
-	// addresses are where to reach Deepgram and ElevenLabs, by name. Without one it is their own.
+	// addresses are where to reach the providers that Answr knows, by name. Without one it is their own.
 	addresses map[string]string
 }
 

@@ -33,7 +33,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "llm": { "$ref": "#/$defs/model", "description": "Answers the turns off the map. Leave out for backup lines only" },
+        "llm": { "$ref": "#/$defs/liveModel", "description": "Answers the turns off the map. Leave out for backup lines only" },
         "stt": { "$ref": "#/$defs/model" },
         "voice": { "$ref": "#/$defs/voice", "description": "Also records the replies" }
       }
@@ -58,6 +58,11 @@
       "description": "provider/model. The provider ends at the first /. Never a credential",
       "type": "string",
       "pattern": "^[a-z0-9-]+/.+$"
+    },
+    "liveModel": {
+      "description": "Anthropic only compiles",
+      "$ref": "#/$defs/model",
+      "not": { "type": "string", "pattern": "^anthropic/" }
     },
     "voice": {
       "description": "ElevenLabs needs its model too: elevenlabs/<model>/<voice id>",
