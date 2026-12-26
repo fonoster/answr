@@ -29,8 +29,9 @@ func (s *serving) connectSpeech(a *served) error {
 		return fmt.Errorf("agent %q: %s", a.name, why)
 	}
 	hears, model, _ := strings.Cut(want.STT, "/")
-	if hears != "deepgram" || !strings.HasPrefix(model, "flux-") {
-		return refuse("Answr can't hear with " + want.STT + ", only with a Flux model of Deepgram, such as deepgram/flux-general-en-v1.5")
+	if !canHear(want.STT) {
+		return refuse("Answr can't hear with " + want.STT + ", only with a Flux model of Deepgram, such as deepgram/flux-general-en-v1.5, " +
+			"or a realtime model of ElevenLabs, such as elevenlabs/scribe_v3_live")
 	}
 	recorded := a.onlyRecordings()
 	if !canSpeak(want.Voice) && !recorded {
@@ -58,7 +59,12 @@ func (s *serving) connectSpeech(a *served) error {
 		}
 		return nil
 	}
-	stt, err := deepgram.NewSTT(deepgram.Config{BaseURL: s.addresses[hears], Key: ears.key})
+	var stt providers.STT
+	if hears == "deepgram" {
+		stt, err = deepgram.NewSTT(deepgram.Config{BaseURL: s.addresses[hears], Key: ears.key})
+	} else {
+		stt, err = elevenlabs.NewSTT(elevenlabs.Config{BaseURL: s.addresses[hears], Key: ears.key})
+	}
 	if err != nil {
 		return s.wrong(hears, err)
 	}
@@ -75,6 +81,16 @@ type onlyRecorded struct{}
 
 func (onlyRecorded) Speak(context.Context, providers.Speech) (io.ReadCloser, error) {
 	return nil, &providers.Error{Provider: "tts", Kind: providers.KindUnavailable, Message: "there are only recordings of this voice"}
+}
+
+func canHear(stt string) bool {
+	switch provider, model, _ := strings.Cut(stt, "/"); provider {
+	case "deepgram":
+		return deepgram.CanHear(model)
+	case "elevenlabs":
+		return elevenlabs.CanHear(model)
+	}
+	return false
 }
 
 func canSpeak(voice string) bool {

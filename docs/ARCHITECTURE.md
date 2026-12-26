@@ -124,8 +124,8 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `providers/anthropic` | Asks Claude over the Messages API, for the compiler | providers, providers/secret, providers/internal/speech |
 | `providers/live` | Asks the live LLM for one turn: an `ask_live` effect in, a `live_done` out | spec, providers |
 | `providers/deepgram` | Speaks with Deepgram's voices, and hears with its Flux models | providers, providers/secret, providers/internal/speech |
-| `providers/elevenlabs` | Speaks with ElevenLabs' voices | providers, providers/secret, providers/internal/speech |
-| `providers/internal/speech` | The request and the audio that the voice clients share | providers, providers/secret |
+| `providers/elevenlabs` | Speaks with ElevenLabs' voices, and hears with its realtime models | providers, providers/secret, providers/internal/speech |
+| `providers/internal/speech` | The request, the audio and the stream that the speech clients share | providers, providers/secret |
 | `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | internal/envref |
 | `internal/envref` | The `${NAME}` references of `answr.yaml`, and how a secret may be written | |
@@ -245,8 +245,15 @@ is the only place that combines end of turn, `complete` and the silence timer. T
   when the recognizer doesn't say how the caller sounds. Punctuation that comes late isn't a new word.
 - **Deepgram sets `Ended` early**, with its `EagerEndOfTurn` at a confidence of 0.5: the words have to look complete too. A caller
   who goes on after it is heard as somebody who interrupts.
-- **At a `confirm` or an `offer`, that early sign doesn't end a turn.** The turn waits for Deepgram's `EndOfTurn` or for the pause, since a
-  caller can say "yes" and then "but make it Monday", and the first word alone would book.
+- **ElevenLabs does the same with `scribe_v3_live`**, whose `eager_end_of_turn` comes at a probability of 0.5. Its other realtime
+  models only commit the words after 1.5 seconds of silence, so there the pauses above decide.
+- **ElevenLabs gives no times while the caller speaks.** It hears about a second at a time, so its words count as said a second
+  before they came. So a "yes" to the last question doesn't answer the next one, and when the guess is wrong the agent asks once
+  more. Its words can also stand still for longer than Deepgram's. How often the pause then cuts a caller off isn't measured:
+  hearing with ElevenLabs is only tested against a fake.
+- **At a `confirm` or an `offer`, that early sign doesn't end a turn.** The turn waits for the pause or for the sure sign, which is
+  Deepgram's `EndOfTurn` or ElevenLabs' commit, since a caller can say "yes" and then "but make it Monday", and the first word
+  alone would book.
 - **The live LLM is asked before the turn is over**, as soon as the words look complete. When the caller goes on, the answer is
   dropped, and nothing that they said or agreed to depends on it. A turn asks at most 3 times early and once at its end, and
   the provider can charge for each. A sentence that needs a tool isn't asked early.
@@ -283,7 +290,7 @@ These rules keep the parts separate:
 **Where it runs.** All of it is inside the engine, and which parts run depends on the interface:
 
 - **Speech interface:** the engine gets the caller's audio over the WebSocket and gives it to the components. Speech to text
-  can be a service, such as Deepgram, that the engine calls. The engine has the agent's audio already, since it plays it.
+  can be a service, Deepgram or ElevenLabs, that the engine calls. The engine has the agent's audio already, since it plays it.
 - **LLM interface:** the app has its own speech and sends text, already complete. No audio reaches the engine, so only
   intent runs. The words take the same path.
 
@@ -555,7 +562,8 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
   When nothing can be said, the call ends with an `error`.
 - **The recognizer has 5 seconds to connect**, and what the caller says meanwhile waits for it. Then the call ends with an `error`.
 - **Words that come late are logged**, once for each call: the audio that came in is more than 2 seconds ahead of what the recognizer
-  had heard. The pause that ends a turn doesn't count. A slow network between the client and Answr isn't seen, unless
+  had heard. ElevenLabs doesn't tell that, so with it nothing is logged. The pause that ends a turn doesn't count. A slow
+  network between the client and Answr isn't seen, unless
   its audio comes in bursts, and neither is one while the client sends no audio. A client that sends audio faster than it is spoken gets the
   warning too.
 - **While a tool runs again, the caller already hears "One moment, please."** The rest of the reply comes in the same response.

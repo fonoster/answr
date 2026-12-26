@@ -117,7 +117,7 @@ These three keys, all required:
 { "stt": "deepgram/flux-general-en-v1.5", "voice": "elevenlabs/eleven_flash_v2_5/<voice id>" }
 ```
 
-- Both keys are required. They are `call.stt` and `call.voice` of the [agent file](agent.md).
+- Both keys are required. They are `call.stt` and `call.voice` of the [agent file](agent.md). Each can be of Deepgram or ElevenLabs, also one of each.
 - **It never has a key or an address**, as `live.json`.
 - A bundle without the file is text only.
 

@@ -8,8 +8,8 @@ Two scripts are ready to run, and to copy from: [`playground-live.py`](../exampl
 ## Speech to speech
 
 Answr takes the audio itself, so Pipecat needs no speech to text and no
-voice. **Answr hears with Deepgram, which costs money:** set `DEEPGRAM_API_KEY` before you start
-[`answr serve`](SERVE.md#calls-over-audio), and `ELEVENLABS_API_KEY` too if your agent has a voice of ElevenLabs. With an
+voice. **Answr hears with Deepgram or ElevenLabs, which costs money:** set `DEEPGRAM_API_KEY`, `ELEVENLABS_API_KEY` or both before you start
+[`answr serve`](SERVE.md#calls-over-audio), as `call.stt` and `call.voice` of your agent ask. With an
 `answr.yaml` that has an `apiKey`, give it to the bot as `api_key`.
 
 ```python
@@ -72,7 +72,7 @@ uv run --python 3.12 --with "pipecat-ai[runner,webrtc]==1.19.0" bot.py -t webrtc
   bundle, and an old "yes" must not book anything.
 - **Keep `audio_in_sample_rate=24000`.** At the 16000 that is Pipecat's default, it also runs its own voice detection, and
   Answr already decides who speaks. Pipecat says in its log that it has none, which is right.
-- **So far it is tested with a scripted recognizer**, and not with Deepgram. [What Answr sends and
+- **So far it is tested with a scripted recognizer**, and not with Deepgram or ElevenLabs. [What Answr sends and
   takes](ARCHITECTURE.md#speech-interface).
 
 ## Answr as the LLM

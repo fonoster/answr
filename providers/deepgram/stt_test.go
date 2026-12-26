@@ -146,7 +146,9 @@ func TestLostConnection(t *testing.T) {
 	s := listen(t, t.Context(), newSTT(t, socket(t, func(context.Context, *websocket.Conn) {},
 		turn("EndOfTurn", "Hello.", ""), turn("StartOfTurn", "on", ""), turn("Update", "on fry", ""), turn("Update", "on Friday", ""),
 		turn("EndOfTurn", "on Friday.", ""), turn("StartOfTurn", "at", ""), turn("Update", "at nine", ""))))
-	<-s.(*stream).dead
+	for s.Err() == nil {
+		time.Sleep(time.Millisecond)
+	}
 	var finals []string
 	last := ""
 	for heard := range s.Transcripts() {

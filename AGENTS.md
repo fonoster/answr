@@ -123,3 +123,4 @@ control API of `answr-fake`.
 - 2026-12-25: A reply can depend on the moment and on what is known, never on a value (`at` and `not`).
 - 2026-12-25: The graph leads the call. The live LLM is part of the design: it adds one piece of reply where the plan has no good one, between
   our start and our question. It never asks the next question and never writes. When it is late, our planned words are said.
+- 2026-12-26: ElevenLabs hears too, as `elevenlabs/<model>`, with its realtime models. Either recognizer goes with either voice.
