@@ -135,9 +135,9 @@ function meter(){const t=now();mic.listen(t);const before=agent.heard;agent.list
   if(silence<30000&&!call.server)measured(silence,item.took)}
  if(call)$('#clock').textContent=(s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`)((t-call.at)/1000|0)}
 function totals(){const n=call.asked.length;for(const id of['ready','asked']){const l=call[id];$('#'+id).textContent=l.length?millis(middle(l)):'–';
-  $(`#${id}of`).textContent=`${l.length} ${id=='asked'?'slower ':call.server?'ready ':''}answer${l.length==1?'':'s'}${id=='asked'?', as with the LLM or a tool':''}${l.length>1?`, up to ${millis(Math.max(...l))}`:''}`}
+  $(`#${id}of`).textContent=`p50 · ${l.length} ${id=='asked'?'slower ':call.server?'ready ':''}answer${l.length==1?'':'s'}${id=='asked'?', as with the LLM or a tool':''}${l.length>1?` · max ${millis(Math.max(...l))}`:''}`}
  $('#asked').parentNode.hidden=!n;
- $('#how').textContent=call.server?'Typical response time: from your last sound until the agent starts to speak, on the server.':'Typical response time, from your last sound to the first one of the agent, as this page hears them.'}
+ $('#how').textContent=call.server?'Response time: from your last sound until the agent starts to speak, on the server.':'Response time, from your last sound to the first one of the agent, as this page hears them.'}
 
 // ---- The turns: one large in the center, the one before it small above.
 let item=null,prev=null;
