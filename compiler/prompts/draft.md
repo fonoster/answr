@@ -158,6 +158,12 @@ Follow the prompt: its order, its rules, its style. Where it says nothing, do wh
   needs a `collect` in that task.
 - After a no to a `confirm`, ask what they would like instead, with the things that can change. After a no to an offer, clear
   what was offered and ask again.
+- **Nobody gets the same question for ever.** After "what would you like instead?", some callers have nothing to change. So when a
+  no to a `confirm` asks that and has nothing to `clear`, its `no` handler has three branches, for the first no, the second and the third:
+  - `ask` what they would like instead. `again` is only the question, without the "no problem" in front of it.
+  - `ask`, as a yes or no question, if they still want it: "Would you still like to book it?". After a yes, the program asks the
+    `confirm` again.
+  - `finish` with `common.stopped`.
 - When a line reports on a value that the caller gave, say the value: "Friday is full", not "that day is full". It is how they
   notice that you misheard.
 - Don't promise what the prompt or a tool doesn't give you, and never make up a fact.

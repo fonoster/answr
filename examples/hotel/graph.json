@@ -676,7 +676,16 @@
             "no": [
               {
                 "then": "ask",
-                "say": "book_room.confirm.no"
+                "say": "book_room.confirm.no",
+                "again": "book_room.confirm.no.again"
+              },
+              {
+                "then": "ask",
+                "say": "book_room.confirm.no.second"
+              },
+              {
+                "then": "finish",
+                "say": "common.stopped"
               }
             ]
           }
@@ -789,7 +798,16 @@
             "no": [
               {
                 "then": "ask",
-                "say": "schedule_wake_up.confirm.no"
+                "say": "schedule_wake_up.confirm.no",
+                "again": "schedule_wake_up.confirm.no.again"
+              },
+              {
+                "then": "ask",
+                "say": "schedule_wake_up.confirm.no.second"
+              },
+              {
+                "then": "finish",
+                "say": "common.stopped"
               }
             ]
           }
@@ -995,6 +1013,12 @@
     "book_room.confirm.no": {
       "text": "De acuerdo. ¿Qué le gustaría cambiar: la habitación, el día, las noches o el nombre?"
     },
+    "book_room.confirm.no.again": {
+      "text": "¿Qué le gustaría cambiar: la habitación, el día, las noches o el nombre?"
+    },
+    "book_room.confirm.no.second": {
+      "text": "¿Todavía quiere hacer la reservación?"
+    },
     "book_room.day.again": {
       "text": "¿Qué día le gustaría llegar?"
     },
@@ -1162,6 +1186,12 @@
     },
     "schedule_wake_up.confirm.no": {
       "text": "De acuerdo. ¿Qué le gustaría cambiar: el día, la hora o el nombre?"
+    },
+    "schedule_wake_up.confirm.no.again": {
+      "text": "¿Qué le gustaría cambiar: el día, la hora o el nombre?"
+    },
+    "schedule_wake_up.confirm.no.second": {
+      "text": "¿Todavía quiere que lo despertemos?"
     },
     "schedule_wake_up.day.again": {
       "text": "¿Para qué día quiere la llamada?"

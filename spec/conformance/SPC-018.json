@@ -9,6 +9,8 @@
   ],
   "problems": [
     {"code": "missing_branch", "path": "/flows/book_visit/steps/3/on"},
+    {"code": "unknown_ref", "path": "/flows/book_visit/steps/5/handlers/no/2/say"},
+    {"code": "unknown_ref", "path": "/flows/move_visit/steps/5/handlers/no/2/say"},
     {"code": "missing_line", "path": "/lines"}
   ]
 }
