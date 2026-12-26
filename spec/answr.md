@@ -361,6 +361,75 @@ In Dialogflow CX every parameter goes to the session and fills the forms of all 
 slot is reset when its flow ends, unless the flow lists it in `persisted_slots`. Here it is one word on the slot, so all flows
 agree on it.
 
+### Replies for a moment
+
+What fits as a reply depends on what happened before. "Have a great day!" is wrong for somebody on the way to an emergency room.
+So an intent can have `replies` in place of a `line`, and the first one that fits is said:
+
+```json
+"has_questions": { "kind": "answer", "description": "Wants to know more before they decide",
+  "replies": [{ "line": "go_ahead", "next": "hold" }] },
+"broken_tooth": { "kind": "answer", "description": "Has a tooth that broke, and no emergency",
+  "replies": [
+    { "at": ["book_visit"], "line": "broken_tooth.booking", "offer": { "service": "checkup" } },
+    { "line": "broken_tooth", "offer": { "service": "checkup" },
+      "asks": { "line": "broken_tooth.book", "yes": "book_visit" } }] }
+```
+
+- **`at` fits when one of its names is so, and `not` when none is.** The last reply has neither, so there is always one. A reply
+  whose line uses a slot with no value doesn't fit. Nothing compares a value: a moment is only what is known or has happened.
+
+  | Name | It is so when |
+  | :--- | :--- |
+  | A flow | It is open |
+  | Another intent | The caller said it in this call, this sentence included |
+  | `<tool>.<outcome>` | The tool answered that in this call |
+  | `slot:<name>` | The slot has a value now |
+- `again` is said in place of `line` from the second time on.
+- `live: true` gives the turn to the live model, which decides the answer. `line` is said when it fails.
+- **`next` says who has the word after it**, while a flow is open:
+
+  | `next` | What follows |
+  | :--- | :--- |
+  | `ask` | The open question |
+  | `room` | Nothing: the caller speaks. Only a `confirm` or an `offer` comes back, once, and a question that nobody heard yet |
+  | `hold` | Nothing, and the task waits with all it knows |
+  | `end` | The call ends |
+
+  Without `next` it is `ask` when the sentence did something for the task, such as a value or a yes, and else `room`. With more
+  than one reply, the first of `end`, `hold`, `ask` and `room` counts.
+- **After `room`, the question comes back** when the caller says something for the task, only an "okay" or a "thanks", or nothing at all. A yes to a
+  `confirm` or an `offer` counts only right after its own question, so a later "okay" asks it again and writes nothing.
+- **After `hold`**, an "okay" or a silence gets the `back` line of the flow, once in the call: "Would you like me to find you a time now?". A yes to
+  it goes on with the task. A no says the reply that put it on hold again. Without a `back`, the open question comes back.
+- `offer` has a value that fits this caller. The next question for that slot is then about it, when a case of its line names this
+  intent: "Would you like to book a checkup?". A yes takes the value, and a no asks the question as usual. It holds for the call.
+- `asks` is a yes or no question in place of the open one. A yes and a no are read as the intents in `yes` and `no`. When `yes` is
+  a flow, the question is left out while a task is open. It agrees to nothing: no `write` follows without its own `confirm`.
+- Only `goodbye` and `thanks` have replies among the control intents. Those of a flow are said when it starts.
+- An intent with a `line` works as before: the open question follows.
+
+**Every other line can have `cases`**, such as the question of a step, the `say` of an outcome or the `goodbye`:
+
+```json
+"book_visit.name": { "text": "What's your full name?", "cases": [{ "at": ["for_other"], "line": "book_visit.name.other" }] }
+```
+
+- For a question, the `ask`, `again` or `confirm` of a step, `at` and `not` only see what the caller said last and what a tool answered
+  since. Elsewhere they see the whole call. A slot is always about now.
+- The cases of a `confirm` say the same slots, since a yes is to what was said.
+- A case names a line without cases.
+
+**An intent can also change what is known:**
+
+- `clears` empties slots, the first time it is heard: after "it's for my son", the name of the caller isn't the one of the visit.
+  What the same sentence gives stays.
+- `from`, on a slot, takes the value of another slot when nobody gave it one: the `name` of a visit from the `caller`. An intent
+  that clears the slot ends that, for the call.
+- `drops` is for danger. The open task and those that wait are over, and nothing is asked. Until one of the intents in `until` is
+  heard, a request for a flow starts nothing and gets the `again` of the reply. Without `until`, that is for the whole call.
+- A `live` branch of a handler can have `next: "room"`, and then no question follows the words of the live model.
+
 ### Handlers
 
 A conversation stays smooth when it recovers well. Every graph has one table of handlers for the whole agent, and a step

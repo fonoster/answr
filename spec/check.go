@@ -96,11 +96,25 @@ func (c *checker) walk() {
 				c.add(CodeSchema, pointer("slots", id, "keep"), id, "%q is filled by context, so it is always kept for the whole call", id)
 			}
 		}
+		if other, ok := g.Slots[slot.From]; slot.From != "" && !ok {
+			c.unknown(pointer("slots", id, "from"), "slot", slot.From)
+		} else if ok && (slot.From == id || other.Entity != slot.Entity || other.From != "") {
+			c.add(CodeSchema, pointer("slots", id, "from"), id, "%q can only take the value of another slot of its entity, which has no from", id)
+		}
 	}
 	for id, line := range sorted(g.Lines) {
 		c.uses[id] = namesIn(line)
 		for _, name := range c.uses[id] {
 			c.slot(pointer("lines", id), name)
+		}
+		for i, other := range line.Cases {
+			at := pointer("lines", id, "cases", strconv.Itoa(i))
+			c.moment(at, other.Moment)
+			if to, ok := g.Lines[other.Line]; !ok {
+				c.unknown(at+"/line", "line", other.Line)
+			} else if to.Cases != nil {
+				c.add(CodeSchema, at+"/line", other.Line, "%q has cases of its own", other.Line)
+			}
 		}
 	}
 	for _, id := range []string{LineGreeting, LineGoodbye, LineHowHelp, LineStopped, LineWelcome} {
@@ -112,6 +126,7 @@ func (c *checker) walk() {
 	}
 	for id, intent := range sorted(g.Intents) {
 		c.line(pointer("intents", id, "line"), intent.Line, atStart)
+		c.intent(id, intent, atStart)
 		if _, ok := g.Flows[id]; !ok && intent.Kind == KindFlow {
 			c.unknown(pointer("intents", id), "flow", id)
 		}
@@ -140,6 +155,7 @@ func (c *checker) walk() {
 		if g.Intents[id].Kind != KindFlow {
 			c.add(CodeMissingIntent, pointer("flows", id), id, "no intent of kind flow starts %q", id)
 		}
+		c.line(pointer("flows", id, "back"), flow.Back, atStart)
 		known, collected, ids := atStart, collectedBy(flow), set{}
 		for i, step := range flow.Steps {
 			at := pointer("flows", id, "steps", strconv.Itoa(i))
@@ -177,6 +193,11 @@ func (c *checker) step(at string, s Step, known, collected set) set {
 		return known.plus(s.Collect)
 	case s.Confirm != "":
 		c.line(at+"/confirm", s.Confirm, known)
+		for i, other := range c.graph.Lines[s.Confirm].Cases { // a yes is to the values that were said
+			if !slices.Equal(c.slotsOf(other.Line), c.slotsOf(s.Confirm)) {
+				c.add(CodeSchema, pointer("lines", s.Confirm, "cases", strconv.Itoa(i), "line"), other.Line, "%q confirms, so %q has to say the same slots", s.Confirm, other.Line)
+			}
+		}
 		c.line(at+"/again", s.Again, known)
 		return known
 	}
@@ -307,6 +328,86 @@ func (c *checker) branch(at string, b Branch, known, collected set, option ...st
 	}
 }
 
+// intent checks what is only for the moment of an intent.
+func (c *checker) intent(id string, intent Intent, atStart set) {
+	if intent.Kind == KindControl && intent.Replies != nil && id != "goodbye" && id != "thanks" {
+		c.add(CodeSchema, pointer("intents", id, "replies"), id, "nothing says the replies of %q", id)
+	}
+	for i, reply := range intent.Replies {
+		at := pointer("intents", id, "replies", strconv.Itoa(i))
+		c.moment(at, reply.Moment)
+		if i == len(intent.Replies)-1 {
+			if reply.At != nil || reply.Not != nil {
+				c.add(CodeMissingBranch, at, id, "the last reply of %q has to fit always, without at and not", id)
+			}
+			c.line(at+"/line", reply.Line, atStart)
+			c.line(at+"/again", reply.Again, atStart)
+		}
+		for _, name := range []string{"line", "again"} {
+			line := map[string]string{"line": reply.Line, "again": reply.Again}[name]
+			if _, ok := c.graph.Lines[line]; line != "" && !ok && i < len(intent.Replies)-1 {
+				c.unknown(at+"/"+name, "line", line)
+			}
+		}
+		for slot, value := range sorted(reply.Offer) {
+			place := at + "/offer" + pointer(slot)
+			c.slot(place, slot)
+			values := c.graph.Entities[c.graph.Slots[slot].Entity].Values
+			if text, ok := value.(string); values != nil && ok {
+				if _, ok := values[text]; !ok {
+					c.unknown(place, "value", text)
+				}
+			}
+		}
+		if asks := reply.Asks; asks != nil {
+			c.line(at+"/asks/line", asks.Line, atStart)
+			c.line(at+"/asks/again", asks.Again, atStart)
+			c.heard(at+"/asks/yes", asks.Yes)
+			if asks.No != "" {
+				c.heard(at+"/asks/no", asks.No)
+			}
+		}
+	}
+	for i, slot := range intent.Clears {
+		c.slot(pointer("intents", id, "clears", strconv.Itoa(i)), slot)
+	}
+	if intent.Drops != nil {
+		for i, other := range intent.Drops.Until {
+			c.heard(pointer("intents", id, "drops", "until", strconv.Itoa(i)), other)
+		}
+	}
+}
+
+// moment checks the names of an at and a not.
+func (c *checker) moment(at string, m Moment) {
+	for key, names := range sorted(map[string][]string{"at": m.At, "not": m.Not}) {
+		for i, name := range names {
+			place := at + pointer(key, strconv.Itoa(i))
+			if slot, ok := strings.CutPrefix(name, SlotKnown); ok {
+				c.slot(place, slot)
+			} else if tool, outcome, ok := strings.Cut(name, "."); ok {
+				if _, ok := c.graph.Tools[tool].Outcomes.Get(outcome); !ok {
+					c.unknown(place, "outcome", name)
+				}
+			} else {
+				c.heard(place, name)
+			}
+		}
+	}
+}
+
+// heard checks the name of an intent. Every graph has the controls, also without naming them.
+func (c *checker) heard(at, id string) {
+	if _, ok := c.graph.Intents[id]; !ok && !slices.Contains(controls, id) {
+		c.unknown(at, "intent", id)
+	}
+}
+
+var controls = []string{"affirm", "deny", "goodbye", "greet", "repeat", "stop_task", "thanks"}
+
+// slotsOf are the slots in the reference wording of a line.
+func (c *checker) slotsOf(line string) []string { return namesIn(Line{Text: c.graph.Lines[line].Text}) }
+
 func (c *checker) handlers(at string, h Handlers, known, collected set) {
 	for name, branches := range sorted(map[string][]Branch{
 		"tool_error": h.ToolError, "no": h.No, "off_map": h.OffMap, "silence": h.Silence,
@@ -319,6 +420,9 @@ func (c *checker) handlers(at string, h Handlers, known, collected set) {
 
 // listless checks a branch that follows no outcome, so it has no list to choose from.
 func (c *checker) listless(at string, b Branch, known, collected set) {
+	if b.Next != "" && b.Then != ThenLive {
+		c.add(CodeSchema, at+"/next", b.Next, "only a live branch has a next")
+	}
 	if b.From != "" {
 		c.unknown(at+"/from", "list field", b.From)
 	}
