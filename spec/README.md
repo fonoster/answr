@@ -376,7 +376,7 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | `ENG` | HTTP and WebSocket contracts. Results of tools, Chat Completions and calls over audio |
 
 `SPC`, `COR`, `NLU` and `ENG` have cases so far. Those of `CMP` are Go tests, with the recorded answers in `examples/`. So are `ENG-051` to `ENG-054` and `ENG-060`,
-which need a clock, and providers that hang, and `ENG-074`, `ENG-075` and `ENG-079`.
+which need a clock, and providers that hang, and `ENG-074`, `ENG-075`, `ENG-079` and `ENG-081`.
 
 These cases are gone, with the HTTP tools of version 0.2: `ENG-005`, `006`, `008`, `011`, `016` to `019`, `024`, `048` and `058`, and `SPC-081` and
 `SPC-082`. Their numbers are never used again.

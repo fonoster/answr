@@ -95,8 +95,9 @@ func (cs *calls) find(r *request) string {
 			}
 		}
 	}
-	if spoken == "" { // two sentences in a row. Nothing shows that this caller heard what a tool gave the other one
-		found = slices.DeleteFunc(found, func(c *call) bool { return c.ranTools })
+	// Two sentences in a row: nothing shows that this caller heard what a tool gave the other one, or is about to.
+	if spoken == "" {
+		found = slices.DeleteFunc(found, func(c *call) bool { return c.ranTools || c.requests > 0 })
 	}
 	if len(found) == 0 || len(found) > 1 && slices.ContainsFunc(found, func(c *call) bool { return c.ranTools }) {
 		return ""

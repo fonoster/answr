@@ -419,6 +419,42 @@ func TestHasWordsOf(t *testing.T) {
 	}
 }
 
+// TestENG081_FirstWordsWhileAnotherRuns has a caller whose first request has two sentences, the first of them just what another
+// caller is being answered. Nothing says yet that a tool runs in that call.
+func TestENG081_FirstWordsWhileAnotherRuns(t *testing.T) {
+	reader, fakes := dentalParts(t, nlutest.Embedder(t))
+	running, first := make(chan struct{}), sync.Once{}
+	e := serve(t, monday, session.New(reader.graph, slowly{reader, func() {
+		first.Do(func() {
+			close(running)
+			time.Sleep(50 * time.Millisecond)
+		})
+	}}))
+	ask := func(sentences ...string) string {
+		var messages []any
+		for _, sentence := range sentences {
+			messages = append(messages, said("user", sentence))
+		}
+		body, _ := json.Marshal(map[string]any{"model": "front-desk", "messages": messages, "tools": fakes.tools.offers(false)})
+		w := httptest.NewRecorder()
+		e.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/chat/completions", bytes.NewReader(body)))
+		answer, call := joined(w)
+		if call != nil {
+			return tagOf(call.ID)
+		}
+		return answer.ID
+	}
+	var one string
+	var wg sync.WaitGroup
+	wg.Go(func() { one = ask("I want a checkup on Friday at nine") })
+	<-running
+	other := ask("I want a checkup on Friday at nine", "yes")
+	wg.Wait()
+	if one == "" || other == "" || strings.Contains(other, one) {
+		t.Errorf("one caller has the call %q, and the other %q", one, other)
+	}
+}
+
 // slowly reads a sentence after it did something.
 type slowly struct {
 	nlu.Understander
