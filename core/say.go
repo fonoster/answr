@@ -15,7 +15,7 @@ import (
 
 var placeholder = regexp.MustCompile(`\{([^{}]*)\}`)
 
-func (t *turn) say(line string) { t.speak(t.render(line)) }
+func (t *turn) say(line string) { t.speak(t.render(t.caseOf(line))) }
 
 func (t *turn) sayIfAny(line string) {
 	if line != "" {

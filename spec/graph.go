@@ -238,6 +238,7 @@ type Branch struct {
 	More   string            `json:"more,omitzero"`
 	Max    int               `json:"max,omitzero"`  // only choose has a default
 	Next   string            `json:"next,omitzero"` // of live. "" is ask
+	Asks   *Asks             `json:"asks,omitzero"` // of finish
 }
 
 // Handlers are what to do when a turn leaves the plan. Each list is the first time, the second time, and so on.

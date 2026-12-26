@@ -1,0 +1,24 @@
+{
+  "id": "COR-254",
+  "title": "A no to the question of a reply can mean something else",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "I'm bleeding a lot", "reading": {"intents": [{"id": "bleeding", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "bleeding", "text": "Please go to the emergency room."},
+        {"type": "say", "line": "bleeding.ride", "text": "Can someone take you?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "no_ride", "text": "Then call an ambulance."}
+      ] },
+    { "event": {"type": "heard", "text": "how much is it?", "reading": {"intents": [{"id": "price", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."}
+      ] }
+  ]
+}

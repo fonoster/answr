@@ -405,7 +405,7 @@
           "maximum": 1
         },
         "replies": {
-          "description": "The first one that fits is said. The last has neither at nor not",
+          "description": "The first one that fits is said. The last has neither at nor not, except for a flow, which can start without a word",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -642,6 +642,10 @@
             "room"
           ],
           "default": "ask"
+        },
+        "asks": {
+          "description": "finish: the question after it, when no task is open",
+          "$ref": "#/$defs/asks"
         }
       },
       "allOf": [
@@ -1103,29 +1107,32 @@
           }
         },
         "asks": {
-          "description": "A yes or no question in place of the program's",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "line",
-            "yes"
-          ],
-          "properties": {
-            "line": {
-              "$ref": "#/$defs/lineId"
-            },
-            "again": {
-              "$ref": "#/$defs/lineId"
-            },
-            "yes": {
-              "description": "What a yes means. A flow is an offer, which is left out while a task is open",
-              "$ref": "#/$defs/id"
-            },
-            "no": {
-              "description": "What a no means",
-              "$ref": "#/$defs/id"
-            }
-          }
+          "$ref": "#/$defs/asks"
+        }
+      }
+    },
+    "asks": {
+      "description": "A yes or no question in place of the program's. Without again it is asked once in the call",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "yes"
+      ],
+      "properties": {
+        "line": {
+          "$ref": "#/$defs/lineId"
+        },
+        "again": {
+          "$ref": "#/$defs/lineId"
+        },
+        "yes": {
+          "description": "What a yes means. A flow is an offer, which is left out while a task is open",
+          "$ref": "#/$defs/id"
+        },
+        "no": {
+          "description": "What a no means",
+          "$ref": "#/$defs/id"
         }
       }
     }

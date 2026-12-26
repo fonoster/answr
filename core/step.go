@@ -40,6 +40,11 @@ type turn struct {
 	stopped bool        // a stop just took back a request, with no task open
 	freed   string      // the flow whose call, or live turn, just got its answer
 
+	word      string     // who has the word next. "" asks the open question
+	asks      *spec.Asks // the question of a reply, which comes in place of the open one
+	settled   bool       // they only answered a question that agrees to nothing
+	forbidden bool       // they asked for a flow, and none can start
+
 	owed     func()     // asks the open question, which comes once nothing waits
 	ending   ending     // what owed is about, when no question is open
 	afterYes *spec.Kept // what else the caller said next to a yes, which runs once the yes has sent its call
@@ -107,6 +112,7 @@ func (t *turn) result(e spec.ToolResult) error {
 	t.settle(call, step, worked)
 	var err error
 	if worked {
+		put(&t.state.Past, step.Call+"."+e.Outcome, t.state.Heard)
 		t.startOver(toolError)
 		t.fillFields(outcome, e.Fields)
 		err = t.branch(step.On[e.Outcome], step)

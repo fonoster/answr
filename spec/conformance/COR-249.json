@@ -1,0 +1,51 @@
+{
+  "id": "COR-249",
+  "title": "The caller's own name is the name of the visit, until the visit is for somebody else",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "hi, this is Mia Baker", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Baker", "slot": "caller"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.how_help", "text": "How can I help?"}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Mia Baker"}, "text": "Friday at nine for Mia Baker, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "it's for my son", "reading": {"intents": [{"id": "for_son", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "for_son", "text": "Of course."},
+        {"type": "say", "line": "book.name.son", "text": "What's your son's full name?"}
+      ] },
+    { "event": {"type": "heard", "text": "Theo Baker", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Theo Baker"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Theo Baker"}, "text": "Friday at nine for Theo Baker, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "time": "09:00", "name": "Theo Baker"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
+      "effects": [
+        {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "it's for my son, as I said, on Monday at nine", "reading": {"intents": [{"id": "for_son", "confidence": 1}, {"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "for_son", "text": "Of course."},
+        {"type": "call", "call": "c3", "tool": "check", "arguments": {"time": "09:00", "day": "monday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c3", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "monday", "time": "09:00", "name": "Theo Baker"}, "text": "Monday at nine for Theo Baker, right?"}
+      ] }
+  ]
+}

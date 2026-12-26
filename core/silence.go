@@ -13,8 +13,13 @@ func (t *turn) silence() error {
 	if t.state.Pending != nil || t.state.Live != nil {
 		return errors.New("the caller waits for the agent")
 	}
+	if task := t.state.Task; task.Flow != "" && (task.Waiting.Room || task.Hold != "") && task.Waiting.For != spec.WaitingQuestion {
+		t.puzzled = true
+		t.ranOut()
+		return nil
+	}
 	last := t.state.Reply
-	idle := t.state.Task.Flow == "" && t.state.Helped && !t.offered(last) && !isLive(last) // the live model may have asked something
+	idle := t.state.Task.Flow == "" && t.state.Dropped == "" && t.state.Helped && !t.offered(last) && !isLive(last) // the live model may have asked something
 	if after := t.graph.Completed.After; after != nil && idle && t.mayOffer(after.Silence) {
 		t.puzzled = true
 		t.wait(spec.Waiting{For: spec.WaitingCompleted, Line: t.graph.Completed.Say})
