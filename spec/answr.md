@@ -142,7 +142,7 @@ Answr writes the tensors in this order with no gaps, and pads the header with sp
 classifier always has the same bytes. It reads them in any order, as long as there are no gaps or overlaps, because other
 safetensors writers choose their own. A header over 1 MB is refused.
 
-In `__metadata__` safetensors allows only strings. All keys but `words` are required:
+In `__metadata__` safetensors allows only strings. All keys but `words` and `vocabulary` are required:
 
 | Key | Value |
 | :--- | :--- |
@@ -152,6 +152,7 @@ In `__metadata__` safetensors allows only strings. All keys but `words` are requ
 | `minConfidence` | The lowest probability that counts, such as `0.45` |
 | `minSimilarity` | The lowest similarity that counts, such as `0.55` |
 | `words` | W, such as `4096`, at most 65536. Without it W is 0 |
+| `vocabulary` | JSON: each clean word of the training phrasings, with the positions in `intents` of those that have it. Without it, no reading has a `left` |
 
 The best intent has the highest probability in the softmax of `coef·(v, u) + bias`, where `v` is the vector of the sentence and `u`
 the features of its words. It
@@ -256,6 +257,18 @@ More follow from the open question:
   "that is right" a yes. In Spanish "está bien" is both, so without its mark it is a yes.
 - **`left` has the caller's words that the intents and values don't explain**: "and you take Cigna". It is `off_map` for that part:
   the rest of the reading counts, and the live model answers what was left.
+  - A word is explained when it is in a phrasing of an intent of the reading, is part of a value, or says nothing: "please", "the".
+    Two that aren't are enough, and one about when: "after", or "morning" without a time. `left` goes from the first to the last.
+  - What the graph acts on then has to be surer. Next to `left`, a task or an answer needs a confidence of 0.7, or 0.5 when no
+    task is open, and a "yeah" to "anything else?" isn't an `affirm`.
+  - Next to other intents or to a value, `left` takes the place of `off_map`.
+- **A value is only what the caller settled on.** A limit, a choice and a day they turn down are in `left`, with no value:
+  "after two", "three thirty or later", "Monday or Thursday", "any day but Friday". "Monday, no, Tuesday" is Tuesday.
+- **Naming a service isn't a request.** "Whitening", "I'm interested in whitening" and "I have some questions about whitening first"
+  give the service and start nothing. With a day or a time, or after a yes to "anything else?", they do: "a whitening on Thursday".
+- **A question that names no service is about the one they were talking about**: that of the open task, or of what the caller said
+  just before. After "how much is a whitening?", "how long does it take?" is about whitening, when there is an answer for that.
+- **What follows the caller's name is what they call about**: "hi, my name is Maria Lopez, my crown came off".
 - **A clear yes counts when the rest isn't understood**: "Yes, please. And what time do they come?" is an `affirm` next to
   `off_map`. The yes is a firm one, not only "okay", it is over before the rest starts, and the rest only asks. With a
   condition, a doubt, a wish, a price or a "no" in it there is no yes: "yes, as long as it doesn't hurt", "yes, and could it be with Dr.
@@ -345,7 +358,9 @@ Some things are said once and hold for the whole call, such as the caller's name
 
 - **It is taken whenever the caller says it**, also before any task or next to a question: "hi, this is Mia Baker", and then
   "I want to book a cleaning", doesn't ask for the name. A sentence with only such a value goes back to the open question.
-  With two such slots of one entity and no cue, nobody knows whose value it is, so it is left out.
+  With two such slots of one entity and no cue, nobody knows whose value it is, so it is left out. A cue counts here too, right
+  before a name: "this is Mia Baker" is the caller, and "I'm calling for Owen Clarke" isn't. After "what's the name for the
+  visit?", "my name is Mia Baker" answers that question.
 - **The newest one counts**, for this task and the next ones. "No, it's Mia Barker" corrects it for the whole call.
 - **`clear` is about one task.** After "I can't find that name", this task asks for another one. The next one starts with the
   last name that the caller gave.

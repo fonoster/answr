@@ -25,6 +25,7 @@ var names = lang.Names{
 	Moves:   lang.NewPhrases("mueve|mueva|mover|cambia|cambie|cambiar|pasa|pase|pasar|reprograma|reprograme|reprogramar a"),
 	Towards: lang.NewWords("a al para"),
 	Others:  lang.NewPhrases("para|de mi|nuestro|nuestra|un|una|su "+kin, "mi "+kin+" tambien? necesita|quiere|tiene", "para otra persona", "para alguien mas", "para otro|otra paciente"),
+	Twins:   true,
 	Most:    6,
 
 	Everyday: lang.NewWords(`llamó a al ante bajo con contra desde durante el la lo los las un una unos unas en entre hacia hasta para por segun sin sobre

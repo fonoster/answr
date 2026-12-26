@@ -25,6 +25,7 @@ type Names struct {
 	Not                  Words   // before a name, say that it is a place or who the visit is with: "in", "with"
 	Others               Phrases // say that a visit is for somebody else, and not their name: "for my husband"
 	Towards              Words   // before the new day or time: "to"
+	Twins                bool    // two surnames can be the same: "José García García"
 	Most                 int     // the words a name can have, besides particles and initials
 	Everyday             Words   // end a name
 	Common               Words   // end one too, but can be a surname: "park". Right after a name and at the end of a clause, they are
@@ -198,6 +199,9 @@ func (l language) hearName(text string, e spec.Entity, h Hint) (Value, bool) {
 	}
 	if len(name) == 0 {
 		return Value{}, false
+	}
+	if last := len(name) - 1; !n.Twins && last > 1 && plain(name[last].word) == plain(name[last-1].word) { // "gloria jennings, jennings with a j"
+		name = name[:last]
 	}
 	if len(name) < e.MinWords || f.open {
 		return Value{Value: join(name), Problem: spec.ProblemPartial}, true

@@ -13,6 +13,14 @@ var blank = regexp.MustCompile(`\{[^}]*\}`)
 
 // Talk is what a language says to answer, to think aloud or to talk to someone else. Each language writes its own.
 type Talk struct {
+	Small    Words    // add nothing to what was understood: "please", "the"
+	Clock    Words    // the same, next to a time: "at", "thirty"
+	Days     Words    // the same, next to a day: "tomorrow"
+	Parts    Words    // the parts of a day. They say something without a time: "Friday morning"
+	Limits   Words    // say when, or when not, and are no value: "after", "except"
+	Greets   Words    // before a part of a day, make it a greeting: "good"
+	Within   Words    // before a part of a day that is also a day, make it a part: the "la" of "por la mañana"
+	Called   Words    // the same as Small, next to a name: "surname"
 	Openers  Words    // can come before an answer: "oh", "well"
 	Yes, No  Phrases  // an answer when a sentence opens with one
 	Agree    Phrases  // a yes only when the sentence has nothing else: "sounds good"
@@ -833,6 +841,13 @@ func (l language) Spelling(text string) bool {
 func (l language) FirstNameOnly(text string) bool {
 	w := l.written(text)
 	return w.Find(0, len(w.Sentence), l.grammar.Talk().FirstName) >= 0
+}
+
+func (l language) Adds(word, before string, h Heard) (small, when bool) {
+	t := l.grammar.Talk()
+	digit := word != "" && word[0] >= '0' && word[0] <= '9'
+	small = t.Small[word] || l.grammar.Names().Fix[word] || t.Parts[word] && (h.Time || t.Greets[before]) || h.Time && (t.Clock[word] || digit) || h.Day && t.Days[word] && !(t.Parts[word] && t.Within[before]) || h.Name && t.Called[word]
+	return small, !small && (t.Parts[word] || t.Limits[word])
 }
 
 func (l language) WantsAgain(text string) bool {

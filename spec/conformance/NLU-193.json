@@ -1,0 +1,27 @@
+{
+  "id": "NLU-193",
+  "title": "A cue says whose name it is, also when no flow collects that slot",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "change": [
+    {
+      "op": "add",
+      "path": "/slots/caller",
+      "value": {
+        "entity": "person_name",
+        "keep": "call",
+        "sensitive": true,
+        "cues": [
+          "this is",
+          "my name is",
+          "I'm"
+        ]
+      }
+    }
+  ],
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"hi this is mia baker": {"intent": "inform", "confidence": 0.9}, "hi": {"intent": "off_map", "confidence": 0.4}, "this is mia baker": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "Hi, this is Mia Baker", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "person_name", "slot": "caller", "value": "Mia Baker"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"i'm calling for owen clarke": {"intent": "inform", "confidence": 0.9}}, "words": {"calling": ["inform"]}, "text": "I'm calling for Owen Clarke", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "person_name", "value": "Owen Clarke"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "monday", "time": "09:00"}}, "matches": {"my name is mia baker": {"intent": "inform", "confidence": 0.9}}, "words": {}, "text": "My name is Mia Baker", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "person_name", "value": "Mia Baker"}], "complete": true, "aside": false}}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "NLU-195",
+  "title": "Naming only a service, or a question before it, books nothing",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"whitening": {"intent": "inform", "confidence": 0.6}, "hi": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "whitening", "reading": {"intents": [{"id": "off_map", "confidence": 0.6}], "values": [{"entity": "service", "value": "whitening"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"i'm interested in whitening": {"intent": "price_whitening", "confidence": 0.5}, "i'm interested in": {"intent": "off_map", "confidence": 0.4}, "hi": {"intent": "off_map", "confidence": 0.4}}, "words": {"whitening": ["price_whitening", "duration_whitening"], "how": ["durations", "duration_whitening"], "long": ["durations", "duration_whitening"], "does": ["durations", "duration_whitening"], "take": ["durations", "duration_whitening"], "parking": ["parking"]}, "text": "I'm interested in whitening", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "values": [{"entity": "service", "value": "whitening"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"a whitening on thursday": {"intent": "inform", "confidence": 0.6}, "hi": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "a whitening on Thursday", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "whitening"}, {"entity": "weekday", "value": "thursday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "waiting": "completed"}, "matches": {"yes a whitening": {"intent": "inform", "confidence": 0.6}, "yes": {"intent": "affirm", "confidence": 0.99}, "a whitening": {"intent": "inform", "confidence": 0.6}, "hi": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "yes, a whitening", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "whitening"}], "complete": true, "aside": false}}
+  ]
+}

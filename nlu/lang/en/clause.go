@@ -192,6 +192,7 @@ func (english) Stance(s lang.Sentence, c lang.Clause, in []lang.Mention, things 
 		case i == last && s.Stop(i) == 0 && s.Find(i, c.To, aThing) == i && s.Find(i, c.To, reasons) < 0 &&
 			s.Find(i, c.To, wishes) < 0 && refuses(s, i, c.To) < 0:
 			return lang.Supposed, i
+		case s.Is(i, "like") && !s.Is(i-1, "i", "id", "we", "wed", "would", "you", "do", "really", "also", "still", "might"): // "Friday I sleep like the dead"
 		case s.Find(i, c.To, wishes) == i, i == last && s.Is(i, "off"):
 			// "Ten would be too early": the word that decides comes after the auxiliary.
 			if at := refuses(s, i+1, c.To); at >= 0 && s.Is(i, "can", "could", "may", "might", "would", "should", "will", "do", "does") {

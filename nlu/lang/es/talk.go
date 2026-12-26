@@ -8,6 +8,15 @@ import (
 )
 
 var talk = lang.Talk{
+	Small: lang.NewWords(`eh em este ah oh ay hola sí si ok okay vale bueno pues claro por favor gracias muchas muy bien perfecto señor señorita es está esta eso esa ese el la los las
+		un una y a de del en con para que me mi yo se le lo al quiero quisiera gustaría qué tal olvídelo olvídalo puedo puede podría entonces solo también creo adiós aquí ahí hay ser tengo buenos buenas días tardes noches día`),
+	Clock:   lang.NewWords("uno dos tres cuatro cinco seis siete ocho nueve diez once doce quince treinta media cuarto mediodía punto horas hora am pm m eso menos"),
+	Days:    lang.NewWords("hoy mañana pasado próximo próxima que viene este"),
+	Parts:   lang.NewWords("mañana tarde noche"),
+	Limits:  lang.NewWords("o después despues antes hasta excepto salvo entre temprano mañanas tardes noches"),
+	Within:  lang.NewWords("la"),
+	Greets:  lang.NewWords("buenos buenas buen buena"),
+	Called:  lang.NewWords("nombre apellido apellidos llamo nombre soy deletreo doble"),
 	Cuts:    []string{"y", "pero"},
 	Ors:     []string{"o", "u"},
 	Details: lang.NewPhrases("cuanto|cuanta|cuantos|cuantas", "precio|precios|costo|costos|cuesta|cuestan|cobran|dura|duran|horario|horarios|caro|cara|explicar|explicarme"),

@@ -1,0 +1,11 @@
+{
+  "id": "NLU-194",
+  "title": "A surname that is said twice counts once",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "monday", "time": "09:00"}}, "matches": {"gloria jennings jennings with a j": {"intent": "inform", "confidence": 0.9}, "gloria jennings": {"intent": "off_map", "confidence": 0.4}, "jennings with a j": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "Gloria Jennings, Jennings with a J", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "person_name", "value": "Gloria Jennings"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "monday", "time": "09:00"}}, "matches": {"gloria jennings jennings with a j": {"intent": "inform", "confidence": 0.9}, "gloria jennings": {"intent": "off_map", "confidence": 0.4}, "jennings with a j": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "gloria jennings jennings with a j", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "person_name", "value": "Gloria Jennings"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book_visit", "waiting": "slot", "slot": "name", "slots": {"service": "cleaning", "day": "monday", "time": "09:00"}}, "matches": {"that's odd": {"intent": "inform", "confidence": 0.9}}, "words": {}, "text": "that's odd", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "complete": false, "aside": false}}
+  ]
+}
