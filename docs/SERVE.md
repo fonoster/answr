@@ -279,7 +279,7 @@ answr.example.com {
   heard the answer.
 - **Run each tool call id once.** The same id can come again, and it is the same work.
 - **Read [`answr.status`](FAKES.md#read-answrstatus)** to know when to hang up.
-- **An app that cuts or changes the history** sends an `Answr-Session`, a new one for each call. Otherwise Answr knows the call by its
+- **An app that cuts or changes the history, or leaves the tool calls out of it,** sends an `Answr-Session`, a new one for each call. Otherwise Answr knows the call by its
   conversation, and starts over when it isn't sure.
 
 [Connect Pipecat](PIPECAT.md) has a bot that does it.
