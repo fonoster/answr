@@ -1144,6 +1144,12 @@
       "tell me the arrival day for the order under Maria Lopez",
       "how far along is my order",
       "whereabouts is my delivery at the moment"
+    ],
+    "alone": [
+      "order status",
+      "my order",
+      "tracking",
+      "delivery status"
     ]
   },
   "products": {

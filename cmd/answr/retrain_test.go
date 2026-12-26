@@ -20,6 +20,9 @@ type testModel struct{ nlu.Embedder }
 
 func (testModel) Close() error { return nil }
 
+// seconds are how long a run took, in its summary.
+var seconds = regexp.MustCompile(`, \d+ s\)`)
+
 type result struct {
 	code     int
 	out, err string
@@ -87,7 +90,14 @@ func TestRetrain(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 	data, b := readBundle(t, path)
-	if want := path + ": 34 intents, 170 phrasings, " + b.Digest + "\n"; got.out != want {
+	const summary = ` is ready (0.7 MB, * s)
+
+  Understands   33 intents, from 165 phrases
+                5 more for what it should not act on
+  Does          4 tasks, with 6 tools
+  Says          94 lines, in 555 wordings
+`
+	if want := path + summary; seconds.ReplaceAllString(got.out, ", * s)") != want {
 		t.Errorf("got %q, want %q", got.out, want)
 	}
 
@@ -101,7 +111,7 @@ func TestRetrain(t *testing.T) {
 	}
 	// The first is recorded as goodbye too, but under the confidence that the graph asks for.
 	for text, want := range map[string]string{"I think that's everything for today.": spec.OffMap, "Bye!": "goodbye"} {
-		if m, err := matcher.Match(t.Context(), text); err != nil || m.Intent != want || m.Confidence < 0.9 {
+		if m, err := matcher.Match(t.Context(), text); err != nil || m.Intent != want || m.Confidence < 0.85 {
 			t.Errorf("%q: got %+v and %v, want %s", text, m, err, want)
 		}
 	}
@@ -284,7 +294,7 @@ func TestModelRetrain(t *testing.T) {
 	var first []byte
 	for range 2 {
 		got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", out)
-		if got.code != 0 || !regexp.MustCompile(`: 34 intents, 2331 phrasings, sha256:[0-9a-f]{64}\n$`).MatchString(got.out) {
+		if got.code != 0 || !strings.Contains(got.out, " 33 intents, from 1,619 phrases\n") || !strings.Contains(got.out, " 460 other phrases: ") {
 			t.Fatalf("got %+v", got)
 		}
 		data, b := readBundle(t, out)

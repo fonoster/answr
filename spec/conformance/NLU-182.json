@@ -1,0 +1,56 @@
+{
+  "id": "NLU-182",
+  "title": "A phrasing that the classifier learned and that is closer wins over one of alone",
+  "format": "match",
+  "head": {
+    "intents": [
+      "a",
+      "off_map"
+    ],
+    "coef": [
+      [
+        2,
+        0
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "bias": [
+      0,
+      0
+    ],
+    "vectors": [
+      [
+        0.93,
+        0.3676
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "owner": [
+      0,
+      1
+    ],
+    "minConfidence": 0.5,
+    "minSimilarity": 0.5,
+    "alone": [
+      [
+        1,
+        0
+      ]
+    ],
+    "aloneOwner": [
+      0
+    ]
+  },
+  "vector": [
+    0.92,
+    0.3919
+  ],
+  "intent": "a",
+  "confidence": 0.74196
+}

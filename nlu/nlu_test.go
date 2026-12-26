@@ -52,10 +52,10 @@ func wantError(t *testing.T, err error, part string) {
 
 func trained(t *testing.T) *Head {
 	t.Helper()
-	h, err := Train(t.Context(), newFake(), Examples{
+	h, _, err := learn(t.Context(), newFake(), Examples{
 		"book":      {Train: []string{"book me in", "a visit please"}, Check: []string{"i need a visit"}},
 		spec.OffMap: {Train: []string{"do you like jazz"}},
-	})
+	}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

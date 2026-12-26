@@ -101,6 +101,13 @@ func (v *Voice) Record(ctx context.Context, s *Source) error {
 	return err
 }
 
+// CountTexts gives how many texts of an agent can be recorded, and how many lines are always spoken live, because they have
+// a value that can be anything, or too many of them.
+func CountTexts(g *spec.Graph) (texts, live int) {
+	v := new(Voice)
+	return len(v.texts(g)), v.Live
+}
+
 // texts are what the lines can be, first those of the lines with the fewest: they are said the most.
 func (v *Voice) texts(g *spec.Graph) []string {
 	var lines [][]string

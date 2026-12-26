@@ -54,7 +54,7 @@ func (r *Reader) apart(ctx context.Context, text string, t spec.Turn, m Match, v
 		c.match = m
 		if len(clauses) > 1 {
 			var err error
-			if c.match, err = r.match(ctx, c.text); err != nil {
+			if c.match, err = r.match(ctx, c.text, t); err != nil {
 				return said{}, false, err
 			}
 		}

@@ -265,6 +265,15 @@
    "i was gonna do it online but i couldn't figure it out so can i just book a checkup with you",
    "i'm ready to schedule my six month cleaning",
    "just want to make an appointment for a cleaning nothing fancy"
+  ],
+  "alone": [
+   "booking",
+   "a booking",
+   "appointment",
+   "an appointment",
+   "new appointment",
+   "visit",
+   "a visit"
   ]
  },
  "booking_window": {
@@ -863,6 +872,10 @@
    "is there anything free wednesday afternoon",
    "can you tell me which times are still open on friday",
    "what slots are left tomorrow afternoon"
+  ],
+  "alone": [
+   "openings",
+   "availability"
   ]
  },
  "goodbye": {
@@ -2319,7 +2332,10 @@
    "stop let's not do this right now",
    "please stop what you're doing i changed my mind",
    "don't bother with that",
-   "nah forget about it i'll sort it out later"
+   "nah forget about it i'll sort it out later",
+   "cancel that",
+   "no cancel that",
+   "actually cancel that"
   ],
   "check": [
    "skip it",

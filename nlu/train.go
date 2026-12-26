@@ -1,6 +1,7 @@
 package nlu
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -18,42 +19,116 @@ const (
 	maxSteps    = 3000
 	pairs       = 10
 	partSize    = 64 // phrasings. Sums are split the same way on any number of processors, so they round the same
+	rounds      = 5  // of cross-validation. Each phrasing is left out of the training in one of them
 )
 
-// Train makes a classifier from the phrasings to train on, and sets its thresholds with the ones to check.
+// Train makes a classifier from the phrasings to train on. It doesn't look at those to check.
 func Train(ctx context.Context, e Embedder, x Examples) (*Head, error) {
+	h, _, err := Learn(ctx, e, x)
+	return h, err
+}
+
+// Learn is Train, and gives how each phrasing was understood by a classifier that wasn't trained on it. The thresholds come
+// from the same ones.
+func Learn(ctx context.Context, e Embedder, x Examples) (*Head, []Result, error) {
 	if err := x.validate(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	h := &Head{model: e.Model(), intents: slices.Sorted(maps.Keys(x))}
+	return learn(ctx, e, x, wordFeatures)
+}
+
+func learn(ctx context.Context, e Embedder, x Examples, words int) (*Head, []Result, error) {
+	h := &Head{model: e.Model(), words: words, intents: slices.Sorted(maps.Keys(x))}
+	var texts []string
+	var spelled [][]feature
+	var round []int // of each phrasing. It is what the classifier of that round isn't trained on
 	for i, intent := range h.intents {
-		for _, text := range x[intent].Train {
-			v, err := embed(ctx, e, Clean(text))
+		for n, text := range x[intent].Train {
+			clean := Clean(text)
+			v, err := embed(ctx, e, clean)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
+			spelled = append(spelled, spell(clean, words))
 			h.vectors = append(h.vectors, v...)
 			h.owner = append(h.owner, int32(i))
+			texts = append(texts, text)
+			if len(x[intent].Train) == 1 {
+				n = -1 // no classifier can do without it
+			}
+			round = append(round, n%rounds)
 		}
 	}
-	coef, bias, err := fit(ctx, h.vectors, h.owner, len(h.intents))
-	if err != nil {
-		return nil, fmt.Errorf("training the classifier: %w", err)
-	}
-	h.coef, h.bias = toFloat32(coef), toFloat32(bias)
-
-	var rows []checked
-	for _, intent := range h.intents {
-		for _, text := range x[intent].Check {
+	for i, intent := range h.intents {
+		for _, text := range x[intent].Alone {
 			v, err := embed(ctx, e, Clean(text))
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
-			rows = append(rows, checked{intent, h.best(v)})
+			h.alone = append(h.alone, v...)
+			h.aloneOwner = append(h.aloneOwner, int32(i))
+		}
+	}
+	if err := h.fit(ctx, spelled); err != nil {
+		return nil, nil, err
+	}
+
+	found := make([]best, len(texts))
+	errs := make([]error, rounds)
+	var wg sync.WaitGroup
+	for r := range rounds {
+		if !slices.Contains(round, r) {
+			continue
+		}
+		wg.Go(func() {
+			d := h.model.Dimensions
+			part := &Head{model: h.model, words: words, intents: h.intents}
+			var spelt [][]feature
+			for i, of := range round {
+				if of != r {
+					part.vectors = append(part.vectors, h.vectors[i*d:(i+1)*d]...)
+					part.owner = append(part.owner, h.owner[i])
+					spelt = append(spelt, spelled[i])
+				}
+			}
+			if errs[r] = part.fit(ctx, spelt); errs[r] != nil {
+				return
+			}
+			for i, of := range round {
+				if of == r {
+					found[i] = part.best(h.vectors[i*d:(i+1)*d], spelled[i])
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return nil, nil, err
+	}
+
+	var rows []checked
+	var results []Result
+	for i, of := range round {
+		if of >= 0 {
+			rows = append(rows, checked{h.intents[h.owner[i]], found[i]})
+			results = append(results, Result{Text: texts[i], Want: h.intents[h.owner[i]], Nearest: found[i].intent})
 		}
 	}
 	h.minConfidence, h.minSimilarity = thresholds(rows)
-	return h, nil
+	for i := range results {
+		results[i].Got = rows[i].best.decide(h.minConfidence, h.minSimilarity)
+	}
+	return h, results, nil
+}
+
+// fit finds the weights of a head that has its vectors.
+func (h *Head) fit(ctx context.Context, spelled [][]feature) error {
+	coef, bias, err := fit(ctx, newObjective(h.vectors, spelled, h.words, h.owner, len(h.intents)))
+	if err != nil {
+		return fmt.Errorf("training the classifier: %w", err)
+	}
+	h.coef, h.bias = toFloat32(coef), toFloat32(bias)
+	return nil
 }
 
 func toFloat32(values []float64) []float32 {
@@ -70,35 +145,49 @@ type checked struct {
 	best best
 }
 
-// thresholds finds the pair with the lowest cost, where a wrong intent costs as much as three misses.
+// nearTie is how much more than the lowest cost a more careful pair of thresholds may have, in percent. A few phrasings
+// more or less move the lowest cost to another pair, and should not make the agent less careful.
+const nearTie = 1
+
+// thresholds finds the pair with the lowest cost, where a wrong intent costs as much as three misses. Of the pairs that cost
+// almost the same, it takes the one with the fewest wrong intents.
 func thresholds(rows []checked) (minConfidence, minSimilarity float64) {
+	type pair struct {
+		confidence, similarity float64
+		cost, wrong            int
+	}
+	var all []pair
 	lowest := math.MaxInt
 	for c := 20; c <= 70; c += 5 {
 		for s := 30; s <= 70; s += 5 {
-			confidence, similarity := float64(c)/100, float64(s)/100
-			cost := 0
+			p := pair{confidence: float64(c) / 100, similarity: float64(s) / 100}
 			for _, row := range rows {
-				switch row.best.decide(confidence, similarity) {
+				switch row.best.decide(p.confidence, p.similarity) {
 				case row.want:
 				case spec.OffMap:
-					cost++
+					p.cost++
 				default:
-					cost += 3
+					p.cost += 3
+					p.wrong++
 				}
 			}
-			if cost < lowest {
-				lowest, minConfidence, minSimilarity = cost, confidence, similarity
-			}
+			lowest = min(lowest, p.cost)
+			all = append(all, p)
 		}
 	}
-	return minConfidence, minSimilarity
+	all = slices.DeleteFunc(all, func(p pair) bool { return 100*p.cost > (100+nearTie)*lowest })
+	// The first of equals is the lowest pair.
+	best := slices.MinFunc(all, func(a, b pair) int {
+		return cmp.Or(cmp.Compare(a.wrong, b.wrong), cmp.Compare(a.cost, b.cost))
+	})
+	return best.confidence, best.similarity
 }
 
 // fit finds the weights of a logistic regression where every intent counts the same, however many phrasings it has. It
 // uses L-BFGS (Nocedal and Wright, Numerical Optimization, algorithms 7.4 and 7.5) with a backtracking line search.
-func fit(ctx context.Context, vectors []float32, owner []int32, intents int) (coef, bias []float64, err error) {
-	o := newObjective(vectors, owner, intents)
-	at := make([]float64, intents*(o.dimensions+1))
+func fit(ctx context.Context, o *objective) (coef, bias []float64, err error) {
+	weights := len(o.weight) * o.width()
+	at := make([]float64, weights+len(o.weight))
 	value, gradient := o.eval(at)
 
 	type pair struct {
@@ -108,7 +197,7 @@ func fit(ctx context.Context, vectors []float32, owner []int32, intents int) (co
 	var history []pair
 	for range maxSteps {
 		if largest(gradient) <= maxGradient {
-			return at[:intents*o.dimensions], at[intents*o.dimensions:], nil
+			return at[:weights], at[weights:], nil
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
@@ -164,11 +253,16 @@ func (o *objective) search(at []float64, value float64, direction []float64, slo
 // and then their biases.
 type objective struct {
 	vectors    []float64
+	spelled    [][]feature // of each phrasing
 	owner      []int32
 	weight     []float64 // of a phrasing of each intent
 	dimensions int
+	words      int
 	parts      []part
 }
+
+// width is how many coefficients an intent has: those of the vector, and then those of the words.
+func (o *objective) width() int { return o.dimensions + o.words }
 
 // part is what some of the phrasings add to the sums.
 type part struct {
@@ -177,10 +271,12 @@ type part struct {
 	gradient []float64
 }
 
-func newObjective(vectors []float32, owner []int32, intents int) *objective {
+func newObjective(vectors []float32, spelled [][]feature, words int, owner []int32, intents int) *objective {
 	n := len(owner)
 	o := &objective{
 		vectors:    make([]float64, len(vectors)),
+		spelled:    spelled,
+		words:      words,
 		owner:      owner,
 		weight:     make([]float64, intents),
 		dimensions: len(vectors) / n,
@@ -196,7 +292,7 @@ func newObjective(vectors []float32, owner []int32, intents int) *objective {
 		o.weight[i] = 1 / float64(intents*c)
 	}
 	for from := 0; from < n; from += partSize {
-		o.parts = append(o.parts, part{from: from, to: min(from+partSize, n), gradient: make([]float64, intents*(o.dimensions+1))})
+		o.parts = append(o.parts, part{from: from, to: min(from+partSize, n), gradient: make([]float64, intents*(o.width()+1))})
 	}
 	return o
 }
@@ -208,7 +304,7 @@ func (o *objective) eval(at []float64) (value float64, gradient []float64) {
 	}
 	wg.Wait()
 
-	coef := at[:len(o.weight)*o.dimensions]
+	coef := at[:len(o.weight)*o.width()]
 	strength := penalty / float64(len(o.owner))
 	value = strength / 2 * dot(coef, coef)
 	gradient = make([]float64, len(at))
@@ -221,23 +317,33 @@ func (o *objective) eval(at []float64) (value float64, gradient []float64) {
 }
 
 func (o *objective) evalPart(at []float64, p *part) {
-	d, intents := o.dimensions, len(o.weight)
-	coef, bias := at[:intents*d], at[intents*d:]
+	d, w, intents := o.dimensions, o.width(), len(o.weight)
+	coef, bias := at[:intents*w], at[intents*w:]
 	p.value = 0
 	clear(p.gradient)
 	z := make([]float64, intents)
 	for n := p.from; n < p.to; n++ {
 		x, owner := o.vectors[n*d:(n+1)*d], int(o.owner[n])
+		var spelled []feature
+		if o.words > 0 {
+			spelled = o.spelled[n]
+		}
 		for i := range z {
-			z[i] = dot(coef[i*d:(i+1)*d], x) + bias[i]
+			z[i] = dot(coef[i*w:i*w+d], x) + bias[i]
+			for _, f := range spelled {
+				z[i] += coef[i*w+d+f.at] * f.value
+			}
 		}
 		own := z[owner]
 		p.value += o.weight[owner] * (softmax(z) - own)
 		z[owner]--
 		for i, slope := range z {
 			slope *= o.weight[owner]
-			add(p.gradient[i*d:(i+1)*d], slope, x)
-			p.gradient[intents*d+i] += slope
+			add(p.gradient[i*w:i*w+d], slope, x)
+			for _, f := range spelled {
+				p.gradient[i*w+d+f.at] += slope * f.value
+			}
+			p.gradient[intents*w+i] += slope
 		}
 	}
 }

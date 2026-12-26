@@ -113,14 +113,14 @@ func TestCMP024_WhatAMendCanChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gone := first.said["parking"][0]
+	gone := first.Examples["parking"].Train[0]
 	got, err := first.patched(a, []byte(`{
 		"graph": {"intents": {"parking": null, "pets": {"kind": "answer", "description": "Are pets welcome?", "line": "answer.pets"}},
 			"lines": {"answer.pets": {"text": "Sorry, no pets."}},
 			"completed": {"say": "common.anything_else", "on": {"deny": {"then": "end", "say": "goodbye"},
 				"thanks": {"then": "stay", "say": "common.welcome"}, "affirm": {"then": "stay", "say": "common.how_help"}}}},
 		"sentences": {"pets": {"add": ["can I bring my dog", "are cats fine", "do you mind a dog", "is my parrot welcome", "any rule on pets"]},
-			"off_map": {"add": ["`+gone+` for a hippo"]}, "address": {"drop": ["`+first.said["address"][0]+`"]}}}`))
+			"off_map": {"add": ["`+gone+` for a hippo"]}, "address": {"drop": ["`+first.Examples["address"].Train[0]+`"]}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,9 +131,10 @@ func TestCMP024_WhatAMendCanChange(t *testing.T) {
 	if _, ok := g.Intents["parking"]; ok || g.Lines["answer.pets"].Text != "Sorry, no pets." || g.Completed.On["thanks"].Then != spec.ThenStay {
 		t.Errorf("got the graph %s", got.Files[GraphPath])
 	}
-	if got.said["parking"] != nil || len(got.said["pets"]) != 5 || len(got.said["address"]) != len(first.said["address"])-1 ||
-		len(got.said[spec.OffMap]) != len(first.said[spec.OffMap])+1 {
-		t.Errorf("got the sentences %v", got.said)
+	said := func(s *Source, intent string) int { return len(s.Examples[intent].Train) }
+	if said(got, "parking") != 0 || said(got, "pets") != 5 || said(got, "address") != said(first, "address")-1 ||
+		said(got, spec.OffMap) != said(first, spec.OffMap)+1 {
+		t.Errorf("got the sentences %v", got.Examples)
 	}
 	if _, err := Read(got.Files); err != nil {
 		t.Error(err)

@@ -1,0 +1,68 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/evals"
+	"github.com/fonoster/answr/nlu"
+	"github.com/fonoster/answr/providers"
+	"github.com/fonoster/answr/spec"
+)
+
+func TestCMP028_TheSummary(t *testing.T) {
+	results := func(want, got, nearest string, n int) (all []nlu.Result) {
+		for range n {
+			all = append(all, nlu.Result{Want: want, Got: got, Nearest: nearest})
+		}
+		return all
+	}
+	learned := append(results("hours", "hours", "hours", 3), results("hours", spec.OffMap, "book", 2)...)
+	learned = append(append(learned, results("book", "book", "book", 20)...), results(spec.OffMap, spec.OffMap, spec.OffMap, 4)...)
+	s := &compiler.Source{Examples: nlu.Examples{
+		"hours": {Train: make([]string, 1200)}, "book": {Train: make([]string, 34)}, spec.OffMap: {Train: make([]string, 4)},
+	}}
+	p := &compiler.Packed{Bundle: make([]byte, 3_140_000), Learned: learned,
+		Tested: append(append(results("hours", "hours", "hours", 5), results("hours", spec.OffMap, "hours", 2)...), results("book", "hours", "hours", 1)...)}
+	b := &spec.Bundle{Speech: &spec.Speech{}, Clips: map[string][]byte{"a": nil}, Graph: &spec.Graph{
+		Policy: spec.Policy{Variety: 1},
+		Flows:  map[string]spec.Flow{"book": {}}, Tools: map[string]spec.Tool{"check": {}, "book": {}},
+		Lines: map[string]spec.Line{"hi": {Text: "Hi.", Ways: []spec.Way{{Text: "Hello."}, {Text: "Hey."}}}, "bye": {Text: "Bye."}},
+	}}
+	failed := evals.Result{Failure: &evals.Failure{}}
+	run := built{
+		start:    time.Now(),
+		improved: &compiler.Improved{Rounds: 2, First: nlu.Score{Right: 7, Unsure: 3}, Last: nlu.Score{Right: 8, Unsure: 2}},
+		mended:   &compiler.Mended{First: []evals.Result{failed, failed, {}}, Results: []evals.Result{failed, {}, {}}},
+		llm:      &compiler.LLM{Asked: 12, Used: providers.Usage{InputTokens: 1234567, OutputTokens: 890}, Spent: 1.236},
+	}
+	var out, warning strings.Builder
+	command{out: &out, err: &warning}.summary("shop.answr", s, p, b, run)
+	const want = `shop.answr is ready (3.1 MB, 0 s)
+
+  Understands   2 intents, from 1,234 phrases
+                4 more for what it should not act on
+  Improved      in 2 rounds: 70% right before, and 80% after
+  Tested on     8 other phrases: 63% right, 24% unsure, 13% wrong
+  Weakest       hours, 60% right, taken for book
+  Does          1 task, with 2 tools
+  Says          2 lines, in 4 wordings
+  Recorded      1 of 4 texts
+  Calls         2 of 3 scripted calls passed
+                1 before the LLM mended the agent
+  LLM           12 questions, 1,234,567 tokens in, 890 out, at most $1.24
+`
+	if out.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", out.String(), want)
+	}
+	if !strings.Contains(warning.String(), "the target, which is 90% right and at most 2% wrong") {
+		t.Errorf("got the warning %q", warning.String())
+	}
+	for line := range strings.Lines(out.String()) {
+		if len(line) > 80 {
+			t.Errorf("%d columns: %s", len(line), line)
+		}
+	}
+}

@@ -126,20 +126,23 @@ These three keys, all required:
 ### The classifier
 
 `nlu/head.safetensors` is a [safetensors](https://github.com/huggingface/safetensors) file: 8 bytes with the length of the
-header (little-endian), a JSON header, then the data. With L intents, D dimensions and N training phrasings:
+header (little-endian), a JSON header, then the data. With L intents, D dimensions, W features of words and N
+training phrasings:
 
 | Tensor | Type and shape | What |
 | :--- | :--- | :--- |
-| `coef` | F32 [L, D] | Weights |
+| `coef` | F32 [L, D + W] | Weights |
 | `bias` | F32 [L] | |
 | `vectors` | F32 [N, D] | The training phrasings |
 | `owner` | I32 [N] | The intent of each vector, by position in `intents` |
+| `alone` | F32 [A, D] | The [phrasings that only name a task](#the-phrasings). Only when there are any |
+| `aloneOwner` | I32 [A] | The task of each one of `alone`, by position in `intents` |
 
 Answr writes the tensors in this order with no gaps, and pads the header with spaces to a multiple of 8, so the same
 classifier always has the same bytes. It reads them in any order, as long as there are no gaps or overlaps, because other
 safetensors writers choose their own. A header over 1 MB is refused.
 
-In `__metadata__` safetensors allows only strings. All five keys are required:
+In `__metadata__` safetensors allows only strings. All keys but `words` are required:
 
 | Key | Value |
 | :--- | :--- |
@@ -148,8 +151,10 @@ In `__metadata__` safetensors allows only strings. All five keys are required:
 | `model` | The same object as `nlu.model`, as JSON |
 | `minConfidence` | The lowest probability that counts, such as `0.45` |
 | `minSimilarity` | The lowest similarity that counts, such as `0.55` |
+| `words` | W, such as `4096`, at most 65536. Without it W is 0 |
 
-The best intent has the highest probability in the softmax of `coef·v + bias`, where `v` is the vector of the sentence. It
+The best intent has the highest probability in the softmax of `coef·(v, u) + bias`, where `v` is the vector of the sentence and `u`
+the features of its words. It
 counts when that probability is at least `minConfidence`, and the closest training phrasing **of that intent** has a dot
 product with `v` of at least `minSimilarity`. Otherwise the sentence is `off_map`.
 
@@ -157,21 +162,45 @@ It is also `off_map` when a training phrasing of `off_map` has a dot product wit
 the best intent. So the phrasings of `off_map` can be near misses: with "why was my visit canceled" there, "how come my visit
 got canceled" asks for no cancellation.
 
+**A sentence that only names a task** is within a dot product of 0.9 of a phrasing of `alone`, and no training phrasing of the best
+intent is closer. The matcher gives that task next to its intent. When no task is open, or the last one is over, the task is the intent
+of the sentence. While another one is open, the sentence is `off_map` when its intent is a third task or the named one. In all other
+cases nothing changes.
+
+**The features of the words** are how the sentence is spelled. The model knows what a sentence is about, and mixes up two intents
+that differ in one word. `u` has W numbers, made from the clean sentence:
+
+- Its parts are each word `w` as `w:w`, with a weight of 1; each two words that follow each other as `b:first second`, with 0.7;
+  and each 4 characters in a row of `^w$` as `c:....`, with 0.4. A part that is there twice counts once.
+- `h` is the FNV-1a hash of 32 bits of the part, in UTF-8. Its weight goes to the position `(h mod 2³¹) mod W`, and is taken away
+  there when the highest bit of `h` is 1.
+- The result is scaled to a length of 0.8, next to `v`, which has 1.
+
 ### The phrasings
 
-`nlu/examples.json` has how callers say each intent. `check` are the phrasings kept out of training, to set the two
-thresholds:
+`nlu/examples.json` has how callers say each intent. `train` are the ones that the classifier learns. `check` are the test: nothing
+reads them but the score at the end, neither the training, nor the thresholds, nor a prompt:
 
 ```json
 { "book_visit": { "train": ["book me a cleaning"], "check": ["i need a dentist appointment"] },
   "off_map":    { "train": ["can i talk to a real person please"], "check": ["do you guys do braces"] } }
 ```
 
-- Both keys are required. `check` may be an empty list, and `train` may not.
+- `train` and `check` are required. `check` may be an empty list, and `train` may not.
 - `off_map` is required.
+- `alone` is optional, and only for tasks: phrasings that name what the task is for and ask for nothing, such as "appointment".
+  The classifier doesn't learn them. With nothing open, one of them starts the task. While another task is open, a sentence
+  that only names one never switches to it. "Appointment", while they cancel theirs, is about the one they cancel.
 - No two phrasings in the file are the same after cleaning.
 - The file says which phrasings are for `check`, so training again gives the same classifier in any language, with no shared
   random numbers.
+
+The two thresholds come from cross-validation on `train`: of the phrasings of an intent, counted from 0, the one at position n is
+left out of round `n mod 5`. In each round a classifier learns the other phrasings and gives the best intent of those left
+out. All of these are the rows that [set the thresholds](README.md#matching-cases). An intent with one phrasing is always learned,
+and gives no row.
+
+Until 2026-12-25 `check` set the thresholds. Files from before still load, and training from one gives other thresholds.
 
 ### Speech index
 
@@ -661,6 +690,10 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 - **A visit for somebody else needs their name.** "One for my husband" and "my wife needs one too" give a `partial` name
   without a value, when we have another name. That empties the slot, also of a name that is kept, so the flow asks. After the
   flow has agreed on a name, only a no gives it: "no, it's for my husband".
+- **Whose visit it is counts in any wording**: "the visit of Maria Lopez", "the order that Maria Lopez made". One word, "Maria's visit",
+  is a `partial` name with that value. A name that is said and can't be read is a `partial` one without a value, like somebody else
+  without a name. If it were nothing, the flow would go on with the name it has, and cancel the wrong visit. A doctor's
+  name says who the visit is with, so it isn't one.
 - With no flow active, a name that is kept is replaced by one the caller says. One said for a lookup doesn't replace it while a
   request from before it waits: that request starts with the name it would have had, or asks.
 

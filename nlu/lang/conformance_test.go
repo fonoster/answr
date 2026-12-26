@@ -52,7 +52,7 @@ var formats = map[string]struct{ file, row []string }{
 }
 
 // These belong to other parts of nlu, which have their own runners.
-var otherFormats = []string{"clean", "match", "train", "thresholds", "reading"}
+var otherFormats = []string{"clean", "words", "match", "train", "thresholds", "reading"}
 
 var errOther = errors.New("a format of another runner")
 

@@ -228,6 +228,15 @@
       "no, no era para cancelar, lo que quiero es apartar una habitación",
       "es nuestro aniversario y quiero sorprender a mi esposa con la suite el sábado",
       "¿tienen algo libre de aquí al viernes?"
+    ],
+    "alone": [
+      "reserva",
+      "una reserva",
+      "reservación",
+      "una reservación",
+      "habitación",
+      "una habitación",
+      "un cuarto"
     ]
   },
   "booking_window": {
@@ -2244,6 +2253,10 @@
       "una llamada para despertarme mañana por favor",
       "me da miedo perder el vuelo, háganme una llamada para levantarme el viernes",
       "llegamos anoche al hotel y queremos que nos despierten a las ocho y media"
+    ],
+    "alone": [
+      "despertador",
+      "llamada para despertar"
     ]
   },
   "stop_task": {

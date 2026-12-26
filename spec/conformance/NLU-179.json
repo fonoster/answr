@@ -1,0 +1,57 @@
+{
+  "id": "NLU-179",
+  "title": "A sentence close to a phrasing of alone only names the intent",
+  "format": "match",
+  "head": {
+    "intents": [
+      "a",
+      "off_map"
+    ],
+    "coef": [
+      [
+        2,
+        0
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "bias": [
+      0,
+      0
+    ],
+    "vectors": [
+      [
+        0.8,
+        0.6
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "owner": [
+      0,
+      1
+    ],
+    "minConfidence": 0.5,
+    "minSimilarity": 0.5,
+    "alone": [
+      [
+        1,
+        0
+      ]
+    ],
+    "aloneOwner": [
+      0
+    ]
+  },
+  "vector": [
+    0.96,
+    0.28
+  ],
+  "intent": "a",
+  "confidence": 0.79576,
+  "alone": "a"
+}
