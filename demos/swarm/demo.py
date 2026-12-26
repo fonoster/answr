@@ -228,7 +228,10 @@ def get_voice():
 
 def speak(sentence, voice):
     """16-bit samples, without the silence that Kokoro begins with."""
-    samples, _ = kokoro.create(sentence, voice=voice, lang="en-us")
+    try:
+        samples, _ = kokoro.create(sentence, voice=voice, lang="en-us")
+    except ValueError:  # nothing in it can be spoken, such as "-"
+        return b""
     loud = np.nonzero(np.abs(samples) > 0.01)[0]
     if not len(loud):
         return b""
@@ -339,7 +342,10 @@ if __name__ == "__main__":
     if needs_whisper():
         playground.whisper = playground.WhisperModel(str(playground.get_whisper()), compute_type="int8")
         playground.hear(np.zeros(16000, np.float32))  # the first time is slow
-        kokoro = get_voice()
+        try:
+            kokoro = get_voice()
+        except (KeyboardInterrupt, EOFError):
+            sys.exit("\nStopped.")
         if kokoro:
             mouth.submit(speak, "Hello.", "af_heart").result()
     page = pathlib.Path(__file__).with_name("swarm.html").read_text()
