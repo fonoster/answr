@@ -115,3 +115,7 @@ control API of `answr-fake`.
 - 2026-12-25: A slot says how long its value is kept: `keep: call` or `keep: task`. The compiler sets it from the prompt, and the newest
   value wins. Without it, an open value lasts for the call and a closed one for the task.
 - 2026-12-25: The default port is 26797, ANSWR on a phone keypad, for `answr serve` and `answr-fake`.
+- 2026-12-25: A clear yes counts when the rest of the sentence isn't understood. A yes with a condition never books.
+- 2026-12-25: A reply can depend on the moment and on what is known, never on a value (`at` and `not`).
+- 2026-12-25: The graph leads the call. The live LLM is part of the design: it adds one piece of reply where the plan has no good one, between
+  our start and our question. It never asks the next question and never writes. When it is late, our planned words are said.
