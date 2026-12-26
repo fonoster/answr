@@ -29,6 +29,8 @@ on the server. The wait to be sure that the caller finished is in it. The networ
 more silence than that. The page shows the middle one and the slowest one of each kind of answer:
 
 - **Ready answers**: Answr had the reply within 250 ms.
-- **Answers that asked the LLM or a tool**: they take longer, also when a recording plays in the end.
+- **Slower answers**: Answr needed more, mostly because it asked the LLM or a tool. A recording can still play in the end.
+
+When a reply has several lines, the time is that of the first one.
 
 With a Deepgram key, Answr hears by itself and that meter sees nothing. The page then measures what it hears, and says so.

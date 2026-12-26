@@ -52,8 +52,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 <main id="turns" aria-live="polite"></main>
 <div id="pick"><div id="msg" role="status"></div><div id="list"></div></div>
 <div id="totals" hidden>
-<div id="kinds"><div><b id="ready">–</b><span id="readyof"></span></div>
-<div title="Answr asked the live LLM or a tool first. A recording can still play then." hidden><b id="asked">–</b><span id="askedof"></span></div></div>
+<div id="kinds"><div title="Answr had the reply within 250 ms."><b id="ready">–</b><span id="readyof"></span></div>
+<div title="Answr needed more than 250 ms, mostly because it asked the live LLM or a tool. A recording can still play then." hidden><b id="asked">–</b><span id="askedof"></span></div></div>
 <div id="how"></div></div>
 <div id="by">by Fonoster</div>
 <script>
@@ -124,18 +124,18 @@ const show={
  // Pipecat measures it on the server. Without it, as with a Deepgram key, the page measures what it hears.
  Latency(m){if(m.turn!=call.turn||item?.who!='agent')return;if(!call.server){call.server=true;call.ready=[];call.asked=[]}measured(m.ms,m.took)},
 };
-// Recorded or live is how a reply sounds. Whether Answr had to ask someone first is what makes it slow, and only its time tells.
+// Recorded or live is how a reply sounds, not how long it took. Answr doesn't say whether it asked an LLM or a tool, so neither does the page.
 const READY=250;
-const millis=ms=>`${Math.round(ms).toLocaleString('en-US')} ms`,middle=l=>[...l].sort((a,b)=>a-b)[l.length>>1];
+const millis=ms=>`${Math.round(ms).toLocaleString('en-US')} ms`,middle=l=>{const s=[...l].sort((a,b)=>a-b);return(s[(s.length-1)>>1]+s[s.length>>1])/2};
 function measured(ms,took){const asked=took>=READY;(asked?call.asked:call.ready).push(ms);totals();
- item.how.textContent=millis(ms)+(took==null?'':asked?`, of which ${millis(took)} asking the LLM or a tool`:`, of which Answr took ${millis(took)}`);item.how.classList.add('on')}
+ item.how.textContent=millis(ms)+(took==null?'':`, of which Answr took ${millis(took)}`);item.how.classList.add('on')}
 // The silence that the caller hears: from the last sound of their voice to the first one of the agent.
 function meter(){const t=now();mic.listen(t);const before=agent.heard;agent.listen(t);
  if(call?.due!=null&&call.playing&&call.playing.turn==call.due&&agent.heard>before){const silence=t-mic.heard;call.due=null;
   if(silence<30000&&!call.server)measured(silence,item.took)}
  if(call)$('#clock').textContent=(s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`)((t-call.at)/1000|0)}
 function totals(){const n=call.asked.length;for(const id of['ready','asked']){const l=call[id];$('#'+id).textContent=l.length?millis(middle(l)):'–';
-  $(`#${id}of`).textContent=`${l.length} ${id=='ready'&&call.server?'ready ':''}answer${l.length==1?'':'s'}${id=='asked'?' that asked the LLM or a tool':''}${l.length>1?`, slowest ${millis(Math.max(...l))}`:''}`}
+  $(`#${id}of`).textContent=`${l.length} ${id=='asked'?'slower ':call.server?'ready ':''}answer${l.length==1?'':'s'}${id=='asked'?', as with the LLM or a tool':''}${l.length>1?`, up to ${millis(Math.max(...l))}`:''}`}
  $('#asked').parentNode.hidden=!n;
  $('#how').textContent=call.server?'Typical response time, measured as Pipecat does: from your last sound until the agent starts to speak, on the server.':'Typical response time, from your last sound to the first one of the agent, as this page hears them.'}
 
