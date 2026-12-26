@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Answr</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#06080a;color:#fff;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+header{position:fixed;inset:0 0 auto;padding:32px 56px;display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:15px;color:#c9cdd3;min-height:101px}
+header div:first-child{display:flex;align-items:center;gap:16px}#name{padding-top:3px}
+#logo{flex:none;width:86px}
+#by{position:fixed;right:56px;bottom:48px;font-size:12px;color:#7f868f}
+header div:last-child{display:flex;align-items:center;gap:20px;white-space:nowrap}
+#clock,.who,#totals b{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:400;font-variant-numeric:tabular-nums}
+#clock{font-size:14px;color:#9aa0a8}
+button{font:inherit;font-weight:500;cursor:pointer}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#end{font-size:14px;color:#fff;background:none;border:1px solid #3a3d42;border-radius:8px;padding:7px 16px}
+/* Before a call: who can be called. */
+#pick{position:fixed;left:50%;bottom:max(120px,13vh);transform:translateX(-50%);width:min(480px,88vw);text-align:center}
+#msg{margin-bottom:20px;font-size:17px;line-height:1.45;color:#c9cdd3}
+#msg code{display:block;margin-top:14px;padding:12px 16px;border:1px solid #3a3d42;border-radius:8px;background:#0b0e12;color:#fff;font:14px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+#list{max-height:38vh;overflow-y:auto;border-radius:12px;background:#0b0e12d9}
+#list:not(:empty){border:1px solid #2a2e34}
+.callee{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;padding:15px 16px 15px 20px;background:none;border:0;color:#fff;text-align:left;font-size:17px}
+.callee+.callee{border-top:1px solid #2a2e34}
+.callee:not(:disabled):hover{background:#161a20}.callee:focus-visible{outline-offset:-3px}
+.callee small{display:block;margin-top:4px;font-size:13px;font-weight:400;line-height:1.4;color:#8b929b}
+.callee i{flex:none;font-style:normal;font-size:14px;padding:7px 16px;border-radius:8px;background:#fff;color:#06080a}
+.callee:disabled{cursor:default;color:#8b929b}
+/* The turn being spoken is large. When it ends it moves up, small and gray, and the one before it leaves. */
+.turn{position:fixed;top:0;left:50%;width:min(720px,86vw);margin-left:calc(min(720px,86vw)/-2);text-align:center;transform-origin:50% 0;transition:transform .6s cubic-bezier(.3,.7,.1,1),opacity .45s;opacity:0}
+.turn.in{opacity:1}.turn.gone{opacity:0;transition:transform .6s cubic-bezier(.3,.7,.1,1),opacity .2s}
+.who{font-size:14px;line-height:18px;margin-bottom:20px;transition:color .5s,transform .6s cubic-bezier(.3,.7,.1,1)}
+.words{font-size:46px;line-height:1.22;letter-spacing:-.011em;text-wrap:balance;overflow-wrap:anywhere;color:#fff;transition:color .5s,font-size .3s}
+.words.long{font-size:36px}.words.longer{font-size:27px}
+.words span{color:#5a6069;transition:color .2s}.words span.on{color:inherit}
+.how{font-size:17px;line-height:1.45;color:#8b929b;margin-top:22px;min-height:25px;opacity:0;transition:opacity .4s}.how.on{opacity:1}
+.last .who{color:#7f868f!important;transform:scale(1.94)}
+.last .words,.last .words span{color:#8b929b}.last .how{opacity:0}
+.unknown .who,.unheard .who{color:#c9cdd3}.caller .who{color:#a99bff}.recorded .who{color:#39e19e}.live .who{color:#ffa45c}
+#totals{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);display:flex;text-align:center;font-size:13px;color:#7f868f}
+#totals{line-height:1.35}
+#totals div{width:150px;padding:0 8px}#totals b{display:block;height:42px;font-size:20px;line-height:48px;color:#c9cdd3}
+#totals .main{width:210px;color:#c9cdd3}#totals .main b{font-size:32px;line-height:42px;color:#fff}
+[hidden]{display:none!important}
+@media(max-width:800px){header{padding:20px}.words{font-size:32px}.words.long{font-size:26px}.words.longer{font-size:21px}.how{font-size:15px}#pick{bottom:max(48px,6vh)}#by{right:0;left:0;bottom:16px;text-align:center}#totals{bottom:44px;width:94vw;font-size:11px}#totals div{width:auto;flex:1;padding:0 5px}#totals .main{width:auto;flex:1.5}#totals .main b{font-size:26px}}
+@media(prefers-reduced-motion:reduce){.turn,.who,.words{transition:opacity .3s}}
+</style></head><body>
+<canvas id="gl"></canvas>
+<header><div>
+<!-- The wordmark of the brand, as outlines, because Poppins may not be installed. -->
+<svg id="logo" viewBox="64 58.5 145 25.5" role="img" aria-label="Answr"><g fill="#fff"><path transform="translate(64 83.5) scale(.044)" d="M33-279Q33-363 66.5-428Q100-493 157.5-528Q215-563 286-563Q348-563 394.5-538Q441-513 469-475L469-554L610-554L610 0L469 0L469-81Q442-42 394.5-16.5Q347 9 285 9Q215 9 157.5-27Q100-63 66.5-128.5Q33-194 33-279M469-277Q469-328 449-364.5Q429-401 395-420.5Q361-440 322-440Q283-440 250-421Q217-402 196.5-365.5Q176-329 176-279Q176-229 196.5-191.5Q217-154 250.5-134Q284-114 322-114Q361-114 395-133.5Q429-153 449-189.5Q469-226 469-277"/><path transform="translate(92.8 83.5) scale(.044)" d="M376-562Q475-562 536-499.5Q597-437 597-325L597 0L457 0L457-306Q457-372 424-407.5Q391-443 334-443Q276-443 242.5-407.5Q209-372 209-306L209 0L69 0L69-554L209-554L209-485Q237-521 280.5-541.5Q324-562 376-562"/><path transform="translate(120.9 83.5) scale(.044)" d="M281 9Q213 9 159-15.5Q105-40 73.5-82Q42-124 39-175L180-175Q184-143 211.5-122Q239-101 280-101Q320-101 342.5-117Q365-133 365-158Q365-185 337.5-198.5Q310-212 250-228Q188-243 148.5-259Q109-275 80.5-308Q52-341 52-397Q52-443 78.5-481Q105-519 154.5-541Q204-563 271-563Q370-563 429-513.5Q488-464 494-380L360-380Q357-413 332.5-432.5Q308-452 267-452Q229-452 208.5-438Q188-424 188-399Q188-371 216-356.5Q244-342 303-327Q363-312 402-296Q441-280 469.5-246.5Q498-213 499-158Q499-110 472.5-72Q446-34 396.5-12.5Q347 9 281 9"/><path transform="translate(143.9 83.5) scale(.044)" d="M703-554L837-554L675 0L524 0L423-387L322 0L170 0L7-554L149-554L247-132L353-554L501-554L605-133"/><path transform="translate(180 83.5) scale(.044)" d="M209-468Q236-512 279.5-537Q323-562 379-562L379-415L342-415Q276-415 242.5-384Q209-353 209-276L209 0L69 0L69-554L209-554"/></g><circle cx="204.3" cy="79.2" r="4.5" fill="#b08cff"/></svg>
+<span id="name"></span></div><div><span id="clock"></span><button id="end" hidden>End call</button></div></header>
+<main id="turns" aria-live="polite"></main>
+<div id="pick"><div id="msg" role="status"></div><div id="list"></div></div>
+<div id="totals" hidden>
+<div class="main" title="From the last sound of your voice to the first sound of the agent, as this page hears both. The middle one of all replies."><b id="silence">–</b>Typical silence before a reply</div>
+<div title="From your words, once they are recognized, to the words of the reply. The middle one of all replies." hidden><b id="own">–</b>Answr's own part of it</div>
+<div><b id="rec">0</b>Recorded answers</div><div><b id="live">0</b>Live answers</div></div>
+<div id="by">by Fonoster</div>
+<script>
+const $=q=>document.querySelector(q),now=()=>performance.now();
+
+// ---- The swarm. Its color says who speaks and how the answer was made.
+const C=$('#gl'),gl=C.getContext('webgl',{antialias:true});
+const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+const NOISE=`float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+3.1;a*=.5;}return s;}`;
+const GLOW=`precision highp float;uniform vec2 R;uniform vec3 place;uniform float T,wake;uniform vec3 B,c1,c2;${NOISE}
+void main(){vec2 p=(gl_FragCoord.xy*2.-R)/R.y;p-=vec2(place.z*R.x/R.y,place.x);p*=vec2(.7,1.1);vec3 c=mix(c1,c2,.5)*exp(-dot(p,p)*1.6)*(.035+.09*B.x)*wake;
+ c=1.-exp(-c*1.35);c+=(h(vec3(gl_FragCoord.xy,T))-.5)*.012;gl_FragColor=vec4(c+vec3(.018,.022,.036),1.);}`;
+const PV=`attribute vec4 a;uniform vec2 R;uniform float T,think;uniform vec3 B;uniform vec3 place;varying float v;varying float m;${NOISE}
+void main(){vec3 p=a.xyz;float s=T*.16,cs=cos(s),sn=sin(s);p.xz=mat2(cs,-sn,sn,cs)*p.xz;
+ float d=fbm(p*1.7+vec3(0,T*.45,0)),e=n(p*5.+T*1.4);float r=.43+(d-.47)*(.14+.80*B.x)+(e-.5)*(.02+.16*B.y)+a.w*.015-think*.14;
+ r+=step(.955,a.w)*(.05+.22*B.z)*e;p*=r;float z=1./(2.5-p.z);gl_Position=vec4(p.x*z*2.5*place.y*R.y/R.x+place.z,p.y*z*2.5*place.y+place.x,0.,1.);
+ m=clamp(d*1.5-.2+.4*p.y,0.,1.);v=smoothstep(-.65,.6,p.z)*(.85+1.1*B.x)+.12+think*.25;gl_PointSize=(1.1+2.3*smoothstep(-.4,.6,p.z)+1.6*B.y)*R.y/1000.;}`;
+const PF='precision highp float;uniform vec3 c1,c2;uniform float wake;varying float v;varying float m;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.2,d)*v*wake;gl_FragColor=vec4(mix(c2,mix(c1,vec3(1),.25),m)*a,a);}';
+function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(p,o)}gl.linkProgram(p);const u={};return{p,a:gl.getAttribLocation(p,'a'),u:k=>u[k]??=gl.getUniformLocation(p,k)}}
+const full=prog(VS,GLOW),pts=prog(PV,PF),qb=gl.createBuffer(),pb=gl.createBuffer(),NP=16000;
+gl.bindBuffer(gl.ARRAY_BUFFER,qb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+{const a=new Float32Array(NP*4);for(let i=0;i<NP;i++){const y=1-2*(i+.5)/NP,r=Math.sqrt(1-y*y),t=i*2.399963;a.set([Math.cos(t)*r,y,Math.sin(t)*r,(i*.754877)%1],i*4)}gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW)}
+const PAL={idle:[[.36,.44,.95],[.55,.25,.85]],caller:[[.45,.58,1],[.62,.32,1]],think:[[.8,.88,1],[.45,.55,1]],recorded:[[.16,.95,.66],[.05,.55,.95]],live:[[1,.62,.22],[1,.22,.45]],unknown:[[.7,.78,.9],[.4,.5,.7]]};
+const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches?.35:1;
+let cur=PAL.idle.map(x=>[...x]),B=[0,0,0],think=0,wake=0,T=20,last=now(),ready=0;
+function draw(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;const look=state(),s=['recorded','live','unknown'].includes(look)?agent.bands():look=='caller'?mic.bands():[0,0,0];
+ T+=dt*(.75+B[0]*1.3)*CALM;wake=Math.min(1,wake+dt*.8);const near=(v,to,k)=>v+(to-v)*(1-Math.exp(-dt*k));
+ B=B.map((v,i)=>near(v,s[i]*CALM,s[i]>v?16:6));think=near(think,look=='think'?1:0,11);cur=cur.map((c,j)=>c.map((v,i)=>near(v,PAL[look][j][i],5.5)));
+ light();
+ const d=Math.min(devicePixelRatio||1,1.5),w=innerWidth*d|0,h=innerHeight*d|0;if(C.width!=w||C.height!=h){C.width=w;C.height=h}gl.viewport(0,0,w,h);
+ ready=near(ready,call?.pc?1:0,4.5);  // in the middle before the call, on the right during it
+ const W=innerWidth/innerHeight,place=[.3-.327*ready,Math.min(1.09,W/1.45)*(.72+.28*ready),ready*(W<.8?1.24:1)];
+ const set=q=>{gl.useProgram(q.p);gl.uniform2f(q.u('R'),w,h);gl.uniform3f(q.u('place'),...place);gl.uniform1f(q.u('T'),T);gl.uniform1f(q.u('think'),think);gl.uniform1f(q.u('wake'),wake);gl.uniform3f(q.u('B'),...B);gl.uniform3f(q.u('c1'),...cur[0]);gl.uniform3f(q.u('c2'),...cur[1])};
+ gl.disable(gl.BLEND);set(full);gl.bindBuffer(gl.ARRAY_BUFFER,qb);gl.enableVertexAttribArray(full.a);gl.vertexAttribPointer(full.a,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);set(pts);gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.enableVertexAttribArray(pts.a);gl.vertexAttribPointer(pts.a,4,gl.FLOAT,false,0,0);gl.drawArrays(gl.POINTS,0,NP);
+ requestAnimationFrame(draw)}
+
+// ---- What we hear: how loud each side is, and when it last made a sound.
+class Ear{
+ constructor(quiet){this.quiet=quiet;this.off()}
+ off(){this.an=null;this.floor=.003;this.run=0;this.heard=-1e9;this.peak=[1,1,1]}
+ on(ctx,stream){const an=ctx.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=0;this.src=ctx.createMediaStreamSource(stream);this.src.connect(an);this.t=new Float32Array(1024);this.f=new Float32Array(512);this.hz=ctx.sampleRate/1024;this.peak=[.004,.002,.0006];this.min=[...this.peak];this.an=an}
+ // Every 10 ms. A voice is well above the noise of the room for 30 ms.
+ listen(t){if(!this.an)return;this.an.getFloatTimeDomainData(this.t);let e=0;for(let i=512;i<1024;i++)e+=this.t[i]**2;e=Math.sqrt(e/512);
+  if(e<this.floor*3)this.floor+=(e-this.floor)*.02;else this.floor*=1.0004;
+  this.run=e>Math.max(this.quiet,this.floor*4)?this.run+1:0;if(this.run>=3)this.heard=t}
+ bands(){if(!this.an)return[0,0,0];this.an.getFloatFrequencyData(this.f);
+  return[[50,300],[300,1250],[1250,5000]].map(([lo,hi],k)=>{let s=0,n=0;for(let i=Math.max(1,lo/this.hz|0);i<=hi/this.hz;i++){s+=10**(this.f[i]/20);n++}s/=n;this.peak[k]=Math.max(s,this.min[k],this.peak[k]*.9985);return Math.min(1.1,s/this.peak[k])})}
+}
+const mic=new Ear(.012),agent=new Ear(.004);
+
+// ---- The call as it happens. demo.py sends each event.
+let call=null;
+const fresh=()=>({at:now(),turn:0,open:false,playing:null,due:null,silences:[],own:[],rec:0,live:0});
+function state(){const t=now();if(!call?.pc)return'idle';if(call.playing&&t-agent.heard<900&&call.playing.kind!='unheard')return call.playing.kind;
+ if(call.due!=null)return'think';if(t-mic.heard<180)return'caller';return(call.open||mic.heard>agent.heard)&&t-mic.heard<2600?'think':'idle'}
+const show={
+ Heard(m){if(!m.text||m.kind=='end')return;call.open=true;call.playing=null;if(!(item?.who=='caller'&&!item.done))begin('caller','Caller is talking');write(item,m.text)},
+ Turn(m){call.turn=m.id;call.open=false;call.due=m.id;call.playing=null;if(!(item?.who=='caller'&&!item.done))begin('caller','Caller is talking');write(item,m.text);finish()},
+ Playing(m){if(m.turn<call.turn)return;const first=!(item?.who=='agent'&&item.turn==m.turn);
+  if(first){begin('agent','');item.turn=m.turn;if(m.turn&&m.took!=null)call.own.push(m.took)}
+  const was=item.kind;item.kind=was=='live'?'live':m.kind=='unheard'?was??m.kind:m.kind;if(m.turn&&was!=item.kind){count(was,-1);count(item.kind,1);totals()}  // a reply with any live sentence is a live one
+  call.playing=m;(item.kinds??=new Set).add(m.kind);if(m.took!=null)item.took=m.took;
+  item.el.classList.remove('live','recorded','unknown','unheard');item.el.classList.add(m.kind);
+  item.label.textContent={live:'Speaking live',recorded:'Playing a recording',unknown:'Agent is talking',unheard:'Not recorded, so you can\'t hear it'}[m.kind];write(item,m.text,m.secs??m.text.length/15)},
+};
+const count=(kind,n)=>{if(kind=='recorded')call.rec+=n;if(kind=='live')call.live+=n};
+const secs=ms=>`${(ms/1000).toFixed(1)} s`,millis=ms=>`${Math.round(ms).toLocaleString('en-US')} ms`,middle=l=>{const s=[...l].sort((a,b)=>a-b);return(s[(s.length-1)>>1]+s[s.length>>1])/2};
+const say=ms=>`${secs(ms)} of silence, then ${{live:'a live answer',recorded:'a recording',unknown:'the answer'}[call.playing.kind]}.`+(item.took==null?'':` Answr took ${millis(item.took)} of it.`);
+// The silence that the caller hears: from the last sound of their voice to the first one of the agent.
+function meter(){const t=now();mic.listen(t);const before=agent.heard;agent.listen(t);
+ if(call?.due!=null&&call.playing&&call.playing.turn==call.due&&agent.heard>before){const silence=t-mic.heard;call.due=null;
+  if(silence<30000){call.silences.push(silence);totals();item.how.textContent=say(silence);item.how.classList.add('on')}}
+ if(call)$('#clock').textContent=(s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`)((t-call.at)/1000|0)}
+function totals(){$('#rec').textContent=call.rec;$('#live').textContent=call.live;$('#silence').textContent=call.silences.length?secs(middle(call.silences)):'–';$('#own').parentNode.hidden=!call.own.length;$('#own').textContent=call.own.length?millis(middle(call.own)):'–'}
+
+// ---- The turns: one large in the center, the one before it small above.
+let item=null,prev=null;
+const SMALL=.48,make=(c,p,tag='div')=>{const e=document.createElement(tag);e.className=c;p.append(e);return e};
+function begin(who,label){finish();const el=make('turn '+who,$('#turns'));item={who,el,label:make('who',el),words:make('words',el),how:make('how',el),spans:[],done:false};item.label.textContent=label;
+ place(item);el.getBoundingClientRect();el.classList.add('in')}
+// The active turn becomes the last one, and the last one leaves.
+function finish(){if(!item||item.done)return;item.done=true;if(prev){const old=prev;old.el.classList.add('gone');old.y-=50;move(old,SMALL);setTimeout(()=>old.el.remove(),700)}prev=item;
+ if(item.who=='agent')item.label.textContent=item.kinds.has('unknown')?'Agent':'Agent, '+[...item.kinds].sort().join(' and ').replace('unheard','not recorded');else item.label.textContent='Caller';
+ item.el.classList.add('last');
+ const s=item.sentences;if(s&&s.length>1)fill(item,s.at(-1).text);  // its question is what the next words answer
+ place(item)}
+const move=(i,k)=>{i.el.style.transform=`translateY(${i.y}px) scale(${k})`};
+function place(i){const top=innerHeight*.35;i.y=i.done?Math.max(96,top-innerHeight*.085-(i.how.offsetTop-22)*SMALL):top;move(i,i.done?SMALL:1)}
+function fill(i,text){i.words.classList.toggle('long',text.length>75);i.words.classList.toggle('longer',text.length>170);i.words.replaceChildren(...text.trim().split(/\s+/).flatMap(w=>{const s=document.createElement('span');s.textContent=w;return[s,' ']}));i.spans=[...i.words.children]}
+// Words light up as they are spoken. Without a length, they already were.
+function write(i,text,secs){if(!secs){fill(i,text);i.spans.forEach(s=>s.classList.add('on'));return}
+ i.sentences=[...(i.sentences??[]),{text}];const all=i.sentences.map(x=>x.text.trim()).join(' '),n=i.sentences.slice(0,-1).reduce((a,x)=>a+x.text.trim().split(/\s+/).length,0);
+ fill(i,all);const t0=now(),mine=i.spans.slice(n),len=mine.map(s=>s.textContent.length+1.5),sum=len.reduce((a,b)=>a+b,0);let at=0;
+ i.spans.slice(0,n).forEach(s=>s.classList.add('on'));mine.forEach((s,k)=>{s.at=t0+at/sum*secs*940;at+=len[k]})}
+function light(){const t=now();if(item&&!item.done)for(const s of item.spans)if(s.at<=t)s.classList.add('on')}
+addEventListener('resize',()=>{for(const i of new Set([prev,item]))if(i)place(i)});
+
+// ---- The connection.
+const send=m=>{if(call?.ch?.readyState=='open')call.ch.send(typeof m=='string'?m:JSON.stringify(m))};
+async function start(who){const c=fresh();connecting=true;wrong=null;tell('Connecting…');list([]);$('#name').textContent=who.name;
+ try{
+  c.ctx=new AudioContext();c.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});mic.on(c.ctx,c.mic);
+  const pc=c.pc=new RTCPeerConnection();pc.addTrack(c.mic.getAudioTracks()[0],c.mic);
+  pc.ontrack=e=>{const s=new MediaStream([e.track]);c.out=new Audio();c.out.srcObject=s;c.out.play();agent.on(c.ctx,s)};
+  pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(pc.connectionState))stop(c)};
+  c.ch=pc.createDataChannel('playground',{ordered:true});c.ch.onclose=()=>stop(c);
+  c.ch.onmessage=e=>{const m=JSON.parse(e.data);if(call!==c)return;if(m.type=='signalling'&&m.message?.type=='peerLeft')stop(c);else show[m.stage]?.(m)};
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(r=>{if(pc.iceGatheringState=='complete')r();pc.onicegatheringstatechange=()=>pc.iceGatheringState=='complete'&&r();setTimeout(r,2000)});
+  call=c;totals();const r=await fetch('/api/offer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sdp:pc.localDescription.sdp,type:pc.localDescription.type,request_data:{agent:who.id}})});
+  if(!r.ok)throw Error('The server refused the call');
+  await pc.setRemoteDescription(await r.json());c.ping=setInterval(()=>send('ping'),1000);$('#pick').hidden=true;$('#end').hidden=$('#totals').hidden=false;
+ }catch(e){console.error(e);call=c;stop(c,e.name=='NotAllowedError'?'The microphone is blocked. Allow it for this page in the browser, and try again.':e.name=='NotFoundError'?'No microphone found.':"Couldn't connect. Is the server running?")}}
+function stop(c,why){if(call!==c)return;call=null;clearInterval(c.ping);c.mic?.getTracks().forEach(t=>t.stop());c.pc?.close();c.ctx?.close();mic.off();agent.off();$('#turns').replaceChildren();item=prev=null;$('#pick').hidden=false;$('#end').hidden=$('#totals').hidden=true;$('#name').textContent='';$('#clock').textContent='';connecting=false;wrong=why;look()}
+// ---- Who can be called. It looks again now and then, because Answr may start later, or with other agents.
+let connecting=false,wrong=null,shown='';
+const tell=(text,code)=>{$('#msg').textContent=text;if(code)make('',$('#msg'),'code').textContent=code};
+function list(agents){$('#list').replaceChildren(...agents.map(a=>{const b=document.createElement('button');b.className='callee';b.disabled=!!a.reason;const about=make('',b,'span');about.textContent=a.name;
+ if(a.reason)make('',about,'small').textContent=a.reason;else{make('',b,'i').textContent='Call';b.onclick=()=>start(a)}return b}));shown=''}
+async function look(){if(connecting)return;let a;try{a=await(await fetch('/agents')).json()}catch{a={error:'demo.py stopped. Start it again.'}}
+ if(connecting)return;const s=JSON.stringify([a,wrong]);if(s==shown)return;list(a.agents??[]);
+ if(a.error)tell(a.error,a.command);else tell(wrong??(a.agents.some(x=>!x.reason)?'Who do you want to call?':'None of these agents can be called yet.'));shown=s}
+look();setInterval(look,3000);
+$('#end').onclick=()=>stop(call);setInterval(meter,10);requestAnimationFrame(draw);
+</script></body></html>
