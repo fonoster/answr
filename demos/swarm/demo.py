@@ -7,7 +7,8 @@
     uv run <this folder>/demo.py
 
 When Answr can hear and speak, with a Deepgram key, it does. If not, Whisper hears you here, and the recordings of the agent play,
-as in examples/playground.py. Kokoro says what isn't recorded, such as the words of a live LLM."""
+as in examples/playground.py. Kokoro says what isn't recorded, such as the words of a live LLM. With DEEPGRAM_API_KEY set only for
+this demo, and not for Answr, Flux hears you instead of Whisper."""
 
 import asyncio
 import concurrent.futures
@@ -38,6 +39,8 @@ import numpy as np
 import playground  # examples/playground.py
 from fastapi.responses import HTMLResponse
 from kokoro_onnx import Kokoro
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import (
     EndWorkerFrame,
     LLMRunFrame,
@@ -49,8 +52,9 @@ from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair, LLMUserAggregatorParams
 from pipecat.runner.utils import create_transport
+from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
 from pipecat.workers.runner import WorkerRunner
 
@@ -116,7 +120,7 @@ def describe(agent):
         about["reason"] = "It has no recordings to play."
     elif not bundle.language.startswith("en"):
         about["reason"] = "Whisper only understands English here, and this agent doesn't speak it."
-    elif not hasattr(playground, "whisper"):
+    elif not hasattr(playground, "whisper") and not os.environ.get("DEEPGRAM_API_KEY"):
         about["reason"] = "Whisper didn't start, because Answr could hear by itself. Start this demo again."
     return about
 
@@ -139,7 +143,7 @@ def message(stage, **more):
 class Turns:
     """Counts the caller's turns, and how long Answr takes from the caller's words to its own."""
 
-    turn, asked, took = 0, None, None
+    turn, asked, took, measured = 0, None, None, 0
 
     def heard(self, text):
         self.turn, self.asked, self.took = self.turn + 1, time.monotonic(), None
@@ -255,6 +259,8 @@ class Text(playground.Answr):
     async def get_chat_completions(self, context):
         said = [m["content"] for m in context.get_messages() if m["role"] == "user"]
         if said:  # and nothing yet when it greets
+            if not hasattr(playground, "whisper"):  # which tells it by itself
+                playground.tell(f"You:   {said[-1]}")
             await self.push_frame(self.turns.heard(said[-1]))
         return await super().get_chat_completions(context)
 
@@ -280,6 +286,17 @@ class Recordings(playground.Recordings):
                 yield TTSAudioRawFrame(sound[i : i + playground.RATE // 5], playground.RATE, 1, context_id=context_id)
 
 
+def ears(bundle):
+    """Flux also says when the caller is done. Its eager mode stays off, so that Answr doesn't act on half a sentence.
+    A connection lost in the middle of one still ends it there."""
+    if key := os.environ.get("DEEPGRAM_API_KEY"):
+        wants = json.loads(bundle.file.read("speech.json"))["stt"]  # a bundle with recordings always has it
+        return DeepgramFluxSTTService(
+            api_key=key, settings=DeepgramFluxSTTService.Settings(model=wants.partition("/")[2])
+        )
+    return playground.Whisper()
+
+
 def whisper_and_recordings(agent, turns):
     bundle = bundle_of(agent)
     playground.bundle, playground.clips = bundle.file, {"voice": bundle.voice, "clips": bundle.clips}
@@ -294,7 +311,7 @@ def whisper_and_recordings(agent, turns):
         default_headers={"Answr-Session": str(uuid.uuid4())},  # a new one for each call
         settings=Text.Settings(model=agent),
     )
-    return [playground.Whisper()], text, [Recordings(turns, bundle)], PipelineParams()
+    return [ears(bundle)], text, [Recordings(turns, bundle)], PipelineParams()
 
 
 async def bot(runner_args):  # one call
@@ -304,7 +321,15 @@ async def bot(runner_args):  # one call
     way = answr_speech if await asyncio.to_thread(answr_speaks, agent) else whisper_and_recordings
     ears, answr, voice, params = way(agent, turns)
     transport = await create_transport(runner_args)
-    user, assistant = LLMContextAggregatorPair(LLMContext())
+    hears = None
+    if any(
+        isinstance(part, DeepgramFluxSTTService) for part in ears
+    ):  # Flux ends the turns. This is only for the meter.
+        hears = LLMUserAggregatorParams(
+            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.1)),
+            user_turn_stop_timeout=30,  # it starts with that detector, and Flux can take more than the usual 5 seconds
+        )
+    user, assistant = LLMContextAggregatorPair(LLMContext(), user_params=hears)
     meter = UserBotLatencyObserver()  # from the last sound of the caller until the agent starts to speak, on this side
     worker = PipelineWorker(
         Pipeline([transport.input(), *ears, user, answr, *voice, transport.output(), assistant]),
@@ -315,6 +340,9 @@ async def bot(runner_args):  # one call
 
     @meter.event_handler("on_latency_measured")
     async def measured(_, secs):
+        if turns.turn == turns.measured:  # a second line after a pause can fire it again
+            return
+        turns.measured = turns.turn
         frame = OutputTransportMessageUrgentFrame(  # it doesn't wait for the sound
             {"stage": "Latency", "turn": turns.turn, "ms": round(secs * 1000), "took": turns.took}
         )
@@ -357,8 +385,9 @@ if __name__ == "__main__":
             return True  # it isn't running yet
 
     if needs_whisper():
-        playground.whisper = playground.WhisperModel(str(playground.get_whisper()), compute_type="int8")
-        playground.hear(np.zeros(16000, np.float32))  # the first time is slow
+        if not os.environ.get("DEEPGRAM_API_KEY"):
+            playground.whisper = playground.WhisperModel(str(playground.get_whisper()), compute_type="int8")
+            playground.hear(np.zeros(16000, np.float32))  # the first time is slow
         try:
             kokoro = get_voice()
         except (KeyboardInterrupt, EOFError):
