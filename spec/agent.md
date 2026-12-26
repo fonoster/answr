@@ -55,7 +55,8 @@ evals:
   sections. A value is `provider/model`: the provider ends at the first `/`, so `groq/openai/gpt-oss-20b` is the model
   `openai/gpt-oss-20b` at Groq. It is never a credential. `anthropic` only compiles, so it can't be in `call.llm`. `call.llm` goes in the bundle, with the prompt, as
   [`live.json`](answr.md#the-live-llm). The live LLM gets the prompt, the day, the task, the values so far, the open question
-  and the last 40 things said. It answers the caller, or hands the turn back with an intent or values.
+  and the last 40 things said. It says one short piece, between what the agent says before and after it, or hands the turn back with an
+  intent or values.
 - **`call.voice`** is `deepgram/<voice>`, or `elevenlabs/<model>/<voice id>`, such as `elevenlabs/eleven_flash_v2_5/<voice id>`:
   any voice of ElevenLabs can speak with any of its models. Without the model it is an error. With `call.stt`, it goes in the bundle as [`speech.json`](answr.md#the-recognizer-and-the-voice). An
   agent that lacks one of the two is text only.
@@ -79,7 +80,8 @@ evals:
   arrive ten minutes early and say goodbye". It becomes [`completed`](answr.md#when-a-task-is-over) in the bundle.
 - **A list of options** is an outcome field of type `array` whose items are objects, such as the open times of a day.
 - **`evals.scenarios`**: scripted calls, which `answr eval` runs, and `answr compile --tools` to mend what fails. See [a scripted call](#a-scripted-call).
-- **`evals.simulations`**: a model plays the caller. Scenarios catch regressions; simulations find new failures.
+- **`evals.simulations`**: a model plays the caller. Scenarios catch regressions; simulations find new failures. **They aren't built yet**, and neither is
+  `build.judge`: `answr eval` skips them and says so.
 
 ### A scripted call
 

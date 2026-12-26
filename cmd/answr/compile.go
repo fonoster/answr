@@ -12,11 +12,13 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/evals"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/files"
+	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/session"
@@ -34,6 +36,10 @@ With --paid it asks the LLM for the answers that aren't recorded. Each one is re
 for it twice. Only when an answer and its 4 repairs are all wrong does the next --paid run ask for them again.
 The key of the LLM comes from the same place as in answr serve: the providers of answr.yaml in the current directory, or
 without that file ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY.
+
+One phrase in five is kept for a test, which nothing else reads. The rest are also tested, each by a matcher that didn't learn
+it. While fewer than 90% of those are understood right, or more than 2% wrong, the LLM writes more phrases for the weak
+intents, and stops when a round doesn't help. Missing that target is only a warning.
 
 With --tools it also plays the scripted calls in the evals.scenarios of the agent file, as answr eval does. The LLM gets those
 that fail, and mends the agent, at most twice. A change is only kept when more calls pass with it. In the end it says which
@@ -78,6 +84,7 @@ func (c command) compile(ctx context.Context, args []string) error {
 	paid := flags.Bool("paid", false, "")
 	maxCost := flags.Float64("max-cost", 0, "")
 	config := flags.String("config", "", "")
+	start := time.Now()
 	paths, err := cli.Parse(flags, args)
 	switch {
 	case err != nil:
@@ -144,8 +151,20 @@ func (c command) compile(ctx context.Context, args []string) error {
 	asking, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) // so that it still says what it spent
 	source, err := compiler.Write(asking, agent, &llm)
 	var mended *compiler.Mended
+	var improved *compiler.Improved
+	var matching nlu.Embedder
+	if err == nil {
+		m, openErr := c.open()
+		if err = openErr; err == nil {
+			defer m.Close()
+			matching = nlu.Remember(m)
+			if improved, err = compiler.Improve(asking, agent, &llm, source, matching); err == nil {
+				source = improved.Source
+			}
+		}
+	}
 	if err == nil && *rulesPath != "" {
-		if mended, err = c.mend(asking, agent, &llm, source, rules); err == nil {
+		if mended, err = mend(asking, agent, &llm, source, rules, matching); err == nil {
 			source = mended.Source
 		}
 	}
@@ -165,30 +184,32 @@ func (c command) compile(ctx context.Context, args []string) error {
 	} else if err != nil {
 		return err
 	}
+	c.stopped("the LLM can write more phrases for the weak intents", improved.Stopped, *paid)
 	if mended != nil {
 		c.reportMended(mended, *paid)
 	}
 	if err := c.record(ctx, voice, source, llm.MaxCost-llm.Spent); err != nil {
 		return err
 	}
-	if err := c.pack(ctx, source, *out); err != nil || voice == nil {
-		return err
+	return c.pack(ctx, source, matching, *out, built{start: start, improved: improved, mended: mended, llm: &llm})
+}
+
+// stopped says why the LLM did no more, when it wasn't because there was nothing left to do.
+func (c command) stopped(can string, why error, paid bool) {
+	switch {
+	case why == nil:
+	case errors.Is(why, compiler.ErrNotRecorded) && !paid:
+		fmt.Fprintf(c.err, "%s with --paid and --max-cost\n", can)
+	default:
+		fmt.Fprintf(c.err, "%s, and it stopped: %v\n", can, why)
 	}
-	fmt.Fprintf(c.out, "recordings: %d of %d texts. %d lines have a value that can be anything, or too many of them, and are always spoken live\n",
-		voice.Recorded, voice.Texts, voice.Live)
-	return nil
 }
 
 // callsOn is the day of the scripted calls while compiling. With the date of today, a call that fails could go another way
 // tomorrow, and what the LLM answered to it would be asked again. It is a Monday.
 const callsOn = "2026-01-05"
 
-func (c command) mend(ctx context.Context, a *spec.Agent, l *compiler.LLM, s *compiler.Source, rules []fake.Rule) (*compiler.Mended, error) {
-	m, err := c.open()
-	if err != nil {
-		return nil, err
-	}
-	defer m.Close()
+func mend(ctx context.Context, a *spec.Agent, l *compiler.LLM, s *compiler.Source, rules []fake.Rule, m nlu.Embedder) (*compiler.Mended, error) {
 	return compiler.Mend(ctx, a, l, s, func(ctx context.Context, s *compiler.Source) (results []evals.Result, err error) {
 		data, err := s.Pack(ctx, m)
 		if err != nil {
@@ -212,16 +233,5 @@ func (c command) reportMended(m *compiler.Mended, paid bool) {
 			c.failed(r)
 		}
 	}
-	fmt.Fprintf(c.out, "scripted calls: %d of %d passed", compiler.Passed(m.Results), len(m.Results))
-	if first := compiler.Passed(m.First); first < compiler.Passed(m.Results) {
-		fmt.Fprintf(c.out, ", and %d before the LLM mended the agent", first)
-	}
-	fmt.Fprintln(c.out)
-	switch {
-	case m.Stopped == nil:
-	case errors.Is(m.Stopped, compiler.ErrNotRecorded) && !paid:
-		fmt.Fprintln(c.err, "the LLM can mend those that fail with --paid and --max-cost")
-	default:
-		fmt.Fprintf(c.err, "the LLM didn't mend the rest: %v\n", m.Stopped)
-	}
+	c.stopped("the LLM can mend the scripted calls that fail", m.Stopped, paid)
 }

@@ -1,0 +1,37 @@
+{
+  "id": "COR-247",
+  "title": "The live model decides an answer, after the rest of the sentence. When it fails, the planned words are said",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book a visit", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "say", "line": "book.day", "text": "What day?"}
+      ] },
+    { "event": {"type": "heard", "text": "Friday, but does it hurt?", "reading": {"intents": [{"id": "hurts", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "Friday, but does it hurt?", "flow": "book", "asks": "What time?"}
+      ] },
+    { "event": {"type": "live_done", "text": "That's one for the doctor."},
+      "effects": [
+        {"type": "say", "text": "That's one for the doctor."},
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] },
+    { "event": {"type": "heard", "text": "does it hurt?", "reading": {"intents": [{"id": "hurts", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "does it hurt?", "flow": "book"}
+      ] },
+    { "event": {"type": "live_done", "failed": true},
+      "effects": [
+        {"type": "say", "line": "hurts", "text": "I can't tell from here."}
+      ] },
+    { "event": {"type": "heard", "text": "okay", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"}
+      ] }
+  ]
+}

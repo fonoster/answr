@@ -20,7 +20,11 @@ func (t *turn) walk() error {
 	case step.Collect != "":
 		t.pass(step.ID)
 		t.move(step.ID, Next)
-		t.ask(t.slotQuestion(step), step.Ask)
+		question, ok := t.fitting(step)
+		if !ok {
+			question = t.slotQuestion(step)
+		}
+		t.ask(question, step.Ask)
 		return nil
 	case t.isWrite(step) && t.state.Task.Refused > 0:
 		return t.refuse(step)
@@ -44,6 +48,7 @@ func (t *turn) walk() error {
 
 // next is the first step from the top that isn't done.
 func (t *turn) next() (spec.Step, bool) {
+	t.inherit()
 	for _, step := range t.steps() {
 		if step.Collect != "" {
 			if _, ok := t.state.Task.Slots[step.Collect]; !ok {
@@ -135,6 +140,12 @@ func (t *turn) wait(w spec.Waiting) {
 // ask opens the question of a step. When it was already open before a detour, it is asked with its `again`.
 func (t *turn) ask(w spec.Waiting, line string) {
 	before := t.state.Task.Before
+	if t.word == spec.NextHold {
+		w.Unasked, w.Room = line, true
+		t.wait(w)
+		return
+	}
+	t.state.Task.Hold = ""
 	if before == nil || !sameQuestion(*before, w) {
 		t.wait(w)
 		t.say(line)
@@ -151,6 +162,17 @@ func (t *turn) ask(w spec.Waiting, line string) {
 		w.Again = t.render(w.Line) // nobody heard it in full
 	}
 	t.wait(w)
+	t.sayAgain()
+}
+
+// sayAgain asks the open question once more.
+func (t *turn) sayAgain() {
+	w := &t.state.Task.Waiting
+	w.Room, t.state.Task.Hold = false, ""
+	if other := t.caseOf(w.Again.Line); other != w.Again.Line {
+		t.say(w.Again.Line)
+		return
+	}
 	t.speak(w.Again)
 }
 
@@ -166,6 +188,9 @@ func (t *turn) valuesOf(step spec.Step) spec.Values {
 	slots := slices.Collect(maps.Values(step.With))
 	if step.Confirm != "" {
 		slots = slotsIn(t.graph.Lines[step.Confirm].Text)
+		for _, other := range t.graph.Lines[step.Confirm].Cases { // any of them may have said more
+			slots = append(slots, slotsIn(t.graph.Lines[other.Line].Text)...)
+		}
 	}
 	used := spec.Values{}
 	for _, slot := range slots {
@@ -211,6 +236,9 @@ func (t *turn) branch(b spec.Branch, step spec.Step) error {
 		return t.walk()
 	case spec.ThenFinish:
 		t.sayIfAny(b.Say)
+		if b.Asks != nil {
+			t.asks = &spec.Asking{Asks: *b.Asks}
+		}
 		return t.finish()
 	case spec.ThenAsk:
 		if t.isWrite(step) {
@@ -257,6 +285,9 @@ func (t *turn) branchAsk(b spec.Branch, step spec.Step) {
 	t.say(first) // before the clear, since it can use those values
 	for _, slot := range slots {
 		delete(t.state.Task.Slots, slot)
+		if t.graph.Slots[slot].From != "" {
+			put(&t.state.Task.Own, slot, true) // the other value didn't work
+		}
 	}
 }
 

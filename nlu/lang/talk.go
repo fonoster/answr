@@ -13,6 +13,17 @@ var blank = regexp.MustCompile(`\{[^}]*\}`)
 
 // Talk is what a language says to answer, to think aloud or to talk to someone else. Each language writes its own.
 type Talk struct {
+	Small    Words    // add nothing to what was understood: "please", "the"
+	Clock    Words    // the same, next to a time: "at", "thirty"
+	Days     Words    // the same, next to a day: "tomorrow"
+	Parts    Words    // the parts of a day. They say something without a time: "Friday morning"
+	Limits   Words    // say when, or when not, and are no value: "after", "except"
+	Since    Phrases  // say since when something hurts, which nobody has to answer: "hurting since yesterday"
+	Refuses  Phrases  // turn something down or set a limit, besides No and Nots: "only", "without"
+	Needs    Phrases  // ask for something, or say that they need it, anywhere in a sentence: "can we", "I need"
+	Greets   Words    // before a part of a day, make it a greeting: "good"
+	Within   Words    // before a part of a day that is also a day, make it a part: the "la" of "por la mañana"
+	Called   Words    // the same as Small, next to a name: "surname"
 	Openers  Words    // can come before an answer: "oh", "well"
 	Yes, No  Phrases  // an answer when a sentence opens with one
 	Agree    Phrases  // a yes only when the sentence has nothing else: "sounds good"
@@ -44,6 +55,12 @@ type Talk struct {
 	Asks       Phrases // open a question: "how much"
 	Inverts    Phrases // open a question by their order, which "that is right" doesn't have: "is that". Empty where the order says nothing
 	Holds      Phrases // ask what a yes would cost: "is there a fee"
+	Firm       Phrases // agree and leave no doubt, besides those of Yes: "go ahead"
+	Conditions Phrases // set a condition for a yes, anywhere after it: "as long as"
+	Doubts     Phrases // leave no clear yes, anywhere after it: "I think"
+	Points     Phrases // the same, since they are about what the yes is for: "which one", "can my sister take it"
+	Wishes     Phrases // the same, only where a clause starts: "I need"
+	Reports    Phrases // have a word of those three and do none of it: "do you know if"
 
 	Requests Phrases // ask to do something, without saying to what: "cancel it"
 	NoVerb   Words   // fit there and ask for nothing: "not that one"
@@ -159,7 +176,110 @@ func (l language) Behind(text string, a About) Behind {
 	b.Alters, b.To = l.alters(w, first)
 	b.Notes = w.Whole(Clause{From: 0, To: len(w.Sentence)}, t.Notes)
 	b.Holds = w.Find(first, len(w.Sentence), t.Holds) >= 0
+	b.Depends = l.finds(w, first, t.Conditions)
+	b.Clear = first > 0 && !b.Depends && b.Objects == NoObjection && !b.Holds && l.clear(w, first, a)
 	return b
+}
+
+// clear says that a firm yes is over before something else starts, and that nothing after it takes any of the yes away. In
+// doubt it isn't clear, since a clear yes can write whatever the rest says.
+func (l language) clear(w Written, first int, a About) bool {
+	t, end := l.grammar.Talk(), len(w.Sentence)
+	from := -1 // where the rest starts
+	for i := first; i < end && from < 0; i++ {
+		before := w
+		before.Sentence = w.Sentence[:i]
+		stop := w.Stop(i)
+		starts := stop == '.' || stop == '!' || stop == '?' || t.at(w, i, t.Joins) > i || t.at(w, i, t.Asks) > i && t.starts(w, i, first)
+		if starts && l.harmless(before, first, a) {
+			from = i
+		}
+	}
+	if from < 0 {
+		return false
+	}
+	firm := false
+	for i := range from {
+		answer, _ := t.answer(w, i)
+		to := t.at(w, i, t.Firm)
+		firm = firm || answer == "yes" || to > i && to <= from
+	}
+	begin := from
+	for begin < end {
+		to := t.at(w, begin, t.Links)
+		if to == begin && t.Openers[w.Text(begin)] {
+			to++
+		}
+		if to == begin {
+			break
+		}
+		begin = to
+	}
+	if !firm || begin == end || t.at(w, begin, t.Inverts) > begin || l.finds(w, from, t.Doubts) || w.Find(from, end, t.Points) >= 0 || l.namesBooking(w, from) || l.asksOfSomeone(w, begin) { // "yes, and is that right?"
+		return false
+	}
+	for i := from; i < end; i++ {
+		if answer, _ := t.answer(w, i); answer == "no" || t.starts(w, i, from) && t.at(w, i, t.Wishes) > i && t.at(w, i, t.Reports) == i {
+			return false
+		}
+	}
+	return l.onlyAsks(w, begin, a)
+}
+
+// namesBooking says that the sentence has a word for what callers have, from a word on: "how many reservations do I have?".
+func (l language) namesBooking(w Written, from int) bool {
+	booked := l.grammar.Names().Booked
+	for i := from; i < len(w.Sentence); i++ {
+		if booked[w.Text(i)] || booked[plain(w.Text(i))] {
+			return true
+		}
+	}
+	return false
+}
+
+// asksOfSomeone says that a question is about somebody by name: "can Ana go?".
+func (l language) asksOfSomeone(w Written, from int) bool {
+	to := l.grammar.Talk().Asks
+	for i := from; i < len(w.Sentence); i++ {
+		next := l.grammar.Talk().at(w, i, to)
+		if next > i && next < len(w.Sentence) && next < len(w.Raw) {
+			if name := []rune(w.Raw[next]); len(name) > 1 && unicode.IsUpper(name[0]) && unicode.IsLetter(name[1]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// finds says that the sentence has one of the phrases from a word on, outside those that only report: "do you know if".
+func (l language) finds(w Written, from int, p Phrases) bool {
+	t := l.grammar.Talk()
+	for i := from; i < len(w.Sentence); i++ {
+		if to := t.at(w, i, t.Reports); to > i {
+			i = to - 1
+		} else if t.at(w, i, p) > i {
+			return true
+		}
+	}
+	return false
+}
+
+// onlyAsks says that each sentence from a word on is a question, or says nothing, like "thanks".
+func (l language) onlyAsks(w Written, from int, a About) bool {
+	t := l.grammar.Talk()
+	for start := from; start < len(w.Sentence); {
+		end := start + 1
+		for end < len(w.Sentence) && !strings.ContainsRune(".!?", w.Stop(end)) {
+			end++
+		}
+		one := w
+		one.Sentence = w.Sentence[:end]
+		if t.at(w, start, t.Asks) == start && w.Sentence[end-1].Stop != '?' && !l.harmless(one, start, a) {
+			return false
+		}
+		start = end
+	}
+	return true
 }
 
 func (l language) AfterNo(text string) string {
@@ -750,6 +870,44 @@ func (l language) Spelling(text string) bool {
 func (l language) FirstNameOnly(text string) bool {
 	w := l.written(text)
 	return w.Find(0, len(w.Sentence), l.grammar.Talk().FirstName) >= 0
+}
+
+func (l language) Idle(text string, day bool) []string {
+	t, w := l.grammar.Talk(), l.written(text)
+	var out []string
+	for i := range w.Sentence {
+		word := w.Text(i)
+		if t.Nots[word] || t.at(w, i, t.No) > i || t.at(w, i, t.Refuses) > i {
+			return nil
+		}
+		if to := t.at(w, i, t.Since); to > i {
+			out = append(out, w.Raw[i:to]...)
+		}
+		day = day && !t.Limits[word]
+	}
+	for i := range w.Sentence {
+		if day && t.Parts[w.Text(i)] {
+			out = append(out, w.Raw[i])
+		}
+	}
+	return out
+}
+
+func (l language) Asks(text string) bool {
+	t, w := l.grammar.Talk(), l.written(text)
+	for i := range w.Sentence {
+		if t.at(w, i, t.About) > i || t.at(w, i, t.Maybe) > i || t.at(w, i, t.Needs) > i {
+			return true
+		}
+	}
+	return strings.Contains(text, "?")
+}
+
+func (l language) Adds(word, before string, h Heard) (small, when bool) {
+	t := l.grammar.Talk()
+	digit := word != "" && word[0] >= '0' && word[0] <= '9'
+	small = t.Small[word] || l.grammar.Names().Fix[word] || t.Parts[word] && (h.Time || t.Greets[before]) || h.Time && (t.Clock[word] || digit) || h.Day && t.Days[word] && !(t.Parts[word] && t.Within[before]) || h.Name && t.Called[word]
+	return small, !small && (t.Parts[word] || t.Limits[word])
 }
 
 func (l language) WantsAgain(text string) bool {

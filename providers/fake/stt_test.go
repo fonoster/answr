@@ -53,9 +53,9 @@ func TestRecognizer(t *testing.T) {
 	finalize()
 	left(4)
 	write(1)
-	hears(providers.Transcript{Text: "Friday", Language: "en-US", Confidence: 0.9, EndMs: 100})
+	hears(providers.Transcript{Text: "Friday", Language: "en-US", Confidence: 0.9, EndMs: 100, HeardMs: 100})
 	write(199)
-	hears(providers.Transcript{Text: "Friday at nine", Final: true, Language: "en-US", Confidence: 0.9, EndMs: 200, Words: []providers.Word{
+	hears(providers.Transcript{Text: "Friday at nine", Final: true, Language: "en-US", Confidence: 0.9, EndMs: 200, HeardMs: 200, Words: []providers.Word{
 		{Text: "Friday", Confidence: 0.9, EndMs: 90}, {Text: "at nine", Confidence: 0.5, StartMs: 120, EndMs: 200},
 	}})
 	finalize() // at 299 ms, too early
@@ -63,9 +63,9 @@ func TestRecognizer(t *testing.T) {
 	write(201) // enough audio, but nobody asked
 	left(2)
 	finalize()
-	hears(providers.Transcript{Text: "por favor", Final: true, Language: "es-ES", Confidence: 0.9, StartMs: 200, EndMs: 500})
+	hears(providers.Transcript{Text: "por favor", Final: true, Language: "es-ES", Confidence: 0.9, StartMs: 200, EndMs: 500, HeardMs: 500})
 	write(100)
-	hears(providers.Transcript{Text: "thanks", Final: true, Language: "en-US", Confidence: 0.9, StartMs: 500, EndMs: 600})
+	hears(providers.Transcript{Text: "thanks", Final: true, Language: "en-US", Confidence: 0.9, StartMs: 500, EndMs: 600, HeardMs: 600})
 	left(0)
 
 	if err := s.Close(); err != nil {
@@ -86,5 +86,5 @@ func TestRecognizer(t *testing.T) {
 	s = listen()
 	defer s.Close()
 	write(100)
-	hears(providers.Transcript{Text: "Friday", Language: "en-US", Confidence: 0.9, EndMs: 100})
+	hears(providers.Transcript{Text: "Friday", Language: "en-US", Confidence: 0.9, EndMs: 100, HeardMs: 100})
 }

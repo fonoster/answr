@@ -25,6 +25,7 @@ const (
 // download is a file of the cache, and where it comes from.
 type download struct {
 	what   string
+	nth    string // which one of how many
 	url    string
 	size   int64  // of what is at the URL
 	digest string // of the same
@@ -60,58 +61,123 @@ var library = map[string]download{
 	},
 }
 
-// Setup downloads what is missing or wrong in the cache, and says on out how it goes. Nothing else downloads.
-func Setup(ctx context.Context, out io.Writer) error {
+// Downloads are the files that the cache lacks, or has wrong.
+type Downloads struct {
+	Dir   string // the cache
+	files []download
+	again bool // replace what is there, and don't go on from a part
+}
+
+// Missing says what there is to download.
+func Missing() (*Downloads, error) { return downloads(false) }
+
+// All is for downloading everything again. What is there stays until its new copy is complete and right.
+func All() (*Downloads, error) { return downloads(true) }
+
+func downloads(again bool) (*Downloads, error) {
 	runtime, ok := library[runtime.GOOS+"/"+runtime.GOARCH]
 	if !ok {
-		return errNoBuild
+		return nil, errNoBuild
 	}
 	dir, err := cache()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	runtime.what, runtime.path = "ONNX Runtime 1.32.0", libraryPath
+	missing := &Downloads{Dir: dir, again: again}
 	for _, d := range []download{
 		{what: "the matching model", url: modelURL + "model_optimized.onnx", size: 235052644, digest: model.Digest, path: modelPath},
 		{what: "its tokenizer", url: modelURL + "tokenizer.json", size: 17083009, digest: model.Tokenizer, path: tokenizerPath},
 		runtime,
 	} {
-		if err := d.get(ctx, dir, out); err != nil {
-			return fmt.Errorf("%s: %w", d.what, err)
+		there := false
+		if !again {
+			if there, err = d.isIn(dir); err != nil {
+				return nil, err
+			}
+		}
+		if !there {
+			missing.files = append(missing.files, d)
+		}
+	}
+	return missing, nil
+}
+
+// String lists them with their sizes, or is "" when there are none.
+func (d *Downloads) String() string {
+	if len(d.files) == 0 {
+		return ""
+	}
+	list, total := "", int64(0)
+	for _, f := range d.files {
+		list += fmt.Sprintf("  %-20s %4d MB\n", f.what, megabytes(f.size))
+		total += f.size
+	}
+	return list + fmt.Sprintf("  %-20s %4d MB\n", "in all", megabytes(total))
+}
+
+func megabytes(size int64) int64 { return (size + 500_000) / 1_000_000 }
+
+// Get downloads them, and says on out how it goes. Nothing else downloads.
+func (d *Downloads) Get(ctx context.Context, out io.Writer) error {
+	for i, f := range d.files {
+		f.nth = fmt.Sprintf("%d/%d ", i+1, len(d.files))
+		if err := f.get(ctx, d.Dir, d.again, out); err != nil {
+			return fmt.Errorf("%s: %w", f.what, err)
 		}
 	}
 	return nil
 }
 
+// ErrStopped is for a download that was cancelled. What came of it stays, and the next setup goes on from there.
+var ErrStopped = errors.New("stopped")
+
 var errNoBuild = fmt.Errorf("ONNX Runtime 1.32.0 has no build for %s on %s", runtime.GOOS, runtime.GOARCH)
 
-func (d download) get(ctx context.Context, dir string, out io.Writer) error {
-	path := filepath.Join(dir, d.path)
+func (d download) isIn(dir string) (bool, error) {
 	want := d.digest
 	if d.inside != nil {
 		want = d.inside.digest
 	}
-	if got, err := digestOf(path); err == nil && got == want {
-		fmt.Fprintf(out, "%s: already in %s\n", d.what, path)
-		return nil
-	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	got, err := digestOf(filepath.Join(dir, d.path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
 	}
+	return got == want, err
+}
+
+func (d download) get(ctx context.Context, dir string, again bool, out io.Writer) (err error) {
+	path := filepath.Join(dir, d.path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	// Under other names until it is complete and right, so nobody opens half of it.
-	whole, err := temporary(path)
-	if err != nil {
+	// Under another name until it is complete and right, so nobody opens half of it. That name is always the same one, so the next
+	// setup goes on from there. Only one at a time can have it open.
+	part, err := openAlone(path + ".part")
+	if errors.Is(err, errOpen) {
+		return errors.New("another answr setup is downloading it. Wait until that one is done")
+	} else if err != nil {
 		return err
 	}
-	defer whole.discard()
+	defer closePart(part)
+	if again {
+		if err := part.Truncate(0); err != nil {
+			return err
+		}
+		defer func() {
+			if err != nil {
+				part.Truncate(0) // a setup that finds the old file would never use it
+			}
+		}()
+	} else if there, err := d.isIn(dir); err != nil || there { // from another setup, since this one looked
+		return errors.Join(err, part.Truncate(0))
+	}
 	for try := 1; ; try++ {
-		if err = d.fetch(ctx, whole.File, out); err == nil {
+		if err = d.fetch(ctx, part, out); err == nil {
 			break
 		}
 		if ctx.Err() != nil {
-			return errors.New("stopped. Run answr setup again to go on")
+			return ErrStopped
 		}
 		if try == 3 {
 			return err
@@ -119,63 +185,88 @@ func (d download) get(ctx context.Context, dir string, out io.Writer) error {
 		fmt.Fprintf(out, "  %v. Trying again\n", err)
 	}
 	if d.inside == nil {
-		return whole.keep(path)
+		return closeAnd(part, func() error { return os.Rename(part.Name(), path) })
 	}
 	file, err := temporary(path)
 	if err != nil {
 		return err
 	}
 	defer file.discard()
-	if err := d.extract(whole.File, file.File); err != nil {
+	if err := d.extract(part, file.File); err != nil {
 		return fmt.Errorf("extracting %s: %w", d.inside.name, err)
 	}
-	return file.keep(path)
+	return errors.Join(file.keep(path), part.Truncate(0))
 }
 
-// fetch writes what is at the URL to a file, from its start.
+// closePart leaves what there is of the file for the next setup, if there is something.
+func closePart(part *os.File) {
+	if info, err := part.Stat(); err == nil && info.Size() == 0 {
+		closeAnd(part, func() error { return os.Remove(part.Name()) })
+	}
+	part.Close()
+}
+
+// fetch writes what is at the URL to a file, from where the file ends. A file that turns out wrong is emptied.
 func (d download) fetch(ctx context.Context, f *os.File, out io.Writer) error {
-	if err := errors.Join(f.Truncate(0), rewind(f)); err != nil {
-		return err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.url, nil)
-	if err != nil {
-		return err
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: %s", d.url, resp.Status)
-	}
-	fmt.Fprintf(out, "%s, %d MB:", d.what, max(1, d.size/1_000_000))
 	h := sha256.New()
-	_, err = io.Copy(io.MultiWriter(f, h, &progress{out: out, size: d.size}), io.LimitReader(resp.Body, d.size+1))
-	fmt.Fprintln(out)
+	if err := rewind(f); err != nil {
+		return err
+	}
+	have, err := io.Copy(h, f)
 	if err != nil {
 		return err
+	}
+	fromZero := func() error {
+		h.Reset()
+		have = 0
+		return errors.Join(f.Truncate(0), rewind(f))
+	}
+	if have > d.size {
+		if err := fromZero(); err != nil {
+			return err
+		}
+	}
+	if have < d.size {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.url, nil)
+		if err != nil {
+			return err
+		}
+		if have > 0 {
+			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", have))
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		switch goesOn := strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", have)); {
+		case resp.StatusCode == http.StatusOK: // all of it, whatever was asked
+			if err := fromZero(); err != nil {
+				return err
+			}
+		case resp.StatusCode != http.StatusPartialContent || !goesOn:
+			return fmt.Errorf("%s: %s", d.url, resp.Status)
+		}
+		count, stop := d.progress(out, have)
+		_, err = io.Copy(io.MultiWriter(f, h, count), io.LimitReader(resp.Body, d.size-have+1))
+		stop(err == nil)
+		if err != nil {
+			return err
+		}
 	}
 	if got := fmt.Sprintf("sha256:%x", h.Sum(nil)); got != d.digest {
-		return fmt.Errorf("%s has the digest %s, not %s", d.url, got, d.digest)
+		return errors.Join(fmt.Errorf("%s has the digest %s, not %s", d.url, got, d.digest), fromZero())
 	}
 	return nil
 }
 
-// progress prints each tenth of a download.
-type progress struct {
-	out        io.Writer
-	size, done int64
-	tenths     int64
-}
-
-func (p *progress) Write(data []byte) (int, error) {
-	p.done += int64(len(data))
-	for p.tenths < 10 && p.done*10 >= p.size*(p.tenths+1) {
-		p.tenths++
-		fmt.Fprintf(p.out, " %d%%", p.tenths*10)
+// progress says on out how a download goes, of which have bytes are there.
+func (d download) progress(out io.Writer, have int64) (count io.Writer, stop func(whole bool)) {
+	if isTerminal(out) {
+		return (&meter{what: d.nth + d.what, size: d.size}).show(out, have)
 	}
-	return len(data), nil
+	fmt.Fprintf(out, "%s, %d MB:", d.what, max(1, megabytes(d.size)))
+	return &tenths{out: out, size: d.size, done: have}, func(bool) { fmt.Fprintln(out) }
 }
 
 func (d download) extract(archive, to *os.File) error {

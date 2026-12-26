@@ -1,0 +1,28 @@
+{
+  "id": "COR-245",
+  "title": "A value next to a not yet is kept, and nothing is asked",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book a visit", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "say", "line": "book.day", "text": "What day?"}
+      ] },
+    { "event": {"type": "heard", "text": "not yet, but Friday is good", "reading": {"intents": [{"id": "not_yet", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "not_yet", "text": "Take your time."}
+      ] },
+    { "event": {"type": "heard", "text": "okay", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.back", "text": "Shall we find you a day now?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] }
+  ]
+}

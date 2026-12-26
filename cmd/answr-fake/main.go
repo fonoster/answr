@@ -34,7 +34,7 @@ real service. A bundle is a .answr file, or a directory with its files. The name
 without .answr.
 
 Flags:
-  --listen <address>   Where to serve. With port 0, any free one. Default 127.0.0.1:8080
+  --listen <address>   Where to serve. With port 0, any free one. Default 127.0.0.1:26797
 `
 
 func main() {
@@ -65,7 +65,7 @@ type source struct {
 func (c command) serve(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("answr-fake", flag.ContinueOnError)
 	flags.SetOutput(io.Discard) // Exit shows the error and the usage
-	address := flags.String("listen", "127.0.0.1:8080", "")
+	address := flags.String("listen", "127.0.0.1:26797", "")
 	paths, err := cli.Parse(flags, args)
 	if err != nil {
 		return cli.Misuse(err, usage)

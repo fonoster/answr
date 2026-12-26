@@ -40,8 +40,15 @@ type turn struct {
 	stopped bool        // a stop just took back a request, with no task open
 	freed   string      // the flow whose call, or live turn, just got its answer
 
+	word      string       // who has the word next. "" asks the open question
+	asks      *spec.Asking // the question of a reply, which comes in place of the open one
+	settled   bool         // they only answered a question that agrees to nothing
+	forbidden bool         // they asked for a flow, and none can start
+
 	owed     func()     // asks the open question, which comes once nothing waits
-	afterYes *spec.Kept // what the caller asked for next to a yes, which runs once the yes has sent its call
+	ending   ending     // what owed is about, when no question is open
+	afterYes *spec.Kept // what else the caller said next to a yes, which runs once the yes has sent its call
+	doubted  bool       // afterYes is next to something else than a yes, so only a read may go out before it
 }
 
 var errNoLive = errors.New("nobody asked the live model")
@@ -105,6 +112,7 @@ func (t *turn) result(e spec.ToolResult) error {
 	t.settle(call, step, worked)
 	var err error
 	if worked {
+		put(&t.state.Past, step.Call+"."+e.Outcome, t.state.Heard)
 		t.startOver(toolError)
 		t.fillFields(outcome, e.Fields)
 		err = t.branch(step.On[e.Outcome], step)
@@ -159,7 +167,7 @@ func (t *turn) comesFirst(step spec.Step) bool {
 	if step.Call != "" && t.isLookup(t.state.Task.Flow) {
 		return false
 	}
-	if t.afterYes != nil && step.Call != "" {
+	if t.afterYes != nil && step.Call != "" && !(t.doubted && t.isWrite(step)) {
 		return slices.ContainsFunc(t.state.Kept, t.canRun)
 	}
 	return t.moreToDo()

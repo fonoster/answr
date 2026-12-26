@@ -9,7 +9,7 @@
       ] },
     { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "can I bring my parrot?"}
+        {"type": "ask_live", "text": "can I bring my parrot?", "asks": "Anything else?"}
       ] },
     { "event": {"type": "heard", "text": "never mind, bye", "reading": {"intents": [{"id": "goodbye", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [

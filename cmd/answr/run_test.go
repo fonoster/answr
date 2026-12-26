@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -143,11 +144,11 @@ func TestModelRun(t *testing.T) {
 	}
 	got := runTyping(t, strings.Join([]string{
 		"Hi, I'd like to book a cleaning", "Tuesday at ten", "Ana Perez", "yes please", "no that's all, thanks",
-	}, "\n"), cli.OpenModel, "run", path, "--tools", dentalRules)
+	}, "\n"), cli.OpenModel, "run", unpack(t, path), "--tools", dentalRules)
 	want := "Agent: Thanks for calling Bright Smile Dental. How can I help you?\n" +
 		"You: Agent: What day works for you?\n" +
 		"You: Agent: Good news, ten is open. What's your first and last name?\n" +
-		"You: Agent: So that's a cleaning on Tuesday at ten. The name is Ana Perez. Shall I book it?\n" +
+		"You: Agent: So that's a cleaning on Tuesday at ten. Shall I book it?\n" +
 		"You: Agent: You're all set for Tuesday at ten. If you're new here, please come ten minutes early to fill in a form. " +
 		"Is there anything else I can help you with?\n" +
 		"You: Agent: Thanks for calling. Have a great day!\n"
@@ -155,6 +156,52 @@ func TestModelRun(t *testing.T) {
 		t.Errorf("got %+v\nwant %s", got, want)
 	}
 }
+
+// TestModelWhoseVisit cancels after the caller gave their own name. The visit of somebody else must never be looked up with it.
+func TestModelWhoseVisit(t *testing.T) {
+	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
+		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
+	}
+	lookup := regexp.MustCompile(`(?m)^ *find_\w+ \{"name":"([^"]*)"\}`)
+	for _, agent := range []struct {
+		name, hello string
+		calls       map[string][]string // the name that is looked up, and what the caller says
+	}{
+		{"dental", "Hi, this is Mia Baker", map[string][]string{
+			"Mia Baker":   {"I want to cancel my visit"}, // so the name was kept
+			"Maria Lopez": {"cancel the visit of Maria Lopez", "cancel Maria's visit\nLopez"},
+			"John Carter": {"cancel my husband's visit\nJohn Carter"},
+		}},
+		{"hotel", "Hola, soy Elena Duarte", map[string][]string{
+			"Elena Duarte":  {"quiero cancelar mi reservación"},
+			"Lucía Herrera": {"quiero cancelar la reservación de Lucía Herrera", "quiero cancelar la reservación de Lucía\nHerrera"},
+			"Tomás Aguirre": {"quiero cancelar la reservación de mi esposo\nTomás Aguirre"},
+		}},
+	} {
+		dir := filepath.Join(repo, "examples", agent.name)
+		path := filepath.Join(t.TempDir(), agent.name+".answr")
+		if got := run(t, cli.OpenModel, "retrain", dir, "-o", path); got.code != 0 {
+			t.Fatalf("got %+v", got)
+		}
+		for want, calls := range agent.calls {
+			for _, says := range calls {
+				t.Run(agent.name+"/"+says, func(t *testing.T) {
+					got := runTyping(t, agent.hello+"\n"+says, cli.OpenModel, "run", path, "--tools", filepath.Join(dir, "fake-tools.json"))
+					var names []string
+					for _, m := range lookup.FindAllStringSubmatch(got.err, -1) {
+						names = append(names, m[1])
+					}
+					if got.code != 0 || !slices.Equal(names, []string{want}) {
+						t.Errorf("looked up %q, want %q\n%s%s", names, want, got.out, got.err)
+					}
+				})
+			}
+		}
+	}
+}
+
+// oneWording makes the agent say each line in the same words in every call.
+var oneWording = jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0}
 
 // pack is the bundle of the dental agent with the phrasings of nlutest.
 func pack(t *testing.T, open func() (cli.Model, error)) string {
@@ -166,7 +213,7 @@ func pack(t *testing.T, open func() (cli.Model, error)) string {
 	return path
 }
 
-// unpack is a directory with the files of a bundle, whose graph has some changes.
+// unpack is a directory with the files of a bundle, whose graph has one wording for each line, and some changes.
 func unpack(t *testing.T, path string, changes ...jsonpatch.Patch) string {
 	t.Helper()
 	return unpackWith(t, path, nil, changes...)
@@ -187,7 +234,7 @@ func unpackWith(t *testing.T, path string, more map[string][]byte, changes ...js
 	if err != nil {
 		t.Fatal(err)
 	}
-	if graph, err = jsonpatch.Apply(graph, changes...); err != nil {
+	if graph, err = jsonpatch.Apply(graph, append([]jsonpatch.Patch{oneWording}, changes...)...); err != nil {
 		t.Fatal(err)
 	}
 	files := map[string][]byte{compiler.GraphPath: graph, compiler.ExamplesPath: b.Examples, "nlu/head.safetensors": b.Head}

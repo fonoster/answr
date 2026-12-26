@@ -196,10 +196,21 @@
           ],
           "default": "caller"
         },
+        "keep": {
+          "description": "How long a value is kept: for the call, or for one task. Without it, an open entity is kept for the call and a closed one for the task. Not for a slot filled by context",
+          "enum": [
+            "call",
+            "task"
+          ]
+        },
         "sensitive": {
           "description": "Named in call records, so a redactor knows what to hide. Answr hides nothing itself",
           "type": "boolean",
           "default": false
+        },
+        "from": {
+          "description": "Another slot, whose value this one takes when nobody gave it one. Not after an intent that clears it",
+          "$ref": "#/$defs/id"
         }
       }
     },
@@ -392,6 +403,36 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "replies": {
+          "description": "The first one that fits is said. The last has neither at nor not, except for a flow, which can start without a word",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/reply"
+          }
+        },
+        "clears": {
+          "description": "Slots that are about somebody or something else from now on, the first time it is heard",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "drops": {
+          "description": "Danger: the open task is over, and until one of these is heard, or for the whole call, no other starts and nothing is asked",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "until": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          }
         }
       },
       "if": {
@@ -402,8 +443,23 @@
         }
       },
       "then": {
+        "anyOf": [
+          {
+            "required": [
+              "line"
+            ]
+          },
+          {
+            "required": [
+              "replies"
+            ]
+          }
+        ]
+      },
+      "not": {
         "required": [
-          "line"
+          "line",
+          "replies"
         ]
       }
     },
@@ -419,6 +475,23 @@
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/step"
+          }
+        },
+        "back": {
+          "description": "Offers to go on, once, after a reply with next: hold",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "line"
+          ],
+          "properties": {
+            "line": {
+              "$ref": "#/$defs/lineId"
+            },
+            "no": {
+              "description": "What a no means, such as stop_task. Without it the task stays on hold, and the reply that put it there is said again",
+              "$ref": "#/$defs/id"
+            }
           }
         }
       }
@@ -574,6 +647,18 @@
           "type": "integer",
           "minimum": 1,
           "default": 3
+        },
+        "next": {
+          "description": "live: who has the word after the words of the live model",
+          "enum": [
+            "ask",
+            "room"
+          ],
+          "default": "ask"
+        },
+        "asks": {
+          "description": "finish: the question after it, when no task is open",
+          "$ref": "#/$defs/asks"
         }
       },
       "allOf": [
@@ -681,8 +766,16 @@
           }
         },
         "closing": {
-          "description": "Ways that also offer more help, for when nothing else is pending",
+          "description": "Ways to say the line at the end of a reply, when nothing else is open and no offer of more help follows",
           "$ref": "#/$defs/line/properties/ways"
+        },
+        "cases": {
+          "description": "Other lines for a moment. The first that fits is said in place of this one. For a question, at and not are about the last turn only",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/case"
+          }
         }
       }
     },
@@ -711,6 +804,56 @@
         "say": {
           "$ref": "#/$defs/lineId"
         },
+        "after": {
+          "description": "How often the offer in say is made, in percent. Without it, each time, and never on a silence",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "answer",
+            "task",
+            "silence"
+          ],
+          "properties": {
+            "answer": {
+              "description": "After an answer or a lookup",
+              "$ref": "#/$defs/percent"
+            },
+            "task": {
+              "description": "After any other flow is over",
+              "$ref": "#/$defs/percent"
+            },
+            "silence": {
+              "description": "When the caller says nothing after a reply without the offer, and no flow is open",
+              "$ref": "#/$defs/percent"
+            }
+          }
+        },
+        "times": {
+          "description": "The most offers in a call. Without it, any number",
+          "type": "integer",
+          "minimum": 1
+        },
+        "unasked": {
+          "description": "As on, for a reply when no offer was made. Without it, on is for both",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deny",
+            "thanks",
+            "affirm"
+          ],
+          "properties": {
+            "deny": {
+              "$ref": "#/$defs/unaskedBranch"
+            },
+            "thanks": {
+              "$ref": "#/$defs/unaskedBranch"
+            },
+            "affirm": {
+              "$ref": "#/$defs/unaskedBranch"
+            }
+          }
+        },
         "on": {
           "description": "What a reply that is only a no, a thank-you or a yes does",
           "type": "object",
@@ -733,6 +876,33 @@
           }
         }
       }
+    },
+    "percent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "unaskedBranch": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/branch"
+        },
+        {
+          "required": [
+            "say"
+          ],
+          "properties": {
+            "then": {
+              "enum": [
+                "stay",
+                "live",
+                "end",
+                "handoff"
+              ]
+            }
+          }
+        }
+      ]
     },
     "completedBranch": {
       "allOf": [
@@ -859,6 +1029,123 @@
               }
             ]
           }
+        }
+      }
+    },
+    "moment": {
+      "description": "A flow that is open, another intent that was heard in this call, a tool and an outcome that it gave, or slot: and a slot that is known",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^([a-z][a-z0-9_]*(\\.[a-z0-9_]+)?|slot:[a-z][a-z0-9_]*)$"
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/moment"
+        },
+        "not": {
+          "$ref": "#/$defs/moment"
+        },
+        "line": {
+          "$ref": "#/$defs/lineId"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "at"
+          ]
+        },
+        {
+          "required": [
+            "not"
+          ]
+        }
+      ]
+    },
+    "reply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line"
+      ],
+      "properties": {
+        "at": {
+          "description": "It fits when one of these is so. Without it, always",
+          "$ref": "#/$defs/moment"
+        },
+        "not": {
+          "description": "It doesn't fit when one of these is so",
+          "$ref": "#/$defs/moment"
+        },
+        "line": {
+          "$ref": "#/$defs/lineId"
+        },
+        "again": {
+          "description": "Said in place of line from the second time on",
+          "$ref": "#/$defs/lineId"
+        },
+        "live": {
+          "description": "The live model decides the answer, and line is what to say when it fails",
+          "type": "boolean",
+          "default": false
+        },
+        "next": {
+          "description": "Who has the word after it. ask: the open question is asked. room: the caller speaks. hold: the same, and the task waits. end: the call ends. Without it, ask when the sentence did something for a task, and else room",
+          "enum": [
+            "ask",
+            "room",
+            "hold",
+            "end"
+          ]
+        },
+        "offer": {
+          "description": "Slot to the value that fits this caller. The question for that slot is then about it",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        },
+        "asks": {
+          "$ref": "#/$defs/asks"
+        }
+      }
+    },
+    "asks": {
+      "description": "A yes or no question in place of the program's. Without again it is asked once in the call",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "yes"
+      ],
+      "properties": {
+        "line": {
+          "$ref": "#/$defs/lineId"
+        },
+        "again": {
+          "$ref": "#/$defs/lineId"
+        },
+        "yes": {
+          "description": "What a yes means. A flow is an offer, which is left out while a task is open",
+          "$ref": "#/$defs/id"
+        },
+        "no": {
+          "description": "What a no means",
+          "$ref": "#/$defs/id"
         }
       }
     }

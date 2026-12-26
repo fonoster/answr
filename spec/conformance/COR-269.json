@@ -1,0 +1,28 @@
+{
+  "id": "COR-269",
+  "title": "The same without a confirm: what the caller doesn't want isn't reserved",
+  "graph": "graphs/trips.json",
+  "change": [{"op": "remove", "path": "/flows/trip/steps/4"}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1, "context": {"account": "Leo Marsh"}},
+      "effects": [
+        {"type": "say", "line": "greeting", "values": {"account": "Leo Marsh"}, "text": "Hello, account Leo Marsh."}
+      ] },
+    { "event": {"type": "heard", "text": "take me from Austin to Boston at eleven", "reading": {"intents": [{"id": "trip", "confidence": 1}], "complete": true, "aside": false, "values": [{"entity": "city", "slot": "from", "value": "austin"}, {"entity": "city", "slot": "to", "value": "boston"}, {"entity": "time", "value": "11:00"}]}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check_route", "arguments": {"from": "austin", "to": "boston", "time": "11:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "runs"},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "reserve", "arguments": {"account": "Leo Marsh", "from": "austin", "to": "boston", "time": "11:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "sold_out", "fields": {"next": "10:30"}},
+      "effects": [
+        {"type": "say", "line": "trip.sold_out", "values": {"next_time": "10:30"}, "text": "That one is sold out. How about ten thirty?"}
+      ] },
+    { "event": {"type": "heard", "text": "no, yes, at eleven, not ten thirty", "reading": {"intents": [{"id": "deny", "confidence": 1}, {"id": "affirm", "confidence": 1}], "complete": true, "aside": false, "values": [{"entity": "time", "value": "11:00"}, {"entity": "time", "slot": "time", "value": "10:30"}]}},
+      "effects": [
+        {"type": "say", "line": "common.what_change", "text": "What would you like to change?"}
+      ] }
+  ]
+}

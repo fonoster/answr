@@ -1,0 +1,33 @@
+{
+  "id": "COR-271",
+  "title": "What the caller says never changes a value of the context",
+  "graph": "graphs/trips.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1, "context": {"account": "4417"}},
+      "effects": [
+        {"type": "say", "line": "greeting", "values": {"account": "4417"}, "text": "Hello, account 4417."}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring bags on account 5520?", "reading": {"intents": [{"id": "bags", "confidence": 1}], "values": [{"entity": "account", "value": "5520"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.bags", "text": "You can bring two bags."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "and on my wife's account?", "reading": {"intents": [{"id": "bags", "confidence": 1}], "values": [{"entity": "account", "problem": "partial"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.bags", "text": "You can bring two bags."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "take me from Austin to Boston at eleven", "reading": {"intents": [{"id": "trip", "confidence": 1}], "complete": true, "aside": false, "values": [{"entity": "city", "slot": "from", "value": "austin"}, {"entity": "city", "slot": "to", "value": "boston"}, {"entity": "time", "value": "11:00"}]}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check_route", "arguments": {"from": "austin", "to": "boston", "time": "11:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "runs"},
+      "effects": [
+        {"type": "say", "line": "trip.confirm", "values": {"time": "11:00", "from": "austin", "to": "boston"}, "text": "Austin to Boston at eleven, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "reserve", "arguments": {"time": "11:00", "account": "4417", "from": "austin", "to": "boston"}}
+      ] }
+  ]
+}

@@ -18,8 +18,14 @@ type Names struct {
 	Doing                string  // the end of a verb after Try, or "": "try searching"
 	Moves                Phrases // like Try, when a Visit or a day or a time follows the name: "cancel", "move"
 	Visit                Phrases // after a possessive: "appointment"
+	Booked               Words   // what callers have in their name: "visit", "order"
+	Of                   Words   // between one and a name: "of"
+	Theirs               Phrases // before the name of who something is for, in a request to cancel or move it: "for"
+	Request              Words   // cancel or move something: "cancel", "moved"
+	Not                  Words   // before a name, say that it is a place or who the visit is with: "in", "with"
 	Others               Phrases // say that a visit is for somebody else, and not their name: "for my husband"
 	Towards              Words   // before the new day or time: "to"
+	Twins                bool    // two surnames can be the same: "José García García"
 	Most                 int     // the words a name can have, besides particles and initials
 	Everyday             Words   // end a name
 	Common               Words   // end one too, but can be a surname: "park". Right after a name and at the end of a clause, they are
@@ -180,16 +186,79 @@ func (l language) hearName(text string, e spec.Entity, h Hint) (Value, bool) {
 			f.open = l.open
 		}
 	}
-	if other := n.someoneElse(w); h.Known && other >= 0 && (len(name) == 0 || other > f.from) {
+	if len(name) == 0 {
+		var missed bool
+		if f, missed = n.booked(w); missed && h.Known {
+			return Value{Problem: spec.ProblemPartial}, true
+		}
+		name = f.name
+	}
+	// In "for my husband Leo Marsh", the name is his.
+	if other := n.someoneElse(w); h.Known && other >= 0 && (len(name) == 0 || other >= f.to) {
 		return Value{Problem: spec.ProblemPartial}, true
 	}
 	if len(name) == 0 {
 		return Value{}, false
 	}
+	if last := len(name) - 1; !n.Twins && last > 1 && plain(name[last].word) == plain(name[last-1].word) { // "gloria jennings, jennings with a j"
+		name = name[:last]
+	}
 	if len(name) < e.MinWords || f.open {
 		return Value{Value: join(name), Problem: spec.ProblemPartial}, true
 	}
 	return Value{Value: join(name)}, true
+}
+
+// booked finds the name of who something is booked for, when no phrase introduces it: "the visit of Ana Diaz", "the order
+// that Ana Diaz made". Missed says that there is one, and that it can't be read: without it, the caller would get their own.
+func (n namer) booked(w Written) (f found, missed bool) {
+	about, asks := false, false
+	for i := range w.Sentence {
+		about = about || n.Booked[w.Text(i)]
+		asks = asks || n.Request[w.Text(i)]
+	}
+	if !about && !asks {
+		return found{}, false
+	}
+	skip := 0
+	for i := range w.Sentence {
+		if i < skip {
+			continue
+		}
+		noun := i - 2 // "the visit of", or "the visit is of"
+		if n.Is[w.Text(noun)] {
+			noun--
+		}
+		own := w.Stop(i) == 0 && w.Stop(i-1) == 0 && n.Of[w.Text(i-1)] && (n.Booked[w.Text(noun)] || n.things[w.Text(noun)])
+		if n.Particles[w.Text(i)] && !own {
+			continue
+		}
+		name, to, open := n.at(w, i, loneCapital)
+		if n.doctor(w, i) {
+			skip = to
+			continue
+		}
+		first, _ := n.skipTitles(w, i)
+		possessive := to > first && n.owns(w, to)
+		moves := name != nil && w.start(i, n.Moves, false) >= 0 && n.moved(w, to)
+		switch {
+		case w.upper(first) && n.plainWord(w, first) && (possessive && n.kin(w, to) || own && name == nil): // "Ingrid's mother"
+			return found{}, true
+		case !own && !possessive && !moves && w.Stop(i) == 0 && n.Not[w.Text(i-1)]:
+		case name == nil || slices.ContainsFunc(name, func(p piece) bool { return n.everyday(plain(p.word)) }):
+		case full(name) > 1 && (capitals(name) || own && n.ends(w, to)):
+			return found{name: name, from: i, to: to, open: open, led: true}, false
+		case full(name) == 1 && name[0].upper && (own || possessive && w.After(to, n.Visit) || moves ||
+			asks && w.start(i, n.Theirs, false) >= 0 && n.closes(w, to)):
+			return found{name: name, from: i, to: to, open: true, led: true}, false
+		}
+	}
+	return found{}, false
+}
+
+// owns says that a possessive ends right before i: "Ana's", "James'".
+func (n namer) owns(w Written, i int) bool {
+	return n.Own != "" && (strings.HasSuffix(w.Raw[i-1], n.Own) || w.upper(i-1) && strings.HasSuffix(w.Text(i-1), "s"))
 }
 
 // someoneElse is where the caller last says that a visit is for somebody they don't name, or -1.
@@ -405,7 +474,7 @@ func (n namer) introduced(w Written, expected bool, before []piece) []found {
 // moved says that the name before i is of a visit that the caller changes: "Ana Diaz's appointment", or "Ana Diaz to Monday".
 func (n namer) moved(w Written, i int) bool {
 	if n.Own != "" && w.After(i, n.Visit) && !n.kin(w, i) {
-		return strings.HasSuffix(w.Raw[i-1], n.Own) || w.upper(i-1) && strings.HasSuffix(w.Text(i-1), "s") // "James Willis' visit"
+		return n.owns(w, i) // "James Willis' visit"
 	}
 	if w.Stop(i) != 0 || !n.Towards[w.Text(i)] {
 		return false

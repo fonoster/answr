@@ -1,0 +1,41 @@
+{
+  "id": "COR-211",
+  "title": "How often the offer is made depends on the seed, and an answer in the middle of a task has no closing wording",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op":"add","path":"/lines/common.all_right","value":{"text":"Okay. I'm here if you need more."}},
+    {"op":"add","path":"/completed/after","value":{"answer":50,"silence":0,"task":50}},
+    {"op":"add","path":"/completed/times","value":1},
+    {"op":"add","path":"/completed/unasked","value":{"affirm":{"say":"common.all_right","then":"stay"},"deny":{"say":"common.all_right","then":"stay"},"thanks":{"say":"common.welcome","then":"stay"}}},
+    {"op":"replace","path":"/policy/variety","value":0.7},
+    {"op":"add","path":"/lines/answer.hours/closing","value":[{"text":"Nine, every day.","weight":1}]}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"Nine, every day."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"We open at nine."},
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"Nine, every day."}
+      ] },
+    { "event": {"type": "heard", "text": "cancel a visit", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"cancel.name","text":"What name is it under?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"We open at nine."},
+        {"type":"say","line":"cancel.name","text":"What name is it under?"}
+      ] }
+  ]
+}

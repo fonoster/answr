@@ -100,7 +100,7 @@ A `COR` case is a graph, the events that go in and the effects that must come ou
 | `steps` | The events of one session, in order. The first one meets a session that hasn't started |
 | `effects` | What the event must give, exactly and in order |
 | `error` | `true` instead of `effects`, when the event can't happen then. The state stays as it was. Messages are not compared |
-| `turn` | What a matcher may know after the event: `date`, `flow`, `waiting`, `slot`, `slots`, `partial`, `asked`, `rejected` and `answered`. A key left out is empty |
+| `turn` | What a matcher may know after the event: `date`, `flow`, `waiting`, `slot`, `slots`, `known`, `partial`, `asked`, `rejected` and `answered`. A key left out is empty |
 
 A runner saves and loads the state between every two steps and runs each step twice. A case fails if the state loses
 something or the two runs differ. The keys of the state are private to each runtime.
@@ -280,7 +280,7 @@ about something that only one language has holds only that one. Three formats co
 
 ### Matching cases
 
-These `NLU` cases are about finding the intent of a sentence. Their vectors have 2 dimensions, so no case needs a model.
+These `NLU` cases are about finding the intent of a sentence. Their vectors have 2 dimensions, so no case needs a model. `alone` is the task that it only names, when there is one.
 Every key is required, and an unknown one fails.
 
 `clean` prepares sentences for the model:
@@ -290,8 +290,16 @@ Every key is required, and an unknown one fails.
   "rows": [{ "text": "Yes! It's 9:30, right?", "clean": "yes it's 9:30 right" }] }
 ```
 
+`words` gives the [features of the words](answr.md#the-classifier) of a clean sentence, by position. The rest are 0. They are
+compared within 0.0001:
+
+```json
+{ "id": "NLU-177", "title": "The features of the words of a sentence", "format": "words", "clean": "how", "features": 1024,
+  "values": { "94": -0.2785, "396": 0.2785, "978": -0.6963 } }
+```
+
 `match` runs a classifier on the vector of a sentence. `head` has what [`head.safetensors`](answr.md#the-classifier) has,
-apart from the model. `confidence` is compared within 0.0001:
+apart from the model. `confidence` is compared within 0.0001. `alone` is the task that the sentence only names, when there is one:
 
 ```json
 { "id": "NLU-043", "title": "The best intent and its probability", "format": "match",
@@ -299,6 +307,8 @@ apart from the model. `confidence` is compared within 0.0001:
             "minConfidence": 0.45, "minSimilarity": 0.55 },
   "vector": [1, 0], "intent": "a", "confidence": 0.8808 }
 ```
+
+The heads of these cases have no features of words, and `train` has none either.
 
 `train` trains only the weights. The vectors stand for the phrasings of each intent, and `coef` has a row for each intent, in
 sorted order:
@@ -314,20 +324,21 @@ number of phrasings, L of intents, and `wᵢ = n / (L · count(yᵢ))`:
 
 `(1/n) Σ wᵢ · −log softmax(coef·xᵢ + bias)[yᵢ]  +  (0.05 / 2n) · ‖coef‖²`
 
-`thresholds` sets both thresholds. A row is one `check` phrasing, with the intent it should get and its best intent before any
-threshold:
+`thresholds` sets both thresholds. A row is a phrasing that was [left out of the training](answr.md#the-phrasings), with the intent it should
+get and its best intent before any threshold:
 
 ```json
 { "id": "NLU-048", "title": "A wrong intent costs three misses", "format": "thresholds",
   "rows": [{ "want": "off_map", "intent": "a", "confidence": 0.52, "similarity": 0.9 },
            { "want": "a", "intent": "a", "confidence": 0.47, "similarity": 0.9 },
            { "want": "a", "intent": "a", "confidence": 0.48, "similarity": 0.9 }],
-  "minConfidence": 0.55, "minSimilarity": 0.3 }
+  "minConfidence": 0.62, "minSimilarity": 0.5 }
 ```
 
 `minConfidence` is tried from 0.20 to 0.70 and `minSimilarity` from 0.30 to 0.70, in steps of 0.05. A row costs 0 when right, 1
-when it falls to `off_map`, and 3 when it gets any other wrong intent. The lowest cost wins, then the lowest `minConfidence`,
-then the lowest `minSimilarity`.
+when it falls to `off_map`, and 3 when it gets any other wrong intent. With `low` the lowest cost of a pair, each pair counts
+`exp((low − cost) / (0.04 · max(low, 1)))`, and the thresholds are the mean of all pairs, so counted, rounded to two
+decimals. A small change in the scores then moves them a little, and never by a whole step.
 
 ### Reading cases
 
@@ -354,7 +365,8 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | :--- | :--- |
 | `graph`, `change` | As in the state machine cases |
 | `turn` | What is known about the call, with the keys of `turn` in a state machine case. A key left out is empty |
-| `matches` | What the matcher gives, by clean text, so no case needs a model. A sentence with a value is also matched in pieces, and they are listed too. A text that isn't listed fails the case |
+| `matches` | What the matcher gives, by clean text, so no case needs a model. `alone` is the task that it only names, when there is one. A sentence with a value is also matched in pieces, and they are listed too. A text that isn't listed fails the case |
+| `words` | The intents that have each word in their phrasings, for `left`. Default: the matcher doesn't know, and nothing is left |
 | `text` | What the caller said |
 | `final` | The host knows that the caller is done. Default false |
 | `before` | What the caller said in the turn before. Default none |
@@ -372,7 +384,7 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | `CMP` | Compiler stages, with recorded LLM answers |
 | `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP, Chat Completions and calls over audio |
 
-`SPC`, `COR`, `NLU` and `ENG` have cases so far. Those of `CMP` are Go tests, with the recorded answers in `examples/`. So are `ENG-051` to `ENG-054`,
+`SPC`, `COR`, `NLU` and `ENG` have cases so far. Those of `CMP` are Go tests, with the recorded answers in `examples/`. So are `ENG-051` to `ENG-054` and `ENG-060`,
 which need a clock, and providers that hang. Run them all, one family, or one case:
 
 ```bash

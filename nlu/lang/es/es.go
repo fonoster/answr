@@ -533,7 +533,7 @@ func prefers(w lang.Word) bool {
 // Elsewhere is a visit they have, or their own life.
 func (e spanish) Elsewhere(s lang.Sentence, m lang.Mention, all []lang.Mention, things []lang.Sentence) bool {
 	start := s.Back(m.From, "el", "la", "las", "a", "al", "de", "del")
-	if s.Before(start, outside) && !(m.Kind == lang.Time && s.Before(start, later)) || s.After(m.To, busy) {
+	if s.Before(start, outside) || s.After(m.To, busy) || m.Kind == lang.Time && (s.Before(start, atLeast) || s.After(m.To, orMore)) {
 		return true
 	}
 	if m.Kind == lang.Day {
@@ -554,8 +554,10 @@ func (e spanish) Elsewhere(s lang.Sentence, m lang.Mention, all []lang.Mention, 
 }
 
 var (
-	later = lang.NewPhrases("despues") // "después de las tres" can be three
-	mine  = lang.NewPhrases("mi")
+	// A time that only starts or ends when they can.
+	atLeast = lang.NewPhrases("a partir de", "a partir")
+	orMore  = lang.NewPhrases("o mas tarde|temprano", "o despues|antes", "en adelante")
+	mine    = lang.NewPhrases("mi")
 )
 
 // visit says that the value names a visit they have: "mi cita del jueves", "la cita de las 10" or "tengo una cita el jueves".

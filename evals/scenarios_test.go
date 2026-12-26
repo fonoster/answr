@@ -34,8 +34,8 @@ func TestDental(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 44 {
-		t.Fatalf("%d scenarios, not 44", len(results))
+	if len(results) != 45 {
+		t.Fatalf("%d scenarios, not 45", len(results))
 	}
 	for i, r := range results {
 		t.Run(r.Ref, func(t *testing.T) {
@@ -336,15 +336,7 @@ type dentalAgent struct {
 func newDental(t *testing.T, changes ...jsonpatch.Patch) dentalAgent {
 	t.Helper()
 	e, phrasings := nlutest.Embedder(t), nlutest.Examples(t)
-	x, err := nlu.ReadExamples(phrasings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := nlu.Train(t.Context(), e, x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	head, err := h.Bytes()
+	head, err := nlutest.Head(t).Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}

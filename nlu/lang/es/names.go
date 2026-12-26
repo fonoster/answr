@@ -12,14 +12,20 @@ const kin = "hijo|hija|esposo|esposa|marido|mujer|mama|papa|madre|padre|hermano|
 
 var names = lang.Names{
 	Strong: lang.NewPhrases("me llamo", "nombre completo? es", "a nombre de", "se llama", "me dicen", "puede|puedes|pueden|podes llamarme"),
-	Weak:   lang.NewPhrases("habla", "soy", "es", "es para", "para"),
+	Weak:   lang.NewPhrases("habla", "soy", "es", "es para", "para", "es en realidad", "es mas bien"),
 	Reach:  lang.NewPhrases("me puede|puedes|pueden|podes llamar"),
 	Put:    lang.NewPhrases("me? puede|puedes|pueden|podes poner"),
 	Try: lang.NewPhrases("prueba|pruebe|probar|intenta|intente|intentar con",
 		"cancela|cancele|cancelar|mueve|mueva|mover|cambia|cambie|cambiar|reprograma|reprograme|reprogramar tambien? la cita|visita? de|del"),
+	Booked:  lang.NewWords("cita citas visita visitas reserva reservas reservacion reservaciones pedido pedidos orden ordenes turno turnos consulta paquete entrega envio"),
+	Of:      lang.NewWords("de del"),
+	Theirs:  lang.NewPhrases("para"),
+	Request: lang.NewWords("cancela cancele cancelar cancelen mueve mueva mover cambia cambie cambiar reprograma reprograme reprogramar anula anule anular"),
+	Not:     lang.NewWords("con en al desde cerca hacia hasta por gracias hola ver a de del"),
 	Moves:   lang.NewPhrases("mueve|mueva|mover|cambia|cambie|cambiar|pasa|pase|pasar|reprograma|reprograme|reprogramar a"),
 	Towards: lang.NewWords("a al para"),
 	Others:  lang.NewPhrases("para|de mi|nuestro|nuestra|un|una|su "+kin, "mi "+kin+" tambien? necesita|quiere|tiene", "para otra persona", "para alguien mas", "para otro|otra paciente"),
+	Twins:   true,
 	Most:    6,
 
 	Everyday: lang.NewWords(`llamó a al ante bajo con contra desde durante el la lo los las un una unos unas en entre hacia hasta para por segun sin sobre

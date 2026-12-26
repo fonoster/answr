@@ -15,7 +15,7 @@
       "effects": [] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "ask_live", "text": "and the other one, scrap it", "flow": "book", "repeats": true}
+        {"type": "ask_live", "text": "and the other one, scrap it", "flow": "book", "asks": "Friday at nine for Ana Diaz, right?"}
       ] },
     { "event": {"type": "heard", "text": "it's for Leo Marsh", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Leo Marsh"}], "complete": true, "aside": false}},
       "effects": [] },

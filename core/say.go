@@ -15,7 +15,7 @@ import (
 
 var placeholder = regexp.MustCompile(`\{([^{}]*)\}`)
 
-func (t *turn) say(line string) { t.speak(t.render(line)) }
+func (t *turn) say(line string) { t.speak(t.render(t.caseOf(line))) }
 
 func (t *turn) sayIfAny(line string) {
 	if line != "" {
@@ -23,16 +23,37 @@ func (t *turn) sayIfAny(line string) {
 	}
 }
 
-// speak says a line, in other words than before when the graph has them.
+// speak says a line in one of its wordings.
 func (t *turn) speak(line spec.Say) {
-	if texts := t.wordings(line); len(texts) > 1 {
-		if t.state.Said == nil {
-			t.state.Said = map[string]int{}
-		}
-		line.Text = slices.MinFunc(texts, func(a, b string) int { return cmp.Compare(t.state.Said[a], t.state.Said[b]) })
-		t.state.Said[line.Text]++
+	if ways := t.wordings(line); len(ways) > 1 {
+		line.Text = t.pick(line.Line, ways)
+		t.saidOnce(line.Text)
 	}
 	t.speakAsIs(line)
+}
+
+// pick draws one of the wordings that were said the fewest times. One that is recorded goes first.
+func (t *turn) pick(line string, ways []spec.Way) string {
+	fewest := t.state.Said[slices.MinFunc(ways, func(a, b spec.Way) int { return cmp.Compare(t.state.Said[a.Text], t.state.Said[b.Text]) }).Text]
+	ways = slices.DeleteFunc(slices.Clone(ways), func(w spec.Way) bool { return t.state.Said[w.Text] > fewest })
+	if slices.ContainsFunc(ways, t.recorded) {
+		ways = slices.DeleteFunc(ways, func(w spec.Way) bool { return !t.recorded(w) })
+	}
+	total := 0
+	for _, w := range ways {
+		total += w.Weight
+	}
+	at := t.draw(line, total)
+	return ways[slices.IndexFunc(ways, func(w spec.Way) bool { at -= w.Weight; return at < 0 })].Text
+}
+
+func (t *turn) recorded(w spec.Way) bool { return t.graph.Recorded == nil || t.graph.Recorded(w.Text) }
+
+func (t *turn) saidOnce(text string) {
+	if t.state.Said == nil {
+		t.state.Said = map[string]int{}
+	}
+	t.state.Said[text]++
 }
 
 func (t *turn) speakAsIs(line spec.Say) {
@@ -40,24 +61,31 @@ func (t *turn) speakAsIs(line spec.Say) {
 	t.state.Reply = append(t.state.Reply, line)
 }
 
-// wordings are what a line can be, its `text` first and then the most usual. One with other values than the `text` is left
-// out: a yes must never agree to something that wasn't said.
-func (t *turn) wordings(line spec.Say) []string {
-	texts := []string{line.Text}
-	if t.graph.Policy.Variety == 0 {
-		return texts
-	}
+// wordings are what a line can be, with its `text`. One with other values than the `text` is left out: a yes must never agree
+// to something that wasn't said.
+func (t *turn) wordings(line spec.Say) []spec.Way {
 	l := t.graph.Lines[line.Line]
-	ways := slices.SortedStableFunc(slices.Values(l.Ways), func(a, b spec.Way) int { return cmp.Compare(b.Weight, a.Weight) })
+	if t.graph.Policy.Variety == 0 || len(l.Ways) == 0 {
+		return nil
+	}
+	ways := filled(t.graph, l, l.Ways, line.Values)
+	if !slices.ContainsFunc(ways, func(w spec.Way) bool { return w.Text == line.Text }) {
+		ways = append([]spec.Way{{Text: line.Text, Weight: slices.MaxFunc(l.Ways, byWeight).Weight}}, ways...)
+	}
+	return ways
+}
+
+func byWeight(a, b spec.Way) int { return cmp.Compare(a.Weight, b.Weight) }
+
+func filled(g *spec.Graph, l spec.Line, ways []spec.Way, values spec.Values) []spec.Way {
+	var out []spec.Way
 	for _, way := range ways {
-		if !slices.Equal(slotsIn(way.Text), slotsIn(l.Text)) {
-			continue
-		}
-		if text, _ := fillIn(t.graph, way.Text, line.Values); !slices.Contains(texts, text) {
-			texts = append(texts, text)
+		if slices.Equal(slotsIn(way.Text), slotsIn(l.Text)) {
+			way.Text, _ = fillIn(g, way.Text, values)
+			out = append(out, way)
 		}
 	}
-	return texts
+	return out
 }
 
 // render fills in a line with the values of now.
@@ -108,8 +136,12 @@ func capitalize(text string) string {
 // Texts gives everything that a line can be once it has its values, for recordings. It gives nothing when a value can be
 // anything, such as a name, or when there are more than most.
 func Texts(g *spec.Graph, line string, most int) []string {
-	texts := []string{g.Lines[line].Text}
-	for _, slot := range slotsIn(g.Lines[line].Text) {
+	return textsOf(g, g.Lines[line].Text, most)
+}
+
+func textsOf(g *spec.Graph, line string, most int) []string {
+	texts := []string{line}
+	for _, slot := range slotsIn(line) {
 		values := g.Entities[g.Slots[slot].Entity].Values
 		if len(values) == 0 || len(texts)*len(values) > most {
 			return nil
@@ -128,14 +160,34 @@ func Texts(g *spec.Graph, line string, most int) []string {
 	return texts
 }
 
-// OtherTexts gives the other wordings of a line without values, for recordings. Those of a line with values would be as many
-// again as the line itself, for each wording, so they are spoken live.
-func OtherTexts(g *spec.Graph, line string) []string {
-	if len(slotsIn(g.Lines[line].Text)) > 0 {
+// OtherTexts gives the other wordings of a line, for recordings. Those of a line with values are as many again as the line
+// itself, for each wording, so it gives the most usual wordings, whole, for up to most texts. The others are spoken live.
+func OtherTexts(g *spec.Graph, line string, most int) []string {
+	l := g.Lines[line]
+	slots := slotsIn(l.Text)
+	if g.Policy.Variety == 0 || len(slots) > 0 && most == 0 {
 		return nil
 	}
-	t := turn{graph: g}
-	return t.wordings(t.render(line))[1:]
+	seen := map[string]bool{}
+	for _, text := range Texts(g, line, 1000) {
+		seen[text] = true
+	}
+	var texts []string
+	usual := func(a, b spec.Way) int { return byWeight(b, a) }
+	for _, way := range slices.Concat(slices.SortedStableFunc(slices.Values(l.Ways), usual), slices.SortedStableFunc(slices.Values(l.Closing), usual)) {
+		if !slices.Equal(slotsIn(way.Text), slots) {
+			continue
+		}
+		more := slices.DeleteFunc(textsOf(g, way.Text, 1000), func(text string) bool { return seen[text] })
+		if len(slots) > 0 && len(texts)+len(more) > most {
+			continue
+		}
+		for _, text := range more {
+			seen[text] = true
+		}
+		texts = append(texts, more...)
+	}
+	return texts
 }
 
 // slotsIn are the slots that a text uses, once each and in order.
@@ -146,4 +198,24 @@ func slotsIn(text string) []string {
 	}
 	slices.Sort(slots)
 	return slices.Compact(slots)
+}
+
+// OnlyRecorded is the graph without the wordings and cases that have no recording, for a voice that can't say anything else: the caller
+// would hear nothing. The `text` of a line always stays.
+func OnlyRecorded(g *spec.Graph, recorded func(text string) bool) *spec.Graph {
+	const most = 1000
+	missing := func(way spec.Way) bool {
+		texts := textsOf(g, way.Text, most)
+		return texts == nil || slices.ContainsFunc(texts, func(text string) bool { return !recorded(text) })
+	}
+	lines := maps.Clone(g.Lines)
+	for id, line := range lines {
+		line.Ways = slices.DeleteFunc(slices.Clone(line.Ways), missing)
+		line.Closing = slices.DeleteFunc(slices.Clone(line.Closing), missing)
+		line.Cases = slices.DeleteFunc(slices.Clone(line.Cases), func(c spec.Case) bool { return missing(spec.Way{Text: g.Lines[c.Line].Text}) })
+		lines[id] = line
+	}
+	only := *g
+	only.Lines = lines
+	return &only
 }

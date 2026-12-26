@@ -1,0 +1,12 @@
+{
+  "id": "NLU-192",
+  "title": "A limit, a choice between two and a day they turn down are no value, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"cualquier día menos el viernes": {"intent": "inform", "confidence": 0.9}}, "words": {}, "text": "cualquier día menos el viernes", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "complete": false, "aside": false, "left": "cualquier día menos el viernes"}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el lunes o el jueves": {"intent": "inform", "confidence": 0.9}}, "words": {}, "text": "el lunes o el jueves", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "complete": false, "aside": false, "left": "lunes o el jueves"}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el lunes después de las nueve": {"intent": "inform", "confidence": 0.9}}, "words": {}, "text": "el lunes después de las nueve", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false, "left": "después de las nueve"}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el lunes a las nueve o más tarde": {"intent": "inform", "confidence": 0.9}, "el lunes a las nueve": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "el lunes a las nueve o más tarde", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false, "left": "nueve o más tarde"}}
+  ]
+}

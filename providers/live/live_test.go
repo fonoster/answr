@@ -1,6 +1,7 @@
 package live
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -121,32 +122,25 @@ func (f llmFunc) Complete(ctx context.Context, r providers.Request) (providers.C
 
 func TestLivePrompt(t *testing.T) {
 	g := dental(t)
-	question := ""
-	for id, line := range g.Lines {
-		if line.Text == "What day works for you?" {
-			question = id
-		}
-	}
 	for name, c := range map[string]struct {
 		turn Turn
 		want string
 	}{
 		"the parrot": {Turn{
-			Ask:  spec.AskLive{Text: "can I bring\nmy parrot?", Flow: pointer("book_visit"), Question: &question},
+			Ask:  spec.AskLive{Text: "can I bring\nmy parrot?", Flow: pointer("book_visit"), Asks: pointer("So, what day\nworks for you?")},
 			Date: "2026-12-21", Known: spec.Values{"service": "cleaning"}, Talk: []Said{{true, "What day works\r\nfor you?"}},
 		}, `Today is 2026-12-21.
 Task: The caller wants to book a new visit, such as a cleaning, a checkup or whitening.
-Known: {"service":"cleaning"}
-The program is waiting for the answer to: What day works for you?
+KNOWN: {"service":"cleaning"}
 
 Agent: What day works for you?
 Caller: can I bring my parrot?
 
-` + asks},
-		"the program asks again": {Turn{Ask: spec.AskLive{Text: "hi", Repeats: pointer(true)}}, "Caller: hi\n\n" + repeats},
+ALREADY SAID: (nothing)
+THE PROGRAM THEN SAYS: So, what day works for you?`},
 		"keys in order": {Turn{Ask: spec.AskLive{Text: "hi"}, Date: "2026-12-21", Known: spec.Values{"time": "09:00", "day": "friday"}},
-			"Today is 2026-12-21.\nKnown: {\"day\":\"friday\",\"time\":\"09:00\"}\n\nCaller: hi\n\n" + asks},
-		"nothing else": {Turn{Ask: spec.AskLive{Text: "hi"}}, "Caller: hi\n\n" + asks},
+			"Today is 2026-12-21.\nKNOWN: {\"day\":\"friday\",\"time\":\"09:00\"}\n\nCaller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
+		"nothing else": {Turn{Ask: spec.AskLive{Text: "hi"}}, "Caller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var got providers.Request
@@ -154,7 +148,7 @@ Caller: can I bring my parrot?
 				got = r
 				return providers.Completion{Text: "ok"}, nil
 			}), g, "You are a clinic.", c.turn)
-			system := "You are a clinic.\n\n---\n" + task + "\n\n" + topics(g)
+			system := "You are a clinic.\n\n---\n" + task + "\n\n" + handOver + "\n\n" + topics(g)
 			if got.System != system || got.MaxTokens != 2000 || len(got.Messages) != 1 || got.Messages[0] != (providers.Message{Text: c.want}) {
 				t.Errorf("got %+v\nwant %s", got, c.want)
 			}
@@ -168,6 +162,34 @@ Caller: can I bring my parrot?
 			for _, part := range []string{`"book_visit"`, `"goodbye"`, `"name":{"minLength":1,"type":"string"}`, `"enum":["checkup"`} {
 				if !strings.Contains(string(parameters), part) {
 					t.Errorf("no %s in %s", part, parameters)
+				}
+			}
+		})
+	}
+}
+
+// The program already did something about the sentence, so nothing can be handed back, and there may be nothing to add.
+func TestLivePart(t *testing.T) {
+	g := dental(t)
+	for name, c := range map[string]struct {
+		ask       spec.AskLive
+		want, end string
+	}{
+		"after a yes": {spec.AskLive{Text: "yes, please. And what time do they come?", Said: []string{"You're all set.", "Friday at ten."}},
+			"It's at ten.", "ALREADY SAID: You're all set. Friday at ten.\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
+		"nothing to add": {spec.AskLive{Text: "ok", Said: []string{"You're all set."}, Asks: pointer("Anything else?")},
+			"", "ALREADY SAID: You're all set.\nTHE PROGRAM THEN SAYS: Anything else?"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, empty := range []string{"", `""`} {
+				got, _, err := Answer(t.Context(), llmFunc(func(_ context.Context, r providers.Request) (providers.Completion, error) {
+					if len(r.Tools) != 0 || strings.Contains(r.System, handBack) || !strings.HasSuffix(r.Messages[0].Text, "\n\n"+c.end) {
+						t.Errorf("got %+v", r)
+					}
+					return providers.Completion{Text: cmp.Or(c.want, empty)}, nil
+				}), g, "You are a clinic.", Turn{Ask: c.ask})
+				if err != nil || got.Text == nil || *got.Text != c.want {
+					t.Errorf("got %+v and %v", got, err)
 				}
 			}
 		})

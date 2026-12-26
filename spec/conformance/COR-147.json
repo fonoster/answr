@@ -20,7 +20,7 @@
     { "event": {"type": "tool_result", "call": "c1", "outcome": "canceled"},
       "effects": [
         {"type": "say", "line": "cancel.canceled", "text": "It's canceled."},
-        {"type": "ask_live", "text": "take that one off"}
+        {"type": "ask_live", "text": "take that one off", "said": ["It's canceled."], "asks": "Anything else?"}
       ] },
     { "event": {"type": "live_done", "intent": "cancel"},
       "effects": [

@@ -1,0 +1,13 @@
+{
+  "id": "NLU-210",
+  "title": "A yes is not clear next to any word for what callers have booked, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí por favor cuántas reservaciones tengo": {"intent": "off_map", "confidence": 0.5}, "cuántas reservaciones tengo": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí, por favor. ¿Cuántas reservaciones tengo?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí es la única reservación": {"intent": "off_map", "confidence": 0.5}, "es la única reservación": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí. ¿Es la única reservación?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí cuántas citas tengo": {"intent": "off_map", "confidence": 0.5}, "cuántas citas tengo": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí. ¿Cuántas citas tengo?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí cuántos pedidos hay": {"intent": "off_map", "confidence": 0.5}, "cuántos pedidos hay": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí. ¿Cuántos pedidos hay?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí por favor tienen página de internet": {"intent": "off_map", "confidence": 0.5}, "tienen página de internet": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí, por favor. ¿Tienen página de internet?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}}
+  ]
+}

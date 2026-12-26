@@ -1,0 +1,20 @@
+{
+  "input": "sha256:3a1b67811a4c77e4cc36efebe92f837fb0f641e4cfb406a76693cefed19a1df8",
+  "answer": {
+    "book_visit": [
+      "booking",
+      "a booking",
+      "appointment",
+      "an appointment",
+      "new appointment",
+      "visit",
+      "a visit"
+    ],
+    "cancel_visit": [],
+    "move_visit": [],
+    "find_opening": [
+      "openings",
+      "availability"
+    ]
+  }
+}

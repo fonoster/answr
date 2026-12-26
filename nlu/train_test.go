@@ -3,7 +3,9 @@ package nlu
 import (
 	"bytes"
 	"fmt"
+	"reflect"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/fonoster/answr/spec"
@@ -41,29 +43,78 @@ func TestTrainIsTheSameOnAnyNumberOfProcessors(t *testing.T) {
 	}
 }
 
-func TestTrainSetsTheThresholdsWithTheCheckPhrasings(t *testing.T) {
-	at := map[string][]float32{"yes": {1, 0}, "no": {0, 1}, "yes please": {1, 0}, "maybe": {0.8, 0.6}}
+// Each phrasing sets the thresholds by a classifier that wasn't trained on it, and those to check set nothing.
+func TestLearnSetsTheThresholdsByCrossValidation(t *testing.T) {
 	model := newFake().model
 	model.Dimensions = 2
-	e := fakeEmbedder{model, func(clean string) []float32 { return at[clean] }}
+	asked := map[string]bool{}
+	e := fakeEmbedder{model, func(clean string) []float32 {
+		asked[clean] = true
+		switch clean[:1] {
+		case "y":
+			return []float32{1, 0}
+		case "n":
+			return []float32{0, 1}
+		}
+		return []float32{0.8, 0.6} // "m" is between them, nearer to y
+	}}
 	x := Examples{
-		"yes":       {Train: []string{"yes"}},
-		spec.OffMap: {Train: []string{"no"}},
+		"yes":       {Train: []string{"y1", "y2", "y3", "y4", "y5"}, Check: []string{"y9", "m9"}},
+		spec.OffMap: {Train: []string{"n1", "n2", "n3", "n4", "n5", "m6"}, Check: []string{"n9"}},
 	}
-	wantThresholds := func(minConfidence, minSimilarity float64) {
-		t.Helper()
-		h, err := Train(t.Context(), e, x)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if h.minConfidence != minConfidence || h.minSimilarity != minSimilarity {
-			t.Errorf("got %v and %v, want %v and %v", h.minConfidence, h.minSimilarity, minConfidence, minSimilarity)
-		}
+	h, results, err := Learn(t.Context(), e, x)
+	if err != nil {
+		t.Fatal(err)
 	}
-	wantThresholds(0.20, 0.30) // nothing to check, so every pair costs 0
+	if asked["y9"] || asked["m9"] || asked["n9"] {
+		t.Error("it looked at the phrasings to check")
+	}
+	if len(results) != 11 || ScoreOf(results) != (Score{Right: 11}) {
+		t.Errorf("got %+v", results)
+	}
+	if last := results[slices.IndexFunc(results, func(r Result) bool { return r.Text == "m6" })]; last.Nearest != "yes" || h.minConfidence <= 0.2 {
+		t.Errorf("m6 should be nearest to yes, and under the threshold: %+v with %v", last, h.minConfidence)
+	}
+	tested, err := h.Test(t.Context(), e, x)
+	if err != nil || len(tested) != 3 {
+		t.Fatalf("got %+v and %v", tested, err)
+	}
+	// "m9" is close enough to m6, which the whole classifier has.
+	if want := (Score{Right: 2, Unsure: 1}); ScoreOf(tested) != want {
+		t.Errorf("got %+v, want %+v", tested, want)
+	}
 
-	// "maybe" gets "yes" with 0.63, and "yes please" with 0.93.
-	x["yes"] = Phrasings{Train: []string{"yes"}, Check: []string{"yes please"}}
-	x[spec.OffMap] = Phrasings{Train: []string{"no"}, Check: []string{"maybe"}}
-	wantThresholds(0.65, 0.30)
+	// An intent with one phrasing can't be left out of the training.
+	one := Examples{"yes": {Train: []string{"y1"}}, spec.OffMap: {Train: []string{"n1"}}}
+	if h, results, err = Learn(t.Context(), e, one); err != nil || len(results) != 0 || h.minConfidence != 0.45 || h.minSimilarity != 0.5 {
+		t.Errorf("got %v, %v and %v", results, h, err)
+	}
+}
+
+// What remembers trains once on the same phrasings, and again on others. It gives what the training without it gives.
+func TestRememberTraining(t *testing.T) {
+	x := Examples{
+		"book":      {Train: []string{"book a visit", "i need a visit"}},
+		spec.OffMap: {Train: []string{"tell me a joke", "do you sell shoes"}},
+	}
+	e := newFake()
+	m := Remember(e)
+	want, wantResults, err := Learn(t.Context(), e, x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, results, err := Learn(t.Context(), m, x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(first, want) || !reflect.DeepEqual(results, wantResults) {
+		t.Error("it isn't the same classifier")
+	}
+	if again, _, err := Learn(t.Context(), Remember(m), x); err != nil || again != first {
+		t.Errorf("it trained again on the same phrasings: %v", err)
+	}
+	x["book"] = Phrasings{Train: []string{"book a visit", "i need a visit", "can i come in"}}
+	if other, _, err := Learn(t.Context(), m, x); err != nil || other == first {
+		t.Errorf("it didn't train on a new phrasing: %v", err)
+	}
 }

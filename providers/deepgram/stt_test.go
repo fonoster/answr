@@ -125,12 +125,12 @@ func TestTranscripts(t *testing.T) {
 		hearing(ctx, c)
 	}, turn("Update", "", ""), turn("StartOfTurn", "Hi", hi))))
 	for i, want := range []providers.Transcript{
-		{Text: "Hi", Language: "en", Confidence: 0.5, StartMs: 420, EndMs: 560, Words: []providers.Word{word}},
-		{Text: "Hi there.", Final: true, Ended: true, Language: "en", Confidence: 0.75, StartMs: 420, EndMs: 1200, Words: []providers.Word{
+		{Text: "Hi", Language: "en", Confidence: 0.5, StartMs: 420, EndMs: 560, HeardMs: 1700, Words: []providers.Word{word}},
+		{Text: "Hi there.", Final: true, Ended: true, Language: "en", Confidence: 0.75, StartMs: 420, EndMs: 1200, HeardMs: 1700, Words: []providers.Word{
 			word, {Text: "there.", Confidence: 1, StartMs: 600, EndMs: 1200},
 		}},
 		// Without times for the words, those of the window.
-		{Text: "Hola", Final: true, Ended: true, Language: "es", Confidence: 1, EndMs: 1700, Words: []providers.Word{{Text: "Hola", Confidence: 1}}},
+		{Text: "Hola", Final: true, Ended: true, Language: "es", Confidence: 1, EndMs: 1700, HeardMs: 1700, Words: []providers.Word{{Text: "Hola", Confidence: 1}}},
 	} {
 		if got := <-s.Transcripts(); !reflect.DeepEqual(got, want) {
 			t.Errorf("got  %+v\nwant %+v", got, want)

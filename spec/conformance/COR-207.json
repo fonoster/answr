@@ -1,0 +1,50 @@
+{
+  "id": "COR-207",
+  "title": "The offer after a task is made once in a call, and a task that is over always says so",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op":"add","path":"/lines/common.all_right","value":{"text":"Okay. I'm here if you need more."}},
+    {"op":"add","path":"/completed/after","value":{"answer":0,"silence":100,"task":100}},
+    {"op":"add","path":"/completed/times","value":1},
+    {"op":"add","path":"/completed/unasked","value":{"affirm":{"say":"common.all_right","then":"stay"},"deny":{"say":"common.all_right","then":"stay"},"thanks":{"say":"common.welcome","then":"stay"}}}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "cancel the visit of Ana Diaz", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "complete": true, "aside": false, "values": [{"entity": "person_name", "value": "Ana Diaz"}]}},
+      "effects": [
+        {"type":"say","line":"cancel.confirm","values":{"name":"Ana Diaz"},"text":"Cancel the visit of Ana Diaz?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"call","call":"c1","tool":"cancel","arguments":{"name":"Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "canceled"},
+      "effects": [
+        {"type":"say","line":"cancel.canceled","text":"It's canceled."},
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "cancel the one of Leo Marsh too", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "complete": true, "aside": false, "values": [{"entity": "person_name", "value": "Leo Marsh"}]}},
+      "effects": [
+        {"type":"say","line":"cancel.confirm","values":{"name":"Leo Marsh"},"text":"Cancel the visit of Leo Marsh?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"call","call":"c2","tool":"cancel","arguments":{"name":"Leo Marsh"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "canceled"},
+      "effects": [
+        {"type":"say","line":"cancel.canceled","text":"It's canceled."}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type":"say","line":"common.still_there","text":"Are you still there?"}
+      ] },
+    { "event": {"type": "heard", "text": "great, thanks", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "thanks", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"common.welcome","text":"You're welcome."}
+      ] }
+  ]
+}

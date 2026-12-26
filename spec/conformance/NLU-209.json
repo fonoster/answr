@@ -1,0 +1,12 @@
+{
+  "id": "NLU-209",
+  "title": "A yes is not clear next to any word for what callers have booked",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "John Carter", "current_day": "tuesday", "current_time": "14:00", "current_service": "cleaning"}}, "matches": {"yes please how many appointments do i have": {"intent": "off_map", "confidence": 0.5}, "how many appointments do i have": {"intent": "off_map", "confidence": 0.4}}, "text": "Yes, please. How many appointments do I have?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "John Carter", "current_day": "tuesday", "current_time": "14:00", "current_service": "cleaning"}}, "matches": {"yes are there other bookings": {"intent": "off_map", "confidence": 0.5}, "are there other bookings": {"intent": "off_map", "confidence": 0.4}}, "text": "Yes. Are there other bookings?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "John Carter", "current_day": "tuesday", "current_time": "14:00", "current_service": "cleaning"}}, "matches": {"yes how many reservations are there": {"intent": "off_map", "confidence": 0.5}, "how many reservations are there": {"intent": "off_map", "confidence": 0.4}}, "text": "Yes. How many reservations are there?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "John Carter", "current_day": "tuesday", "current_time": "14:00", "current_service": "cleaning"}}, "matches": {"yes how many orders are there": {"intent": "off_map", "confidence": 0.5}, "how many orders are there": {"intent": "off_map", "confidence": 0.4}}, "text": "Yes. How many orders are there?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}}
+  ]
+}

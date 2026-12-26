@@ -2,15 +2,19 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
+	"github.com/fonoster/answr/core"
 	"github.com/fonoster/answr/engine"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/deepgram"
 	"github.com/fonoster/answr/providers/elevenlabs"
+	"github.com/fonoster/answr/spec"
 	"github.com/fonoster/answr/speech"
 )
 
@@ -28,16 +32,25 @@ func (s *serving) connectSpeech(a *served) error {
 	if hears != "deepgram" || !strings.HasPrefix(model, "flux-") {
 		return refuse("Answr can't hear with " + want.STT + ", only with a Flux model of Deepgram, such as deepgram/flux-general-en-v1.5")
 	}
-	if !canSpeak(want.Voice) {
+	recorded := a.onlyRecordings()
+	if !canSpeak(want.Voice) && !recorded {
 		return refuse(errVoice(want.Voice).Error())
 	}
 	ears, noEars, err := s.find(a, want.STT)
 	if err != nil {
 		return err
 	}
-	voice, noVoice, err := s.voice(a, want.Voice)
-	if err != nil {
-		return err
+	voice, noVoice := speech.Voice{Name: want.Voice, TTS: onlyRecorded{}}, ""
+	has := func(text string) bool {
+		_, ok := a.bundle.Clips[spec.ClipID(want.Voice, text)]
+		return ok
+	}
+	if recorded {
+		a.bundle.Graph = core.OnlyRecorded(a.bundle.Graph, has)
+	} else {
+		if voice, noVoice, err = s.voice(a, want.Voice); err != nil {
+			return err
+		}
 	}
 	if a.mute = cmp.Or(noEars, noVoice); a.mute != "" {
 		if speaks := providerOf(want.Voice); noEars != "" && noVoice != "" && hears != speaks {
@@ -50,8 +63,18 @@ func (s *serving) connectSpeech(a *served) error {
 		return s.wrong(hears, err)
 	}
 	voice.Clips = speech.Recordings(a.bundle.Clips)
+	graph := *a.bundle.Graph
+	graph.Recorded = has
+	a.bundle.Graph = &graph
 	a.speech = &engine.Speech{STT: stt, Model: model, Voice: voice}
 	return nil
+}
+
+// onlyRecorded is a voice that Answr has recordings of and can't ask for more, as in the ready-made agents.
+type onlyRecorded struct{}
+
+func (onlyRecorded) Speak(context.Context, providers.Speech) (io.ReadCloser, error) {
+	return nil, &providers.Error{Provider: "tts", Kind: providers.KindUnavailable, Message: "there are only recordings of this voice"}
 }
 
 func canSpeak(voice string) bool {

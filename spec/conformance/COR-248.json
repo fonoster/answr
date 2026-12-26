@@ -1,0 +1,32 @@
+{
+  "id": "COR-248",
+  "title": "Words of the live model leave the caller the word, when the handler says so",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book a visit", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "say", "line": "book.day", "text": "What day?"}
+      ] },
+    { "event": {"type": "heard", "text": "Friday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] },
+    { "event": {"type": "heard", "text": "my parrot talks", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "my parrot talks", "flow": "book"}
+      ] },
+    { "event": {"type": "live_done", "text": "Ha, I'd love to hear that."},
+      "effects": [
+        {"type": "say", "text": "Ha, I'd love to hear that."}
+      ] },
+    { "event": {"type": "heard", "text": "okay", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.time.again", "text": "So, what time?"}
+      ] }
+  ]
+}

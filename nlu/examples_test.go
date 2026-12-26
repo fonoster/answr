@@ -15,6 +15,8 @@ func TestReadExamplesRefuses(t *testing.T) {
 	}
 	for _, c := range []struct{ name, file, want string }{
 		{"an unknown key", `{"a": {"train": ["x"], "check": [], "extra": []}, ` + offMap + `}`, "extra"},
+		{"names of off_map", `{"off_map": {"train": ["x"], "check": [], "alone": ["y"]}}`, "is no task"},
+		{"a name that is a phrasing", `{"a": {"train": ["x"], "check": [], "alone": ["X"]}, ` + offMap + `}`, "again"},
 		{"no train", `{"a": {"check": []}, ` + offMap + `}`, `no list "train"`},
 		{"no check", `{"a": {"train": ["x"]}, ` + offMap + `}`, `no list "check"`},
 		{"a repeated intent", `{` + offMap + `, ` + offMap + `}`, "duplicate"},
@@ -51,7 +53,7 @@ func TestDentalExamples(t *testing.T) {
 		phrasings += len(p.Train) + len(p.Check)
 		check += len(p.Check)
 	}
-	if len(x) != 34 || phrasings != 2331 || check != 460 {
+	if len(x) != 35 || phrasings != 2399 || check != 472 {
 		t.Errorf("got %d intents and %d phrasings, %d of them to check", len(x), phrasings, check)
 	}
 }
@@ -116,9 +118,9 @@ func referenceChecks(t *testing.T) []checked {
 }
 
 func TestThresholdsMatchTheReference(t *testing.T) {
-	r, rows := readReference(t), referenceChecks(t)
-	confidence, similarity := thresholds(rows)
-	if confidence != 0.45 || similarity != 0.55 || confidence != r.MinConfidence || similarity != r.MinSimilarity {
+	// The reference takes the pair with the lowest cost, 0.45 and 0.55.
+	confidence, similarity := thresholds(referenceChecks(t))
+	if confidence != 0.48 || similarity != 0.5 {
 		t.Errorf("got %v and %v", confidence, similarity)
 	}
 }

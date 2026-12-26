@@ -44,24 +44,29 @@ ANSWR_MODEL_TESTS=1 go test -race -v -run TestModelConcurrent ./nlu/
 # The bundle of the dental agent, with the same model. No LLM and no network.
 go run ./cmd/answr retrain examples/dental -o dental.answr
 
-# The same agent from its agent.yaml. The LLM's answers are in examples/dental/recorded, so it is free. It passes 32 of the 35 calls.
+# The same agent from its agent.yaml. The LLM's answers are in examples/dental/recorded, so it is free. It passes 42 of the 45 calls.
 go run ./cmd/answr compile examples/dental/agent.yaml -o dental.answr
 ANSWR_REKEY=1 go test -run TestCMP001 ./compiler   # after a change to a prompt, keep the recorded answers
 
 # Talk to it. Each line you type is a sentence of the caller. The tools are fake, so nothing real is booked.
 go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 
-# Its 44 scripted calls. The exit code is 1 when one fails.
+# Its 45 scripted calls. The exit code is 1 when one fails.
 go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
 
-# Serve it over HTTP on 127.0.0.1:8080, to test an app against. docs/FAKES.md says how to script its tools.
+# Serve it over HTTP on 127.0.0.1:26797, to test an app against. docs/FAKES.md says how to script its tools.
 go run ./cmd/answr-fake dental.answr
 
 # Serve it with its real tools, which are in the first command. docs/SERVE.md has the rest.
 go run ./examples/dental/clinic
 go run ./cmd/answr serve dental.answr
 
-# The archive of a release for this machine, in dist/, with the ready-made agents: every example that has a graph.json.
+# Call it from a browser: examples/playground.py, or playground-live.py with a Deepgram key. The first needs the recorded
+# agents/dental.answr of make-agents.sh in the current folder. A release has them as single files, and not in its archives.
+
+# The archives of a release for this machine, in dist/: answr with the ready-made agents, which are every example that has a
+# graph.json, and answr-fake.
+# It needs uv, and records the dental agent with Kokoro, free. The first time that takes the better part of an hour.
 go build -o answr ./cmd/answr && .scripts/make-agents.sh ./answr
 .scripts/release.sh v0.0.0 macos-arm64
 ```
@@ -107,3 +112,10 @@ control API of `answr-fake`.
 - 2026-12-25: A bundle names its live LLM in `live.json`, and its recognizer and voice in `speech.json`. Never a key.
 - 2026-12-25: `--paid` needs `--max-cost`, in dollars.
 - 2026-12-25: What is known of a call are notes, written by separate components. Only the caller's words can agree to something.
+- 2026-12-25: A slot says how long its value is kept: `keep: call` or `keep: task`. The compiler sets it from the prompt, and the newest
+  value wins. Without it, an open value lasts for the call and a closed one for the task.
+- 2026-12-25: The default port is 26797, ANSWR on a phone keypad, for `answr serve` and `answr-fake`.
+- 2026-12-25: A clear yes counts when the rest of the sentence isn't understood. A yes with a condition never books.
+- 2026-12-25: A reply can depend on the moment and on what is known, never on a value (`at` and `not`).
+- 2026-12-25: The graph leads the call. The live LLM is part of the design: it adds one piece of reply where the plan has no good one, between
+  our start and our question. It never asks the next question and never writes. When it is late, our planned words are said.

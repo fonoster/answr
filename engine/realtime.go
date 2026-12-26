@@ -531,7 +531,7 @@ func (c *realtime) begin() (*speech.Call, error) {
 	}
 	c.record = c.engine.newRecord(c.agent, c.id)
 	s, greeting, err := c.agent.Agent.Start(c.ctx, session.Options{
-		ID: c.id, Date: date, Seed: c.engine.Seed, Context: c.context, Client: c.askClient, Watch: watch(c.record),
+		ID: c.id, Date: date, Seed: c.engine.seed(), Context: c.context, Client: c.askClient, Watch: watch(c.record),
 	})
 	if err != nil {
 		return nil, err
@@ -671,6 +671,8 @@ func (c *realtime) happened(e speech.Event) {
 		if e.Reply > 0 && !c.answered {
 			c.answer("cancelled", e.Heard)
 		}
+	case speech.Late:
+		c.engine.Log.Warn("the caller's words come late", "agent", c.agent.Name, "session", c.id, "late", e.By)
 	case speech.Failed:
 		c.log("something failed in a call over audio", e.Err)
 		c.fail(&failure{http.StatusInternalServerError, "engine_error", "", "something failed, and the call goes on"}, "")

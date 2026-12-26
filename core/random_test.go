@@ -13,7 +13,7 @@ import (
 
 // TestRandom feeds random valid events to whole sessions. pureStep checks that no argument changes.
 func TestRandom(t *testing.T) {
-	for _, file := range []string{cases + "/graphs/visits.json", cases + "/graphs/trips.json", dentalGraph} {
+	for _, file := range []string{cases + "/graphs/visits.json", cases + "/graphs/trips.json", cases + "/graphs/moments.json", dentalGraph, "../examples/dental/by-hand/graph.json"} {
 		t.Run(filepath.Base(filepath.Dir(file))+"/"+filepath.Base(file), func(t *testing.T) {
 			g := loadGraph(t, file)
 			finished := 0

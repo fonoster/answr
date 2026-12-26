@@ -387,6 +387,13 @@ func purposefulEvent(g *spec.Graph, s spec.State, calls map[string]string, rando
 	return randomEvent(g, s, calls, random)
 }
 
+// isClearYes says that the yes of a sentence counts, although something else in it wasn't understood.
+func isClearYes(g *spec.Graph, r spec.Reading) bool {
+	return hasIntent(r, affirm) && !slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool {
+		return slices.Contains([]string{deny, stopTask, goodbye}, i.ID) || g.Intents[i.ID].Kind == spec.KindFlow
+	})
+}
+
 func withoutConfirms(t *testing.T, file string) *spec.Graph {
 	var remove []jsonpatch.Patch
 	for id, flow := range loadGraph(t, file).Flows {
@@ -447,7 +454,7 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			continue
 		}
 		log = append(log, encode(t, e)+"\n    "+encode(t, effects))
-		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && !busy(s) && !hasIntent(h.Reading, offMap) {
+		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && !busy(s) && (!hasIntent(h.Reading, offMap) || isClearYes(g, h.Reading)) {
 			now := agreement(g, s, h.Reading, agreed)
 			if s.Aside != nil && agreed != nil {
 				// Only an accepted offer of a lookup changes what was agreed for the task it interrupted.
@@ -458,7 +465,8 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			agreed = now
 		}
 		if done, ok := e.(spec.LiveDone); ok && s.Stale == 0 {
-			agreed = handedAgreement(g, s, done, agreed)
+			own := spec.Reading{Intents: said.asks[s.Live.Rest.Heard.Text]}
+			agreed = handedAgreement(g, s, done, hasIntent(own, deny) || hasIntent(own, stopTask), agreed)
 		}
 		if agreed != nil {
 			earlier = append(earlier, agreed)
@@ -573,8 +581,9 @@ func carriedOut(t *testing.T, g *spec.Graph, s spec.State, flow string) bool {
 	return false
 }
 
-// handedAgreement is what the caller has agreed to after the live model hands a sentence back.
-func handedAgreement(g *spec.Graph, s spec.State, done spec.LiveDone, before spec.Values) spec.Values {
+// handedAgreement is what the caller has agreed to after the live model hands a sentence back. `no` says that the caller's own
+// sentence has a no or a stop.
+func handedAgreement(g *spec.Graph, s spec.State, done spec.LiveDone, no bool, before spec.Values) spec.Values {
 	if done.Intent == nil && len(done.Values) == 0 || s.Task.Waiting.For != spec.WaitingConfirm && s.Task.Waiting.For != spec.WaitingOffer {
 		return before
 	}
@@ -586,7 +595,7 @@ func handedAgreement(g *spec.Graph, s spec.State, done spec.LiveDone, before spe
 		r.Intents = []spec.IntentReading{{ID: *done.Intent}}
 	}
 	now := agreement(g, s, r, nil)
-	if now == nil || s.Live.Waited || s.Live.Denied || len(done.Values) == 0 && !hasIntent(r, affirm) {
+	if now == nil || no || s.Live.Waited || s.Live.Denied || len(done.Values) == 0 && !hasIntent(r, affirm) {
 		if s.Aside != nil {
 			return before
 		}

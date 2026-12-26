@@ -48,6 +48,7 @@ type Matcher struct {
 type Match struct {
 	Intent     string  // spec.OffMap when not sure enough
 	Confidence float64 // of the best intent, also when it was not enough
+	Alone      string  // the intent that the sentence only names, as in "appointment", or "". Whether it counts depends on the call
 }
 
 // NewMatcher runs h on the vectors of e. The error is ErrOtherModel when h was trained on another model.
@@ -86,8 +87,8 @@ func (m *Matcher) Match(ctx context.Context, text string) (Match, error) {
 	if err != nil {
 		return Match{}, err
 	}
-	b := m.head.best(v)
-	return Match{b.decide(m.head.minConfidence, m.head.minSimilarity), b.confidence}, nil
+	b := m.head.best(v, spell(clean, m.head.words))
+	return Match{b.decide(m.head.minConfidence, m.head.minSimilarity), b.confidence, m.head.named(v, b.similarity)}, nil
 }
 
 func embed(ctx context.Context, e Embedder, clean string) ([]float32, error) {
@@ -108,11 +109,15 @@ type best struct {
 	similarity float64 // with the closest training phrasing of that intent
 }
 
-func (h *Head) best(v []float32) best {
+func (h *Head) best(v []float32, spelled []feature) best {
 	d := len(v)
+	w := d + h.words
 	p := make([]float64, len(h.intents))
 	for i := range p {
-		p[i] = dot(h.coef[i*d:(i+1)*d], v) + float64(h.bias[i])
+		p[i] = dot(h.coef[i*w:i*w+d], v) + float64(h.bias[i])
+		for _, f := range spelled {
+			p[i] += float64(h.coef[i*w+d+f.at]) * f.value
+		}
 	}
 	softmax(p)
 	top := 0
@@ -130,7 +135,7 @@ func (h *Head) best(v []float32) best {
 			miss = max(miss, dot(h.vectors[i*d:(i+1)*d], v))
 		}
 	}
-	if miss >= nearMiss && miss > similarity {
+	if p[top] < sure && miss >= nearMiss && miss > similarity {
 		return best{spec.OffMap, p[top], miss}
 	}
 	return best{h.intents[top], p[top], similarity}
@@ -139,6 +144,25 @@ func (h *Head) best(v []float32) best {
 // nearMiss is how close a sentence has to be to a phrasing of off_map to be off the map, whatever intent it sounds like. The
 // weights can't tell "why was my visit canceled" from "I want my visit canceled", since off_map has phrasings about everything.
 const nearMiss = 0.85
+
+// sure is the confidence from where that doesn't count: "cancel my visit" is close to "who canceled my visit" too.
+const sure = 0.9
+
+// nearName is how close a sentence has to be to a phrasing of "alone" to only name what a task is for. "An appointment, please"
+// is, and "a visit for my son" isn't.
+const nearName = 0.9
+
+// named gives the intent that a sentence only names, when nothing it was trained on is closer.
+func (h *Head) named(v []float32, similarity float64) string {
+	d, name := len(v), ""
+	top := max(nearName, similarity)
+	for i, owner := range h.aloneOwner {
+		if s := dot(h.alone[i*d:(i+1)*d], v); s >= top && (name == "" || s > top) {
+			top, name = s, h.intents[owner]
+		}
+	}
+	return name
+}
 
 func (b best) decide(minConfidence, minSimilarity float64) string {
 	if b.confidence >= minConfidence && b.similarity >= minSimilarity {

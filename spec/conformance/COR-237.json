@@ -1,0 +1,32 @@
+{
+  "id": "COR-237",
+  "title": "What only looks something up goes out before the live model is asked, and a write that nobody confirmed waits for it",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op": "remove", "path": "/flows/book/steps/4"}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Ana Diaz, can I bring my parrot?", "reading": {"intents": [{"id": "book", "confidence": 1}, {"id": "off_map", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "ask_live", "text": "book Friday at nine for Ana Diaz, can I bring my parrot?", "flow": "book"}
+      ] },
+    { "event": {"type": "live_done", "text": "It can wait outside."},
+      "effects": [
+        {"type": "say", "text": "It can wait outside."},
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
+      "effects": [
+        {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

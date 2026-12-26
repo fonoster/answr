@@ -9,9 +9,27 @@ agent converses is for the benchmark agents and their evals.
 ## Run it as a server
 
 `answr-fake` is for an app that talks to Answr. It is the real [engine](ARCHITECTURE.md#llm-interface) and the real matching
-model, with fake providers. It asks for no key, and ignores one that is sent. It comes with [the
-download](../README.md#try-it). With Go, a C compiler and a checkout of this repository (the first command downloads up to
-349 MB, once):
+model, with fake providers. It asks for no key, and ignores one that is sent.
+
+It is a download of its own, and uses the model that `answr setup` downloads. So first [install Answr](INSTALL.md), and then, in its
+folder:
+
+```bash
+curl -fLO https://github.com/fonoster/answr/releases/latest/download/answr-fake-macos-arm64.tar.gz
+tar -xzf answr-fake-macos-arm64.tar.gz
+./answr-fake-macos-arm64/answr-fake agents/dental.answr
+```
+
+On Linux, write `linux-x64` or `linux-arm64` instead of `macos-arm64`. On Windows, in PowerShell:
+
+```powershell
+curl.exe -fLO https://github.com/fonoster/answr/releases/latest/download/answr-fake-windows-x64.zip
+tar -xf answr-fake-windows-x64.zip
+.\answr-fake-windows-x64\answr-fake agents/dental.answr
+```
+
+Or from the source, with Go, a C compiler and a checkout of this repository. The rest of this page uses this agent. The first
+command downloads up to 349 MB, once:
 
 ```bash
 go run ./cmd/answr setup
@@ -19,14 +37,14 @@ go run ./cmd/answr retrain examples/dental -o front-desk.answr
 go run ./cmd/answr-fake front-desk.answr
 ```
 ```console
-answr-fake listening on 127.0.0.1:8080
+answr-fake listening on 127.0.0.1:26797
 agents: front-desk
 ```
 
 | Argument | Default | |
 | :--- | :--- | :--- |
 | One or more bundles | | Files or directories. The name of an agent is the last part of its path, without `.answr`. Two equal names are an error |
-| `--listen` | `127.0.0.1:8080` | With port 0, any free one. The first line has the real address, for a test that starts the command |
+| `--listen` | `127.0.0.1:26797` | With port 0, any free one. The first line has the real address, for a test that starts the command |
 
 Both lines go to stdout once it answers requests, and the log to stderr. Ctrl-C or SIGTERM stops it with exit code 0. An error
 is 1, and a mistake in the arguments is 2.
@@ -42,7 +60,7 @@ First say what the tools answer, over the [control API](#control-api). It is on 
 script them. Without rules every tool fails, and the agent says that it can't reach its system. All agents share the rules.
 
 ```bash
-jq '{script: .}' examples/dental/fake-tools.json | curl -X PUT localhost:8080/providers/tools -d @-
+jq '{script: .}' examples/dental/fake-tools.json | curl -X PUT localhost:26797/providers/tools -d @-
 ```
 
 An app picks a new `Answr-Session` for each call, and sends **the whole conversation** each time:
@@ -52,7 +70,7 @@ call='[]'
 say() {
   call=$(jq -c --arg text "$1" '. + [{role: "user", content: $text}]' <<< "$call")
   answer=$(jq '{model: "front-desk", messages: .}' <<< "$call" |
-    curl -s localhost:8080/v1/chat/completions -H "Content-Type: application/json" -H "Answr-Session: call-1" -d @-)
+    curl -s localhost:26797/v1/chat/completions -H "Content-Type: application/json" -H "Answr-Session: call-1" -d @-)
   call=$(jq -c --argjson answer "$answer" '. + [$answer.choices[0].message | {role, content}]' <<< "$call")
   jq -r '"\(.answr.status): \(.choices[0].message.content)"' <<< "$answer"
 }
@@ -65,7 +83,7 @@ say "no that's all, thanks"
 ```text
 open: Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?
 open: What's your first and last name?
-open: So that's a checkup on Friday at ten thirty. The name is Ana Perez. Shall I book it?
+open: So that's a checkup on Friday at ten thirty. Shall I book it?
 open: You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?
 ended: Thanks for calling. Have a great day!
 ```
@@ -74,14 +92,14 @@ Send the whole history, with the words that the agent gave, and not only the las
 [which answers the caller heard](ARCHITECTURE.md#llm-interface). If your app says something by itself while it waits, keep it
 generic, such as "One moment, please.": a filler with the agent's own words counts as proof that the caller heard the answer.
 
-`curl localhost:8080/providers/tools/requests` then lists what was asked of the tools. The `Idempotency-Key` tells the calls
+`curl localhost:26797/providers/tools/requests` then lists what was asked of the tools. The `Idempotency-Key` tells the calls
 apart: `"call-1/c1"` is the first request of `call-1`. `POST /reset` starts again, with no sessions and no rules.
 
 **A sentence that the agent has no answer for goes to the fake LLM**, when the bundle has a `live.json`. Script what it says, or
 what it hands back to the agent:
 
 ```bash
-curl -X PUT localhost:8080/providers/llm -d '{"script": [
+curl -X PUT localhost:26797/providers/llm -d '{"script": [
   { "content": "Sure, parrots are welcome." },
   { "tool_calls": [{ "name": "hand_back", "arguments": { "values": { "day": "friday" } } }] }
 ]}'
@@ -91,11 +109,11 @@ Each live turn takes the next entry. Without a script, or when it runs out, the 
 `GET /providers/llm/requests` has what it was asked.
 
 The voice and the recognizer are for [calls over audio](ARCHITECTURE.md#speech-interface), at
-`ws://localhost:8080/v1/realtime?model=front-desk`. Send `response.create` for the greeting. The recognizer hears its
+`ws://localhost:26797/v1/realtime?model=front-desk`. Send `response.create` for the greeting. The recognizer hears its
 script, and not the audio. Its clock is the audio that you send, so send silence all the time:
 
 ```bash
-curl -X PUT localhost:8080/providers/stt -d '{"script": [{"atMs": 5000, "text": "I want a checkup on Friday at nine"}]}'
+curl -X PUT localhost:26797/providers/stt -d '{"script": [{"atMs": 5000, "text": "I want a checkup on Friday at nine"}]}'
 ```
 
 ### Read `answr.status`
@@ -108,7 +126,7 @@ curl -X PUT localhost:8080/providers/stt -d '{"script": [{"atMs": 5000, "text": 
 
 ### Pipecat
 
-[Connect Pipecat](../README.md#connect-pipecat) has a bot that works with `answr-fake` as it does with `answr serve`.
+[Connect Pipecat](PIPECAT.md) has a bot that works with `answr-fake` as it does with `answr serve`.
 
 ## Start them from a Go test
 
@@ -233,7 +251,7 @@ can't be is an error. From Go, `Set` panics on one.
 | `GET /providers/{name}/requests` | What it was asked, oldest first |
 | `POST /reset` | The same as `Reset()`. In `answr-fake` it first waits for the turns that are running, and also forgets every session. 204 |
 
-`CONTROL` is `http://localhost:8080` for `answr-fake`.
+`CONTROL` is `http://localhost:26797` for `answr-fake`.
 
 ```bash
 curl -X PUT "$CONTROL/providers/tools" -d '{

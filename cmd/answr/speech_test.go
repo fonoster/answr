@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +23,8 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/internal/jsonpatch"
+	"github.com/fonoster/answr/providers"
 )
 
 const (
@@ -206,7 +209,7 @@ func TestCMP016_CompiledCall(t *testing.T) {
 		t.Errorf("it kept %d of %d recordings", len(files), len(first))
 	}
 	got = agent.paid(sol, "5")
-	if rest := agent.voices.asked(); got.code != 0 || len(first)+len(rest) != texts || !strings.Contains(got.out, "recordings: 808 of 808 texts. 5 lines") {
+	if rest := agent.voices.asked(); got.code != 0 || len(first)+len(rest) != texts || !strings.Contains(got.out, "Recorded      808 of 808 texts\n                5 lines always spoken live\n") {
 		t.Fatalf("the rest: got %+v after %d and %d recordings", got, len(first), len(rest))
 	}
 	bundle := readFile(t, agent.out)
@@ -397,8 +400,67 @@ func talk(t *testing.T, s *server, says chan<- string, caller []string) []string
 	}
 }
 
-// onAnyPort is for a server without a file, which asks for port 8080.
+// onAnyPort is for a server without a file, which asks for port 26797.
 func onAnyPort(c command) command {
 	c.listen = func(network, _ string) (net.Listener, error) { return net.Listen(network, "127.0.0.1:0") }
 	return c
+}
+
+// The ready-made agent has everything recorded, in a voice that Answr can't ask for more. It needs only a key to hear.
+func TestServeOnlyRecordings(t *testing.T) {
+	open, bundle := dentalBundle(t)
+	const voice = "kokoro/af_heart"
+	source := &compiler.Source{Files: map[string][]byte{compiler.GraphPath: readFile(t, filepath.Join(repo, "examples/dental/graph.json"))}}
+	if err := (&compiler.Voice{Name: voice, TTS: blip{}, Dir: t.TempDir()}).Record(t.Context(), source); err != nil {
+		t.Fatal(err)
+	}
+	delete(source.Files, compiler.GraphPath)
+	source.Files["live.json"] = readFile(t, filepath.Join(repo, "examples/dental/live.json"))
+	source.Files[compiler.SpeechPath] = []byte(`{"stt": "deepgram/flux-general-en-v1.5", "voice": "` + voice + `"}`)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "front-desk")
+	if err := os.Rename(unpackWith(t, bundle, source.Files, append(offline(), jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0.7})...), path); err != nil {
+		t.Fatal(err)
+	}
+
+	says := make(chan string)
+	command := onAnyPort(serveCommand(open))
+	command.addresses = map[string]string{"deepgram": fakeDeepgram(t, says)}
+	for provider, name := range keyNames {
+		if provider != compilesOnly {
+			t.Setenv(name, "")
+		}
+	}
+	t.Chdir(dir)
+	if err := os.WriteFile("front-desk-tools.json", readFile(t, filepath.Join(repo, "examples/dental/fake-tools.json")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := startServe(t, command, path)
+	if want := []string{
+		"Answr is running on " + s.url + ", for this machine only",
+		"Agent: front-desk. Its bookings are pretend.",
+		"No live LLM: it only knows what was planned.",
+	}; !slices.Equal(s.lines, want) {
+		t.Errorf("without a key: got %q", s.lines)
+	}
+	t.Setenv("OPENAI_API_KEY", "not-the-one-it-needs")
+	if s := startServe(t, command, path); !strings.HasSuffix(s.lines[3], "set GROQ_API_KEY to use it") || !strings.HasSuffix(s.lines[4], "set DEEPGRAM_API_KEY to use it") {
+		t.Errorf("with another key: got %q", s.lines)
+	}
+	t.Setenv("DEEPGRAM_API_KEY", deepgramKey)
+	s = startServe(t, command, path)
+	said := talk(t, s, says, []string{checkup, "yes please", "Ana Perez", "yes"})
+	if len(said) != 5 || !strings.Contains(said[3], "Shall I book it?") || !strings.Contains(said[4], "You're all set") {
+		t.Errorf("the agent said %q: %s", said, s.log)
+	}
+	if strings.Contains(s.log.String(), "WARN") {
+		t.Errorf("got the log %s", s.log)
+	}
+}
+
+// blip says everything in 40 ms.
+type blip struct{}
+
+func (blip) Speak(context.Context, providers.Speech) (io.ReadCloser, error) {
+	return io.NopCloser(bytes.NewReader(make([]byte, 40*48))), nil
 }

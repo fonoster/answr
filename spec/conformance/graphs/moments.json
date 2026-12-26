@@ -1,0 +1,825 @@
+{
+  "answr": "0.1",
+  "agent": {
+    "name": "Small Clinic",
+    "language": "en-US"
+  },
+  "entities": {
+    "weekday": {
+      "type": "weekday",
+      "values": {
+        "monday": {
+          "say": "Monday"
+        },
+        "tuesday": {
+          "say": "Tuesday"
+        },
+        "friday": {
+          "say": "Friday"
+        }
+      }
+    },
+    "time": {
+      "type": "time",
+      "values": {
+        "09:00": {
+          "say": "nine"
+        },
+        "10:30": {
+          "say": "ten thirty"
+        },
+        "11:00": {
+          "say": "eleven"
+        }
+      }
+    },
+    "person_name": {
+      "type": "person_name",
+      "minWords": 2
+    }
+  },
+  "slots": {
+    "day": {
+      "entity": "weekday"
+    },
+    "time": {
+      "entity": "time"
+    },
+    "name": {
+      "entity": "person_name",
+      "keep": "call",
+      "from": "caller"
+    },
+    "offer_day": {
+      "entity": "weekday",
+      "filledBy": "tool"
+    },
+    "offer_time": {
+      "entity": "time",
+      "filledBy": "tool"
+    },
+    "caller": {
+      "entity": "person_name",
+      "keep": "call",
+      "cues": [
+        "this is"
+      ]
+    }
+  },
+  "tools": {
+    "check": {
+      "description": "See if a time is open.",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "time"
+        ]
+      },
+      "outcomes": {
+        "open": {},
+        "taken": {
+          "fields": {
+            "day": "offer_day",
+            "time": "offer_time"
+          }
+        },
+        "full": {}
+      }
+    },
+    "first_opening": {
+      "description": "Find the first open time on a day.",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "day"
+        ]
+      },
+      "outcomes": {
+        "found": {
+          "fields": {
+            "time": "offer_time"
+          }
+        },
+        "last_one": {
+          "fields": {
+            "time": "offer_time"
+          }
+        }
+      }
+    },
+    "book": {
+      "description": "Book a visit.",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "time",
+          "name"
+        ]
+      },
+      "outcomes": {
+        "booked": {}
+      }
+    },
+    "cancel": {
+      "description": "Cancel a visit.",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "outcomes": {
+        "canceled": {}
+      }
+    }
+  },
+  "intents": {
+    "book": {
+      "kind": "flow",
+      "description": "Book a visit.",
+      "replies": [
+        {
+          "not": [
+            "book.booked",
+            "hurts"
+          ],
+          "line": "sure"
+        }
+      ]
+    },
+    "cancel": {
+      "kind": "flow",
+      "description": "Cancel a visit."
+    },
+    "opening": {
+      "kind": "flow",
+      "description": "Ask for the first open time."
+    },
+    "hours": {
+      "kind": "answer",
+      "description": "When we are open.",
+      "line": "answer.hours"
+    },
+    "price": {
+      "kind": "answer",
+      "description": "What a visit costs.",
+      "replies": [
+        {
+          "line": "answer.price",
+          "again": "price.again"
+        }
+      ]
+    },
+    "parking": {
+      "kind": "answer",
+      "description": "Where to park.",
+      "replies": [
+        {
+          "at": [
+            "book.booked"
+          ],
+          "line": "parking.booked"
+        },
+        {
+          "at": [
+            "slot:name"
+          ],
+          "line": "parking.name"
+        },
+        {
+          "line": "parking",
+          "asks": {
+            "line": "parking.book",
+            "yes": "book"
+          }
+        }
+      ]
+    },
+    "not_yet": {
+      "kind": "answer",
+      "description": "Isn't ready to decide.",
+      "replies": [
+        {
+          "line": "not_yet",
+          "again": "not_yet.again",
+          "next": "hold"
+        }
+      ]
+    },
+    "hurts": {
+      "kind": "answer",
+      "description": "Asks if it hurts.",
+      "replies": [
+        {
+          "line": "hurts",
+          "live": true
+        }
+      ]
+    },
+    "for_son": {
+      "kind": "answer",
+      "description": "The visit is for their son.",
+      "replies": [
+        {
+          "line": "for_son",
+          "next": "ask"
+        }
+      ],
+      "clears": [
+        "name"
+      ]
+    },
+    "tired": {
+      "kind": "answer",
+      "description": "Is tired of a long week.",
+      "replies": [
+        {
+          "line": "tired",
+          "offer": {
+            "day": "friday"
+          }
+        }
+      ]
+    },
+    "bleeding": {
+      "kind": "answer",
+      "description": "Bleeds a lot.",
+      "replies": [
+        {
+          "line": "bleeding",
+          "again": "bleeding.again",
+          "asks": {
+            "line": "bleeding.ride",
+            "yes": "has_ride",
+            "no": "no_ride"
+          }
+        }
+      ],
+      "drops": {
+        "until": [
+          "stopped"
+        ]
+      }
+    },
+    "has_ride": {
+      "kind": "answer",
+      "description": "Somebody can take them.",
+      "replies": [
+        {
+          "line": "has_ride",
+          "next": "room"
+        }
+      ]
+    },
+    "no_ride": {
+      "kind": "answer",
+      "description": "Nobody can take them.",
+      "replies": [
+        {
+          "line": "no_ride"
+        }
+      ]
+    },
+    "stopped": {
+      "kind": "answer",
+      "description": "The bleeding stopped.",
+      "replies": [
+        {
+          "line": "stopped"
+        }
+      ]
+    },
+    "wrong_number": {
+      "kind": "answer",
+      "description": "Called the wrong number.",
+      "replies": [
+        {
+          "line": "wrong_number",
+          "next": "end"
+        }
+      ]
+    },
+    "goodbye": {
+      "kind": "control",
+      "description": "Ends the call.",
+      "replies": [
+        {
+          "at": [
+            "book.booked"
+          ],
+          "line": "goodbye.booked"
+        },
+        {
+          "line": "goodbye"
+        }
+      ]
+    },
+    "sale": {
+      "kind": "answer",
+      "description": "Asks about Monday's sale.",
+      "replies": [
+        {
+          "line": "sale",
+          "offer": {
+            "day": "monday"
+          },
+          "asks": {
+            "line": "sale.book",
+            "yes": "book"
+          }
+        }
+      ]
+    },
+    "is_open": {
+      "kind": "flow",
+      "description": "Asks if a time is open."
+    }
+  },
+  "flows": {
+    "book": {
+      "steps": [
+        {
+          "id": "day",
+          "collect": "day",
+          "ask": "book.day",
+          "invalid": "book.day.invalid",
+          "again": "book.day.again"
+        },
+        {
+          "id": "time",
+          "collect": "time",
+          "ask": "book.time",
+          "invalid": "book.time.invalid",
+          "again": "book.time.again"
+        },
+        {
+          "id": "check",
+          "call": "check",
+          "with": {
+            "day": "day",
+            "time": "time"
+          },
+          "on": {
+            "open": {
+              "then": "next"
+            },
+            "taken": {
+              "then": "offer",
+              "say": "book.taken",
+              "again": "book.taken.again",
+              "set": {
+                "day": "offer_day",
+                "time": "offer_time"
+              }
+            },
+            "full": {
+              "then": "ask",
+              "say": "book.full",
+              "clear": [
+                "day"
+              ]
+            }
+          },
+          "handlers": {
+            "no": [
+              {
+                "then": "ask",
+                "clear": [
+                  "day",
+                  "time"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "book.name",
+          "invalid": "book.name.invalid",
+          "partial": "book.name.partial",
+          "again": "book.name.again"
+        },
+        {
+          "id": "confirm",
+          "confirm": "book.confirm",
+          "again": "book.confirm.again"
+        },
+        {
+          "id": "book",
+          "call": "book",
+          "with": {
+            "day": "day",
+            "time": "time",
+            "name": "name"
+          },
+          "on": {
+            "booked": {
+              "then": "finish",
+              "say": "book.booked"
+            }
+          }
+        }
+      ],
+      "back": {
+        "line": "book.back"
+      }
+    },
+    "cancel": {
+      "steps": [
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "cancel.name",
+          "invalid": "cancel.name.invalid"
+        },
+        {
+          "id": "confirm",
+          "confirm": "cancel.confirm"
+        },
+        {
+          "id": "cancel",
+          "call": "cancel",
+          "with": {
+            "name": "name"
+          },
+          "on": {
+            "canceled": {
+              "then": "finish",
+              "say": "cancel.canceled"
+            }
+          }
+        }
+      ]
+    },
+    "opening": {
+      "steps": [
+        {
+          "id": "day",
+          "collect": "day",
+          "ask": "opening.day",
+          "invalid": "opening.day.invalid"
+        },
+        {
+          "id": "first_opening",
+          "call": "first_opening",
+          "with": {
+            "day": "day"
+          },
+          "on": {
+            "found": {
+              "then": "finish",
+              "say": "opening.found"
+            },
+            "last_one": {
+              "then": "offer",
+              "say": "opening.last_one",
+              "set": {
+                "time": "offer_time"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "is_open": {
+      "steps": [
+        {
+          "id": "day",
+          "collect": "day",
+          "ask": "book.day",
+          "invalid": "book.day.invalid",
+          "again": "book.day.again"
+        },
+        {
+          "id": "time",
+          "collect": "time",
+          "ask": "book.time",
+          "invalid": "book.time.invalid",
+          "again": "book.time.again"
+        },
+        {
+          "id": "look",
+          "call": "check",
+          "with": {
+            "day": "day",
+            "time": "time"
+          },
+          "on": {
+            "open": {
+              "then": "finish",
+              "say": "is_open.open",
+              "asks": {
+                "line": "is_open.want",
+                "yes": "book"
+              }
+            },
+            "taken": {
+              "then": "finish",
+              "say": "is_open.taken"
+            },
+            "full": {
+              "then": "finish",
+              "say": "is_open.taken"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "handlers": {
+    "tool_error": [
+      {
+        "then": "finish",
+        "say": "common.tool_error"
+      }
+    ],
+    "no": [
+      {
+        "then": "ask",
+        "say": "common.what_change"
+      }
+    ],
+    "off_map": [
+      {
+        "then": "live",
+        "say": "common.not_understood",
+        "next": "room"
+      }
+    ],
+    "silence": [
+      {
+        "then": "stay",
+        "say": "common.still_there"
+      }
+    ]
+  },
+  "completed": {
+    "say": "common.anything_else",
+    "on": {
+      "deny": {
+        "then": "end",
+        "say": "goodbye"
+      },
+      "thanks": {
+        "then": "end",
+        "say": "goodbye"
+      },
+      "affirm": {
+        "then": "stay",
+        "say": "common.how_help"
+      }
+    }
+  },
+  "lines": {
+    "greeting": {
+      "text": "Hello."
+    },
+    "goodbye": {
+      "text": "Goodbye."
+    },
+    "common.how_help": {
+      "text": "How can I help?"
+    },
+    "common.stopped": {
+      "text": "Okay, I dropped it."
+    },
+    "common.welcome": {
+      "text": "You're welcome."
+    },
+    "common.anything_else": {
+      "text": "Anything else?"
+    },
+    "common.what_change": {
+      "text": "What would you like to change?"
+    },
+    "common.tool_error": {
+      "text": "I can't reach our system."
+    },
+    "common.part_missed": {
+      "text": "I'm not sure about the other thing."
+    },
+    "common.not_understood": {
+      "text": "Sorry, I didn't catch that."
+    },
+    "common.still_there": {
+      "text": "Are you still there?"
+    },
+    "answer.hours": {
+      "text": "We open at nine."
+    },
+    "answer.price": {
+      "text": "A visit is forty dollars."
+    },
+    "book.day": {
+      "text": "What day?",
+      "cases": [
+        {
+          "at": [
+            "tired"
+          ],
+          "line": "book.day.friday"
+        }
+      ]
+    },
+    "book.day.invalid": {
+      "text": "We're closed then. What other day?"
+    },
+    "book.day.again": {
+      "text": "So, what day?"
+    },
+    "book.time": {
+      "text": "What time?"
+    },
+    "book.time.invalid": {
+      "text": "We don't start then. What other time?"
+    },
+    "book.time.again": {
+      "text": "So, what time?"
+    },
+    "book.taken": {
+      "text": "That's taken. {offer_day} at {offer_time}?"
+    },
+    "book.taken.again": {
+      "text": "{offer_day} at {offer_time}, would that work?"
+    },
+    "book.full": {
+      "text": "{day} is full. What other day?"
+    },
+    "book.name": {
+      "text": "What's your full name?",
+      "cases": [
+        {
+          "at": [
+            "for_son"
+          ],
+          "line": "book.name.son"
+        }
+      ]
+    },
+    "book.name.invalid": {
+      "text": "Could you spell your name?"
+    },
+    "book.name.partial": {
+      "text": "And your last name?"
+    },
+    "book.name.again": {
+      "text": "So, what's your full name?"
+    },
+    "book.confirm": {
+      "text": "{day} at {time} for {name}, right?"
+    },
+    "book.confirm.again": {
+      "text": "So, {day} at {time}?"
+    },
+    "book.booked": {
+      "text": "You're booked for {day}."
+    },
+    "cancel.name": {
+      "text": "What name is it under?"
+    },
+    "cancel.name.invalid": {
+      "text": "Could you spell that name?"
+    },
+    "cancel.confirm": {
+      "text": "Cancel the visit of {name}?"
+    },
+    "cancel.canceled": {
+      "text": "It's canceled."
+    },
+    "opening.day": {
+      "text": "Which day should I check?"
+    },
+    "opening.day.invalid": {
+      "text": "We're closed then. Which other day?"
+    },
+    "opening.found": {
+      "text": "The first one on {day} is {offer_time}."
+    },
+    "opening.last_one": {
+      "text": "The last one on {day} is {offer_time}. Do you want it?"
+    },
+    "is_open.open": {
+      "text": "It's open."
+    },
+    "is_open.want": {
+      "text": "Shall I put you down?"
+    },
+    "is_open.taken": {
+      "text": "It's taken."
+    },
+    "sale": {
+      "text": "It's all day on Monday."
+    },
+    "sale.book": {
+      "text": "Shall I book you in for Monday?"
+    },
+    "sure": {
+      "text": "Sure."
+    },
+    "price.again": {
+      "text": "Forty dollars."
+    },
+    "parking": {
+      "text": "There's a lot behind us."
+    },
+    "parking.booked": {
+      "text": "Park behind us when you come."
+    },
+    "parking.name": {
+      "text": "There's a lot behind us, {name}."
+    },
+    "parking.book": {
+      "text": "Would you like to book?"
+    },
+    "not_yet": {
+      "text": "Take your time."
+    },
+    "not_yet.again": {
+      "text": "No rush."
+    },
+    "hurts": {
+      "text": "I can't tell from here."
+    },
+    "for_son": {
+      "text": "Of course."
+    },
+    "tired": {
+      "text": "I hear you."
+    },
+    "bleeding": {
+      "text": "Please go to the emergency room."
+    },
+    "bleeding.again": {
+      "text": "The emergency room comes first."
+    },
+    "bleeding.ride": {
+      "text": "Can someone take you?"
+    },
+    "has_ride": {
+      "text": "Good, go now."
+    },
+    "no_ride": {
+      "text": "Then call an ambulance."
+    },
+    "stopped": {
+      "text": "I'm glad."
+    },
+    "wrong_number": {
+      "text": "No problem, bye."
+    },
+    "goodbye.booked": {
+      "text": "See you soon."
+    },
+    "book.back": {
+      "text": "Shall we find you a day now?"
+    },
+    "book.day.friday": {
+      "text": "Would Friday be good?"
+    },
+    "book.name.son": {
+      "text": "What's your son's full name?"
+    },
+    "opening.want": {
+      "text": "Do you want it?"
+    }
+  },
+  "policy": {
+    "variety": 0
+  }
+}

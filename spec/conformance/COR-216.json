@@ -1,0 +1,25 @@
+{
+  "id": "COR-216",
+  "title": "A name in a sentence off the map is taken",
+  "graph": "graphs/visits.json",
+  "change": [{"op": "add", "path": "/slots/name/keep", "value": "call"}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "my name is Mia Baker, are you the ones by the bridge?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Baker"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "my name is Mia Baker, are you the ones by the bridge?", "asks": "Anything else?"}
+      ] },
+    { "event": {"type": "live_done", "failed": true},
+      "effects": [
+        {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
+        {"type": "say", "line": "common.how_help", "text": "How can I help?"}
+      ] },
+    { "event": {"type": "heard", "text": "cancel my visit", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "cancel.confirm", "values": {"name": "Mia Baker"}, "text": "Cancel the visit of Mia Baker?"}
+      ] }
+  ]
+}

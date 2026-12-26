@@ -44,8 +44,8 @@ func TestDental(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(file.Evals.Scenarios) != 44 {
-		t.Fatalf("%d scenarios, not 44", len(file.Evals.Scenarios))
+	if len(file.Evals.Scenarios) != 45 {
+		t.Fatalf("%d scenarios, not 45", len(file.Evals.Scenarios))
 	}
 	agent, _ := dentalAgent(t)
 	e := serve(t, monday, agent)
@@ -336,7 +336,7 @@ func TestEngine(t *testing.T) {
 			t.Fatal(err)
 		}
 		fakes.Tools.Set(fake.Behavior[fake.Rule]{FailNext: providers.KindUnavailable, Script: script})
-		const question = "That time is open. Shall I move the visit of Maria Lopez to Friday at two?"
+		const question = "That time is open. Shall I move your visit to Friday at two?"
 		c.messages = append(c.messages, said("user", "Friday at two"))
 		if got := readCompletion(t, c.send(t, nil)).content; got != "One moment, please. "+question {
 			t.Fatalf("got %q", got)
@@ -477,16 +477,7 @@ func dentalParts(t *testing.T, hears nlu.Embedder) (graphReader, *tools.Runner, 
 		t.Fatal(err)
 	}
 	fakes, runner := fakeTools(t, g, rules)
-	x, err := nlu.ReadExamples(nlutest.Examples(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	embedder := nlutest.Embedder(t)
-	head, err := nlu.Train(t.Context(), embedder, x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	matcher, err := nlu.NewMatcher(head, hears)
+	matcher, err := nlu.NewMatcher(nlutest.Head(t), hears)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -64,9 +65,9 @@ func TestDentalOffMap(t *testing.T) {
 func TestDentalComplaint(t *testing.T) {
 	runDental(t, []dentalTurn{
 		{spec.Start{Date: "2026-12-21"}, []string{"greeting"}},
-		{sentence([]string{"price_checkup"}, spec.ValueReading{Entity: "service", Value: "checkup"}), []string{"answer.price_checkup", "common.anything_else"}},
+		{sentence([]string{"price_checkup"}, spec.ValueReading{Entity: "service", Value: "checkup"}), []string{"answer.price_checkup"}},
 		{sentence([]string{"off_map"}), []string{"ask_live"}},
-		{liveFailed(), []string{"common.not_understood", "common.anything_else"}},
+		{liveFailed(), []string{"common.not_understood"}},
 	})
 }
 
@@ -120,7 +121,7 @@ type dentalTurn struct {
 // runDental gives the effects of the last turn.
 func runDental(t *testing.T, turns []dentalTurn) []spec.Effect {
 	t.Helper()
-	g := loadGraph(t, dentalGraph)
+	g := loadGraph(t, dentalGraph, jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0}) // one wording for each line
 	var s spec.State
 	var last []spec.Effect
 	for i, turn := range turns {
@@ -186,8 +187,8 @@ func TestDentalSaysWhatItWrites(t *testing.T) {
 	g := loadGraph(t, dentalGraph)
 	written := map[string][]string{
 		"book_visit":   {"service", "day", "time"},
-		"move_visit":   {"name", "day", "time"},
-		"cancel_visit": {"name", "current_day", "current_time"},
+		"move_visit":   {"day", "time"},
+		"cancel_visit": {"current_day", "current_time"},
 	}
 	check := func(line string, slots []string) {
 		wordings := append([]spec.Way{{Text: g.Lines[line].Text}}, slices.Concat(g.Lines[line].Ways, g.Lines[line].Closing)...)
@@ -217,6 +218,17 @@ func TestDentalSaysWhatItWrites(t *testing.T) {
 					check(branch.Again, offered)
 				}
 			}
+		}
+	}
+}
+
+// TestDentalIsAllRecorded has no line with a value that can be anything, such as a name. The example has to work without a text
+// to speech.
+func TestDentalIsAllRecorded(t *testing.T) {
+	g := loadGraph(t, dentalGraph)
+	for id, line := range g.Lines {
+		if Texts(g, id, 1000) == nil {
+			t.Errorf("%s can't be recorded: %q", id, line.Text)
 		}
 	}
 }

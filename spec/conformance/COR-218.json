@@ -1,0 +1,33 @@
+{
+  "id": "COR-218",
+  "title": "A lookup doesn't bring back the name that wasn't found",
+  "graph": "graphs/visits.json",
+  "change": [{"op": "add", "path": "/slots/name/keep", "value": "call"}, {"op": "add", "path": "/tools/cancel/outcomes/not_found", "value": {}}, {"op": "add", "path": "/flows/cancel/steps/2/on/not_found", "value": {"then": "ask", "say": "cancel.name.invalid", "clear": ["name"]}}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "cancel the visit of Mia Baker", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Baker"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"cancel.confirm","values":{"name":"Mia Baker"},"text":"Cancel the visit of Mia Baker?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"call","call":"c1","tool":"cancel","arguments":{"name":"Mia Baker"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "not_found"},
+      "effects": [
+        {"type":"say","line":"cancel.name.invalid","text":"Could you spell that name?"}
+      ] },
+    { "event": {"type": "heard", "text": "what's the first opening on Monday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"call","call":"c2","tool":"first_opening","arguments":{"day":"monday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "found", "fields": {"time": "10:30"}},
+      "effects": [
+        {"type":"say","line":"opening.found","values":{"day":"monday","offer_time":"10:30"},"text":"The first one on Monday is ten thirty."},
+        {"type":"say","line":"cancel.name.invalid","text":"Could you spell that name?"}
+      ] }
+  ]
+}

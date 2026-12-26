@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/notes"
@@ -49,7 +50,7 @@ func TestSession(t *testing.T) {
 			`{"type":"heard","text":"yeah that works","reading":{"intents":[{"id":"affirm","confidence":1}],"complete":true,"aside":false}}`,
 			`  {"type":"say","line":"book_visit.name","text":"What's your first and last name?"}`,
 			`{"type":"heard","text":"My name is Bob Smith","reading":{"intents":[{"id":"inform","confidence":1}],"values":[{"entity":"person_name","value":"Bob Smith"}],"complete":true,"aside":false}}`,
-			`  {"type":"say","line":"book_visit.confirm","values":{"day":"friday","name":"Bob Smith","service":"checkup","time":"10:30"},"text":"So that's a checkup on Friday at ten thirty. The name is Bob Smith. Shall I book it?"}`,
+			`  {"type":"say","line":"book_visit.confirm","values":{"day":"friday","service":"checkup","time":"10:30"},"text":"So that's a checkup on Friday at ten thirty. Shall I book it?"}`,
 			`{"type":"heard","text":"yep","reading":{"intents":[{"id":"affirm","confidence":1}],"complete":true,"aside":false}}`,
 			`  {"type":"call","call":"c2","tool":"book_visit","arguments":{"day":"friday","name":"Bob Smith","service":"checkup","time":"10:30"}}`,
 			`{"type":"tool_result","call":"c2","outcome":"booked"}`,
@@ -429,15 +430,7 @@ func graph(t *testing.T, path string) *spec.Graph {
 // bundle is the dental agent with the phrasings of nlutest.
 func bundle(t *testing.T, e nlu.Embedder) *spec.Bundle {
 	t.Helper()
-	x, err := nlu.ReadExamples(nlutest.Examples(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := nlu.Train(t.Context(), e, x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	head, err := h.Bytes()
+	head, err := nlutest.Head(t).Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,6 +442,9 @@ func rewritten(t *testing.T, b *spec.Bundle, m spec.MatchModel) *spec.Bundle {
 	t.Helper()
 	g, err := os.ReadFile("../examples/dental/graph.json")
 	if err != nil {
+		t.Fatal(err)
+	}
+	if g, err = jsonpatch.Apply(g, jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0}); err != nil {
 		t.Fatal(err)
 	}
 	data, err := spec.WriteBundle(map[string][]byte{

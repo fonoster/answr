@@ -171,6 +171,7 @@
     "common.anything_else": { "text": "Anything else?" },
     "common.what_change": { "text": "What would you like to change?" },
     "common.tool_error": { "text": "I can't reach our system." },
+    "common.part_missed": { "text": "I'm not sure about the other thing." },
     "common.not_understood": { "text": "Sorry, I didn't catch that." },
     "common.still_there": { "text": "Are you still there?" },
     "answer.hours": { "text": "We open at nine." },

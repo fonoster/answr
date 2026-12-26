@@ -1,0 +1,20 @@
+{
+  "id": "COR-225",
+  "title": "A name that can be for two slots is left out",
+  "graph": "graphs/visits.json",
+  "change": [{"op": "add", "path": "/slots/name/keep", "value": "call"}, {"op": "add", "path": "/slots/friend", "value": {"entity": "person_name", "keep": "call"}}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "hi, this is Mia Baker", "reading": {"intents": [{"id": "greet", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Baker"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"common.how_help","text":"How can I help?"}
+      ] },
+    { "event": {"type": "heard", "text": "cancel my visit", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"cancel.name","text":"What name is it under?"}
+      ] }
+  ]
+}

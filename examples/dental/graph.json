@@ -159,6 +159,7 @@
     },
     "name": {
       "entity": "person_name",
+      "keep": "call",
       "sensitive": true
     }
   },
@@ -555,6 +556,10 @@
       "kind": "flow",
       "description": "The caller asks which times are open on a day, or when the first open time is, without booking yet."
     },
+    "my_visit": {
+      "kind": "flow",
+      "description": "The caller already has a visit and asks when it is, what it is for, or if it is still on, without changing it."
+    },
     "hours": {
       "kind": "answer",
       "description": "What are your opening hours? When do you open or close?",
@@ -780,7 +785,16 @@
             "no": [
               {
                 "then": "ask",
-                "say": "book_visit.confirm.no"
+                "say": "book_visit.confirm.no",
+                "again": "book_visit.confirm.no.again"
+              },
+              {
+                "then": "ask",
+                "say": "book_visit.confirm.no.second"
+              },
+              {
+                "then": "finish",
+                "say": "common.stopped"
               }
             ]
           }
@@ -898,7 +912,16 @@
             "no": [
               {
                 "then": "ask",
-                "say": "move_visit.confirm.no"
+                "say": "move_visit.confirm.no",
+                "again": "move_visit.confirm.no.again"
+              },
+              {
+                "then": "ask",
+                "say": "move_visit.confirm.no.second"
+              },
+              {
+                "then": "finish",
+                "say": "common.stopped"
               }
             ]
           }
@@ -1010,6 +1033,39 @@
           }
         }
       ]
+    },
+    "my_visit": {
+      "steps": [
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "my_visit.name",
+          "invalid": "my_visit.name.invalid",
+          "partial": "my_visit.name.partial",
+          "again": "my_visit.name.again"
+        },
+        {
+          "id": "find_visit",
+          "call": "find_visit",
+          "with": {
+            "name": "name"
+          },
+          "on": {
+            "found": {
+              "then": "finish",
+              "say": "my_visit.find_visit.found"
+            },
+            "not_found": {
+              "then": "ask",
+              "say": "my_visit.find_visit.not_found",
+              "again": "my_visit.find_visit.not_found.again",
+              "clear": [
+                "name"
+              ]
+            }
+          }
+        }
+      ]
     }
   },
   "handlers": {
@@ -1056,6 +1112,12 @@
   },
   "completed": {
     "say": "common.anything_else",
+    "after": {
+      "answer": 0,
+      "task": 50,
+      "silence": 100
+    },
+    "times": 1,
     "on": {
       "deny": {
         "then": "end",
@@ -1068,6 +1130,20 @@
       "affirm": {
         "then": "stay",
         "say": "common.how_help"
+      }
+    },
+    "unasked": {
+      "deny": {
+        "then": "live",
+        "say": "common.all_right"
+      },
+      "thanks": {
+        "then": "stay",
+        "say": "common.welcome"
+      },
+      "affirm": {
+        "then": "live",
+        "say": "common.all_right"
       }
     }
   },
@@ -1092,6 +1168,23 @@
         {
           "text": "Can I help you with anything else?",
           "weight": 20
+        }
+      ]
+    },
+    "common.part_missed": {
+      "text": "I'm not sure about the other thing, sorry.",
+      "ways": [
+        {
+          "text": "I'm not sure about the other thing, sorry.",
+          "weight": 40
+        },
+        {
+          "text": "As for the rest, I'm afraid I can't say.",
+          "weight": 25
+        },
+        {
+          "text": "I can't tell you about the other part, I'm sorry.",
+          "weight": 25
         }
       ]
     },
@@ -1145,12 +1238,12 @@
           "weight": 55
         },
         {
-          "text": "That's fine, I've dropped it. Anything else I can do for you?",
+          "text": "No problem, I've dropped it.",
           "weight": 45
         },
         {
-          "text": "That's perfectly fine, I've dropped it. Anything else I can do for you?",
-          "weight": 20
+          "text": "Sure, we'll leave it there.",
+          "weight": 30
         }
       ]
     },
@@ -1269,10 +1362,6 @@
           "weight": 30
         },
         {
-          "text": "Our hours are nine to five, Monday to Friday. Anything else I can help with?",
-          "weight": 30
-        },
-        {
           "text": "Our hours are Monday to Friday, nine to five.",
           "weight": 25
         },
@@ -1320,10 +1409,6 @@
           "weight": 25
         },
         {
-          "text": "Sorry, we're closed on weekends. We're open Monday to Friday, nine to five. Can I help with anything else?",
-          "weight": 15
-        },
-        {
           "text": "We're closed on weekends, I'm afraid, but we're here Monday to Friday, nine to five.",
           "weight": 12
         },
@@ -1357,10 +1442,6 @@
         {
           "text": "Our last visit of the day starts at four thirty.",
           "weight": 45
-        },
-        {
-          "text": "Our last visit of the day starts at four thirty. Is there anything else you're wondering about?",
-          "weight": 10
         }
       ]
     },
@@ -1395,10 +1476,6 @@
         },
         {
           "text": "We only book up to one week ahead.",
-          "weight": 20
-        },
-        {
-          "text": "We book up to one week ahead. Would you like help with anything else?",
           "weight": 20
         },
         {
@@ -1578,10 +1655,6 @@
           "weight": 20
         },
         {
-          "text": "Sure. Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty. Anything else you'd like to know?",
-          "weight": 12
-        },
-        {
           "text": "Certainly. Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty.",
           "weight": 8
         }
@@ -1621,18 +1694,6 @@
           "weight": 35
         },
         {
-          "text": "A cleaning is ninety dollars without insurance. Anything else I can help with?",
-          "weight": 25
-        },
-        {
-          "text": "A cleaning is ninety dollars without insurance. Anything else you'd like to know?",
-          "weight": 15
-        },
-        {
-          "text": "A cleaning is ninety dollars without insurance. Is there anything else you'd like to know?",
-          "weight": 15
-        },
-        {
           "text": "It's ninety dollars for a cleaning if you don't have insurance.",
           "weight": 8
         }
@@ -1670,10 +1731,6 @@
         {
           "text": "It's sixty dollars for a checkup if you're not using insurance.",
           "weight": 6
-        },
-        {
-          "text": "A checkup runs sixty dollars if you don't have insurance. Anything else on your mind?",
-          "weight": 4
         }
       ]
     },
@@ -1699,24 +1756,8 @@
           "weight": 55
         },
         {
-          "text": "Whitening is two hundred fifty dollars without insurance. Is there anything else you'd like to know?",
-          "weight": 22
-        },
-        {
-          "text": "Sure, whitening is two hundred fifty dollars without insurance. Anything else I can help with?",
-          "weight": 18
-        },
-        {
-          "text": "Whitening comes to two hundred fifty dollars without insurance. Can I help with anything else?",
-          "weight": 15
-        },
-        {
           "text": "It's two hundred fifty dollars for whitening, without insurance.",
           "weight": 12
-        },
-        {
-          "text": "Whitening is two hundred fifty dollars if you don't have insurance. Is there anything else I can answer for you?",
-          "weight": 8
         }
       ]
     },
@@ -1754,15 +1795,7 @@
           "weight": 20
         },
         {
-          "text": "We take most major insurance plans. Just bring your card to the visit. Anything else you'd like to know?",
-          "weight": 18
-        },
-        {
           "text": "We take most major insurance plans. Just bring your card along to the visit.",
-          "weight": 15
-        },
-        {
-          "text": "We take most major insurance plans. Just bring your card to the visit. What else can I help with?",
           "weight": 15
         }
       ]
@@ -1799,14 +1832,6 @@
         {
           "text": "If you have insurance, just bring your card along to the visit.",
           "weight": 22
-        },
-        {
-          "text": "If you have insurance, please bring your card. Is there anything else you'd like to know?",
-          "weight": 15
-        },
-        {
-          "text": "If you have insurance, please bring your card to the visit. Is there anything else you'd like to ask?",
-          "weight": 15
         },
         {
           "text": "Just your insurance card, if you have insurance.",
@@ -1871,16 +1896,8 @@
           "weight": 65
         },
         {
-          "text": "A cleaning takes about forty five minutes. Anything else you'd like to know?",
-          "weight": 20
-        },
-        {
           "text": "About forty five minutes for a cleaning.",
           "weight": 18
-        },
-        {
-          "text": "About forty five minutes for a cleaning. Is there anything else you'd like to know?",
-          "weight": 10
         },
         {
           "text": "Usually around forty five minutes for a cleaning.",
@@ -1920,10 +1937,6 @@
         {
           "text": "About thirty minutes for a checkup.",
           "weight": 18
-        },
-        {
-          "text": "About thirty minutes for a checkup. Would you like help with anything else?",
-          "weight": 8
         }
       ]
     },
@@ -1947,14 +1960,6 @@
         {
           "text": "Whitening takes about one hour.",
           "weight": 60
-        },
-        {
-          "text": "Whitening takes about one hour. Is there anything else I can help with?",
-          "weight": 22
-        },
-        {
-          "text": "Whitening takes about one hour. Anything else I can help with?",
-          "weight": 20
         },
         {
           "text": "It takes about one hour.",
@@ -2025,10 +2030,6 @@
         {
           "text": "If you're a new patient, please come ten minutes early so you can fill in a form.",
           "weight": 20
-        },
-        {
-          "text": "If you're a new patient, please arrive ten minutes early to fill in a form. What else can I help you with?",
-          "weight": 12
         },
         {
           "text": "If you're a new patient, please come ten minutes early so there's time to fill in a form.",
@@ -2559,7 +2560,7 @@
       ]
     },
     "book_visit.confirm": {
-      "text": "So that's a {service} on {day} at {time}. The name is {name}. Shall I book it?"
+      "text": "So that's a {service} on {day} at {time}. Shall I book it?"
     },
     "book_visit.confirm.again": {
       "text": "Shall I book the {service} on {day} at {time}?",
@@ -2581,8 +2582,28 @@
     "book_visit.confirm.no": {
       "text": "No problem. What day, time or service would you like instead?"
     },
+    "book_visit.confirm.no.again": {
+      "text": "What day, time or service would you like instead?"
+    },
+    "book_visit.confirm.no.second": {
+      "text": "Would you still like to book it?"
+    },
     "book_visit.do_book_visit.booked": {
-      "text": "You're all set for {day} at {time}. If you're new here, please come ten minutes early to fill in a form."
+      "text": "You're all set for {day} at {time}. If you're new here, please come ten minutes early to fill in a form.",
+      "closing": [
+        {
+          "text": "You're all set for {day} at {time}. If you're new here, please come ten minutes early to fill in a form.",
+          "weight": 40
+        },
+        {
+          "text": "You're booked for {day} at {time}. If it's your first visit, come ten minutes early to fill in a form.",
+          "weight": 35
+        },
+        {
+          "text": "That's booked, {day} at {time}. If you're new here, plan on ten extra minutes for a short form. We'll see you then.",
+          "weight": 30
+        }
+      ]
     },
     "move_visit.name": {
       "text": "Happy to help you move it. What name is the visit under?",
@@ -2987,16 +3008,36 @@
       ]
     },
     "move_visit.confirm": {
-      "text": "Shall I move the visit of {name} to {day} at {time}?"
+      "text": "Shall I move your visit to {day} at {time}?"
     },
     "move_visit.confirm.again": {
-      "text": "Shall I move the visit of {name} to {day} at {time}?"
+      "text": "Shall I move your visit to {day} at {time}?"
     },
     "move_visit.confirm.no": {
       "text": "No problem. What day or time would you like instead?"
     },
+    "move_visit.confirm.no.again": {
+      "text": "What day or time would you like instead?"
+    },
+    "move_visit.confirm.no.second": {
+      "text": "Would you still like to move it?"
+    },
     "move_visit.do_move_visit.moved": {
-      "text": "Done! Your visit is now on {day} at {time}."
+      "text": "Done! Your visit is now on {day} at {time}.",
+      "closing": [
+        {
+          "text": "Done! Your visit is now on {day} at {time}.",
+          "weight": 40
+        },
+        {
+          "text": "All done. I moved your visit to {day} at {time}.",
+          "weight": 35
+        },
+        {
+          "text": "Your visit is now on {day} at {time}. We'll see you then.",
+          "weight": 30
+        }
+      ]
     },
     "cancel_visit.name": {
       "text": "I can help with that. What name is the visit under?",
@@ -3186,21 +3227,21 @@
       ]
     },
     "cancel_visit.confirm": {
-      "text": "The visit of {name} is on {current_day} at {current_time}. Shall I cancel it?"
+      "text": "Your visit is on {current_day} at {current_time}. Shall I cancel it?"
     },
     "cancel_visit.confirm.again": {
-      "text": "Shall I cancel the visit of {name} on {current_day} at {current_time}?",
+      "text": "Shall I cancel your visit on {current_day} at {current_time}?",
       "ways": [
         {
-          "text": "So, shall I cancel the visit of {name} on {current_day} at {current_time}?",
+          "text": "So, shall I cancel your visit on {current_day} at {current_time}?",
           "weight": 38
         },
         {
-          "text": "Shall I go ahead and cancel the visit of {name} on {current_day} at {current_time}?",
+          "text": "Shall I go ahead and cancel your visit on {current_day} at {current_time}?",
           "weight": 32
         },
         {
-          "text": "So, would you like me to cancel the visit of {name} on {current_day} at {current_time}?",
+          "text": "So, would you like me to cancel your visit on {current_day} at {current_time}?",
           "weight": 32
         }
       ]
@@ -3226,6 +3267,20 @@
         {
           "text": "That's done, your visit is canceled.",
           "weight": 12
+        }
+      ],
+      "closing": [
+        {
+          "text": "Okay, your visit is canceled.",
+          "weight": 40
+        },
+        {
+          "text": "All right, your visit is canceled. You can book a new one whenever you like.",
+          "weight": 35
+        },
+        {
+          "text": "That's done, your visit is canceled.",
+          "weight": 25
         }
       ]
     },
@@ -3288,7 +3343,7 @@
       ]
     },
     "find_opening.day.again": {
-      "text": "Sure, which day should I check?",
+      "text": "Which day should I check?",
       "ways": [
         {
           "text": "Which day would you like me to check for you?",
@@ -3317,7 +3372,17 @@
       ]
     },
     "find_opening.first_opening.found": {
-      "text": "The first open time on {day} is {time}."
+      "text": "The first open time on {day} is {time}.",
+      "closing": [
+        {
+          "text": "The first open time on {day} is {time}.",
+          "weight": 40
+        },
+        {
+          "text": "On {day}, the first open time is {time}.",
+          "weight": 30
+        }
+      ]
     },
     "find_opening.first_opening.full": {
       "text": "Sorry, we're fully booked on {day}. What other day should I check?",
@@ -3377,6 +3442,161 @@
         }
       ]
     },
+    "my_visit.name": {
+      "text": "Sure, let me look. What name is the visit under?",
+      "ways": [
+        {
+          "text": "Sure, let me look. What name is the visit under?",
+          "weight": 60
+        },
+        {
+          "text": "Let me check that for you. What's the name on the visit?",
+          "weight": 45
+        },
+        {
+          "text": "Of course. What name is it under?",
+          "weight": 30
+        }
+      ]
+    },
+    "my_visit.name.invalid": {
+      "text": "Sorry about that. Could you spell the name for me?",
+      "ways": [
+        {
+          "text": "Sorry about that. Could you spell the name for me?",
+          "weight": 60
+        },
+        {
+          "text": "Sorry, I didn't quite get that. Could you spell the name for me?",
+          "weight": 40
+        },
+        {
+          "text": "Sorry, I didn't quite get the name. Could you spell it for me?",
+          "weight": 30
+        },
+        {
+          "text": "I'm sorry, I missed that. Could you spell the name for me?",
+          "weight": 25
+        }
+      ]
+    },
+    "my_visit.name.partial": {
+      "text": "And your last name?",
+      "ways": [
+        {
+          "text": "And what's your last name?",
+          "weight": 38
+        },
+        {
+          "text": "And your last name, please?",
+          "weight": 30
+        },
+        {
+          "text": "Got it, and your last name?",
+          "weight": 28
+        },
+        {
+          "text": "Thanks. And your last name, please?",
+          "weight": 28
+        },
+        {
+          "text": "Thank you. What's your last name?",
+          "weight": 28
+        },
+        {
+          "text": "Got it. And what's your last name?",
+          "weight": 26
+        }
+      ]
+    },
+    "my_visit.name.again": {
+      "text": "What name is the visit under?",
+      "ways": [
+        {
+          "text": "So, what name is the visit under?",
+          "weight": 40
+        },
+        {
+          "text": "And what's the first and last name on the visit?",
+          "weight": 30
+        },
+        {
+          "text": "Now, to find your visit, what name is it under?",
+          "weight": 25
+        }
+      ]
+    },
+    "my_visit.find_visit.found": {
+      "text": "Your {current_service} is on {current_day} at {current_time}.",
+      "ways": [
+        {
+          "text": "Your {current_service} is on {current_day} at {current_time}.",
+          "weight": 60
+        },
+        {
+          "text": "I have you down for a {current_service} on {current_day} at {current_time}.",
+          "weight": 45
+        },
+        {
+          "text": "You're on the calendar for your {current_service} on {current_day} at {current_time}.",
+          "weight": 25
+        }
+      ]
+    },
+    "my_visit.find_visit.not_found": {
+      "text": "Sorry, I can't find a visit under that name. What other name could it be under?",
+      "ways": [
+        {
+          "text": "Sorry, I can't find a visit under that name. What other name could it be under?",
+          "weight": 60
+        },
+        {
+          "text": "I'm sorry, I can't find a visit under that name. What other name could it be under?",
+          "weight": 45
+        },
+        {
+          "text": "Hmm, I can't find a visit under that name, sorry. What other name could it be under?",
+          "weight": 25
+        },
+        {
+          "text": "Sorry, I'm not finding a visit under that name. What other name could it be under?",
+          "weight": 25
+        },
+        {
+          "text": "Hmm, I'm not finding a visit under that name, sorry. What other name could it be under?",
+          "weight": 15
+        }
+      ]
+    },
+    "my_visit.find_visit.not_found.again": {
+      "text": "What other name could it be under?",
+      "ways": [
+        {
+          "text": "So, is there another name your visit could be under?",
+          "weight": 35
+        },
+        {
+          "text": "And is there another name your visit might be under?",
+          "weight": 25
+        },
+        {
+          "text": "So, what other name might your visit be under?",
+          "weight": 20
+        },
+        {
+          "text": "Now, what other name might that visit be under?",
+          "weight": 14
+        },
+        {
+          "text": "Now, back to finding your visit. What other name could it be under?",
+          "weight": 14
+        },
+        {
+          "text": "Let's try to find that visit. Is there any other name it might be under?",
+          "weight": 12
+        }
+      ]
+    },
     "common.one_moment": {
       "text": "One moment, please."
     },
@@ -3385,6 +3605,19 @@
     },
     "common.tool_error": {
       "text": "Sorry, I can't reach our system right now."
+    },
+    "common.all_right": {
+      "text": "All right. Just tell me if you need anything else.",
+      "ways": [
+        {
+          "text": "Okay. I'm here if there's anything else.",
+          "weight": 50
+        },
+        {
+          "text": "Sure. Just let me know what you need.",
+          "weight": 40
+        }
+      ]
     }
   },
   "policy": {

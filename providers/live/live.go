@@ -2,6 +2,7 @@
 package live
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -22,18 +23,20 @@ const (
 	maxTokens = 2000 // leaves room for a model that thinks
 	handBack  = "hand_back"
 
-	task = "You are on this phone call. A program handles what is planned, and it had no reply for the caller's last message, so you " +
-		"take this turn. Do one of these.\n" +
-		"1. Call " + handBack + " when the caller wants something in the list of topics, or gave a detail that the program can use, also when " +
-		"they say it in passing. Not for a topic that was just answered, nor when they can't decide or want something explained.\n" +
-		"2. Otherwise, write what you say, and nothing else. React to what they really said, as a kind and quick receptionist would: " +
-		"when they are worried, unsure, joking or annoyed, answer that. When they can't decide, give them something that helps to " +
-		"choose, such as what each option is in a few plain words. One or two short spoken sentences, at most 30 words. Never list what " +
-		"you can do unless they ask, and never repeat something you already said in this call: say it in other words, or something " +
-		"else. Use only the facts above, and when you don't know, say so. You are an automated assistant: say so only when they ask. " +
-		"You can't book or change anything yourself."
-	asks         = "End with one short question that moves the call on, if one is needed. If they need a moment, just give it."
-	repeats      = "Don't ask anything: the program asks its own question right after you."
+	task = "You are on this phone call. A program runs it with you. In some turns it can't answer all of what the caller said. " +
+		"Then it says ALREADY SAID, you say the next piece, and it says THE PROGRAM THEN SAYS right after you, in the same reply.\n" +
+		"- You decide the answer: what this caller, who just said that, should hear, by the instructions above and the whole call. " +
+		"It is one or two short spoken sentences.\n" +
+		"- The program does what the tools do, not you. Never say that something is booked, changed or open unless the call or KNOWN says so.\n" +
+		"- It asks the questions: you ask nothing, and you don't offer anything that would need an answer. Your words have to go on from " +
+		"ALREADY SAID and lead into what it then says. Repeat neither. When it says nothing after you, the caller has the word next.\n" +
+		"- Facts come from the instructions above and the call. Never make one up. When you don't know, say that you don't know.\n" +
+		"- When a person would say nothing more there, write only \"\"."
+	handOver = "First see if the program can go on by itself. Call " + handBack + " when the caller wants something in the list of topics, " +
+		"or gave a detail that the program can use, also when they say it in passing or in words of their own. Do it at once, also " +
+		"when all you have is the topic: the program asks for each detail that is missing. Not for a topic that was just answered, " +
+		"nor for the task that is going on when they gave no new detail, nor when they can't decide or want something explained. " +
+		"Otherwise write what you say, as above."
 	handBackTask = "Lets the program go on, with the topic that the caller wants, the details that they gave, or both."
 )
 
@@ -48,6 +51,10 @@ type Turn struct {
 	Talk  []Said      // the call so far, oldest first, without Ask.Text
 }
 
+// isPart says that the program has done or said something about the sentence. Then there is nothing to hand back, and there may
+// be nothing to add.
+func (t Turn) isPart() bool { return len(t.Ask.Said) > 0 }
+
 // Said is what one side said.
 type Said struct {
 	Agent bool
@@ -60,15 +67,19 @@ func Answer(ctx context.Context, llm providers.LLM, g *spec.Graph, systemPrompt 
 	ctx, cancel := context.WithTimeout(ctx, patience)
 	defer cancel()
 	parameters := parametersOf(g)
-	c, err := llm.Complete(ctx, providers.Request{
-		System:    systemPrompt + "\n\n---\n" + task + "\n\n" + topics(g),
+	r := providers.Request{
+		System:    systemPrompt + "\n\n---\n" + task,
 		Messages:  []providers.Message{{Text: prompt(g, t)}},
-		Tools:     []providers.Tool{{Name: handBack, Description: handBackTask, Parameters: parameters}},
 		MaxTokens: maxTokens,
-	})
+	}
+	if !t.isPart() {
+		r.System += "\n\n" + handOver + "\n\n" + topics(g)
+		r.Tools = []providers.Tool{{Name: handBack, Description: handBackTask, Parameters: parameters}}
+	}
+	c, err := llm.Complete(ctx, r)
 	var done spec.LiveDone
 	if err == nil {
-		done, err = read(g, parameters, c)
+		done, err = read(g, parameters, c, t.isPart())
 	}
 	if err != nil {
 		failed := true
@@ -103,17 +114,10 @@ func prompt(g *spec.Graph, t Turn) string {
 	}
 	if len(t.Known) > 0 {
 		known, _ := json.Marshal(t.Known, json.Deterministic(true)) // came from JSON
-		add("Known: ", string(known))
-	}
-	if t.Ask.Question != nil {
-		add("The program is waiting for the answer to: ", g.Lines[*t.Ask.Question].Text)
+		add("KNOWN: ", string(known))
 	}
 	if len(about) > 0 {
 		about = append(about, "")
-	}
-	ending := asks
-	if t.Ask.Repeats != nil && *t.Ask.Repeats {
-		ending = repeats
 	}
 	for _, said := range append(slices.Clip(t.Talk), Said{Text: t.Ask.Text}) {
 		who := "Caller: "
@@ -122,7 +126,14 @@ func prompt(g *spec.Graph, t Turn) string {
 		}
 		about = append(about, who+oneLine(said.Text))
 	}
-	return strings.Join(append(about, "", ending), "\n")
+	about = append(about, "")
+	add("ALREADY SAID: ", cmp.Or(strings.Join(t.Ask.Said, " "), "(nothing)"))
+	then := "(nothing: the caller has the word next)"
+	if t.Ask.Asks != nil {
+		then = *t.Ask.Asks
+	}
+	add("THE PROGRAM THEN SAYS: ", then)
+	return strings.Join(about, "\n")
 }
 
 var lineBreaks = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
@@ -186,13 +197,16 @@ func list(texts []string) []any {
 	return out
 }
 
-func read(g *spec.Graph, parameters map[string]any, c providers.Completion) (spec.LiveDone, error) {
+func read(g *spec.Graph, parameters map[string]any, c providers.Completion, part bool) (spec.LiveDone, error) {
 	wrong := func(format string, a ...any) (spec.LiveDone, error) {
 		return spec.LiveDone{}, &providers.Error{Kind: providers.KindBadAnswer, Message: fmt.Sprintf(format, a...)}
 	}
 	if len(c.Calls) == 0 {
 		text := strings.TrimSpace(c.Text)
-		if text == "" {
+		if text == `""` {
+			text = ""
+		}
+		if text == "" && !part {
 			return wrong("neither words nor a call")
 		}
 		return spec.LiveDone{Text: &text}, nil

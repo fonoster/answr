@@ -55,6 +55,7 @@ type Voice struct {
 	Speaker  string        // the voice that TTS is asked for
 	Language string
 	Dir      string
+	Ways     int // how many recordings the other wordings of a line with values may take. Without it, they are spoken live
 
 	Price   float64 // in dollars for a million characters
 	MaxCost float64 // in dollars, for what this Voice records
@@ -100,6 +101,19 @@ func (v *Voice) Record(ctx context.Context, s *Source) error {
 	return err
 }
 
+// CountTexts gives how many texts of an agent can be recorded, how many of those are, and how many lines are always spoken live, because they have
+// a value that can be anything, or too many of them.
+func CountTexts(b *spec.Bundle) (texts, recorded, live int) {
+	v := new(Voice)
+	all := v.texts(b.Graph)
+	for _, text := range all {
+		if _, ok := b.Clips[spec.ClipID(b.Speech.Voice, text)]; ok {
+			recorded++
+		}
+	}
+	return len(all), recorded, v.Live
+}
+
 // texts are what the lines can be, first those of the lines with the fewest: they are said the most.
 func (v *Voice) texts(g *spec.Graph) []string {
 	var lines [][]string
@@ -112,7 +126,7 @@ func (v *Voice) texts(g *spec.Graph) []string {
 	}
 	slices.SortStableFunc(lines, func(a, b []string) int { return cmp.Compare(len(a), len(b)) })
 	for _, id := range slices.Sorted(maps.Keys(g.Lines)) {
-		lines = append(lines, core.OtherTexts(g, id)) // the last, since most calls never say them
+		lines = append(lines, core.OtherTexts(g, id, v.Ways)) // the last, since most calls never say them
 	}
 	var all []string
 	seen := map[string]bool{}

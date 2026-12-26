@@ -1,0 +1,9 @@
+{
+  "id": "NLU-197",
+  "title": "What follows the name of the caller is what they call about",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"hi my name is maria lopez do you take delta dental": {"intent": "off_map", "confidence": 0.3}, "do you take delta dental": {"intent": "insurance", "confidence": 0.95}, "hi": {"intent": "off_map", "confidence": 0.4}, "my name is maria lopez": {"intent": "off_map", "confidence": 0.4}}, "words": {"take": ["insurance"], "delta": ["insurance"], "dental": ["insurance"]}, "text": "Hi, my name is Maria Lopez, do you take Delta Dental?", "reading": {"intents": [{"id": "insurance", "confidence": 0.95}], "values": [{"entity": "person_name", "value": "Maria Lopez"}], "complete": true, "aside": false}}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "NLU-204",
+  "title": "A name after \"actually\" corrects the one of a read-back",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "John Carter", "current_day": "tuesday", "current_time": "14:00", "current_service": "cleaning"}}, "matches": {"sorry it's actually john miller": {"intent": "inform", "confidence": 0.6}}, "text": "sorry, it's actually John Miller", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "John Miller"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "John Carter", "current_day": "tuesday", "current_time": "14:00", "current_service": "cleaning"}}, "matches": {"it's really ana diaz": {"intent": "inform", "confidence": 0.6}}, "text": "it's really Ana Diaz", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "John Carter", "current_day": "tuesday", "current_time": "14:00", "current_service": "cleaning"}}, "matches": {"sorry it's actually ana diaz": {"intent": "inform", "confidence": 0.6}}, "text": "sorry it's actually ana diaz", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "cancel_visit", "waiting": "confirm", "slots": {"name": "John Carter", "current_day": "tuesday", "current_time": "14:00", "current_service": "cleaning"}}, "matches": {"sorry it's actually thursday": {"intent": "inform", "confidence": 0.6}}, "text": "Sorry, it's actually Thursday", "reading": {"intents": [{"id": "inform", "confidence": 0.6}], "complete": false, "aside": false}}
+  ]
+}

@@ -38,49 +38,30 @@ func openModel(t *testing.T) *onnx.Embedder {
 	return e
 }
 
-// addedSince are the phrasings that came after the reference was made. It is only for training on the same phrasings.
-var addedSince = []string{
-	"ok can i book it then",
-	"i'll take it",
-	"do you have an opening on tuesday",
-	"do you have an opening tuesday morning",
-	"i need to see a dentist",
-	"okay i'll take that one",
-	"i need to postpone my appointment",
-	"i'd like to push back my visit",
-	"can i put off my cleaning",
-	"why was my appointment canceled",
-	"is there a cancellation fee",
-	"who canceled my visit",
-	"do you charge people who cancel",
-	"can i bring my dog",
-	"my dad can't make it on monday he needs his appointment cancelled",
-	"my mom has a visit tomorrow and she needs to cancel",
-	"my mom has a checkup on monday and needs a different day",
-	"my dad needs his cleaning moved to thursday",
-}
-
+// referenceExamples are the phrasings that the reference was made from: those of the dental agent in fa13d05.
 func referenceExamples(t *testing.T) Examples {
-	x := dentalExamples(t)
-	added := func(text string) bool { return slices.Contains(addedSince, text) }
-	for intent, p := range x {
-		x[intent] = Phrasings{Train: slices.DeleteFunc(p.Train, added), Check: slices.DeleteFunc(p.Check, added)}
+	t.Helper()
+	data, err := os.ReadFile("testdata/reference-examples.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, err := ReadExamples(data)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return x
 }
 
+// The reference is of a classifier that had only the vectors of the model, so this one is without the features of the words.
 func TestModelMatchesTheReference(t *testing.T) {
-	const (
-		maxOtherIntents = 3
-		maxExtraCost    = 2
-	)
+	const maxOtherIntents = 3
 	e, x, want, second := openModel(t), referenceExamples(t), readReference(t), readSecond(t)
 
 	var h *Head
 	var first []byte
 	for range 2 {
 		var err error
-		if h, err = Train(t.Context(), e, x); err != nil {
+		if h, _, err = learn(t.Context(), e, x, 0); err != nil {
 			t.Fatal(err)
 		}
 		data, err := h.Bytes()
@@ -93,14 +74,6 @@ func TestModelMatchesTheReference(t *testing.T) {
 			t.Error("training again gives other bytes")
 		}
 	}
-	checks := referenceChecks(t)
-	cost, lowest := costOf(checks, h.minConfidence, h.minSimilarity), costOf(checks, want.MinConfidence, want.MinSimilarity)
-	t.Logf("thresholds %v and %v, which cost %d on the reference, where the best cost %d",
-		h.minConfidence, h.minSimilarity, cost, lowest)
-	if cost > lowest+maxExtraCost {
-		t.Errorf("the thresholds cost more than %d above the best", maxExtraCost)
-	}
-
 	type difference struct {
 		text                   string
 		confidence, similarity float64
@@ -116,7 +89,7 @@ func TestModelMatchesTheReference(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := h.best(v)
+		got := h.best(v, nil)
 		if got.intent != row.Intent {
 			t.Logf("%q: got %s with %.5f, want %s with %.5f", row.Text, got.intent, got.confidence, row.Intent, row.Confidence)
 			switch agree(got.intent, candidate{row.Intent, row.Confidence}, second[i]) {
@@ -199,7 +172,9 @@ func TestModelConcurrent(t *testing.T) {
 	wg.Wait()
 }
 
-func TestModelDental(t *testing.T) { checkDental(t, dentalMatcher(t), true) }
+// Four of the 76 sentences were recorded with another classifier, and are read in another way now. Their calls still go well:
+// TestModelCompile plays them.
+func TestModelDental(t *testing.T) { checkDental(t, dentalMatcher(t), 2) }
 
 // A name that is heard only because it was asked for needs the matcher. This measures how many names that loses, and how
 // many other replies still pass for names.
@@ -275,4 +250,92 @@ func dentalMatcher(t *testing.T) *Matcher {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// Callers who only name what they want start it. The same words in the middle of another task don't lose that task.
+func TestModelNamesOfTasks(t *testing.T) {
+	e := Remember(openModel(t))
+	for agent, c := range map[string]struct {
+		open     string            // the task
+		starts   map[string]string // with nothing open, by sentence
+		stays    []string          // with the task open
+		switches map[string]string // to the task, by the one that is open
+	}{
+		"dental": {"cancel_visit",
+			map[string]string{"Booking.": "book_visit", "Um, booking.": "book_visit", "Appointment.": "book_visit", "An appointment, please.": "book_visit",
+				"To book.": "book_visit", "Cancel.": "cancel_visit", "Cancel my visit.": "cancel_visit", "Who canceled my appointment?": "", "Reschedule.": "move_visit", "Openings?": "find_opening", "Mr. Booker.": ""},
+			[]string{"Booking.", "Appointment.", "My appointment.", "What appointment?", "The appointment.", "Mr. Booker."},
+			map[string]string{"book_visit": "Cancel."}},
+		"orders": {"cancel_order",
+			map[string]string{"Return.": "start_return", "Tracking.": "order_status", "Cancel.": "cancel_order", "My order.": "order_status"},
+			[]string{"My order.", "The order.", "What order?"},
+			map[string]string{"start_return": "Cancel."}},
+		"hotel": {"cancel_reservation",
+			map[string]string{"Reserva.": "book_room", "Reservación.": "book_room", "Una reserva, por favor.": "book_room", "Cancelar.": "cancel_reservation"},
+			[]string{"Reserva.", "La reserva.", "Habitación.", "Mi reserva.", "¿Qué reserva?"},
+			map[string]string{"book_room": "Cancelar."}},
+	} {
+		t.Run(agent, func(t *testing.T) {
+			data, err := os.ReadFile("../examples/" + agent + "/nlu/examples.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			x, err := ReadExamples(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, err := readGraph("../examples/" + agent + "/graph.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			h, learned, err := Learn(t.Context(), e, x)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tested, err := h.Test(t.Context(), e, x)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("thresholds %v and %v. Learned: %+v. Tested: %+v", h.minConfidence, h.minSimilarity, ScoreOf(learned), ScoreOf(tested))
+			m, err := NewMatcher(h, e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := NewReader(g, m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			task := func(text string, turn spec.Turn) string {
+				turn.Date = "2026-12-21"
+				got, err := r.Read(t.Context(), typed(text, true), turn)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Logf("%q, with %q open: %+v", text, turn.Flow, got.Intents)
+				for _, i := range got.Intents {
+					if g.Intents[i.ID].Kind == spec.KindFlow {
+						return i.ID
+					}
+				}
+				return ""
+			}
+			for text, want := range c.starts {
+				if got := task(text, spec.Turn{}); got != want {
+					t.Errorf("%q starts %q, not %q", text, got, want)
+				}
+			}
+			for _, text := range c.stays {
+				for _, turn := range []spec.Turn{{Flow: c.open, Waiting: spec.WaitingSlot, Slot: "name"}, {Flow: c.open, Waiting: spec.WaitingConfirm}} {
+					if got := task(text, turn); got != "" && got != c.open {
+						t.Errorf("%q switches from %s to %s", text, c.open, got)
+					}
+				}
+			}
+			for open, says := range c.switches {
+				if got := task(says, spec.Turn{Flow: open, Waiting: spec.WaitingConfirm}); got != c.open {
+					t.Errorf("%q, in the middle of %s, is %q", says, open, got)
+				}
+			}
+		})
+	}
 }

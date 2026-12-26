@@ -145,11 +145,17 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 		}
 	}
 	intents := []spec.IntentReading{{ID: inform, Confidence: 1}}
+	sure := 1.0
 	if !corrected {
-		m, err := r.match(ctx, h.Text)
+		m, err := r.match(ctx, h.Text, t)
+		sure = m.Confidence
 		if err != nil {
 			return spec.Reading{}, err
 		}
+		if m, err = r.meant(ctx, h.Text, c.Before(), t, values, m); err != nil {
+			return spec.Reading{}, err
+		}
+		sure = m.Confidence
 		if m.Intent != inform && m.Intent != spec.OffMap && r.isName(h.Text, t, values, doubted) {
 			m = Match{Intent: inform, Confidence: 1}
 		}
@@ -180,7 +186,15 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 	if r.asksMore(h.Text, c.Before(), t, intents) {
 		intents = append(intents, spec.IntentReading{ID: spec.OffMap, Confidence: 1})
 	}
-	out := spec.Reading{Intents: intents}
+	left, remark := r.left(h.Text, intents, values, false)
+	if left != "" {
+		intents = r.doubted(h.Text, t, intents, sure)
+		values = r.settled(h.Text, t, values)
+		if left, remark = r.left(h.Text, intents, values, true); left != "" && !(only(intents, spec.OffMap) && len(values) == 0) {
+			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == spec.OffMap }) // it says the same
+		}
+	}
+	out := spec.Reading{Intents: intents, Left: left, Remark: remark && (len(values) > 0 && t.Flow != "" || !only(intents, spec.OffMap, inform))}
 	if len(values) > 0 {
 		out.Values = values
 	}
@@ -224,7 +238,7 @@ func (r *Reader) afterNo(ctx context.Context, text string, t spec.Turn, intents 
 	if rest == "" {
 		return intents, nil
 	}
-	m, err := r.match(ctx, rest)
+	m, err := r.match(ctx, rest, t)
 	switch {
 	case err != nil:
 		return nil, err
@@ -269,6 +283,7 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 	}
 	front := func(id string) { intents = slices.Insert(intents, 0, spec.IntentReading{ID: id, Confidence: 1}) }
 
+	parted := false // a yes, and something we don't understand
 	asked := t.Waiting != "" && t.Waiting != spec.WaitingSlot
 	during := t.Waiting == "" && t.Flow != "" // nothing is open, as during a call
 	if asked || during {
@@ -294,6 +309,17 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 				v, values = refused, to // "yes, but make it eleven, and do you close at four?"
 			}
 			switch {
+			case v == inPart && slices.ContainsFunc(intents, func(i spec.IntentReading) bool {
+				return !r.isAnswer(i) && !slices.Contains([]string{affirm, inform, thanks, spec.OffMap}, i.ID)
+			}):
+				drop(affirm)
+				answer = ""
+			case v == inPart: // a sentence that matched an answer is about that one
+				drop(affirm, inform)
+				front(affirm)
+				if parted = !r.asks(intents); parted && !has(intents, spec.OffMap) {
+					intents = append(intents, spec.IntentReading{ID: spec.OffMap, Confidence: m.Confidence})
+				}
 			case v == counts && no: // "yes, I don't need it anymore"
 				drop(deny, stopTask)
 			case v != counts && no:
@@ -333,10 +359,16 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 	}
 	switch {
 	case len(values) == 0:
-	case t.Flow != "":
+	case t.Flow != "" && !parted:
 		drop(spec.OffMap)
 	case only(intents, spec.OffMap, inform, affirm):
-		if flow := r.onlyFlow(values); flow != "" {
+		// "Whitening" alone is what they call about, and not yet a request.
+		only := !slices.ContainsFunc(values, func(v spec.ValueReading) bool { return !r.isThing(v) && r.graph.Entities[v.Entity].Type != typeName })
+		if only && slices.ContainsFunc(values, r.isThing) && t.Flow == "" && r.lang.Answer(text) != "yes" {
+			if len(intents) == 0 || has(intents, inform) {
+				intents = []spec.IntentReading{{ID: spec.OffMap, Confidence: m.Confidence}}
+			}
+		} else if flow := r.onlyFlow(values); flow != "" {
 			return []spec.IntentReading{{ID: flow, Confidence: 1}}, values, nil
 		}
 	}
@@ -399,6 +431,7 @@ type verdict int
 
 const (
 	counts verdict = iota
+	inPart         // it counts, and the rest of the sentence is something we don't understand
 	refused
 	unclear
 )
@@ -413,7 +446,7 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		return refused, nil
 	case r.onlyThanks(b, t):
 		return unclear, nil
-	case t.Waiting == spec.WaitingCompleted: // it agrees to nothing
+	case t.Waiting == spec.WaitingCompleted, t.Waiting == spec.WaitingQuestion && b.Objects == lang.NoObjection: // it agrees to nothing
 		return counts, nil
 	case commits(t) && b.Marked && b.Objects == lang.NoObjection && (!b.Opens || b.Text == "" && !r.lang.Shape(text, r.about(t, values)).Leads):
 		return unclear, nil // "is that right?", "yes, is that right?", but not "yes, can you book it?"
@@ -432,7 +465,7 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 	case b.Holds:
 		return unclear, nil
 	}
-	rest, err := r.match(ctx, b.Text, deny) // less sure of a no is enough: a yes that is a no can write
+	rest, err := r.match(ctx, b.Text, t, deny) // less sure of a no is enough: a yes that is a no can write
 	if err != nil {
 		return unclear, err
 	}
@@ -450,10 +483,19 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 	case slices.Contains([]string{affirm, thanks, goodbye}, rest.Intent):
 		harmless = b.Objects == lang.NoObjection && !b.Asks
 	}
+	other := b.Asks && commits(t) && r.isOther(b.Text, t)
+	switch {
+	case b.Clear && commits(t) && !other && rest.Intent == spec.OffMap:
+		return inPart, nil
+	case other && b.Objects == lang.NoObjection: // "yes, please. Is mine the one on Friday?"
+		return unclear, nil
+	}
 	// What they ask can change their mind, so it is answered before the write. "And" only adds to the yes.
 	first := b.Asks && !b.Adds && t.Waiting == spec.WaitingConfirm
 	switch {
 	case first && (sure && harmless || b.Objects == lang.But && !flow && rest.Intent != deny):
+		return unclear, nil
+	case b.Depends && commits(t) && b.Objects == lang.NoObjection: // "yes, subject to my doctor's word", which is close to a yes to the matcher
 		return unclear, nil
 	case sure && harmless:
 		return counts, nil
@@ -461,6 +503,36 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		return refused, nil
 	}
 	return unclear, nil
+}
+
+// isOther says that what comes after a yes has a day, a time or a name that isn't the one they agree to, or says when in another
+// way: "tomorrow", "later".
+func (r *Reader) isOther(rest string, t spec.Turn) bool {
+	for _, word := range strings.Fields(Clean(rest)) {
+		if _, when := r.lang.Adds(word, "", lang.Heard{}); when {
+			return true
+		}
+	}
+	about := r.about(t, nil)
+	for _, e := range r.entities {
+		if e.Type == typeName {
+			for _, slot := range e.slots { // "is John Carter my son?"
+				name, _ := t.Slots[slot].(string)
+				if name != "" && strings.Contains(strings.ToLower(rest), strings.ToLower(name)) {
+					return true
+				}
+			}
+		}
+		if e.Type != typeName && e.Type != typeTime && e.Type != typeWeekday {
+			continue
+		}
+		for _, h := range r.hear(e, rest, t, false, false) {
+			if h.Value.Value == nil || !slices.Contains(about.Times, fmt.Sprint(h.Value.Value)) && !slices.Contains(about.Said, r.lang.Say(e.Entity, h.Value.Value)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // onlyThanks says that a yes can be only a thank-you: "okay, thanks", at a cancel. To a visit that they came for, it agrees.
@@ -726,8 +798,9 @@ func (r *Reader) changes(flow, open string) bool {
 
 func (r *Reader) answers(m Match) bool { return r.graph.Intents[m.Intent].Kind == spec.KindAnswer }
 
-// match applies the confidence that the graph asks for, except to the intents in without.
-func (r *Reader) match(ctx context.Context, text string, without ...string) (Match, error) {
+// match applies the confidence that the graph asks for, except to the intents in without. A sentence that only names a task
+// starts it when nothing is open, and never switches to a task from another one: "appointment", while they cancel theirs.
+func (r *Reader) match(ctx context.Context, text string, t spec.Turn, without ...string) (Match, error) {
 	m, err := r.matcher.Match(ctx, text)
 	if err != nil {
 		return Match{}, fmt.Errorf("%w: %w", ErrModel, err)
@@ -735,6 +808,14 @@ func (r *Reader) match(ctx context.Context, text string, without ...string) (Mat
 	least := r.graph.Intents[m.Intent].Confidence
 	if least != nil && m.Confidence < *least && !slices.Contains(without, m.Intent) {
 		m.Intent = spec.OffMap
+	}
+	if m.Alone != "" {
+		switch {
+		case t.Flow == "" || t.Waiting == spec.WaitingCompleted:
+			m.Intent = m.Alone
+		case r.graph.Intents[m.Intent].Kind == spec.KindFlow && m.Intent != t.Flow:
+			m.Intent = spec.OffMap
+		}
 	}
 	return m, nil
 }
@@ -891,11 +972,14 @@ func (r *Reader) hear(e entity, text string, t spec.Turn, expected, whole bool) 
 	hint := lang.Hint{
 		Expected: expected, Date: t.Date, Things: r.things,
 		Alone: whole && t.Waiting == spec.WaitingConfirm && len(r.collected(t, spec.ValueReading{Entity: e.id})) > 0,
-		Known: other && slices.ContainsFunc(e.slots, func(slot string) bool { return t.Slots[slot] != nil }),
+		Known: other && slices.ContainsFunc(e.slots, func(slot string) bool { return t.Slots[slot] != nil || t.Known[slot] != nil }),
 	}
 	var out []heardValue
 	for _, p := range e.pieces(text) {
 		if v, ok := r.lang.Hear(p.text, e.Entity, hint); ok {
+			if e.Type == typeName && !r.cued(e, t, p, v) {
+				p.slot = ""
+			}
 			out = slices.DeleteFunc(out, func(h heardValue) bool { return h.slot == p.slot })
 			out = append(out, heardValue{v, p.slot})
 		}
@@ -910,7 +994,22 @@ func (r *Reader) hear(e entity, text string, t spec.Turn, expected, whole bool) 
 	return nil
 }
 
-type piece struct{ text, slot string }
+// cued says that a name is for the slot that its cue names. In "I'm calling for Owen Clarke" the cue isn't about the name. When
+// we ask whose visit it is, "my name is Mia Baker" answers that, and not who is calling.
+func (r *Reader) cued(e entity, t spec.Turn, p piece, v lang.Value) bool {
+	if e.asked(r.graph, t) != "" && !slices.Contains(r.collected(t, spec.ValueReading{Entity: e.id}), p.slot) {
+		return false
+	}
+	name := words(fmt.Sprint(v.Value))
+	after := words(p.text)[min(p.cue, len(words(p.text))):]
+	return len(name) > 0 && slices.ContainsFunc(after[:min(2, len(after))], func(w word) bool { return strings.EqualFold(w.text, name[0].text) })
+}
+
+// piece is a part of a sentence. Its first words are the cue of its slot.
+type piece struct {
+	text, slot string
+	cue        int
+}
 
 // pieces cuts a sentence before each cue.
 func (e entity) pieces(text string) []piece {
@@ -918,7 +1017,7 @@ func (e entity) pieces(text string) []piece {
 		return nil
 	}
 	var out []piece
-	from, slot := 0, ""
+	from, slot, said := 0, "", 0
 	ws := words(text)
 	for i := 0; i < len(ws); {
 		var best cue
@@ -931,11 +1030,11 @@ func (e entity) pieces(text string) []piece {
 			i++
 			continue
 		}
-		out = append(out, piece{text[from:ws[i].from], slot})
-		from, slot = ws[i].from, best.slot
+		out = append(out, piece{text[from:ws[i].from], slot, said})
+		from, slot, said = ws[i].from, best.slot, len(best.words)
 		i += len(best.words)
 	}
-	return append(out, piece{text[from:], slot})
+	return append(out, piece{text[from:], slot, said})
 }
 
 func (c cue) at(ws []word) bool {

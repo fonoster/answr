@@ -11,6 +11,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -528,6 +529,7 @@ func measure(t *testing.T, bundle []byte) error {
 		runtime.ReadMemStats(&m)
 		return m.HeapAlloc
 	}
+	defer debug.SetGCPercent(debug.SetGCPercent(10)) // or garbage counts too, and how much depends on the machine
 	runtime.GC()
 	before, most := held(), uint64(0)
 	done, stopped := make(chan struct{}), make(chan struct{})

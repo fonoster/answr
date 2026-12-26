@@ -233,10 +233,10 @@ func TestModelFake(t *testing.T) {
 	f := start(t, cli.OpenModel, path, "--listen", "127.0.0.1:0")
 	f.want(t, 204, http.MethodPut, "/providers/tools", `{"script": `+string(rules)+`}`)
 	call := f.call("call-1")
-	call.says(t, "Hi, I'd like to book a cleaning", "What day works for you?")
-	call.says(t, "Tuesday at ten", "first and last name?")
+	call.says(t, "Hi, I'd like to book a cleaning", "day works for you?") // each call has its own wording
+	call.says(t, "Tuesday at ten", "first and last")
 	call.says(t, "Ana Perez", "Shall I book it?")
-	call.says(t, "yes please", "You're all set for Tuesday at ten.")
+	call.says(t, "yes please", "Tuesday at ten.")
 	if got := call.says(t, "no that's all, thanks", "Have a great day!"); got.Answr.Status != "ended" {
 		t.Errorf("the status is %q", got.Answr.Status)
 	}
@@ -253,15 +253,7 @@ func dentalFiles(t *testing.T, embedder nlu.Embedder) map[string][]byte {
 		t.Fatal(err)
 	}
 	examples := nlutest.Examples(t)
-	x, err := nlu.ReadExamples(examples)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := nlu.Train(t.Context(), embedder, x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	head, err := h.Bytes()
+	head, err := nlutest.Head(t).Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}

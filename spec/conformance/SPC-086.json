@@ -1,0 +1,11 @@
+{
+  "id": "SPC-086",
+  "title": "How long the value of a slot is kept",
+  "format": "graph",
+  "base": "graphs/visits.json",
+  "rows": [
+    { "change": [{ "op": "add", "path": "/slots/name/keep", "value": "call" }, { "op": "add", "path": "/slots/day/keep", "value": "task" }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/slots/name/keep", "value": "step" }], "problems": [{ "code": "schema", "path": "/slots/name/keep" }] },
+    { "change": [{ "op": "add", "path": "/slots/caller", "value": { "entity": "person_name", "filledBy": "context", "keep": "call" } }], "problems": [{ "code": "schema", "path": "/slots/caller/keep" }] }
+  ]
+}

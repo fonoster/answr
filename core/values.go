@@ -17,6 +17,10 @@ type slotValue struct {
 // one slot wins.
 func (t *turn) fit(r reading) []slotValue {
 	waiting := t.state.Task.Waiting
+	offered := func(v slotValue) bool {
+		offer, ok := waiting.Offer[v.slot]
+		return ok && v.problem == "" && v.value == offer
+	}
 	var fitted []slotValue
 	for _, v := range r.Values {
 		slot := t.slotFor(v, fitted)
@@ -27,14 +31,21 @@ func (t *turn) fit(r reading) []slotValue {
 		if v.Problem != nil {
 			value.problem = *v.Problem
 		}
-		// "No, not ten thirty" is only a no.
-		if offered, ok := waiting.Offer[slot]; ok && r.has(deny) && value.problem == "" && value.value == offered {
-			continue
+		same := func(earlier slotValue) bool { return earlier.slot == slot }
+		if r.has(deny) && offered(value) && slices.ContainsFunc(fitted, same) {
+			continue // "no, Monday, not Tuesday" is Monday
 		}
-		fitted = slices.DeleteFunc(fitted, func(earlier slotValue) bool { return earlier.slot == slot })
-		fitted = append(fitted, value)
+		fitted = append(slices.DeleteFunc(fitted, same), value)
 	}
-	return fitted
+	if !r.has(deny) {
+		return fitted
+	}
+	for _, v := range fitted {
+		if _, ok := waiting.Offer[v.slot]; ok && !offered(v) {
+			return fitted // "no, Thursday at ten thirty" is another day at the time that was offered
+		}
+	}
+	return slices.DeleteFunc(fitted, offered) // "no, not ten thirty" is only a no
 }
 
 // slotFor is the slot a value goes to: the one with a cue, the one just asked, or the first empty one. "" is none.
@@ -50,6 +61,12 @@ func (t *turn) slotFor(v spec.ValueReading, fitted []slotValue) string {
 	case v.Slot != nil:
 		if slices.Contains(slots, *v.Slot) {
 			return *v.Slot
+		}
+		half := v.Problem != nil && *v.Problem == spec.ProblemPartial && v.Value != nil
+		for _, slot := range slots { // the rest of the caller's name is asked where the name is needed
+			if half && t.graph.Slots[slot].From == *v.Slot && !t.state.Cut[slot] {
+				return slot
+			}
 		}
 		return ""
 	case len(slots) == 1:
@@ -84,7 +101,7 @@ func (t *turn) answersOffer(v slotValue) bool {
 // unless it has a different value for something the question was about.
 func (t *turn) accepts(r reading, values []slotValue) bool {
 	waiting := t.state.Task.Waiting
-	if r.kept || r.rest || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
+	if r.kept || r.rest || waiting.Room || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
 		return false
 	}
 	about := t.valuesOf(t.step(waiting.Step))
@@ -239,6 +256,8 @@ func (t *turn) keep(v slotValue) {
 	case spec.ProblemPartial:
 		if v.value != nil {
 			put(&task.Partial, v.slot, v.value)
+		} else {
+			t.disown(v.slot)
 		}
 	}
 	delete(task.Slots, v.slot)
@@ -306,7 +325,19 @@ func (t *turn) goOn(changed map[string]bool) error {
 // fill gives a slot its value, which settles what was wrong with it.
 func (t *turn) fill(slot string, value any) {
 	task := &t.state.Task
+	had, filled := task.Slots[slot]
+	for id, other := range t.graph.Slots {
+		if _, own := t.state.Known[id]; other.From == slot && filled && !own && task.Slots[id] == had {
+			t.walkFrom(id)
+			task.Slots[id] = value
+		}
+	}
 	put(&task.Slots, slot, value)
+	delete(t.state.Fitting, slot)
+	delete(t.state.About, slot)
+	if t.isForCall(slot) && !task.Own[slot] {
+		put(&t.state.Known, slot, value)
+	}
 	delete(task.Partial, slot)
 	delete(task.Rejected, slot)
 	if task.Asked == slot {

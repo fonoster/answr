@@ -1,0 +1,10 @@
+{
+  "id": "NLU-199",
+  "title": "A yes to the question of a reply counts next to a question",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "waiting": "question"}, "matches": {"yes please and where do i park": {"intent": "parking", "confidence": 0.96}, "where do i park": {"intent": "parking", "confidence": 0.96}}, "words": {}, "text": "Yes please, and where do I park?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "parking", "confidence": 0.96}], "complete": true, "aside": false, "left": "where do I park?"}},
+    {"turn": {"date": "2026-12-21", "waiting": "question"}, "matches": {"yes but not now": {"intent": "deny", "confidence": 0.6}, "not now": {"intent": "deny", "confidence": 0.9}, "but not now": {"intent": "deny", "confidence": 0.9}}, "words": {}, "text": "Yes, but not now", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false, "left": "but not"}}
+  ]
+}

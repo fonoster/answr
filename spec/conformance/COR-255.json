@@ -1,0 +1,16 @@
+{
+  "id": "COR-255",
+  "title": "A reply can end the call",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "wrong number", "reading": {"intents": [{"id": "wrong_number", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "wrong_number", "text": "No problem, bye."},
+        {"type": "end"}
+      ] }
+  ]
+}

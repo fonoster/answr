@@ -3,6 +3,20 @@ package en
 import "github.com/fonoster/answr/nlu/lang"
 
 var talk = lang.Talk{
+	Small: lang.NewWords(`um uh hmm oh ooh ah hi hey hello yeah yes yep yup okay ok well so please thanks thank you good great perfect fine dear right sure
+		alright all it's its that's thats that this is it the a an and to i i'm im i'd i'll i've me my can could do does would will for of on at in with let's lets
+		then just think guess maybe actually also really sorry sir ma'am bye here there be have got much cool man now see been you've like want what about mind forget fair enough makes sense write written down know`),
+	Clock:  lang.NewWords("one two three four five six seven eight nine ten eleven twelve fifteen thirty forty forty-five oh noon midday half quarter past o'clock oclock am pm m around about by"),
+	Days:   lang.NewWords("today tomorrow next this coming"),
+	Parts:  lang.NewWords("morning afternoon evening night"),
+	Limits: lang.NewWords("or after before until till except between later earlier earliest mornings afternoons evenings nights"),
+	Since: lang.NewPhrases("has|have|is? been? hurting|hurts|hurt|aching|aches|bothering|sore? since yesterday|sunday|monday|tuesday|wednesday|thursday|friday|saturday", "has|have|is? been? hurting|hurts|hurt|aching|aches|bothering|sore? since last|this night|week|weekend|month|morning|afternoon",
+		"has|have|is? been? hurting|hurts|hurt|aching|aches|bothering|sore? since the weekend", "has|have|is? been? hurting|hurts|hurt|aching|aches|bothering|sore? for a|two|three|four|five|few day|days|week|weeks|month|months now?"),
+	Refuses: lang.NewPhrases("only|just|except|without|unless|if|never|cannot|cant|dont|doesnt|didnt|wont|isnt|arent|but"),
+	Needs: lang.NewPhrases("can|could|may|should|must i|we|you|he|she|they|it|my|our|someone|somebody", "do|does|did|is|are|will|would you|he|she|they|it|there|this|that|i|we", "i|we|he|she|they need|needs|want|wants",
+		"i|we have|got to", "ive|weve got to", "is that okay|ok|bad|normal", "any chance", "id like|love|prefer"),
+	Greets:  lang.NewWords("good hi"),
+	Called:  lang.NewWords("name first last full surname spelled under as double"),
 	Cuts:    []string{"and", "but"},
 	Ors:     []string{"or"},
 	Details: lang.NewPhrases("how much|long|late|early|many", "cost|costs|price|prices|pricing|fee|fees|charge|hours|expensive|explain"),
@@ -71,6 +85,20 @@ var talk = lang.Talk{
 	Inverts: lang.NewPhrases("is|isnt|was|wasnt|are|arent|were|does|doesnt|did|will|wont|would|wouldnt|should|shouldnt|can|could that|this|it|those|these|they|everything|all"),
 
 	Holds: lang.NewPhrases("a|any|the|some? fee|fees|charge|penalty|deposit", "be|get charged", "you charge", "cost|costs me|us|to", "have to pay", "lose my|the|our"),
+
+	Firm: lang.NewPhrases("go ahead", "lets do it|that", "please do", "book|schedule|reserve|confirm|do it|that"),
+	Conditions: lang.NewPhrases("if", "unless", "as|so long as", "as soon as", "provided|providing", "assuming|assume", "supposing|suppose|supposed", "only|just when|if|with|for", "in case",
+		"condition|conditions|conditional", "once i|we|you|he|she|they|its|the|my|our", "until|till", "after|before i|we|my|our", "when|whenever|while", "depending|depends", "subject|according to",
+		"except", "without", "pending", "guarantee|guaranteed|promise", "make|making|be sure", "otherwise", "contingent"),
+	Doubts: lang.NewPhrases("not", "dont|doesnt|didnt|wont|isnt|arent|wasnt|cant|couldnt|shouldnt|wouldnt|havent|hasnt|aint", "never", "nothing", "cannot", "neither|nor", "only",
+		"hope|hoping|hopefully", "guess", "think", "probably|possibly|perhaps|maybe|might", "but", "though|although|however|instead|rather", "actually", "wait|hold", "first",
+		"change|switch|swap", "cancel|canceled|cancelled", "different|other|another", "right|correct|okay|ok", "deal|agreed", "yet", "tentatively|tentative", "for now", "whether", "since|because",
+		"cost|costs|price|prices|priced|pay|pays|paying|paid|fee|fees|charge|charges|charged|bill|billed|money|deposit|refund|refunds|refunded|dollars|expensive|cheaper|extra|free", "how much"), // money is settled before a write
+	Points: lang.NewPhrases("is|was|isnt|wasnt|will|would it", "its", "take|taking|use|have|has|get|keep|share|made it", "did", "that|thats|this|these|those|one|ones|them", "mine|ours|yours|his|hers|theirs", "which|whose", "who booked|made", "slot|slots|spot|spots|place|places|cancellation|cancellations",
+		"still|also|both|too|again|already|sure|really|why|else|someone|somebody|anyone|anybody|everything|all|two", "what|which day|days|date|dates|name|names|service|services", "next|this|last week|month", "you mean"),
+	Wishes: lang.NewPhrases("i|we need|require|want|must|expect|have", "id|wed|ill|well want|need|like|prefer|have", "i|we would|will want|need|like|prefer|have", "it|that|this|he|she|they|you must|needs|need|has|have|better|should",
+		"youll|theyll|itll", "let|give|get|tell me", "make|put|keep|have", "can|could|would|may you|it|that|this|we|he|she|they|i"),
+	Reports: lang.NewPhrases("know|tell|say|ask|asking|wonder|wondering me? if|whether", "when do|does|did|is|are|will|can|should", "can|may|should i|we|my bring|park|eat|drink|wear|drive|come|take|get"),
 
 	Requests: lang.NewPhrases("_ it|that|this one?"),
 	NoVerb:   lang.NewWords("not never dont is isnt was wasnt does did will or and but nor only just except without besides about with for of on in at to from by like than if unless until before after because no neither maybe perhaps even another other either any every all both"),

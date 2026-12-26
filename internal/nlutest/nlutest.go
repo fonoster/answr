@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/fonoster/answr/nlu"
@@ -24,11 +25,30 @@ import (
 const phrasings = 5
 
 // Embedder knows the phrasings of Examples and the sentences recorded in nlu/testdata/dental-turns.json. Any other
-// sentence is an error, so a test can't depend on a guess.
-func Embedder(t testing.TB) nlu.Embedder {
+// sentence is an error, so a test can't depend on a guess. All the tests of a package share it, and with it the classifiers
+// that it trained.
+func Embedder(t testing.TB) *nlu.Memory {
+	t.Helper()
+	shared.Lock()
+	defer shared.Unlock()
+	if shared.embedder == nil {
+		shared.embedder = nlu.Remember(newEmbedder(t))
+	}
+	return shared.embedder
+}
+
+var shared struct {
+	sync.Mutex
+	embedder *nlu.Memory
+}
+
+func newEmbedder(t testing.TB) embedder {
 	t.Helper()
 	g := dentalGraph(t)
 	e := embedder{intents: intents(g), known: map[string]string{}}
+	for key, v := range g.Entities["service"].Values {
+		e.things = append(e.things, nlu.Clean(key), nlu.Clean(v.Say))
+	}
 	for intent, p := range examples(e.intents) {
 		for _, text := range p.Train {
 			e.known[nlu.Clean(text)] = intent
@@ -65,6 +85,20 @@ func Examples(t testing.TB) []byte {
 	return data
 }
 
+// Head is the classifier of Examples.
+func Head(t testing.TB) *nlu.Head {
+	t.Helper()
+	x, err := nlu.ReadExamples(Examples(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, err := nlu.Train(t.Context(), Embedder(t), x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return head
+}
+
 func examples(intents []string) nlu.Examples {
 	x := nlu.Examples{}
 	for _, intent := range intents {
@@ -86,6 +120,7 @@ func intents(g *spec.Graph) []string {
 type embedder struct {
 	intents []string          // one dimension for each
 	known   map[string]string // the intent of each clean sentence
+	things  []string          // the services. The reader asks for "how much is it" again as "how much is it cleaning"
 }
 
 func (e embedder) Model() spec.MatchModel {
@@ -102,6 +137,11 @@ func (e embedder) Model() spec.MatchModel {
 
 func (e embedder) Embed(_ context.Context, clean string) ([]float32, error) {
 	intent, ok := e.known[clean]
+	for _, thing := range e.things {
+		if rest, cut := strings.CutSuffix(clean, " "+thing); cut && !ok {
+			intent, ok = e.known[rest]
+		}
+	}
 	if !ok {
 		return nil, fmt.Errorf("nlutest doesn't know the sentence %q", clean)
 	}

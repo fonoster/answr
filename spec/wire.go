@@ -40,6 +40,8 @@ type Reading struct {
 	Values   []ValueReading  `json:"values,omitzero"`
 	Complete bool            `json:"complete"`
 	Aside    bool            `json:"aside"`
+	Left     string          `json:"left,omitzero"`   // the caller's words that the intents and values don't explain
+	Remark   bool            `json:"remark,omitzero"` // nobody has to answer `left`: it surely asks, needs and limits nothing
 }
 
 // IntentReading is an intent and how sure the matcher is.
@@ -102,10 +104,10 @@ type Call struct {
 
 // AskLive gives a sentence to the live model. The host answers each one with one LiveDone, in order.
 type AskLive struct {
-	Text     string  `json:"text"`
-	Flow     *string `json:"flow,omitzero"`     // the active one
-	Question *string `json:"question,omitzero"` // the line that first asked the open question
-	Repeats  *bool   `json:"repeats,omitzero"`  // the flow asks its question after the words of the live model
+	Text string   `json:"text"`
+	Flow *string  `json:"flow,omitzero"` // the active one
+	Said []string `json:"said,omitzero"` // what the agent already said in this turn
+	Asks *string  `json:"asks,omitzero"` // what the program says right after the live model. Without it the caller speaks next
 }
 
 // Handoff passes the call to a person.

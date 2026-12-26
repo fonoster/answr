@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"cmp"
 	"context"
@@ -57,9 +56,9 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 `)
 		s := startServe(t, serveCommand(open), "--config", config)
 		if want := []string{
-			"answr listening on " + strings.TrimPrefix(s.url, "http://") + ", clients need the key",
+			"Answr is running on " + s.url + ", clients need the key",
 			"agents: front-desk, billing",
-			"LLM mode: on, POST /v1/chat/completions",
+			"Chat Completions: POST /v1/chat/completions",
 			"off the map: backup lines only",
 			"speech: text only",
 		}; !slices.Equal(s.lines, want) {
@@ -73,7 +72,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 		call.says(t, checkup, tenThirty)
 		call.says(t, "yes please", "What's your first and last name?")
 		call.says(t, "Ana Perez", "Shall I book it?")
-		call.says(t, "yes", "You're all set for Friday at ten thirty.")
+		call.says(t, "yes", "Friday at ten thirty.")
 		requests := clinic.Tools.Requests()
 		if last := requests[len(requests)-1]; last.Path != "/tools/book_visit" {
 			t.Errorf("the last request is to %s", last.Path)
@@ -117,15 +116,55 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 		}
 		s := startServe(t, c, path)
 		if want := []string{
-			"answr listening on " + strings.TrimPrefix(s.url, "http://") + ", this machine only and without a key",
+			"Answr is running on " + s.url + ", for this machine only",
 			"agents: front-desk",
-			"LLM mode: on, POST /v1/chat/completions",
+			"Chat Completions: POST /v1/chat/completions",
 			"off the map: backup lines only",
 			"speech: text only",
 		}; !slices.Equal(s.lines, want) || !slices.Equal(asked, []string{localAddress, localAddress}) {
 			t.Errorf("got %q, on %q", s.lines, asked)
 		}
 		(&conversation{server: s, model: "front-desk"}).says(t, checkup, tenThirty)
+	})
+
+	t.Run("with fake tools next to the bundle", func(t *testing.T) {
+		dir := t.TempDir()
+		path, rules := filepath.Join(dir, "front-desk.answr"), filepath.Join(dir, "front-desk-tools.json")
+		if err := os.CopyFS(path, os.DirFS(unpack(t, bundle, offline()...))); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(rules, []byte(`[{"tool": "nope", "outcome": "full"}]`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := run(t, open, "serve", path); got.code != 1 || !strings.Contains(got.err, `front-desk-tools.json: the agent has no tool "nope"`) {
+			t.Errorf("with a wrong rule: got %+v", got)
+		}
+		data, err := os.ReadFile(filepath.Join(repo, "examples/dental/fake-tools.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(rules, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		c := serveCommand(open)
+		c.listen = func(network, _ string) (net.Listener, error) { return net.Listen(network, "127.0.0.1:0") }
+		s := startServe(t, c, path)
+		if want := "tools: fake, they answer from " + rules; s.lines[len(s.lines)-1] != want {
+			t.Errorf("got %q, want %q", s.lines, want)
+		}
+		(&conversation{server: s, model: "front-desk"}).says(t, checkup, tenThirty)
+
+		// One tool with a real service is enough to refuse.
+		real := filepath.Join(dir, "real.answr")
+		if err := os.CopyFS(real, os.DirFS(unpack(t, bundle, offline()[1:]...))); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "real-tools.json"), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := run(t, unopened, "serve", real); got.code != 1 || !strings.Contains(got.err, `the tool "check_availability" has its own http, and `) {
+			t.Errorf("with a real service: got %+v", got)
+		}
 	})
 }
 
@@ -139,8 +178,7 @@ func TestServeMistakes(t *testing.T) {
 	}
 	defer taken.Close()
 	busy := taken.Addr().String()
-	_, err = net.Listen("tcp", busy)
-	inUse, _ := errors.AsType[syscall.Errno](err) // each system has its words
+	_, busyPort, _ := net.SplitHostPort(busy)
 	bank := unpack(t, bundle, patch("add", "/tools/find_visit/http/headers", map[string]string{"Authorization": "secret://bank"}))
 	relative := unpack(t, bundle, patch("replace", "/tools/find_visit/http/url", "/find_visit"))
 	zone := unpack(t, bundle, patch("replace", "/agent/timezone", "America/Old_York"))
@@ -175,7 +213,7 @@ func TestServeMistakes(t *testing.T) {
 			`agent "apiKey": there is no bundle at the path that answr.yaml gives it` + "\n"},
 		{"a secret that isn't there", billing(bank),
 			`agent "billing": tool "find_visit": the header Authorization: secret "bank": no secret has this name` + "\n"},
-		{"a taken address", good + "listen: " + busy + "\n", "listening on " + busy + ": " + inUse.Error() + "\n"},
+		{"a taken address", good + "listen: " + busy + "\n", "listening on " + busy + ": another program uses port " + busyPort + ". Stop it first\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Chdir(filepath.Dir(writeConfig(t, c.config)))
@@ -399,7 +437,7 @@ func TestModelServe(t *testing.T) {
 	call.says(t, "Hi, I'd like to book a cleaning", "What day works for you?")
 	call.says(t, "Tuesday at ten", "first and last name?")
 	call.says(t, "Ana Perez", "Shall I book it?")
-	call.says(t, "yes please", "You're all set for Tuesday at ten.")
+	call.says(t, "yes please", "Tuesday at ten.")
 	booked := 0
 	for _, r := range clinic.Tools.Requests() {
 		if r.Path == "/tools/book_visit" {
@@ -450,10 +488,21 @@ func patch(op string, path jsontext.Pointer, value any) jsonpatch.Patch {
 	return jsonpatch.Patch{Op: op, Path: path, Value: value}
 }
 
+var dentalTools = []string{"check_availability", "first_opening", "book_visit", "find_visit", "move_visit", "cancel_visit"}
+
+// offline takes the service of every tool of the dental agent away.
+func offline() []jsonpatch.Patch {
+	var out []jsonpatch.Patch
+	for _, tool := range dentalTools {
+		out = append(out, jsonpatch.Patch{Op: "remove", Path: jsontext.Pointer("/tools/" + tool + "/http")})
+	}
+	return out
+}
+
 // on points every tool of the dental agent to a service.
 func on(p *fake.Providers, headers map[string]string) []jsonpatch.Patch {
 	var out []jsonpatch.Patch
-	for _, tool := range []string{"check_availability", "first_opening", "book_visit", "find_visit", "move_visit", "cancel_visit"} {
+	for _, tool := range dentalTools {
 		h := map[string]any{"method": "POST", "url": p.Tools.HTTP(tool).URL}
 		if headers != nil {
 			h["headers"] = headers
@@ -530,18 +579,13 @@ func startServe(t *testing.T, c command, args ...string) *server {
 		return code
 	}
 	t.Cleanup(func() { s.stop() })
-	want := 5
-	if config, err := os.ReadFile(args[len(args)-1]); err == nil && bytes.Contains(config, []byte("\nrecords:")) {
-		want = 6
+	start := make([]byte, 10_000)
+	n, _ := out.Read(start) // it is written at once
+	if n == 0 {
+		t.Fatalf("it didn't start: %s", s.log)
 	}
-	for lines := bufio.NewScanner(out); len(s.lines) < want && lines.Scan(); {
-		s.lines = append(s.lines, lines.Text())
-	}
-	if len(s.lines) < want {
-		t.Fatalf("got %q: %s", s.lines, s.log)
-	}
-	address, _, _ := strings.Cut(strings.TrimPrefix(s.lines[0], "answr listening on "), ",")
-	s.url = "http://" + address
+	s.lines = strings.Split(strings.TrimSuffix(string(start[:n]), "\n"), "\n")
+	s.url, _, _ = strings.Cut(strings.TrimPrefix(s.lines[0], "Answr is running on "), ",")
 	return s
 }
 

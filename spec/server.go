@@ -49,7 +49,7 @@ type ServerLLM struct {
 	Enabled bool `json:"enabled"`
 }
 
-const defaultListen = "127.0.0.1:8080"
+const defaultListen = "127.0.0.1:26797"
 
 // What to do about a value that breaks the schema, where the words of the schema library don't say it.
 const (

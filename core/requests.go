@@ -15,6 +15,11 @@ func (t *turn) hasTask() bool {
 // waitsForTask says that a flow can't just run in the middle of the task: it is neither a lookup nor that task.
 func (t *turn) waitsForTask(flow string) bool { return !t.isLookup(flow) && !t.isAside(flow) }
 
+// waitsBehind says that a request from before a sentence waits for the lookup it asks for. A name for that lookup isn't for it.
+func (t *turn) waitsBehind(r reading) bool {
+	return t.asksLookup(r) && slices.ContainsFunc(t.state.Requests, func(q spec.Request) bool { return q.At < r.at })
+}
+
 // nextRequest finds the request that can start, or -1: one that doesn't wait, else the first once no task is open. One said
 // during a lookup that interrupted nothing doesn't wait for more than its call. A lookup that has made no call
 // yet comes first, unless they asked for the request in place of its question.
@@ -40,15 +45,23 @@ func (t *turn) startRequest(i int, r reading) error {
 	for j := range t.state.Requests {
 		t.state.Requests[j].Now = 0 // they didn't wait for the task before it, and wait for this one
 	}
+	if r.kept {
+		t.state.Task.Own = nil // that was said since, for a lookup
+	}
+	var own []string
 	for slot, heard := range t.state.Owned {
 		if q.At <= heard {
 			delete(t.state.Task.Slots, slot)
+			own = append(own, slot)
 		}
 	}
 	for _, v := range t.fitIn(q.Flow, q.Values) {
 		put(&t.state.Owned, v.slot, t.state.Heard)
+		if known, ok := t.state.Known[v.slot]; ok && known != v.value && r.kept {
+			own = append(own, v.slot)
+		}
 	}
-	return t.begin(r)
+	return t.begin(r, own...)
 }
 
 // toRequests gives the list of requests what a sentence has for it, and leaves the rest of the sentence. With now, or a no

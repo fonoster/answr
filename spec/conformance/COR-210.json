@@ -1,0 +1,40 @@
+{
+  "id": "COR-210",
+  "title": "The line that ends a reply is said in a closing wording that wasn't said yet, never one with other values, and a lookup ends like an answer",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op":"add","path":"/lines/common.all_right","value":{"text":"Okay. I'm here if you need more."}},
+    {"op":"add","path":"/completed/after","value":{"answer":0,"silence":100,"task":100}},
+    {"op":"add","path":"/completed/times","value":1},
+    {"op":"add","path":"/completed/unasked","value":{"affirm":{"say":"common.all_right","then":"stay"},"deny":{"say":"common.all_right","then":"stay"},"thanks":{"say":"common.welcome","then":"stay"}}},
+    {"op":"replace","path":"/policy/variety","value":0.7},
+    {"op":"add","path":"/lines/answer.hours/closing","value":[{"text":"We open at nine.","weight":1},{"text":"Nine, every day.","weight":1}]},
+    {"op":"add","path":"/lines/opening.found/closing","value":[{"text":"It's {offer_time}.","weight":99},{"text":"{day}? The first one is {offer_time}.","weight":1}]}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 7},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"We open at nine."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"Nine, every day."}
+      ] },
+    { "event": {"type": "heard", "text": "how much is it?", "reading": {"intents": [{"id": "price", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.price","text":"A visit is forty dollars."}
+      ] },
+    { "event": {"type": "heard", "text": "the first opening on Friday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "complete": true, "aside": false, "values": [{"entity": "weekday", "value": "friday"}]}},
+      "effects": [
+        {"type":"call","call":"c1","tool":"first_opening","arguments":{"day":"friday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "found", "fields": {"time": "10:30"}},
+      "effects": [
+        {"type":"say","line":"opening.found","values":{"day":"friday","offer_time":"10:30"},"text":"Friday? The first one is ten thirty."}
+      ] }
+  ]
+}

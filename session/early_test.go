@@ -2,6 +2,7 @@ package session_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -135,5 +136,48 @@ func TestEarlyStops(t *testing.T) {
 	expect("stopped")
 	if len(llm) > 0 {
 		t.Errorf("the LLM was also %s", <-llm)
+	}
+}
+
+// The LLM is asked before the turn is over in one of them, and at its end in the other. Neither answer comes in time.
+func TestLiveTooLate(t *testing.T) {
+	for name, early := range map[string]bool{"asked early": true, "asked at the end": false} {
+		t.Run(name, func(t *testing.T) {
+			llm := make(hangs, 10)
+			agent := session.New(graph(t, "../examples/dental/graph.json"), &offMap{}, toolsFunc(nil)).
+				WithLive(llm, spec.Live{LLM: "fake/fake", SystemPrompt: "You are a clinic."})
+			s, _ := start(t, agent, session.Options{ID: "s1", Date: "2026-12-21"})
+			s.LimitLive(func(ctx context.Context) (context.Context, context.CancelFunc) {
+				return context.WithTimeout(ctx, 10*time.Millisecond)
+			})
+			if err := s.Listen(t.Context(), notes.Words{Text: "can I bring my parrot?", Start: 100}, 1000); err != nil {
+				t.Fatal(err)
+			}
+			again := int64(1000)
+			if early {
+				var err error
+				if _, again, err = s.Next(t.Context(), again); err != nil || again == 0 {
+					t.Fatalf("the turn is over: %v", err)
+				}
+			}
+			r, _, err := s.Next(t.Context(), max(again, 10_000))
+			if err != nil || len(r.Steps) != 2 {
+				t.Fatalf("got %+v and %v", r, err)
+			}
+			late, ok := errors.AsType[*providers.Error](r.Steps[1].Err)
+			if !strings.HasPrefix(r.Text(), "Sorry") || !ok || late.Kind != providers.KindTimeout || late.Provider != "fake" {
+				t.Errorf("the caller heard %q, after %v", r.Text(), r.Steps[1].Err)
+			}
+			for _, want := range []string{"asked", "stopped"} {
+				select {
+				case got := <-llm:
+					if got != want {
+						t.Errorf("the LLM was %s, want %s", got, want)
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatalf("the LLM wasn't %s", want)
+				}
+			}
+		})
 	}
 }

@@ -1,0 +1,29 @@
+{
+  "id": "COR-272",
+  "title": "A lookup with a value that only the task uses is still a question",
+  "graph": "../../examples/dental/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "move my visit, it's Ana Diaz", "reading": {"intents": [{"id": "move_visit", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "find_visit", "arguments": {"name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "heard", "text": "and cancel my visit", "reading": {"intents": [{"id": "cancel_visit", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "heard", "text": "no, isn't mine on Tuesday?", "reading": {"intents": [{"id": "my_visit", "confidence": 1}, {"id": "deny", "confidence": 1}], "values": [{"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "found", "fields": {"current_day": "tuesday", "current_service": "checkup", "current_time": "11:00"}},
+      "effects": [
+        {"type": "say", "line": "move_visit.find_visit.found", "values": {"current_day": "tuesday", "current_time": "11:00"}, "text": "I found your visit on Tuesday at eleven."},
+        {"type": "call", "call": "c2", "tool": "find_visit", "arguments": {"name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "found", "fields": {"current_day": "tuesday", "current_service": "checkup", "current_time": "11:00"}},
+      "effects": [
+        {"type": "say", "line": "my_visit.find_visit.found", "values": {"current_service": "checkup", "current_day": "tuesday", "current_time": "11:00"}, "text": "I have you down for a checkup on Tuesday at eleven."},
+        {"type": "say", "line": "move_visit.day", "text": "So, what day would you like to move it to?"}
+      ] }
+  ]
+}

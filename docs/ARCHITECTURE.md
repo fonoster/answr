@@ -1,6 +1,6 @@
 # Answr architecture
 
-Draft 0.1, 2026-12-24. The product is not built yet.
+How Answr is built, and why. It is experimental, and what isn't built yet is marked as such.
 
 Answr compiles a prompt into a conversation that runs without an LLM. The LLM and the voice do their work once, before
 the call. During it, a small local model finds what the caller wants, a state machine picks the reply, and a recording
@@ -146,12 +146,18 @@ So `core` only asks for things, and whoever hosts it does them: the terminal, th
 with no live model, it sends `failed`.
 
 **A live turn sends the caller's words to the provider of the LLM**: the prompt of the agent, the last 40 things said, and the
-values so far, names included. The model writes what to say, or calls `hand_back` with an intent or values that it found. It
+values so far, names included. The model writes one piece of what to say, or calls `hand_back` with an intent or values that it found. It
 gets no other tool, so it can't book: only the graph calls a tool.
 
-**What it writes ends the turn in its own words**, with a question of its own when one is needed, so the caller never hears two
-questions in a row. When `ask_live` has `repeats`, as at a `confirm`, the program asks its own question after it, and the
-prompt says to ask nothing.
+**Its piece goes between what the program says before and after it.** `ask_live` has both: `said`, with the results of this turn,
+and `asks`, with the question that follows. So the prompt says to repeat none of it and to ask nothing. In a call over audio
+the piece has until the end of what is being said, and at least 2.5 seconds. Later, the planned line is said instead.
+It decides what the answer is, with the whole prompt of the agent and the call, and not only how to word a planned one.
+
+**A request that the agent can carry out is handed over at once**, also without its details, since the task asks for them. A live
+LLM that asks which day the caller wants never starts the booking. That, and how its replies begin, is only in its prompt. The
+fakes can't prove a prompt, so `go run ./internal/livecheck` has 18 sentences for the real model, and what is expected of each.
+It is a paid run.
 
 ## Understanding
 
@@ -179,7 +185,8 @@ type Words struct {
   spelling, half a name or "I want to" still waits, since many callers pause there.
 - **`Unheard` says that the last reply never reached the caller.** The reading is the same, and the `heard` event carries it.
 - **At a `confirm` or an `offer`, a yes with more behind it has to earn it**, because a yes that counts can write. The words
-  behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone.
+  behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone. A clear yes also counts
+  next to something that nobody understands, when no word of it sets a condition or doubts. Each language has its lists.
 - **A question only about what we just answered** also gets `off_map`, so that the live LLM can say more than the same line. It
   ends in "?", has more than 3 words, isn't the question of before once more, and doesn't ask to hear it again. So an echo, such as "closed on weekends, I see",
   isn't one.
@@ -190,7 +197,7 @@ type Words struct {
 - `Words` has only text for now. The prototype's `listener` finds intents straight from audio, and can plug in here later
   without changing the core.
 - The classifier only fits the model it was trained on. `answr retrain <directory> -o <file>` trains it again from
-  the phrasings of an agent and writes a whole bundle, in seconds and without an LLM. There is only one model for now.
+  the phrasings of an agent and writes a whole bundle, in less than a minute and without an LLM. There is only one model for now.
 - Rules for hearing and saying values depend on the language. English and Spanish are separate packages that pass the same
   numbered cases.
 
@@ -320,13 +327,15 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 2. Draft | LLM | Slots, flows, answers, lines |
 | 3. Check | | Every structural problem, such as an outcome with no reply. Never style or behavior. Goes back to 2 until there are none, at most 4 times |
 | 4. Phrase | LLM | How callers say each intent, and what is off the map |
+| 4a. Name | LLM | What names each task and asks for nothing: "appointment" |
 | 5. Word | LLM | Several wordings per line, taken from whole calls, then checked |
 | 6. Train | | Classifier and thresholds |
+| 6a. Improve | LLM | More phrases for the intents that are taken for others, until the target, a round that doesn't help or the cost limit |
 | 6b. Mend | LLM | With `--tools`: plays the scripted calls of the agent file, and the LLM mends what fails. At most 2 rounds |
 | 7. Record | TTS | Clips |
-| 8. Pack | | The bundle and its report |
+| 8. Pack | | The bundle, the score of the test, and a summary |
 
-**Stages 1 to 4 and 6 to 8 are built**, and `answr compile` runs them, without the report. The sentences
+**Stages 1 to 4 and 6 to 8 are built**, and `answr compile` runs them. The sentences
 of stage 4 are repaired like the draft. After 4 repairs the compiler stops, and writes no
 bundle. The next `--paid` run asks for that step from the start, and one without it names the files to delete.
 
@@ -337,12 +346,18 @@ bundle. The next `--paid` run asks for that step from the start, and one without
   asked. The same question isn't asked again, so a second build is free. With another prompt, agent or model it is, and only
   with `--paid`. In `examples/`, those files are in the repository, and the tests build every agent from them.
   Half a file counts as not there, and nothing is asked when the directory can't be written.
+- **Every fifth phrase of an intent is for the test**, from the moment it is written. Neither the training, nor the thresholds, nor
+  a prompt has it, and it is scored once, for the summary. The LLM that wrote the others wrote it too, so it says how well the agent
+  understands what that LLM thinks of, and real callers can be harder.
+- **Improving** needs no scripted calls. Each phrase to train on is also tried by a classifier that didn't learn it, which shows the
+  weak intents and what they are taken for. The LLM gets those with some of the misses, and only adds phrases. The target is 90%
+  right and at most 2% wrong. Every round is measured on the phrases of before the first one, and one that isn't better is taken back.
 - **Mending** gives the LLM the calls that failed, with how each sentence was understood and what the tools answered. It answers
   with the entries of the graph and the sentences that change. A version is kept only when more calls pass than with the best one
   before it, so mending never makes an agent worse by its own calls. When the LLM fails or the limit is reached, the best one is
   still packed, and the command says which calls fail. Those calls are no longer a fair test then: keep others aside for that.
 - Changing one answer records one clip again.
-- The previous graph goes into the next draft, so names and wording stay stable. `answr diff` shows what changed.
+- A changed prompt writes the whole graph anew, so names and wording can change. Keeping them stable isn't built yet.
 - `--paid` needs `--max-cost <dollars>`, a limit for the whole command. Before each request, the compiler counts the most it can
   cost: a token for each byte of input, and all the output it may use. It stops if that could go over the limit, and always
   says what it spent. The prices are in `compiler/price.go`, for the provider's standard tier, and a model without one is
@@ -539,6 +554,10 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
   said doesn't count as heard, so a yes to it does nothing and the agent says it again. A call that was at its goodbye ends.
   When nothing can be said, the call ends with an `error`.
 - **The recognizer has 5 seconds to connect**, and what the caller says meanwhile waits for it. Then the call ends with an `error`.
+- **Words that come late are logged**, once for each call: the audio that came in is more than 2 seconds ahead of what the recognizer
+  had heard. The pause that ends a turn doesn't count. A slow network between the client and Answr isn't seen, unless
+  its audio comes in bursts, and neither is one while the client sends no audio. A client that sends audio faster than it is spoken gets the
+  warning too.
 - **While a tool runs again, the caller already hears "One moment, please."** The rest of the reply comes in the same response.
 - **A recording wins over the live voice**, by [its name](../spec/answr.md#speech-index).
 - **A tool of the client** has 30 seconds to return `{"outcome": "taken", "fields": {}}` as the `output` of a `function_call_output`.
@@ -569,7 +588,7 @@ It also prints to the log what a service sends after the end of its answer.
 | Which live LLM a bundle wants, and its prompt | `live.json` in the bundle, never with a key | `groq/openai/gpt-oss-20b` |
 | Which recognizer and voice a bundle wants | `speech.json` in the bundle, never with a key | `deepgram/flux-general-en-v1.5` |
 | How to reach each provider | `answr.yaml`, with [secrets as references](../spec/server.md#references): `${NAME}`, `secret://env/NAME` or `secret://file/<path>` | `providers.deepgram.apiKey` |
-| A different one for one run | A flag, instead of `build.judge` or `build.llm` | `--judge`, `--llm` |
+| Another one to compile, for one run | A flag, instead of `build.llm` | `--llm` |
 
 The live voice must be the one in the recordings. The engine refuses to start an agent when it can't provide that voice.
 Whoever wants another pipeline uses the LLM interface and brings their own speech.
@@ -578,8 +597,8 @@ Whoever wants another pipeline uses the LLM interface and brings their own speec
 Anthropic's own API, streamed, because an answer can take minutes. Its docs say that its OpenAI-compatible API is for testing.
 
 OpenAI, Gemini and Groq speak Chat Completions, and so do many servers that people run themselves. Package `providers/openai` asks all of them, with tools and without streaming or structured
-output. Among servers with this API, only OpenAI, Gemini and Groq are tested. Until a paid run, "tested" means
-against the fake: no real provider has been asked yet.
+output. Among servers with this API, only OpenAI, Gemini and Groq are tested, and "tested" means
+against the fake. Of the real ones, only Gemini was asked, a few times by hand, and before the live LLM said just one piece.
 
 **OpenAI's newer models limit tools in Chat Completions.** Answr sends `reasoning_effort: "none"` to OpenAI
 with every request that has tools, so it can only use models that take both:

@@ -5,7 +5,7 @@ The configuration of `answr serve`, in YAML or JSON. `ParseServer` reads it, and
 
 ```yaml
 # answr.yaml
-listen: 0.0.0.0:8080
+listen: 0.0.0.0:26797
 apiKey: "${ANSWR_API_KEY}"
 
 agents:
@@ -29,7 +29,7 @@ records:
 
 | Key | Needed | What |
 | :--- | :--- | :--- |
-| `listen` | no | `host:port`, with a port up to 65535. Default `127.0.0.1:8080` |
+| `listen` | no | `host:port`, with a port up to 65535. Default `127.0.0.1:26797` |
 | `apiKey` | no | A secret. What clients send as `Authorization: Bearer` |
 | `agents` | yes | A name and its bundle, one or more. A name has 1 to 64 letters, digits, `.`, `_` or `-`. A relative path starts at the directory of the file |
 | `llm.enabled` | no | Chat Completions. A mode that isn't there is off |

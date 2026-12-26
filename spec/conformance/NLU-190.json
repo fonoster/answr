@@ -1,0 +1,11 @@
+{
+  "id": "NLU-190",
+  "title": "What the reading does not explain is left over, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el lunes a las nueve aceptan mi seguro": {"intent": "inform", "confidence": 0.9}, "aceptan mi seguro": {"intent": "off_map", "confidence": 0.4}, "el lunes a las nueve": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "el lunes a las nueve, ¿aceptan mi seguro?", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "time", "value": "09:00"}, {"entity": "weekday", "value": "monday"}], "complete": true, "aside": false, "left": "¿aceptan mi seguro?"}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el lunes a las nueve por favor": {"intent": "inform", "confidence": 0.9}, "el lunes a las nueve": {"intent": "off_map", "confidence": 0.4}, "por favor": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "el lunes a las nueve, por favor", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "time", "value": "09:00"}, {"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el lunes por la mañana": {"intent": "inform", "confidence": 0.9}}, "words": {}, "text": "el lunes por la mañana", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false, "left": "mañana"}}
+  ]
+}

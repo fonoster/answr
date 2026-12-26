@@ -12,15 +12,20 @@ const kin = "mother|mom|father|dad|parent|parents|son|daughter|wife|husband|brot
 var owned = strings.ReplaceAll(kin, "|", "s|") + "s"
 
 var names = lang.Names{
-	Strong: lang.NewPhrases("my|the name is", "my|the names", "name is", "under the name of?", "his|her|their|full name is", "his|her|full names", "can|could|may call me", "people call me"),
-	Middle: lang.NewPhrases("just|please|and? call me", "call me", "this is", "under", "put it under", "its under"),
-	Weak:   lang.NewPhrases("its", "it is", "thats", "that is", "that would be", "im", "i am", "its|it for", "it is for", "for"),
-	Put:    lang.NewPhrases("you can|could? put"),
-	Try:    lang.NewPhrases("try"),
-	Doing:  "ing",
-	Moves:  lang.NewPhrases("move|moving|cancel|canceling|cancelling|reschedule|rescheduling|change|changing"),
-	Visit:  lang.NewPhrases("_? "+strings.Join(visits, "|"), "too|also|one", "as well"),
-	Others: lang.NewPhrases("for my|our|a|his|her "+kin, "my|our "+kin+" needs|wants|has", "my|our "+kin+" would like", "my|our "+owned,
+	Strong:  lang.NewPhrases("my|the name is", "my|the names", "name is", "under the name of?", "his|her|their|full name is", "his|her|full names", "can|could|may call me", "people call me"),
+	Middle:  lang.NewPhrases("just|please|and? call me", "call me", "this is", "under", "in the name of", "belongs|belonging to", "made by", "put it under", "its under"),
+	Weak:    lang.NewPhrases("its", "it is", "thats", "that is", "that would be", "im", "i am", "its|thats actually|really", "it|that is actually|really", "its|it for", "it is for", "for"),
+	Put:     lang.NewPhrases("you can|could? put"),
+	Try:     lang.NewPhrases("try"),
+	Doing:   "ing",
+	Moves:   lang.NewPhrases("move|moving|cancel|canceling|cancelling|reschedule|rescheduling|change|changing"),
+	Visit:   lang.NewPhrases("_? "+strings.Join(visits, "|"), "too|also|one", "as well"),
+	Booked:  lang.NewWords("visit visits appointment appointments booking bookings reservation reservations order orders one package delivery"),
+	Of:      lang.NewWords("of"),
+	Theirs:  lang.NewPhrases("for"),
+	Request: lang.NewWords("cancel canceling cancelling canceled cancelled move moving moved reschedule rescheduling rescheduled change changing changed"),
+	Not:     lang.NewWords("with in at from near on around to see saw thanks thank by called call hi hey hello miss"),
+	Others: lang.NewPhrases("for|of my|our|a|his|her "+kin, "my|our "+kin+" needs|wants|has", "my|our "+kin+" would like", "my|our "+owned,
 		"for someone|somebody else", "for another|a different person|patient"),
 	Towards: lang.NewWords("to"),
 	Most:    3,
@@ -60,7 +65,7 @@ var names = lang.Names{
 		children son sons daughter daughters wife husband mother mom father dad brother sister baby girl woman lady person people
 		partner spouse grandmother grandfather grandson granddaughter aunt uncle cousin myself himself herself name names surname
 		spelled spelt spell spelling misspelled misspelt letters hyphen dash apostrophe double anonymous private personal none
-		unknown regarding concerning actually instead except until till before after since during around near circumstances stress
+		odd unknown regarding concerning actually instead except until till before after since during around near circumstances stress
 		control construction review age okay alright goodness god representative operator agent robot human machine complicated
 		confidential raining snowing depends forget forgetting necessary simple louder slower clearer personally seriously literally
 		obviously totally completely fully clearly frankly generally usually hopefully unfortunately ridiculous annoying frustrating
