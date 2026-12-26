@@ -334,7 +334,7 @@ func TestCMP012_TheKeyOfAnthropic(t *testing.T) {
 // The recorded answers make a bundle that passes the scripted calls, with the real model.
 // notRecorded are the scripted calls that need phrasings the recorded answers of the LLM don't have. The phrasings of the
 // repo have them. A new recording, which is a paid run, should empty it.
-var notRecorded = map[string][]string{"dental": {"take-the-first-opening", "ask-to-book-the-opening", "opening-in-the-morning"}}
+var notRecorded = map[string][]string{"dental": {"off-map", "take-the-first-opening"}}
 
 func TestModelCompile(t *testing.T) {
 	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
