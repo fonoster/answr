@@ -41,21 +41,21 @@ Agent: Thanks for calling Bright Smile Dental. How can I help you?
 You: I want a checkup on Friday at nine
 Agent: Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?
 You: yes please
-Agent: What's your first and last name?
+Agent: What's your full name, first and last?
 You: Ana Perez
-Agent: So that's a checkup on Friday at ten thirty. Shall I book it?
+Agent: So that's a checkup for Ana Perez on Friday at ten thirty. Shall I book it?
 You: yes
-Agent: You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?
+Agent: You're booked for Friday at ten thirty. If it's your first visit, come ten minutes early to fill in a form.
 You: no that's all, thanks
-Agent: Thanks for calling. Have a great day!
+Agent: You're welcome. See you then, bye!
 ```
 
 Between the lines, it also prints what it heard and what it asked of the booking system.
 
 The folder `agents/` has every ready-made agent, each with its fake tools in `<agent>-tools.json`. `answr serve` serves
 them too. Only the dental agent has recordings, which a synthetic voice made: `af_heart` of
-[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). So that every line can be recorded, it doesn't read the caller's name back
-before it books. A real agent should.
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). A name can't be
+recorded ahead, so in a call it doesn't read yours back before it books. A real agent should.
 
 ## If something doesn't work
 
@@ -74,13 +74,13 @@ Each [release](https://github.com/fonoster/answr/releases) also has the agents a
 
 ## Build from source
 
-You need Go and a C compiler. This makes the same dental agent as in the download, talks to it, and runs its scripted
+You need Go and a C compiler. This makes the dental agent of the download, without its recordings, talks to it, and runs its scripted
 calls:
 
 ```sh
 git clone https://github.com/fonoster/answr && cd answr
 go run ./cmd/answr setup
-go run ./cmd/answr retrain examples/dental -o dental.answr
+go run ./cmd/answr retrain examples/dental/by-hand -o dental.answr
 go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
 ```

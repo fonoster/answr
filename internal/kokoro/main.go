@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,14 +20,16 @@ import (
 	"strings"
 
 	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/core"
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/spec"
 )
 
 const (
-	voice   = "kokoro/af_heart"
-	maxWays = 80 // recordings for the other wordings of one line: one more for each day and time
+	voice    = "kokoro/af_heart"
+	maxTexts = 1000 // as for the compiler: a line with more isn't recorded
+	maxWays  = 80   // recordings for the other wordings of one line: one more for each day and time
 )
 
 // varied are the lines with values that keep more than one wording, as nearly every call hears them. Each wording is a recording
@@ -57,6 +60,13 @@ func copyAgent(from, to, clips string) error {
 	graph, err := spec.ParseGraph(s.Files[compiler.GraphPath])
 	if err != nil {
 		return err
+	}
+	lines, err := silent(graph)
+	if err != nil {
+		return err
+	}
+	if len(lines) > 0 {
+		return fmt.Errorf("these lines can't be recorded, and a caller would hear nothing: %s", strings.Join(lines, ", "))
 	}
 	var changes []jsonpatch.Patch
 	for name, tool := range graph.Tools {
@@ -93,8 +103,8 @@ func copyAgent(from, to, clips string) error {
 	if err := errors.Join(v.Record(context.Background(), s), k.stop()); err != nil {
 		return err
 	}
-	if v.Live > 0 {
-		return fmt.Errorf("%d lines can't be recorded", v.Live)
+	if v.Recorded < v.Texts {
+		return fmt.Errorf("only %d of %d texts fit in the bundle", v.Recorded, v.Texts)
 	}
 	fmt.Printf("%d recordings, %d of them new\n", v.Recorded, v.Asked)
 	for path, data := range s.Files {
@@ -104,6 +114,33 @@ func copyAgent(from, to, clips string) error {
 		}
 	}
 	return nil
+}
+
+// silent are the lines that can't be recorded, because they have a value that can be anything, such as a name, or too many of them.
+// One that is only a case of other lines is fine: a voice with only recordings leaves it out, as in core.OnlyRecorded.
+func silent(g *spec.Graph) ([]string, error) {
+	bare := *g
+	bare.Lines = maps.Clone(g.Lines)
+	cases := map[string]bool{}
+	for id, line := range g.Lines {
+		for _, c := range line.Cases {
+			cases[c.Line] = true
+		}
+		line.Cases = nil
+		bare.Lines[id] = line
+	}
+	uses, err := json.Marshal(bare)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	for _, id := range slices.Sorted(maps.Keys(g.Lines)) {
+		onlyCase := cases[id] && !bytes.Contains(uses, []byte(`:"`+id+`"`))
+		if core.Texts(g, id, maxTexts) == nil && !onlyCase {
+			lines = append(lines, id)
+		}
+	}
+	return lines, nil
 }
 
 // kokoro is kokoro.py: a text goes in as a line of JSON, and its sound comes out as PCM after its size.

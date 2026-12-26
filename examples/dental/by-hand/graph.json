@@ -2940,7 +2940,7 @@
       ]
     },
     "move_visit.confirm": {
-      "text": "Shall I move the {current_service} from {current_day} to {day} at {time}?",
+      "text": "Shall I move the {current_service} to {day} at {time}?",
       "cases": [
         {
           "at": [
@@ -3719,7 +3719,7 @@
       "text": "I found it, the {current_service} on {current_day} at {current_time}."
     },
     "move_visit.confirm.named": {
-      "text": "Shall I move the {current_service} for {name} from {current_day} to {day} at {time}?"
+      "text": "Shall I move the {current_service} for {name} to {day} at {time}?"
     },
     "cancel_visit.find_visit.found.other": {
       "text": "I found the {current_service}."
