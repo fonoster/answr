@@ -177,6 +177,7 @@ func (t *turn) askLive(r reading, live spec.LiveTurn) {
 	live.Rest.Heard.Reading.Remark = r.Remark
 	live.Waited, live.Task = r.kept, t.owed != nil && t.ending == afterTask && t.state.Task.Flow == ""
 	live.Next, live.Asks = t.word, t.asks
+	live.Denied = r.has(deny) || r.has(stopTask) // restOf leaves them out
 	t.state.Live = &live
 	ask := spec.AskLive{Text: r.text}
 	if flow := t.state.Task.Flow; flow != "" {

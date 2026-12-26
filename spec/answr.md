@@ -742,7 +742,8 @@ of [`wire.go`](wire.go).
    - With `failed`, a blank `text` when nothing was said, or something the graph can't use, the backup line is said, and then the rest runs. Here the
      open question does come back.
    - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a
-     `deny` heard meanwhile wins over it.
+     `deny` heard meanwhile wins over it, and so does a `deny` or a `stop_task` in the sentence itself. Then the question is asked
+     again.
    - **What the live model hands back belongs to the moment its sentence was said.** For a sentence that had waited:
      - It can't ask again for a flow that finished or failed since. That request is dropped, with its values.
      - It can't answer a question asked since, and `deny`, `thanks` and `goodbye` are answers too. If nothing else is left,

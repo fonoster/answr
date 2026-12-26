@@ -142,7 +142,7 @@ type LiveTurn struct {
 	Rest   Kept    `json:"rest"`            // what else the sentence has, for when the model fails or hands it back
 	Backup string  `json:"backup,omitzero"` // the line to say when the model fails
 	Waited bool    `json:"waited,omitzero"` // the sentence was said during a call or another live turn
-	Denied bool    `json:"denied,omitzero"` // the caller said no since
+	Denied bool    `json:"denied,omitzero"` // the caller said no or stop in it, or no since
 	More   bool    `json:"more,omitzero"`   // a question about what we just answered, whose line is what to say when the model fails
 	Next   string  `json:"next,omitzero"`   // who has the word after it
 	Asks   *Asking `json:"asks,omitzero"`   // the question that comes after it

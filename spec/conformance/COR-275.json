@@ -1,0 +1,27 @@
+{
+  "id": "COR-275",
+  "title": "A yes that the live model hands back for a sentence with a stop in it does not book",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Ana Diaz", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}, "text": "Friday at nine for Ana Diaz, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "forget it, my brother told me nine was fine", "reading": {"intents": [{"id": "stop_task", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "forget it, my brother told me nine was fine", "flow": "book", "asks": "So, Friday at nine?"}
+      ] },
+    { "event": {"type": "live_done", "intent": "affirm"},
+      "effects": [
+        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
+      ] }
+  ]
+}
