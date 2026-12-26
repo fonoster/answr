@@ -50,10 +50,10 @@ At the end it says what it made. This is part of what it says of [the dental age
 ```text
   Understands   34 intents, from 1,672 phrases
                 264 more for what it should not act on
-  Tested on     472 other phrases: 85% right, 12% unsure, 3% wrong
+  Tested on     472 other phrases: 85% right, 11% unsure, 4% wrong
   Weakest       inform, 67% right, taken for price_cleaning
   Does          5 tasks, with 6 tools
-  Says          103 lines, in 587 wordings
+  Says          107 lines, in 591 wordings
 ```
 
 An intent is one thing that a caller may want. One phrase in five is kept only for the test, so the agent never learned it. The LLM
