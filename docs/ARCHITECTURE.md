@@ -197,7 +197,7 @@ type Words struct {
 - `Words` has only text for now. The prototype's `listener` finds intents straight from audio, and can plug in here later
   without changing the core.
 - The classifier only fits the model it was trained on. `answr retrain <directory> -o <file>` trains it again from
-  the phrasings of an agent and writes a whole bundle, in seconds and without an LLM. There is only one model for now.
+  the phrasings of an agent and writes a whole bundle, in less than a minute and without an LLM. There is only one model for now.
 - Rules for hearing and saying values depend on the language. English and Spanish are separate packages that pass the same
   numbered cases.
 
@@ -597,8 +597,8 @@ Whoever wants another pipeline uses the LLM interface and brings their own speec
 Anthropic's own API, streamed, because an answer can take minutes. Its docs say that its OpenAI-compatible API is for testing.
 
 OpenAI, Gemini and Groq speak Chat Completions, and so do many servers that people run themselves. Package `providers/openai` asks all of them, with tools and without streaming or structured
-output. Among servers with this API, only OpenAI, Gemini and Groq are tested. Until a paid run, "tested" means
-against the fake: no real provider has been asked yet.
+output. Among servers with this API, only OpenAI, Gemini and Groq are tested, and "tested" means
+against the fake. Of the real ones, only Gemini was asked, a few times by hand, and before the live LLM said just one piece.
 
 **OpenAI's newer models limit tools in Chat Completions.** Answr sends `reasoning_effort: "none"` to OpenAI
 with every request that has tools, so it can only use models that take both:

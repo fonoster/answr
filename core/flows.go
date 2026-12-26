@@ -85,7 +85,7 @@ func (t *turn) startFlow(flow string) {
 	if t.isLookup(flow) && interrupted.Flow != "" && !t.isLookup(interrupted.Flow) {
 		t.state.Aside = &interrupted
 	}
-	next := spec.Task{Slots: t.lasting(interrupted.Slots), Own: maps.Clone(interrupted.Own)}
+	next := spec.Task{Slots: t.lasting(interrupted.Slots), Own: maps.Clone(interrupted.Own), Cleared: maps.Clone(interrupted.Cleared)}
 	if t.state.Aside == nil {
 		next = t.leftBy(interrupted)
 	}
@@ -195,7 +195,7 @@ func (t *turn) drop() {
 func (t *turn) leftBy(done spec.Task) spec.Task {
 	next := spec.Task{Slots: t.lasting(done.Slots)}
 	if done.Flow == "" || t.isLookup(done.Flow) {
-		next.Own = maps.Clone(done.Own)
+		next.Own, next.Cleared = maps.Clone(done.Own), maps.Clone(done.Cleared)
 	}
 	for slot := range next.Slots {
 		if t.isForCall(slot) && !next.Own[slot] {

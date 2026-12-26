@@ -9,8 +9,15 @@ answr=$1
 
 rm -rf agents
 mkdir agents
+
+# make <name> <folder of the graph>: the bundle of an example, once its scripted calls pass.
+make() {
+  cp "examples/$1/fake-tools.json" "agents/$1-tools.json"
+  "$answr" retrain "$2" -o "agents/$1.answr"
+  "$answr" eval "agents/$1.answr" "examples/$1/agent.yaml" --tools "agents/$1-tools.json"
+}
+
 for dir in examples/*/; do
-  dir=${dir%/}
   name=$(basename "$dir")
   if [ ! -e "$dir/graph.json" ]; then
     echo "== $name: skipped, it has no graph.json"
@@ -18,12 +25,13 @@ for dir in examples/*/; do
   fi
   echo "== $name"
   if [ "$name" = dental ]; then
-    rm -rf .kokoro/dental
-    go run ./internal/kokoro "$dir/by-hand" .kokoro/dental .kokoro # written by hand, and less eager than what compile writes today
-    "$answr" retrain .kokoro/dental -o "agents/$name.answr"
+    make dental examples/dental/by-hand # written by hand, and less eager than what compile writes today
   else
-    "$answr" retrain "$dir" -o "agents/$name.answr"
+    make "$name" "${dir%/}"
   fi
-  cp "$dir/fake-tools.json" "agents/$name-tools.json"
-  "$answr" eval "agents/$name.answr" "$dir/agent.yaml" --tools "agents/$name-tools.json"
 done
+
+echo "== dental, with its recordings" # last, because it takes so long
+rm -rf .kokoro/dental
+go run ./internal/kokoro examples/dental/by-hand .kokoro/dental .kokoro
+make dental .kokoro/dental

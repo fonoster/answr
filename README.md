@@ -10,7 +10,7 @@ Answr prepares your voice agent's replies before the call, so it answers fast. A
 Call the front desk of a dental clinic, from your browser. No key and no account.
 
 **You need** a Mac with Apple silicon and macOS 14 or newer ([Linux, Windows](docs/INSTALL.md#linux-and-windows)),
-[uv](https://docs.astral.sh/uv/getting-started/installation/), a microphone, and 1.2 GB of disk for a download of 700 MB.
+[uv](https://docs.astral.sh/uv/getting-started/installation/), a microphone, and 1.3 GB of disk for a download of 800 MB.
 
 **1. Download Answr.**
 

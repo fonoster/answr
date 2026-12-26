@@ -55,6 +55,11 @@ type Language interface {
 	Spelling(text string) bool
 	// FirstNameOnly says that the caller gives only a first name: "First name, Marco."
 	FirstNameOnly(text string) bool
+	// Idle gives the words that nobody has to answer: since when something hurts, and next to a day the part of it, since the
+	// time is asked next. None when the text turns something down: "Friday, but not in the afternoon".
+	Idle(text string, day bool) []string
+	// Asks says that a text has a question, also without its mark: "it's fine but how long does it take".
+	Asks(text string) bool
 	// Adds says what a word adds to what was heard, given the word before it. Small: nothing, like "please", "at" next to a time,
 	// or the "morning" of "good morning". When: something about when, that no value has: "after", or "morning" without a time.
 	Adds(word, before string, h Heard) (small, when bool)
@@ -286,7 +291,8 @@ func (l language) Named(text string, e spec.Entity, h Hint) int {
 		case m.Kind != kind || fates[i] == elsewhere || m.Weak && !h.Expected:
 		case fates[i] == refused:
 			turned = append(turned, m)
-			if len(named) > 0 && !slices.ContainsFunc(named, like) { // "Monday I'm busy, that won't work Wednesday"
+			before, _ := l.grammar.Refused(s, m)                                // "Tuesday, not Friday" is clear
+			if !before && len(named) > 0 && !slices.ContainsFunc(named, like) { // "Monday I'm busy, that won't work Wednesday"
 				named = append(named, m)
 			}
 		case slices.ContainsFunc(turned, like): // "never Wednesday, I'm there on Wednesdays"

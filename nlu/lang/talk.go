@@ -18,6 +18,9 @@ type Talk struct {
 	Days     Words    // the same, next to a day: "tomorrow"
 	Parts    Words    // the parts of a day. They say something without a time: "Friday morning"
 	Limits   Words    // say when, or when not, and are no value: "after", "except"
+	Since    Phrases  // say since when something hurts, which nobody has to answer: "hurting since yesterday"
+	Refuses  Phrases  // turn something down or set a limit, besides No and Nots: "only", "without"
+	Needs    Phrases  // ask for something, or say that they need it, anywhere in a sentence: "can we", "I need"
 	Greets   Words    // before a part of a day, make it a greeting: "good"
 	Within   Words    // before a part of a day that is also a day, make it a part: the "la" of "por la mañana"
 	Called   Words    // the same as Small, next to a name: "surname"
@@ -55,6 +58,7 @@ type Talk struct {
 	Firm       Phrases // agree and leave no doubt, besides those of Yes: "go ahead"
 	Conditions Phrases // set a condition for a yes, anywhere after it: "as long as"
 	Doubts     Phrases // leave no clear yes, anywhere after it: "I think"
+	Points     Phrases // the same, since they are about what the yes is for: "which one", "can my sister take it"
 	Wishes     Phrases // the same, only where a clause starts: "I need"
 	Reports    Phrases // have a word of those three and do none of it: "do you know if"
 
@@ -211,7 +215,7 @@ func (l language) clear(w Written, first int, a About) bool {
 		}
 		begin = to
 	}
-	if !firm || begin == end || t.at(w, begin, t.Inverts) > begin || l.finds(w, from, t.Doubts) { // "yes, and is that right?"
+	if !firm || begin == end || t.at(w, begin, t.Inverts) > begin || l.finds(w, from, t.Doubts) || w.Find(from, end, t.Points) >= 0 || l.namesBooking(w, from) || l.asksOfSomeone(w, begin) { // "yes, and is that right?"
 		return false
 	}
 	for i := from; i < end; i++ {
@@ -220,6 +224,31 @@ func (l language) clear(w Written, first int, a About) bool {
 		}
 	}
 	return l.onlyAsks(w, begin, a)
+}
+
+// namesBooking says that the sentence has a word for what callers have, from a word on: "how many reservations do I have?".
+func (l language) namesBooking(w Written, from int) bool {
+	booked := l.grammar.Names().Booked
+	for i := from; i < len(w.Sentence); i++ {
+		if booked[w.Text(i)] || booked[plain(w.Text(i))] {
+			return true
+		}
+	}
+	return false
+}
+
+// asksOfSomeone says that a question is about somebody by name: "can Ana go?".
+func (l language) asksOfSomeone(w Written, from int) bool {
+	to := l.grammar.Talk().Asks
+	for i := from; i < len(w.Sentence); i++ {
+		next := l.grammar.Talk().at(w, i, to)
+		if next > i && next < len(w.Sentence) && next < len(w.Raw) {
+			if name := []rune(w.Raw[next]); len(name) > 1 && unicode.IsUpper(name[0]) && unicode.IsLetter(name[1]) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // finds says that the sentence has one of the phrases from a word on, outside those that only report: "do you know if".
@@ -841,6 +870,37 @@ func (l language) Spelling(text string) bool {
 func (l language) FirstNameOnly(text string) bool {
 	w := l.written(text)
 	return w.Find(0, len(w.Sentence), l.grammar.Talk().FirstName) >= 0
+}
+
+func (l language) Idle(text string, day bool) []string {
+	t, w := l.grammar.Talk(), l.written(text)
+	var out []string
+	for i := range w.Sentence {
+		word := w.Text(i)
+		if t.Nots[word] || t.at(w, i, t.No) > i || t.at(w, i, t.Refuses) > i {
+			return nil
+		}
+		if to := t.at(w, i, t.Since); to > i {
+			out = append(out, w.Raw[i:to]...)
+		}
+		day = day && !t.Limits[word]
+	}
+	for i := range w.Sentence {
+		if day && t.Parts[w.Text(i)] {
+			out = append(out, w.Raw[i])
+		}
+	}
+	return out
+}
+
+func (l language) Asks(text string) bool {
+	t, w := l.grammar.Talk(), l.written(text)
+	for i := range w.Sentence {
+		if t.at(w, i, t.About) > i || t.at(w, i, t.Maybe) > i || t.at(w, i, t.Needs) > i {
+			return true
+		}
+	}
+	return strings.Contains(text, "?")
 }
 
 func (l language) Adds(word, before string, h Heard) (small, when bool) {

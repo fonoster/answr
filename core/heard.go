@@ -61,23 +61,28 @@ func (t *turn) read(h spec.Heard) reading {
 	return out
 }
 
-// forOpenTask reads a request for a lookup that the open task does as well as one for that task: at "shall I book it?", "is
-// three open?" gives it another time.
+// forOpenTask reads a request for a lookup that the open task does as well as values for that task: at "shall I book it?", "is
+// three open?" gives it another time. Without a value for the lookup, as in "when is mine?", it is a question to answer.
+// So is any in a task that doesn't read back what it writes, or a question would send the write.
 func (t *turn) forOpenTask(r spec.Reading) []spec.IntentReading {
 	task := t.state.Task.Flow
-	if task == "" || t.isLookup(task) {
+	if task == "" || t.isLookup(task) || !t.readsBack(task) {
 		return r.Intents
 	}
 	intents := slices.Clone(r.Intents)
 	for i, intent := range intents {
-		if t.graph.Intents[intent.ID].Kind != spec.KindFlow || !t.isPartOf(intent.ID, task) {
+		used := slices.ContainsFunc(r.Values, func(v spec.ValueReading) bool { return t.canUse(intent.ID, v) })
+		if !used || t.graph.Intents[intent.ID].Kind != spec.KindFlow || !t.isPartOf(intent.ID, task) {
 			continue
 		}
-		if intents[i].ID = task; len(r.Values) > 0 {
-			intents[i].ID = inform
-		}
+		intents[i].ID = inform
 	}
 	return intents
+}
+
+// readsBack says that a flow has a confirm before each write.
+func (t *turn) readsBack(flow string) bool {
+	return !slices.ContainsFunc(t.graph.Flows[flow].Steps, func(s spec.Step) bool { return t.isWrite(s) && t.confirmBefore(s) == "" })
 }
 
 // isPartOf says that a lookup only asks and calls what a task asks and calls too.
@@ -278,6 +283,8 @@ func (t *turn) reply(r reading) error {
 		t.backToQuestion()
 	case r.has(repeat): // row 11
 		t.repeat(last, lastAnswered)
+	case t.offeredBack() && t.word == "" && (r.has(affirm) || r.has(t.state.Task.Flow)):
+		t.resume() // they said no to the offer, and changed their mind
 	case t.state.Task.Hold != "" && t.word == "" && (r.has(thanks) || r.has(affirm)):
 		t.ranOut()
 	case r.has(thanks) && !(waiting == spec.WaitingCompleted && t.saysMore(r)): // row 12

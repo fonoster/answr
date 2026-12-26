@@ -144,9 +144,9 @@ func TestCMP005_Compile(t *testing.T) {
 	if want := (spec.Speech{STT: "deepgram/flux-general-en-v1.5", Voice: "deepgram/aura-2-thalia-en"}); b.Speech == nil || *b.Speech != want {
 		t.Errorf("speech.json: got %+v", b.Speech)
 	}
-	// A real user would now talk to it: its 44 scripted calls pass.
-	if got := run(t, c.open, "eval", out, dentalAgent, "--tools", dentalRules); got.code != 0 ||
-		!strings.Contains(got.out, "44 of 44 passed") {
+	// A real user would now talk to it: its scripted calls pass, but for the one whose way out isn't in the recorded answers yet.
+	if got := run(t, c.open, "eval", out, dentalAgent, "--tools", dentalRules); !strings.Contains(got.out, "FAIL  nothing-to-change\n") ||
+		!strings.Contains(got.out, "44 of 45 passed") {
 		t.Errorf("got %+v", got)
 	}
 	for _, r := range p.LLM.Requests() {
@@ -332,9 +332,9 @@ func TestCMP012_TheKeyOfAnthropic(t *testing.T) {
 }
 
 // The recorded answers make a bundle that passes the scripted calls, with the real model.
-// notRecorded are the scripted calls that need phrasings the recorded answers of the LLM don't have. The phrasings of the
-// repo have them. A new recording, which is a paid run, should empty it.
-var notRecorded = map[string][]string{"dental": {"off-map", "take-the-first-opening"}}
+// notRecorded are the scripted calls that need what the recorded answers of the LLM don't have: phrasings, or a way out after
+// two noes. The files of the repo have them. A new recording, which is a paid run, should empty it.
+var notRecorded = map[string][]string{"dental": {"nothing-to-change", "off-map", "take-the-first-opening"}}
 
 func TestModelCompile(t *testing.T) {
 	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {

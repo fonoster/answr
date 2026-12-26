@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,8 +44,8 @@ func (c command) summary(path string, s *compiler.Source, p *compiler.Packed, b 
 	}
 	tested := nlu.ScoreOf(p.Tested)
 	if tested.Total() > 0 {
-		right, wrong := percent(tested.Right, tested), percent(tested.Wrong, tested)
-		row("Tested on", "%s: %d%% right, %d%% unsure, %d%% wrong", count(tested.Total(), "other phrase"), right, 100-right-wrong, wrong)
+		right, unsure, wrong := shares(tested)
+		row("Tested on", "%s: %d%% right, %d%% unsure, %d%% wrong", count(tested.Total(), "other phrase"), right, unsure, wrong)
 	}
 	weak := compiler.Weak(p.Learned)
 	name := "Weakest"
@@ -91,6 +93,27 @@ func (c command) summary(path string, s *compiler.Source, p *compiler.Packed, b 
 }
 
 func percent(n int, of nlu.Score) int { return (200*n + of.Total()) / (2 * of.Total()) }
+
+// shares are the three percentages, rounded so that they make 100. What is left goes to the largest fractions, and the worst comes first.
+func shares(s nlu.Score) (right, unsure, wrong int) {
+	type part struct {
+		n  int
+		to *int
+	}
+	parts := []part{{s.Wrong, &wrong}, {s.Unsure, &unsure}, {s.Right, &right}}
+	left := 100
+	for _, p := range parts {
+		*p.to = 100 * p.n / s.Total()
+		left -= *p.to
+	}
+	slices.SortStableFunc(parts, func(a, b part) int {
+		return cmp.Compare(100*b.n%s.Total(), 100*a.n%s.Total())
+	})
+	for _, p := range parts[:left] {
+		*p.to++
+	}
+	return right, unsure, wrong
+}
 
 func megabytes(size int) string { return fmt.Sprintf("%.1f MB", float64(size)/1e6) }
 

@@ -65,6 +65,7 @@ type Task struct {
 	Refused  int               `json:"refused,omitzero"`  // the number of a sentence with a no that the next write has to answer
 	Unclear  int               `json:"unclear,omitzero"`  // up to this sentence, a value could be for a lookup, so it doesn't end a no
 	Hold     string            `json:"hold,omitzero"`     // the intent that made it wait
+	Cleared  map[string]bool   `json:"cleared,omitzero"`  // the intents that emptied their slots
 	Given    map[string]int    `json:"given,omitzero"`    // by entity: the number of the last sentence that gave this flow a value
 }
 
@@ -141,7 +142,7 @@ type LiveTurn struct {
 	Rest   Kept    `json:"rest"`            // what else the sentence has, for when the model fails or hands it back
 	Backup string  `json:"backup,omitzero"` // the line to say when the model fails
 	Waited bool    `json:"waited,omitzero"` // the sentence was said during a call or another live turn
-	Denied bool    `json:"denied,omitzero"` // the caller said no since
+	Denied bool    `json:"denied,omitzero"` // the caller said no or stop in it, or no since
 	More   bool    `json:"more,omitzero"`   // a question about what we just answered, whose line is what to say when the model fails
 	Next   string  `json:"next,omitzero"`   // who has the word after it
 	Asks   *Asking `json:"asks,omitzero"`   // the question that comes after it
@@ -193,6 +194,7 @@ func (s State) Clone() State {
 func (t Task) clone() Task {
 	t.Slots = maps.Clone(t.Slots)
 	t.Own = maps.Clone(t.Own)
+	t.Cleared = maps.Clone(t.Cleared)
 	t.Done = maps.Clone(t.Done)
 	t.Partial = maps.Clone(t.Partial)
 	t.Rejected = maps.Clone(t.Rejected)
@@ -207,6 +209,7 @@ type Turn struct {
 	Waiting  string   // "", "slot", "confirm", "offer", "change", "question" or "completed"
 	Slot     string   // the slot asked for, when Waiting is "slot"
 	Slots    Values   // the active flow's values and `context`, not those of a flow set aside
+	Known    Values   // the last value of each slot that is kept for the call, also when this flow has none
 	Partial  Values   // slot to the part heard so far, such as a first name
 	Asked    bool     // we already asked for the rest of that part
 	Rejected Values   // slot to the value it had when the caller said an invalid one
@@ -221,6 +224,7 @@ func (s State) Turn() Turn {
 		Waiting:  s.Task.Waiting.For,
 		Slot:     s.Task.Waiting.Slot,
 		Slots:    maps.Clone(s.Task.Slots),
+		Known:    maps.Clone(s.Known),
 		Partial:  maps.Clone(s.Task.Partial),
 		Asked:    s.Task.Asked != "",
 		Rejected: maps.Clone(s.Task.Rejected),

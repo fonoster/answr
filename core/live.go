@@ -108,7 +108,7 @@ func (t *turn) offMapLive(r reading, own []spec.Branch) error {
 // before takes a part of a sentence, and puts what we didn't understand of it behind that, once a call has its result. It does
 // nothing when that part was nothing.
 func (t *turn) before(r reading, take func() (bool, error)) error {
-	return t.beforePart(r, spec.Reading{Intents: []spec.IntentReading{{ID: offMap, Confidence: 1}}, Complete: true}, take)
+	return t.beforePart(r, spec.Reading{Intents: []spec.IntentReading{{ID: offMap, Confidence: 1}}, Complete: true, Remark: r.Remark}, take)
 }
 
 // beforePart is before, for any part of the sentence.
@@ -174,8 +174,10 @@ func (t *turn) askOffMap(r *reading) bool {
 // the program.
 func (t *turn) askLive(r reading, live spec.LiveTurn) {
 	live.Rest.Over, live.Rest.At, live.Rest.Given, live.Rest.Task, live.Rest.Part = r.over, r.at, r.given, r.forTask, t.goesOn(r)
+	live.Rest.Heard.Reading.Remark = r.Remark
 	live.Waited, live.Task = r.kept, t.owed != nil && t.ending == afterTask && t.state.Task.Flow == ""
 	live.Next, live.Asks = t.word, t.asks
+	live.Denied = r.has(deny) || r.has(stopTask) // restOf leaves them out
 	t.state.Live = &live
 	ask := spec.AskLive{Text: r.text}
 	if flow := t.state.Task.Flow; flow != "" {
@@ -313,7 +315,7 @@ func (t *turn) liveFailed(live spec.LiveTurn) error {
 	if !live.Rest.Part {
 		t.state.Reply, t.state.Answered = nil, nil
 	}
-	if !live.More {
+	if !live.More && !live.Rest.Heard.Reading.Remark { // nobody says that they missed a remark
 		t.puzzled = true
 		t.missed(live.Backup)
 	}

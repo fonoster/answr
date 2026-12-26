@@ -10,3 +10,4 @@ recorded/clips/
 /agents/
 /.kokoro/
 /answr
+__pycache__/

@@ -1,0 +1,10 @@
+{
+  "id": "NLU-201",
+  "title": "A goodbye explains its own words about when, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"hasta luego": {"intent": "goodbye", "confidence": 0.95}}, "words": {"hasta": ["goodbye"], "luego": ["goodbye"]}, "text": "Hasta luego", "reading": {"intents": [{"id": "goodbye", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"hasta mañana": {"intent": "goodbye", "confidence": 0.95}}, "words": {"hasta": ["goodbye"], "mañana": ["goodbye"]}, "text": "Hasta mañana", "reading": {"intents": [{"id": "goodbye", "confidence": 0.95}], "complete": true, "aside": false}}
+  ]
+}

@@ -528,6 +528,38 @@ evals:
     - userInput: 'bye'
       expected:
         ended: true
+  - ref: nothing-to-change
+    conversation:
+    - userInput: 'Hi, I''d like to book a cleaning'
+      expected: {}
+    - userInput: 'Tuesday at ten'
+      expected: {}
+    - userInput: 'Ana Perez'
+      expected: {}
+    - userInput: 'no'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'instead?'
+    - userInput: 'no'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'still like to book'
+    - userInput: 'yes'
+      expected:
+        text:
+          type: CONTAINS
+          response: 'Tuesday at ten'
+    - userInput: 'yes'
+      expected:
+        tools:
+        - tool: book_visit
+          parameters:
+            service: 'cleaning'
+            day: 'tuesday'
+            time: '10:00'
+            name: 'Ana Perez'
   - ref: closed-day
     conversation:
     - userInput: 'book a checkup'

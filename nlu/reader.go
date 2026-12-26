@@ -186,15 +186,15 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 	if r.asksMore(h.Text, c.Before(), t, intents) {
 		intents = append(intents, spec.IntentReading{ID: spec.OffMap, Confidence: 1})
 	}
-	left := r.left(h.Text, intents, values)
+	left, remark := r.left(h.Text, intents, values, false)
 	if left != "" {
 		intents = r.doubted(h.Text, t, intents, sure)
 		values = r.settled(h.Text, t, values)
-		if left = r.left(h.Text, intents, values); left != "" && !(only(intents, spec.OffMap) && len(values) == 0) {
+		if left, remark = r.left(h.Text, intents, values, true); left != "" && !(only(intents, spec.OffMap) && len(values) == 0) {
 			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == spec.OffMap }) // it says the same
 		}
 	}
-	out := spec.Reading{Intents: intents, Left: left}
+	out := spec.Reading{Intents: intents, Left: left, Remark: remark && (len(values) > 0 && t.Flow != "" || !only(intents, spec.OffMap, inform))}
 	if len(values) > 0 {
 		out.Values = values
 	}
@@ -446,7 +446,7 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		return refused, nil
 	case r.onlyThanks(b, t):
 		return unclear, nil
-	case t.Waiting == spec.WaitingCompleted: // it agrees to nothing
+	case t.Waiting == spec.WaitingCompleted, t.Waiting == spec.WaitingQuestion && b.Objects == lang.NoObjection: // it agrees to nothing
 		return counts, nil
 	case commits(t) && b.Marked && b.Objects == lang.NoObjection && (!b.Opens || b.Text == "" && !r.lang.Shape(text, r.about(t, values)).Leads):
 		return unclear, nil // "is that right?", "yes, is that right?", but not "yes, can you book it?"
@@ -483,8 +483,12 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 	case slices.Contains([]string{affirm, thanks, goodbye}, rest.Intent):
 		harmless = b.Objects == lang.NoObjection && !b.Asks
 	}
-	if b.Clear && commits(t) && rest.Intent == spec.OffMap {
+	other := b.Asks && commits(t) && r.isOther(b.Text, t)
+	switch {
+	case b.Clear && commits(t) && !other && rest.Intent == spec.OffMap:
 		return inPart, nil
+	case other && b.Objects == lang.NoObjection: // "yes, please. Is mine the one on Friday?"
+		return unclear, nil
 	}
 	// What they ask can change their mind, so it is answered before the write. "And" only adds to the yes.
 	first := b.Asks && !b.Adds && t.Waiting == spec.WaitingConfirm
@@ -499,6 +503,36 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		return refused, nil
 	}
 	return unclear, nil
+}
+
+// isOther says that what comes after a yes has a day, a time or a name that isn't the one they agree to, or says when in another
+// way: "tomorrow", "later".
+func (r *Reader) isOther(rest string, t spec.Turn) bool {
+	for _, word := range strings.Fields(Clean(rest)) {
+		if _, when := r.lang.Adds(word, "", lang.Heard{}); when {
+			return true
+		}
+	}
+	about := r.about(t, nil)
+	for _, e := range r.entities {
+		if e.Type == typeName {
+			for _, slot := range e.slots { // "is John Carter my son?"
+				name, _ := t.Slots[slot].(string)
+				if name != "" && strings.Contains(strings.ToLower(rest), strings.ToLower(name)) {
+					return true
+				}
+			}
+		}
+		if e.Type != typeName && e.Type != typeTime && e.Type != typeWeekday {
+			continue
+		}
+		for _, h := range r.hear(e, rest, t, false, false) {
+			if h.Value.Value == nil || !slices.Contains(about.Times, fmt.Sprint(h.Value.Value)) && !slices.Contains(about.Said, r.lang.Say(e.Entity, h.Value.Value)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // onlyThanks says that a yes can be only a thank-you: "okay, thanks", at a cancel. To a visit that they came for, it agrees.
@@ -938,7 +972,7 @@ func (r *Reader) hear(e entity, text string, t spec.Turn, expected, whole bool) 
 	hint := lang.Hint{
 		Expected: expected, Date: t.Date, Things: r.things,
 		Alone: whole && t.Waiting == spec.WaitingConfirm && len(r.collected(t, spec.ValueReading{Entity: e.id})) > 0,
-		Known: other && slices.ContainsFunc(e.slots, func(slot string) bool { return t.Slots[slot] != nil }),
+		Known: other && slices.ContainsFunc(e.slots, func(slot string) bool { return t.Slots[slot] != nil || t.Known[slot] != nil }),
 	}
 	var out []heardValue
 	for _, p := range e.pieces(text) {

@@ -27,14 +27,20 @@ const enough = 2
 
 // left is what a sentence says besides the reading: from the first word that the reading doesn't explain to the last one.
 // A word is explained by the phrasings of an intent that was heard, by a value, or because it says nothing: "please". A word
-// about when, such as "after" or "morning", is enough by itself, since a value leaves it out.
-func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.ValueReading) string {
+// about when, such as "after" or "morning", is enough by itself, since a value leaves it out. Settled says that the values are the
+// ones they decided on, so another of the kind is what it replaced: "Wednesday, no, Thursday's better".
+// Remark says that nobody has to answer it: every word is known to ask, need and limit nothing.
+func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.ValueReading, settled bool) (left string, remark bool) {
 	m, ok := r.matcher.(explainer)
 	if !ok {
-		return ""
+		return "", false
 	}
 	ids := []string{thanks, greet}
+	var whole []string // the intents that explain a word about when: "see you later", "how late are you open", but not a task
 	for _, i := range intents {
+		if i.ID == goodbye || i.ID == thanks || i.ID == greet || r.graph.Intents[i.ID].Kind == spec.KindAnswer {
+			whole = append(whole, i.ID)
+		}
 		switch i.ID {
 		case inform, spec.OffMap:
 		case goodbye, deny:
@@ -63,6 +69,11 @@ func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.V
 		case typeName:
 			about.Name = true
 		}
+		if settled && v.Value != nil {
+			for key, value := range e.Values {
+				texts = append(append(texts, key, value.Say), value.Synonyms...)
+			}
+		}
 		for _, t := range texts {
 			for _, w := range strings.Fields(Clean(strings.ReplaceAll(t, "_", " "))) {
 				said[w], said[w+"s"], said[w+"'s"] = true, true, true
@@ -70,16 +81,22 @@ func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.V
 		}
 	}
 	fields := strings.Fields(text)
-	first, last, count := -1, -1, 0
+	first, last, count, open := -1, -1, 0, false
+	idle := strings.Fields(Clean(strings.Join(r.lang.Idle(text, about.Day && !about.Time), " ")))
 	before := ""
 	for at, field := range fields {
 		for _, w := range strings.Fields(Clean(field)) {
 			explained, known := m.Explains(w, ids)
 			if !known {
-				return ""
+				return "", false
 			}
 			small, when := r.lang.Adds(w, before, about)
 			before = w
+			if when {
+				if said, _ := m.Explains(w, whole); said {
+					when = false
+				}
+			}
 			if said[w] || small || explained && !when || len([]rune(w)) == 1 && !when {
 				continue
 			}
@@ -91,12 +108,18 @@ func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.V
 			if when {
 				count = enough
 			}
+			open = open || !slices.Contains(idle, w)
 		}
 	}
 	if count < enough {
-		return ""
+		return "", false
 	}
-	return strings.Trim(strings.Join(fields[first:last+1], " "), " ,.;:")
+	out := strings.Trim(strings.Join(fields[first:last+1], " "), " ,.;:")
+	asks := r.lang.Asks(strings.Join(fields[max(first-3, 0):last+1], " ")) // "I need a wheelchair ramp" starts before what is left
+	if has(intents, goodbye) && !asks {
+		return "", false // a remark on the way out: "that's all, my ride is here, bye"
+	}
+	return out, !asks && !open
 }
 
 // surely is how sure an intent has to be when the sentence has more than it explains.

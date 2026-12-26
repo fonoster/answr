@@ -1640,7 +1640,16 @@
             "no": [
               {
                 "then": "ask",
-                "say": "book_visit.confirm.no"
+                "say": "book_visit.confirm.no",
+                "again": "book_visit.confirm.no.again"
+              },
+              {
+                "then": "ask",
+                "say": "book_visit.confirm.no.second"
+              },
+              {
+                "then": "finish",
+                "say": "common.stopped"
               }
             ]
           }
@@ -1761,7 +1770,16 @@
             "no": [
               {
                 "then": "ask",
-                "say": "move_visit.confirm.no"
+                "say": "move_visit.confirm.no",
+                "again": "move_visit.confirm.no.again"
+              },
+              {
+                "then": "ask",
+                "say": "move_visit.confirm.no.second"
+              },
+              {
+                "then": "finish",
+                "say": "common.stopped"
               }
             ]
           }
@@ -2626,6 +2644,12 @@
     "book_visit.confirm.no": {
       "text": "No problem. What day, time or service would you like instead?"
     },
+    "book_visit.confirm.no.again": {
+      "text": "What day, time or service would you like instead?"
+    },
+    "book_visit.confirm.no.second": {
+      "text": "Would you still like to book it?"
+    },
     "book_visit.do_book_visit.booked": {
       "text": "You're all set for {day} at {time}. If you're new here, please come ten minutes early to fill in a form.",
       "closing": [
@@ -2955,6 +2979,12 @@
     },
     "move_visit.confirm.no": {
       "text": "No problem. What day or time would you like instead?"
+    },
+    "move_visit.confirm.no.again": {
+      "text": "What day or time would you like instead?"
+    },
+    "move_visit.confirm.no.second": {
+      "text": "Would you still like to move it?"
     },
     "move_visit.do_move_visit.moved": {
       "text": "All done. The {current_service} is now on {day} at {time}."

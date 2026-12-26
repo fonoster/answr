@@ -96,21 +96,32 @@ To hear you, it needs a speech recognizer, Whisper, which runs on this computer.
   2  small.en   486 MB  hears better, and is slower without an NVIDIA graphics card
   3  medium.en  1.5 GB  hears best, and is much slower without one
 [1], or q to quit: """
-MODELS = {  # the revision of each, and the SHA-256 of its model.bin
+TOKENIZER = "929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df"
+VOCABULARY = "ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf"
+FILES = "config.json", "tokenizer.json", "vocabulary.txt", "model.bin"
+MODELS = {  # the revision of each, and the SHA-256 of its files
     "base.en": (
         "3d3d5dee26484f91867d81cb899cfcf72b96be6c",
+        "f3bc3821e9fc76a27bae538e11ae5b677dcdd352b4600429ce7951d398569aeb",
+        TOKENIZER,
+        VOCABULARY,
         "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef",
     ),
     "small.en": (
         "d1d751a5f8271d482d14ca55d9e2deeebbae577f",
+        "666a9605530ac1f61fa8177f3702b4dacec9966749e42610839fcc32661d5fae",
+        TOKENIZER,
+        VOCABULARY,
         "62b2a45b05ee59acb4a5341b33ee35e041395d378d418a18acfe4c9e768ee37a",
     ),
     "medium.en": (
         "a29b04bd15381511a9af671baec01072039215e3",
+        "4a1848ebabe7938d9797c15a2e8e4ce1d36e6fd4a43d096ae5955257c67c7962",
+        TOKENIZER,
+        VOCABULARY,
         "11b220779aea4c6f3ce9d2549c8a95ea869ed84066864b999531ef53e594fe5b",
     ),
 }
-FILES = "config.json", "tokenizer.json", "vocabulary.txt", "model.bin"
 
 
 def download(url, path):
@@ -137,11 +148,16 @@ def download(url, path):
                     print(f"\r  {line:<60}", end="\n" if file.tell() == total else "", flush=True)
 
 
+def sha256(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
 def find_whisper():
     """The last one that was downloaded, or one that another program left in the cache of Hugging Face."""
     if here := [WHISPER / name for name in MODELS if (WHISPER / name).exists()]:
         return max(here, key=lambda folder: folder.stat().st_mtime)
-    for name, (revision, _) in MODELS.items():
+    for name, (revision, *_) in MODELS.items():
         found = [try_to_load_from_cache(f"Systran/faster-whisper-{name}", file, revision=revision) for file in FILES]
         if all(isinstance(path, str) for path in found):
             return pathlib.Path(found[0]).parent
@@ -161,7 +177,7 @@ def get_whisper():
         if answer == "q":
             sys.exit("Nothing was downloaded.")
     name = names[answer]
-    revision, digest = MODELS[name]
+    revision, *digests = MODELS[name]
     part = WHISPER / f"{name}.part"  # so that half a download isn't taken for a whole one
     part.mkdir(parents=True, exist_ok=True)
     try:
@@ -172,9 +188,7 @@ def get_whisper():
     except httpx.HTTPError as err:
         reason = f"({err or type(err).__name__})"
         sys.exit(f"\nThe download stopped. Check your connection, and run this again to go on from there.\n{reason}")
-    with (part / "model.bin").open("rb") as file:
-        right = hashlib.file_digest(file, "sha256").hexdigest() == digest
-    if not right:
+    if [sha256(part / file) for file in FILES] != digests:
         shutil.rmtree(part)
         sys.exit("The download is damaged, so I deleted it. Run this again.")
     part.touch()  # the last one that was chosen

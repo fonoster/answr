@@ -1,0 +1,9 @@
+{
+  "id": "NLU-200",
+  "title": "A visit for somebody else needs their name, also when only the call still has another one",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-25", "flow": "cancel_visit", "waiting": "slot", "slot": "name", "known": {"name": "Ana Diaz"}}, "matches": {"i also need a cleaning for my daughter on tuesday at ten": {"intent": "book_visit", "confidence": 0.9}}, "final": true, "text": "I also need a cleaning for my daughter on Tuesday at ten", "reading": {"intents": [{"id": "book_visit", "confidence": 0.9}], "values": [{"entity": "person_name", "problem": "partial"}, {"entity": "service", "value": "cleaning"}, {"entity": "time", "value": "10:00"}, {"entity": "weekday", "value": "tuesday"}], "complete": true, "aside": false}}
+  ]
+}

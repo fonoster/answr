@@ -34,7 +34,7 @@ func TestEval(t *testing.T) {
 
 	t.Run("all pass", func(t *testing.T) {
 		got := run(t, open, "eval", bundle, dentalAgent, "--tools", dentalRules)
-		if got.code != 0 || strings.Contains(got.out, "FAIL") || !strings.HasSuffix(got.out, "\n44 of 44 passed\n") || got.err != "" {
+		if got.code != 0 || strings.Contains(got.out, "FAIL") || !strings.HasSuffix(got.out, "\n45 of 45 passed\n") || got.err != "" {
 			t.Errorf("got %+v", got)
 		}
 	})
@@ -96,6 +96,7 @@ ok    move
 ok    cancel-name-first
 ok    question-in-the-middle
 ok    change-of-mind
+ok    nothing-to-change
 ok    closed-day
 FAIL  openings
       heard     ok what about Tuesday
@@ -135,7 +136,7 @@ ok    a-bare-hour-at-the-end
 ok    a-name-like-a-question
 ok    see-you-another-day
 ok    free-at-a-time
-43 of 44 passed
+44 of 45 passed
 `
 
 func TestModelDental(t *testing.T) {
@@ -147,7 +148,7 @@ func TestModelDental(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 	got := run(t, cli.OpenModel, "eval", path, dentalAgent, "--tools", dentalRules)
-	if got.code != 0 || !strings.HasSuffix(got.out, "\n44 of 44 passed\n") {
+	if got.code != 0 || !strings.HasSuffix(got.out, "\n45 of 45 passed\n") {
 		t.Errorf("got %+v", got)
 	}
 }

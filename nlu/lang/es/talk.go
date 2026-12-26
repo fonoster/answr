@@ -10,11 +10,15 @@ import (
 var talk = lang.Talk{
 	Small: lang.NewWords(`eh em este ah oh ay hola sí si ok okay vale bueno pues claro por favor gracias muchas muy bien perfecto señor señorita es está esta eso esa ese el la los las
 		un una y a de del en con para que me mi yo se le lo al quiero quisiera gustaría qué tal olvídelo olvídalo puedo puede podría entonces solo también creo adiós aquí ahí hay ser tengo buenos buenas días tardes noches día`),
-	Clock:   lang.NewWords("uno dos tres cuatro cinco seis siete ocho nueve diez once doce quince treinta media cuarto mediodía punto horas hora am pm m eso menos"),
-	Days:    lang.NewWords("hoy mañana pasado próximo próxima que viene este"),
-	Parts:   lang.NewWords("mañana tarde noche"),
-	Limits:  lang.NewWords("o después despues antes hasta excepto salvo entre temprano mañanas tardes noches"),
-	Within:  lang.NewWords("la"),
+	Clock:  lang.NewWords("uno dos tres cuatro cinco seis siete ocho nueve diez once doce quince treinta media cuarto mediodía punto horas hora am pm m eso menos"),
+	Days:   lang.NewWords("hoy mañana pasado próximo próxima que viene este"),
+	Parts:  lang.NewWords("mañana tarde noche"),
+	Limits: lang.NewWords("o después despues antes hasta excepto salvo entre temprano mañanas tardes noches"),
+	Within: lang.NewWords("la"),
+	Since: lang.NewPhrases("duele|doliendo|dolia|molesta|molestando? desde ayer|anoche|antier|anteayer|hoy", "duele|doliendo|dolia|molesta|molestando? desde el lunes|martes|miercoles|jueves|viernes|sabado|domingo|fin",
+		"duele|doliendo|dolia|molesta|molestando? desde esta manana|tarde|noche|semana", "duele|doliendo|dolia|molesta|molestando? desde hace un|una|dos|tres|cuatro|unos|unas dia|dias|semana|semanas|mes|meses"),
+	Refuses: lang.NewPhrases("solo|solamente|unicamente|nada|excepto|salvo|sin|si|nunca|tampoco|ni|pero"),
+	Needs:   lang.NewPhrases("puedo|puede|pueden|podemos|podria|podrian|podriamos|debo|debe", "necesito|necesita|necesitamos|quiero|quiere|queremos|quisiera", "me gustaria", "tengo|tiene|tenemos que", "hace falta"),
 	Greets:  lang.NewWords("buenos buenas buen buena"),
 	Called:  lang.NewWords("nombre apellido apellidos llamo nombre soy deletreo doble"),
 	Cuts:    []string{"y", "pero"},
@@ -68,6 +72,8 @@ var talk = lang.Talk{
 		"espere|espera", "primero", "cambio|cambiar|cambiarla|cambiarlo|cambie", "cancelo|cancelar|cancele", "otro|otra|otros|otras|diferente", "verdad|cierto|correcto|bien", "todavia|aun", "por ahora", "porque|ya que",
 		"costo|costos|cuesta|cuestan|costaria|precio|precios|pagar|pago|pagan|cobro|cobra|cobran|cobrar|cobrarme|cobrarian|cargo|cargos|tarifa|dinero|deposito|anticipo|reembolso|reembolsan|devuelven|devolucion|pesos|caro|extra|gratis",
 		"cuanto es|sale|seria|va"), // money is settled before a write
+	Points: lang.NewPhrases("esa|ese|eso|esas|esos|aquella", "es|fue|era esta|este|esto", "la|lo mia|mio|suya|suyo|nuestra|de", "mia|mio|suya|suyo", "cual|cuales", "de|para quien", "lugar|lugares|cupo|cupos|espacio", "cancelacion|cancelaciones",
+		"la|lo|las|los toma|tome|tomar|lleva|lleve|usa|use|usar|puede|puedo|tiene|tenia", "tomarla|tomarlo|llevarla|usarla|usarlo|darsela|darselo|pasarsela", "tambien|ambas|ambos|seguro|segura|alguien|todo|todas|dos|sigue", "por que", "que dia|dias|fecha|fechas|nombre|nombres|servicio|servicios"),
 	Wishes:  lang.NewPhrases("quiero|quisiera|necesito|prefiero|queremos|necesitamos|tengo|tenemos", "tiene|debe|deben|debera", "tienen que", "me gustaria", "puede|puedes|podria|podrias|podemos|podriamos|puedo", "que sea|haya|tenga|venga|me|no", "dejeme|dejame|digame|dime"),
 	Reports: lang.NewPhrases("saber|sabe|sabes|decirme|digame|dime|preguntar|pregunto si", "puedo llevar|traer|estacionar|estacionarme|comer|beber|tomar|manejar|ir|venir"),
 

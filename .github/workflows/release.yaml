@@ -37,14 +37,22 @@ jobs:
           cache: false
       - run: go build -o answr ./cmd/answr
       - run: ./answr setup
-      - name: Keep the recordings of the dental agent
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Get the recordings of the dental agent
+        id: recordings
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .kokoro
           key: kokoro-${{ hashFiles('examples/dental/by-hand/graph.json', 'internal/kokoro/*') }}
           restore-keys: kokoro-
       - run: pipx install uv==0.14.0
-      - run: .scripts/make-agents.sh ./answr
+      - id: make
+        run: .scripts/make-agents.sh ./answr
+      - name: Keep the recordings, also those of a run that failed or was stopped
+        if: always() && steps.make.outcome != 'skipped' && steps.recordings.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .kokoro
+          key: kokoro-${{ steps.make.outcome == 'success' && hashFiles('examples/dental/by-hand/graph.json', 'internal/kokoro/*') || format('part-{0}-{1}', github.run_id, github.run_attempt) }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agents

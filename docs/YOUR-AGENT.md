@@ -45,6 +45,21 @@ Compile it, which is when the LLM writes the conversation and the voice records 
 ./answr compile my-agent.yaml -o my-agent.answr --paid --max-cost 5
 ```
 
+At the end it says what it made. This is part of what it says of [the dental agent](../examples/dental):
+
+```text
+  Understands   34 intents, from 1,672 phrases
+                264 more for what it should not act on
+  Tested on     472 other phrases: 85% right, 11% unsure, 4% wrong
+  Weakest       inform, 67% right, taken for price_cleaning
+  Does          5 tasks, with 6 tools
+  Says          107 lines, in 591 wordings
+```
+
+An intent is one thing that a caller may want. One phrase in five is kept only for the test, so the agent never learned it. The LLM
+wrote those too, and real callers can be harder. When it's unsure, the agent doesn't act: `call.llm` answers. If it understands less
+than 90% right, or gets more than 2% wrong, you get a warning, and the agent is still made.
+
 This agent has no booking service yet, so `my-agent-tools.json` says what its tool [answers](FAKES.md#tools):
 
 ```json
@@ -68,9 +83,13 @@ curl localhost:26797/v1/chat/completions \
 
 - **To call a real service**, give the tool an [`http`](../spec/agent.md#a-tool-over-http), compile again, and take
   `my-agent-tools.json` away. With both, `answr serve` refuses to start, so that no booking is lost.
+- **`call.llm` says one short piece** in the middle of a reply. It never books: only the steps that were compiled call a tool.
 - **`answr eval` plays scripted calls**, once the agent file has some, as [the dental agent](../examples/dental/agent.yaml) does. With
   `--tools`, `answr compile` plays them too, and the LLM mends what fails.
 - **`answr retrain` makes a bundle again** from a finished graph and its phrasings, without an LLM.
+- **Two things aren't written by `answr compile` yet**, and the ready-made dental agent has them by hand: remembering what a caller says
+  [for the whole call](../spec/answr.md#how-long-a-value-is-kept), also before a task, and [replies that depend on the
+  moment](../spec/answr.md#replies-for-a-moment). To add them, unzip the bundle, edit its `graph.json`, and `retrain` the folder.
 - **[`answr-fake`](FAKES.md#run-it-as-a-server)** serves it with fake models, to test your app against.
 
 ## Choose the models
