@@ -143,7 +143,7 @@ def message(stage, **more):
 class Turns:
     """Counts the caller's turns, and how long Answr takes from the caller's words to its own."""
 
-    turn, asked, took = 0, None, None
+    turn, asked, took, measured = 0, None, None, 0
 
     def heard(self, text):
         self.turn, self.asked, self.took = self.turn + 1, time.monotonic(), None
@@ -287,7 +287,8 @@ class Recordings(playground.Recordings):
 
 
 def ears(bundle):
-    """Flux also says when the caller is done. Its eager mode stays off: Answr could book on half a sentence."""
+    """Flux also says when the caller is done. Its eager mode stays off, so that Answr doesn't act on half a sentence.
+    A connection lost in the middle of one still ends it there."""
     if key := os.environ.get("DEEPGRAM_API_KEY"):
         wants = json.loads(bundle.file.read("speech.json"))["stt"]  # a bundle with recordings always has it
         return DeepgramFluxSTTService(
@@ -324,7 +325,10 @@ async def bot(runner_args):  # one call
     if any(
         isinstance(part, DeepgramFluxSTTService) for part in ears
     ):  # Flux ends the turns. This is only for the meter.
-        hears = LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.1)))
+        hears = LLMUserAggregatorParams(
+            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.1)),
+            user_turn_stop_timeout=30,  # it starts with that detector, and Flux can take more than the usual 5 seconds
+        )
     user, assistant = LLMContextAggregatorPair(LLMContext(), user_params=hears)
     meter = UserBotLatencyObserver()  # from the last sound of the caller until the agent starts to speak, on this side
     worker = PipelineWorker(
@@ -336,6 +340,9 @@ async def bot(runner_args):  # one call
 
     @meter.event_handler("on_latency_measured")
     async def measured(_, secs):
+        if turns.turn == turns.measured:  # a second line after a pause can fire it again
+            return
+        turns.measured = turns.turn
         frame = OutputTransportMessageUrgentFrame(  # it doesn't wait for the sound
             {"stage": "Latency", "turn": turns.turn, "ms": round(secs * 1000), "took": turns.took}
         )
