@@ -24,9 +24,11 @@ Kokoro on this machine. The demo asks before it downloads that voice, 354 MB. Wi
 
 ## The numbers
 
-- **Typical silence before a reply**: what the caller hears, from the last sound of their voice to the first sound of the agent.
-- **Answr's own part of it**: from the recognized words to the words of the reply. The rest is mostly waiting to be sure that the
-  caller finished, and recognizing the speech. It is shown only in the free way: with a Deepgram key, Answr tells the caller's words
-  when it already has the reply, so the page can't measure it.
+The response time is measured as Pipecat does, with its own meter: from the last sound of the caller until the agent starts to speak,
+on the server. The wait to be sure that the caller finished is in it. The network and the browser aren't, so the caller hears a bit
+more silence than that. The page shows the middle one and the slowest one of each kind of answer:
 
-Both are the middle value of all the replies in the call.
+- **Ready answers**: Answr had the reply within 250 ms.
+- **Answers that asked the LLM or a tool**: they take longer, also when a recording plays in the end.
+
+With a Deepgram key, Answr hears by itself and that meter sees nothing. The page then measures what it hears, and says so.
