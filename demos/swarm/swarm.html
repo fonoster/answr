@@ -41,7 +41,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #totals{line-height:1.35}
 #totals{flex-direction:column;gap:6px}#kinds{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 36px}#kinds div{white-space:nowrap}#totals b{margin-right:10px;font-size:26px;color:#fff}#how{color:#6d747d}
 [hidden]{display:none!important}
-@media(max-width:800px){header{padding:20px}.words{font-size:32px}.words.long{font-size:26px}.words.longer{font-size:21px}.how{font-size:15px}#pick{bottom:max(48px,6vh)}#by{right:0;left:0;bottom:16px;text-align:center}#totals{bottom:44px;width:92vw;font-size:12px}#totals b{font-size:22px}}
+@media(max-width:800px){header{padding:20px}.words{font-size:32px}.words.long{font-size:26px}.words.longer{font-size:21px}.how{font-size:15px}#pick{bottom:max(48px,6vh)}#by{right:0;left:0;bottom:16px;text-align:center}#totals{bottom:44px;width:92vw;font-size:12px}#totals b{font-size:22px}#kinds div{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.turn,.who,.words{transition:opacity .3s}}
 </style></head><body>
 <canvas id="gl"></canvas>
@@ -121,7 +121,7 @@ const show={
   call.playing=m;(item.kinds??=new Set).add(m.kind);if(m.took!=null)item.took=m.took;
   item.el.classList.remove('live','recorded','unknown','unheard');item.el.classList.add(m.kind);
   item.label.textContent={live:'Speaking live',recorded:'Playing a recording',unknown:'Agent is talking',unheard:'Not recorded, so you can\'t hear it'}[m.kind];write(item,m.text,m.secs??m.text.length/15)},
- // Pipecat measures it on the server. Without it, as with a Deepgram key, the page measures what it hears.
+ // The meter of demo.py measures it on the server. Without it, as with a Deepgram key, the page measures what it hears.
  Latency(m){if(m.turn!=call.turn||item?.who!='agent')return;if(!call.server){call.server=true;call.ready=[];call.asked=[]}measured(m.ms,m.took)},
 };
 // Recorded or live is how a reply sounds, not how long it took. Answr doesn't say whether it asked an LLM or a tool, so neither does the page.
@@ -137,7 +137,7 @@ function meter(){const t=now();mic.listen(t);const before=agent.heard;agent.list
 function totals(){const n=call.asked.length;for(const id of['ready','asked']){const l=call[id];$('#'+id).textContent=l.length?millis(middle(l)):'–';
   $(`#${id}of`).textContent=`${l.length} ${id=='asked'?'slower ':call.server?'ready ':''}answer${l.length==1?'':'s'}${id=='asked'?', as with the LLM or a tool':''}${l.length>1?`, up to ${millis(Math.max(...l))}`:''}`}
  $('#asked').parentNode.hidden=!n;
- $('#how').textContent=call.server?'Typical response time, measured as Pipecat does: from your last sound until the agent starts to speak, on the server.':'Typical response time, from your last sound to the first one of the agent, as this page hears them.'}
+ $('#how').textContent=call.server?'Typical response time: from your last sound until the agent starts to speak, on the server.':'Typical response time, from your last sound to the first one of the agent, as this page hears them.'}
 
 // ---- The turns: one large in the center, the one before it small above.
 let item=null,prev=null;
