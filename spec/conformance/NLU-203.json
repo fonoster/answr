@@ -1,0 +1,13 @@
+{
+  "id": "NLU-203",
+  "title": "A yes is not clear when the question is about what they agree to, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí cuál es esa": {"intent": "off_map", "confidence": 0.5}, "cuál es esa": {"intent": "off_map", "confidence": 0.4}, "sí": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí. ¿Cuál es esa?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí es la del lunes": {"intent": "off_map", "confidence": 0.5}, "sí": {"intent": "off_map", "confidence": 0.4}, "es la del lunes": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí. ¿Es la del lunes?", "reading": {"intents": [], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí por favor la puede usar mi hermana": {"intent": "off_map", "confidence": 0.5}, "sí": {"intent": "off_map", "confidence": 0.4}, "la puede usar mi hermana": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí, por favor. ¿La puede usar mi hermana?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí de quién es la cita": {"intent": "off_map", "confidence": 0.5}, "sí": {"intent": "off_map", "confidence": 0.4}, "de quién es la cita": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí. ¿De quién es la cita?", "reading": {"intents": [{"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "confirm", "slots": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}, "matches": {"sí dónde está el estacionamiento": {"intent": "off_map", "confidence": 0.5}, "sí": {"intent": "off_map", "confidence": 0.4}, "dónde está el estacionamiento": {"intent": "off_map", "confidence": 0.4}}, "text": "Sí. ¿Dónde está el estacionamiento?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "off_map", "confidence": 0.5}], "complete": true, "aside": false}}
+  ]
+}

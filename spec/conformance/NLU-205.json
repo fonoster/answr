@@ -1,0 +1,12 @@
+{
+  "id": "NLU-205",
+  "title": "A goodbye and an answer explain their own words about when, and a task never does",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-21"}, "matches": {"see you later": {"intent": "goodbye", "confidence": 0.95}}, "words": {"see": ["goodbye"], "you": ["goodbye"], "later": ["goodbye"], "talk": ["goodbye"], "to": ["goodbye"], "tomorrow": ["goodbye"]}, "text": "See you later", "reading": {"intents": [{"id": "goodbye", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"talk to you later bye": {"intent": "goodbye", "confidence": 0.95}}, "words": {"see": ["goodbye"], "you": ["goodbye"], "later": ["goodbye"], "talk": ["goodbye"], "to": ["goodbye"], "tomorrow": ["goodbye"]}, "text": "Talk to you later, bye", "reading": {"intents": [{"id": "goodbye", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"how late are you open in the evenings": {"intent": "hours", "confidence": 0.95}}, "words": {"how": ["hours"], "late": ["hours"], "are": ["hours"], "open": ["hours"], "in": ["hours"], "the": ["hours"], "evenings": ["hours"]}, "text": "How late are you open in the evenings?", "reading": {"intents": [{"id": "hours", "confidence": 0.95}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-21"}, "matches": {"i need to come in later": {"intent": "book_visit", "confidence": 0.9}}, "words": {"need": ["book_visit"], "come": ["book_visit"], "in": ["book_visit"], "later": ["book_visit"]}, "text": "I need to come in later", "reading": {"intents": [{"id": "book_visit", "confidence": 0.9}], "complete": true, "aside": false, "left": "later"}}
+  ]
+}

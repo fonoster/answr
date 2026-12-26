@@ -794,7 +794,13 @@
       "i got hit in the mouth and i'm bleeding a lot",
       "my face is swollen and i've got a fever",
       "i think this is an emergency my whole jaw is swollen",
-      "my mom's eighty and her face is swollen up on one side she can't eat"
+      "my mom's eighty and her face is swollen up on one side she can't eat",
+      "it hasn't stopped bleeding",
+      "the bleeding hasn't stopped",
+      "it stopped bleeding and then it started again",
+      "the swelling hasn't gone down",
+      "it slowed down but it's still bleeding",
+      "it won't stop bleeding", "it never stopped bleeding", "it hasn't stopped", "it's not stopping"
     ],
     "check": [
       "i was eating and something cracked and now there's blood pouring out",
@@ -808,7 +814,9 @@
       "my eye is almost shut from the swelling in my cheek",
       "my boy's face puffed up real bad since dinner",
       "i need somebody right now it's an emergency",
-      "stay still baby hi my little girl's mouth is bleeding and it won't quit"
+      "stay still baby hi my little girl's mouth is bleeding and it won't quit",
+      "it still hasn't stopped",
+      "the bleeding came back"
     ]
   },
   "find_opening": {
@@ -3122,11 +3130,22 @@
       "my face isn't swollen",
       "there's no blood",
       "neither of those",
-      "it's not an emergency"
+      "it's not an emergency",
+      "the bleeding stopped",
+      "it stopped bleeding",
+      "it stopped bleeding a while ago",
+      "the bleeding has stopped i'm okay now",
+      "the swelling went down",
+      "the swelling's gone now",
+      "it's not bleeding anymore",
+      "it stopped i'm fine now",
+      "never mind it stopped bleeding"
     ],
     "check": [
       "it isn't bleeding",
-      "nothing like that it just hurts"
+      "nothing like that it just hurts",
+      "it's stopped bleeding now",
+      "my face isn't swollen anymore"
     ]
   },
   "has_ride": {
