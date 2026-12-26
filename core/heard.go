@@ -61,11 +61,11 @@ func (t *turn) read(h spec.Heard) reading {
 	return out
 }
 
-// forOpenTask reads a request for a lookup that the open task does as well as one for that task: at "shall I book it?", "is
-// three open?" gives it another time.
+// forOpenTask reads a request for a lookup that the open task does as well as values for that task: at "shall I book it?", "is
+// three open?" gives it another time. Without a value, as in "when is mine?", it is a question to answer.
 func (t *turn) forOpenTask(r spec.Reading) []spec.IntentReading {
 	task := t.state.Task.Flow
-	if task == "" || t.isLookup(task) {
+	if task == "" || t.isLookup(task) || len(r.Values) == 0 {
 		return r.Intents
 	}
 	intents := slices.Clone(r.Intents)
@@ -73,9 +73,7 @@ func (t *turn) forOpenTask(r spec.Reading) []spec.IntentReading {
 		if t.graph.Intents[intent.ID].Kind != spec.KindFlow || !t.isPartOf(intent.ID, task) {
 			continue
 		}
-		if intents[i].ID = task; len(r.Values) > 0 {
-			intents[i].ID = inform
-		}
+		intents[i].ID = inform
 	}
 	return intents
 }
@@ -278,6 +276,8 @@ func (t *turn) reply(r reading) error {
 		t.backToQuestion()
 	case r.has(repeat): // row 11
 		t.repeat(last, lastAnswered)
+	case t.offeredBack() && t.word == "" && (r.has(affirm) || r.has(t.state.Task.Flow)):
+		t.resume() // they said no to the offer, and changed their mind
 	case t.state.Task.Hold != "" && t.word == "" && (r.has(thanks) || r.has(affirm)):
 		t.ranOut()
 	case r.has(thanks) && !(waiting == spec.WaitingCompleted && t.saysMore(r)): // row 12

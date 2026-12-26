@@ -38,36 +38,16 @@ func openModel(t *testing.T) *onnx.Embedder {
 	return e
 }
 
-// addedSince are the phrasings that came after the reference was made. It is only for training on the same phrasings.
-var addedSince = []string{
-	"ok can i book it then",
-	"i'll take it",
-	"do you have an opening on tuesday",
-	"do you have an opening tuesday morning",
-	"i need to see a dentist",
-	"okay i'll take that one",
-	"i need to postpone my appointment",
-	"i'd like to push back my visit",
-	"can i put off my cleaning",
-	"why was my appointment canceled",
-	"is there a cancellation fee",
-	"who canceled my visit",
-	"do you charge people who cancel",
-	"can i bring my dog",
-	"my dad can't make it on monday he needs his appointment cancelled",
-	"my mom has a visit tomorrow and she needs to cancel",
-	"my mom has a checkup on monday and needs a different day",
-	"my dad needs his cleaning moved to thursday",
-	"cancel that",
-	"no cancel that",
-	"actually cancel that",
-}
-
+// referenceExamples are the phrasings that the reference was made from: those of the dental agent in fa13d05.
 func referenceExamples(t *testing.T) Examples {
-	x := dentalExamples(t)
-	added := func(text string) bool { return slices.Contains(addedSince, text) }
-	for intent, p := range x {
-		x[intent] = Phrasings{Train: slices.DeleteFunc(p.Train, added), Check: slices.DeleteFunc(p.Check, added)}
+	t.Helper()
+	data, err := os.ReadFile("testdata/reference-examples.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, err := ReadExamples(data)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return x
 }

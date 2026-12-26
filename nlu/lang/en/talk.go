@@ -5,11 +5,13 @@ import "github.com/fonoster/answr/nlu/lang"
 var talk = lang.Talk{
 	Small: lang.NewWords(`um uh hmm oh ooh ah hi hey hello yeah yes yep yup okay ok well so please thanks thank you good great perfect fine dear right sure
 		alright all it's its that's thats that this is it the a an and to i i'm im i'd i'll i've me my can could do does would will for of on at in with let's lets
-		then just think guess maybe actually also really sorry sir ma'am bye here there be have got much cool man now see been you've like want what about mind forget`),
-	Clock:   lang.NewWords("one two three four five six seven eight nine ten eleven twelve fifteen thirty forty forty-five oh noon midday half quarter past o'clock oclock am pm m around about by"),
-	Days:    lang.NewWords("today tomorrow next this coming"),
-	Parts:   lang.NewWords("morning afternoon evening night"),
-	Limits:  lang.NewWords("or after before until till except between later earlier earliest mornings afternoons evenings nights"),
+		then just think guess maybe actually also really sorry sir ma'am bye here there be have got much cool man now see been you've like want what about mind forget fair enough makes sense write written down know`),
+	Clock:  lang.NewWords("one two three four five six seven eight nine ten eleven twelve fifteen thirty forty forty-five oh noon midday half quarter past o'clock oclock am pm m around about by"),
+	Days:   lang.NewWords("today tomorrow next this coming"),
+	Parts:  lang.NewWords("morning afternoon evening night"),
+	Limits: lang.NewWords("or after before until till except between later earlier earliest mornings afternoons evenings nights"),
+	Needs: lang.NewPhrases("can|could|may|should|must i|we|you|he|she|they|it|my|our|someone|somebody", "do|does|did|is|are|will|would you|he|she|they|it|there|this|that|i|we", "i|we|he|she|they need|needs|want|wants",
+		"i|we have|got to", "ive|weve got to", "is that okay|ok|bad|normal", "any chance", "id like|love|prefer"),
 	Greets:  lang.NewWords("good hi"),
 	Called:  lang.NewWords("name first last full surname spelled under as double"),
 	Cuts:    []string{"and", "but"},

@@ -50,6 +50,7 @@ type caseTurn struct {
 	Waiting  string      `json:"waiting"`
 	Slot     string      `json:"slot"`
 	Slots    spec.Values `json:"slots"`
+	Known    spec.Values `json:"known"`
 	Partial  spec.Values `json:"partial"`
 	Asked    bool        `json:"asked"`
 	Rejected spec.Values `json:"rejected"`

@@ -1,0 +1,34 @@
+{
+  "id": "COR-264",
+  "title": "An intent that empties a slot before any task counts for the task after it",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "it's for my son", "reading": {"intents": [{"id": "for_son", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "for_son", "text": "Of course."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Leo Diaz", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Leo Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Leo Diaz"}, "text": "Friday at nine for Leo Diaz, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "it's for my son", "reading": {"intents": [{"id": "for_son", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "for_son", "text": "Of course."},
+        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"name": "Leo Diaz", "day": "friday", "time": "09:00"}}
+      ] }
+  ]
+}

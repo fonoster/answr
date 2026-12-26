@@ -45,7 +45,7 @@
       ] },
     { "event": {"type": "tool_result", "call": "c3", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"name": "Theo Baker", "day": "monday", "time": "09:00"}, "text": "Monday at nine for Theo Baker, right?"}
+        {"type": "say", "line": "book.name.son", "text": "What's your son's full name?"}
       ] }
   ]
 }

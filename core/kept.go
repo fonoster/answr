@@ -233,7 +233,7 @@ func (t *turn) renew(values []spec.ValueReading) {
 	for _, v := range values {
 		for slot := range t.lasting(t.state.Task.Slots) {
 			switch {
-			case t.isForCall(slot) || v.Entity != t.graph.Slots[slot].Entity || v.Slot != nil && *v.Slot != slot:
+			case t.isForCall(slot) || t.graph.Slots[slot].FilledBy == spec.FilledByContext || v.Entity != t.graph.Slots[slot].Entity || v.Slot != nil && *v.Slot != slot:
 			case v.Problem == nil:
 				t.state.Task.Slots[slot] = v.Value
 			case v.Value == nil:

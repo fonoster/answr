@@ -15,6 +15,7 @@ var talk = lang.Talk{
 	Parts:   lang.NewWords("mañana tarde noche"),
 	Limits:  lang.NewWords("o después despues antes hasta excepto salvo entre temprano mañanas tardes noches"),
 	Within:  lang.NewWords("la"),
+	Needs:   lang.NewPhrases("puedo|puede|pueden|podemos|podria|podrian|podriamos|debo|debe", "necesito|necesita|necesitamos|quiero|quiere|queremos|quisiera", "me gustaria", "tengo|tiene|tenemos que", "hace falta"),
 	Greets:  lang.NewWords("buenos buenas buen buena"),
 	Called:  lang.NewWords("nombre apellido apellidos llamo nombre soy deletreo doble"),
 	Cuts:    []string{"y", "pero"},

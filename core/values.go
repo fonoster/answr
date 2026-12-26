@@ -17,6 +17,10 @@ type slotValue struct {
 // one slot wins.
 func (t *turn) fit(r reading) []slotValue {
 	waiting := t.state.Task.Waiting
+	offered := func(v slotValue) bool {
+		offer, ok := waiting.Offer[v.slot]
+		return ok && v.problem == "" && v.value == offer
+	}
 	var fitted []slotValue
 	for _, v := range r.Values {
 		slot := t.slotFor(v, fitted)
@@ -27,15 +31,14 @@ func (t *turn) fit(r reading) []slotValue {
 		if v.Problem != nil {
 			value.problem = *v.Problem
 		}
-		fitted = slices.DeleteFunc(fitted, func(earlier slotValue) bool { return earlier.slot == slot })
-		fitted = append(fitted, value)
+		same := func(earlier slotValue) bool { return earlier.slot == slot }
+		if r.has(deny) && offered(value) && slices.ContainsFunc(fitted, same) {
+			continue // "no, Monday, not Tuesday" is Monday
+		}
+		fitted = append(slices.DeleteFunc(fitted, same), value)
 	}
 	if !r.has(deny) {
 		return fitted
-	}
-	offered := func(v slotValue) bool {
-		offer, ok := waiting.Offer[v.slot]
-		return ok && v.problem == "" && v.value == offer
 	}
 	for _, v := range fitted {
 		if _, ok := waiting.Offer[v.slot]; ok && !offered(v) {

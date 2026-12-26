@@ -18,6 +18,7 @@ type Talk struct {
 	Days     Words    // the same, next to a day: "tomorrow"
 	Parts    Words    // the parts of a day. They say something without a time: "Friday morning"
 	Limits   Words    // say when, or when not, and are no value: "after", "except"
+	Needs    Phrases  // ask for something, or say that they need it, anywhere in a sentence: "can we", "I need"
 	Greets   Words    // before a part of a day, make it a greeting: "good"
 	Within   Words    // before a part of a day that is also a day, make it a part: the "la" of "por la mañana"
 	Called   Words    // the same as Small, next to a name: "surname"
@@ -841,6 +842,16 @@ func (l language) Spelling(text string) bool {
 func (l language) FirstNameOnly(text string) bool {
 	w := l.written(text)
 	return w.Find(0, len(w.Sentence), l.grammar.Talk().FirstName) >= 0
+}
+
+func (l language) Asks(text string) bool {
+	t, w := l.grammar.Talk(), l.written(text)
+	for i := range w.Sentence {
+		if t.at(w, i, t.About) > i || t.at(w, i, t.Maybe) > i || t.at(w, i, t.Needs) > i {
+			return true
+		}
+	}
+	return strings.Contains(text, "?")
 }
 
 func (l language) Adds(word, before string, h Heard) (small, when bool) {

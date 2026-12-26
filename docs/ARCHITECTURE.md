@@ -197,7 +197,7 @@ type Words struct {
 - `Words` has only text for now. The prototype's `listener` finds intents straight from audio, and can plug in here later
   without changing the core.
 - The classifier only fits the model it was trained on. `answr retrain <directory> -o <file>` trains it again from
-  the phrasings of an agent and writes a whole bundle, in seconds and without an LLM. There is only one model for now.
+  the phrasings of an agent and writes a whole bundle, in a minute or two and without an LLM. There is only one model for now.
 - Rules for hearing and saying values depend on the language. English and Spanish are separate packages that pass the same
   numbered cases.
 

@@ -45,6 +45,23 @@ func TestSetupAsks(t *testing.T) {
 	}
 }
 
+// Ctrl-D is a no. In CI, where nothing can be typed, nobody is asked.
+func TestSetupAtTheEndOfTheInput(t *testing.T) {
+	t.Setenv("ANSWR_CACHE", t.TempDir())
+	if got := runTyping(t, "", cli.OpenModel, "setup"); got.code != 1 || got.err != "answr: nothing was downloaded\n" {
+		t.Errorf("after Ctrl-D: got %+v", got)
+	}
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer null.Close()
+	var out strings.Builder
+	if !(command{in: null, out: &out}).agrees() || out.Len() > 0 {
+		t.Errorf("without a terminal: it asked %q", out.String())
+	}
+}
+
 func TestSetupNoCacheAsks(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("ANSWR_CACHE", dir)

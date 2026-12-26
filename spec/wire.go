@@ -40,7 +40,8 @@ type Reading struct {
 	Values   []ValueReading  `json:"values,omitzero"`
 	Complete bool            `json:"complete"`
 	Aside    bool            `json:"aside"`
-	Left     string          `json:"left,omitzero"` // the caller's words that the intents and values don't explain
+	Left     string          `json:"left,omitzero"`   // the caller's words that the intents and values don't explain
+	Remark   bool            `json:"remark,omitzero"` // `left` only tells something: it asks nothing and has no limit
 }
 
 // IntentReading is an intent and how sure the matcher is.
