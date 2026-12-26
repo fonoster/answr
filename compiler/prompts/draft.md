@@ -41,10 +41,13 @@ parts: `book_visit.day.invalid`. Any key that isn't described here is an error.
   words that callers use for it. No synonym may be a word that people use for something else, such as "check" in "let me check".
 - `minWords` is only for a `person_name`: 2 when the prompt asks for the full name, or for first and last.
 
-**Slot**: a place for one value. `{ "entity": id, "filledBy": "caller" | "tool" | "context", "sensitive": true }`.
+**Slot**: a place for one value. `{ "entity": id, "filledBy": "caller" | "tool" | "context", "keep": "call" | "task", "sensitive": true }`.
 - Tasks that need the same value share one slot. Two slots of one entity in the same task need `cues`, the words next to each
   one: `"cues": ["from"]`.
 - `filledBy` is `tool` for a value that only a tool gives, and `context` for each value under "context" of the agent.
+- `keep` says how long the value is good for. `call`: it is about the caller and stays true whatever they ask for next, such as their
+  name, phone number or member number. They say it once, and no task asks for it again. `task`: it is about this one request, such as a
+  service, a day, a time or an amount. Write it on every slot, except those filled by `context`.
 - `sensitive` is true for names and for what identifies a person.
 
 **Fields**: where the fields of a tool's answer go. A field without an entry goes to the slot with its own name, so that slot must
@@ -146,6 +149,8 @@ Follow the prompt: its order, its rules, its style. Where it says nothing, do wh
   cleaning on Friday at nine?", never "Shall I book it?" alone. The caller may have just heard about another day.
 - A `confirm` reads back everything that the next tool writes and that no tool has checked yet. A name gets a sentence of its own:
   "So that's a cleaning on Friday at nine. The name is Ana Perez. Shall I book it?"
+- The `confirm` before a tool that changes something says every `call` value that the tool gets, such as the name, since the caller may
+  have given it long before. Not for an agent that only has recordings, because a name can't be recorded.
 - **What a lookup finds can be used.** When a caller could go on to book what a lookup finds, send its fields to the slots
   that the booking collects, and not to slots of their own: `"fields": { "first_opening": { "found": { "first_time": "time" } } }`.
   The program keeps those values for the next task. So "I'll take that one" books that day and that time, and asks only for
