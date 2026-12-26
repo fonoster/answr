@@ -658,11 +658,11 @@ The approach that worked for Roomr and Fonoster: the fake is the real thing with
 
 | Fake | For | What it is |
 | :--- | :--- | :--- |
-| Fake providers | Answr's own tests | LLM, TTS, STT and tool servers with set answers, delays and failures |
+| Fake providers | Answr's own tests | An LLM, a voice and a recognizer with set answers, delays and failures |
 | `answr-fake` | Everyone who calls Answr, such as Autopilot | The real engine with fake providers and a control API |
 
 [`FAKES.md`](FAKES.md) says how to start the fake providers from a Go test, script them and read what they were asked. The
-LLM and the tools are servers. The voice and the recognizer are fakes inside the process.
+LLM is a server. The voice and the recognizer are fakes inside the process.
 
 Cases are numbered, language-neutral files in `spec/conformance/`:
 

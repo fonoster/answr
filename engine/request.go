@@ -39,9 +39,10 @@ type message struct {
 	ids        string // of the tool calls of the assistant, or of the one that a tool answers, joined with a space
 }
 
-// result is what the client says that a tool answered, since the agent last spoke.
+// result is what the client says that a tool answered, since the agent last asked for one. What the agent said with that call can
+// come after the result: Pipecat adds it once it was spoken.
 func (r *request) result(id string) (output string, ok bool) {
-	for i := len(r.messages) - 1; i >= 0 && r.messages[i].role != assistant; i-- {
+	for i := len(r.messages) - 1; i >= 0 && (r.messages[i].role != assistant || r.messages[i].ids == ""); i-- {
 		if m := r.messages[i]; m.role == tool && m.ids == id {
 			return m.text, true
 		}

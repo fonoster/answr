@@ -250,8 +250,7 @@ http.server.HTTPServer(("127.0.0.1", 9000), Records).serve_forever()
 
 With a bundle, an `answr.yaml` isn't read. The key of the live LLM comes from
 `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY`, and those of speech from `DEEPGRAM_API_KEY` and `ELEVENLABS_API_KEY`. Without
-them the server starts anyway, with backup lines or text only, and says which key is missing. A ready-made agent with recordings
-needs none, so for that one the start is shorter until you set a key.
+them the server starts anyway, with backup lines or text only, and says which key is missing.
 
 ## Who can call it
 

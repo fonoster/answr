@@ -68,6 +68,7 @@ type realtime struct {
 	lastItem string
 	outputs  map[string]chan string // of the tools that run, by the id that the client got
 	tools    map[string]bool        // that the client can run
+	noTools  bool                   // tool_choice is none
 
 	// These are only for the loop of the call.
 	userItem string
@@ -236,8 +237,9 @@ func (c *realtime) read() {
 
 // clientEvent is what every event of the client has, and all that some have.
 type clientEvent struct {
-	Type    string `json:"type"`
-	EventID string `json:"event_id"`
+	Type       string `json:"type"`
+	EventID    string `json:"event_id"`
+	ResponseID string `json:"response_id"` // of response.cancel. Only one can be active
 }
 
 type sessionUpdate struct {
@@ -283,7 +285,11 @@ type audioAppend struct {
 type itemCreate struct {
 	Type    string `json:"type"`
 	EventID string `json:"event_id"`
-	Item    struct {
+	// OpenAI's clients send these three. An item always goes at the end.
+	After string `json:"previous_item_id"`
+	Item  struct {
+		Object  string `json:"object"`
+		Status  string `json:"status"`
 		ID      string `json:"id"`
 		Type    string `json:"type"`
 		Role    string `json:"role"`
@@ -493,9 +499,10 @@ func (c *realtime) update(e sessionUpdate) *failure {
 		}
 	}
 	c.mu.Lock()
-	if string(s.ToolChoice) == `"none"` {
-		c.tools = nil
-	} else if len(s.Tools) > 0 {
+	if choice := string(s.ToolChoice); choice != "" {
+		c.noTools = choice == `"none"`
+	}
+	if len(s.Tools) > 0 {
 		c.tools = tools
 	}
 	c.mu.Unlock()
@@ -710,7 +717,7 @@ func (c *realtime) askClient(_ context.Context, call spec.Call) (spec.ToolResult
 	}
 	output, callID := make(chan string, 1), toolID(c.tag, call)
 	c.mu.Lock()
-	can := c.tools[call.Tool]
+	can := c.tools[call.Tool] && !c.noTools
 	if can {
 		c.outputs[callID] = output
 	}

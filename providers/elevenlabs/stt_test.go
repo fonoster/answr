@@ -328,7 +328,10 @@ func TestHangs(t *testing.T) {
 	stt := newSTT(t, socket(t, func(context.Context, *websocket.Conn) { time.Sleep(time.Second) }))
 	stt.pingEvery, stt.pongTimeout = 10*time.Millisecond, 100*time.Millisecond
 	s := listen(t, t.Context(), stt)
-	if err := s.Write(make([]byte, 64<<20)); kind(err) != providers.KindTimeout || s.Err() != err {
+	err := s.Write(make([]byte, 64<<20))
+	for range s.Transcripts() { // until the stream is over, which Write can see first
+	}
+	if kind(err) != providers.KindTimeout || kind(s.Err()) != providers.KindTimeout {
 		t.Errorf("Write gives %v, Err is %v", err, s.Err())
 	}
 }

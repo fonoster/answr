@@ -70,6 +70,7 @@ type stream struct {
 	mu        sync.Mutex
 	written   int // bytes
 	requestID string
+	pinging   context.Context // of the last ping, or nil
 	queue     []providers.Transcript
 	ended     bool
 	err       error
@@ -213,6 +214,9 @@ func (s *stream) ping() {
 		case <-tick.C:
 		}
 		ctx, cancel := context.WithTimeout(s.ctx, s.PongTimeout)
+		s.mu.Lock()
+		s.pinging = ctx
+		s.mu.Unlock()
 		err := s.conn.Ping(ctx)
 		if err == nil {
 			err = s.fillSilence(ctx)
@@ -243,7 +247,9 @@ func (s *stream) fillSilence(ctx context.Context) error {
 func (s *stream) unanswered(err error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if errors.Is(err, context.DeadlineExceeded) {
+	// A ping without an answer closes the connection, and a Read or a Write can see that first.
+	hangs := s.pinging != nil && errors.Is(s.pinging.Err(), context.DeadlineExceeded)
+	if hangs || errors.Is(err, context.DeadlineExceeded) {
 		err = context.DeadlineExceeded // the library's own error for it isn't a timeout to net.Error
 	}
 	return s.from.Unanswered(s.ctx, err, s.requestID)

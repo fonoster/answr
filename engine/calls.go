@@ -86,7 +86,8 @@ func (cs *calls) find(r *request) string {
 	found := slices.DeleteFunc(slices.Clone(cs.byKey[r.digestOf(base)]), func(c *call) bool {
 		return !startsWith(c.text, spoken) && (c.proof == "" || !hasWordsOf(spoken, c.proof))
 	})
-	if _, said := r.sentence(); said { // the same request again
+	// Or it is the same request again. Not a first sentence: many callers say the same one.
+	if _, said := r.sentence(); said && len(base) > 0 && len(found) != 1 {
 		found = append(found, cs.byKey[r.digestOf(r.talk())]...)
 	}
 	if len(found) == 0 || len(found) > 1 && slices.ContainsFunc(found, func(c *call) bool { return c.ranTools }) {

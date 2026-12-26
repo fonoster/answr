@@ -56,7 +56,6 @@ func copyAgent(from, to, clips string) error {
 		}
 		s.Files[path] = data
 	}
-	// The ready-made agent has no service to call. With an http, its tools couldn't be fake.
 	graph, err := spec.ParseGraph(s.Files[compiler.GraphPath])
 	if err != nil {
 		return err

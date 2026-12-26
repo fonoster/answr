@@ -85,7 +85,7 @@ type answer struct {
 	request digest   // of its messages
 	talk    digest   // of its talk
 	spoken  string   // since the last sentence
-	to      *message // the last one, or nil
+	to      *message // the last one that isn't the agent's, or nil
 	said    *message // the last sentence in it, or nil
 }
 
@@ -391,10 +391,10 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 		says: says(t.reply.Steps), proof: proof(t.reply), status: t.session.Status(), request: request,
 		talk: req.digestOf(req.talk()), spoken: spoken,
 	}
-	if len(req.messages) > 0 {
-		c.last.to = &req.messages[len(req.messages)-1]
-	}
 	for i := range req.messages {
+		if req.messages[i].role != assistant {
+			c.last.to = &req.messages[i]
+		}
 		if req.messages[i].role == user {
 			c.last.said = &req.messages[i]
 		}
@@ -516,7 +516,7 @@ func (t *turn) finish(ctx context.Context) error {
 // isUnheard says that the caller spoke again before the last answer reached them. The request then has what was answered and,
 // after it, none of the words of the answer.
 func (e *Engine) isUnheard(c *call, req *request) bool {
-	if c.last == nil || c.last.to == nil || c.last.to.role == assistant {
+	if c.last == nil || c.last.to == nil {
 		return false
 	}
 	// The last message is the new sentence, which can have the same words. The history can be cut at the start.
@@ -578,22 +578,9 @@ func words(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool { return !unicode.In(r, unicode.L, unicode.M, unicode.N) })
 }
 
-// brokeItsWord says that a tool answered, and that the state machine took it for an error. A tool of the client is only
-// checked there.
-func brokeItsWord(step session.Step) bool {
-	return step.Err == nil && len(step.Moves) > 0 && step.Moves[0].Handler == "tool_error"
-}
-
 // logFailures logs why each tool and each live turn failed. It never logs what a tool answered.
 func (e *Engine) logFailures(agent, id string, steps []session.Step) {
 	for _, step := range steps {
-		if result, ok := step.Event.(spec.ToolResult); ok && brokeItsWord(step) {
-			reason := "its outcome or its fields aren't what the agent declares"
-			if result.Outcome == spec.OutcomeError {
-				reason = "it says so"
-			}
-			e.Log.Warn("a tool failed", "agent", agent, "session", id, "call", result.Call, "reason", reason)
-		}
 		if step.Err == nil {
 			continue
 		}

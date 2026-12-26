@@ -29,7 +29,7 @@ records:
 | `listen` | no | `host:port`, with a port up to 65535. Default `127.0.0.1:26797` |
 | `apiKey` | no | A secret. What clients send as `Authorization: Bearer` |
 | `agents` | yes | A name and its bundle, one or more. A name has 1 to 64 letters, digits, `.`, `_` or `-`. A relative path starts at the directory of the file |
-| `llm.enabled` | no Chat Completions. Default `true`. With `false`, a request gets 503 with the code `unavailable`
+| `llm.enabled` | no | Chat Completions. Default `true`. With `false`, a request gets 503 with the code `unavailable` |
 | `providers` | no | How to reach the models that agents ask for. See [providers](#providers) |
 | `records` | no | Where the [record](answr.md#call-records) of each call is sent. Without it none is kept |
 | `records.url` | yes, in `records` | An `https` address. `http` is only for this machine: `localhost` or a loopback IP. A user or a password in it is refused |

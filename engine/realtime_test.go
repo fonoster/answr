@@ -764,6 +764,47 @@ func TestRealtimeFails(t *testing.T) {
 	})
 }
 
+// TestENG079_ToolsOfAnOpenAIClient has the fields that OpenAI's own clients send, and a client that turns its tools off and on.
+func TestENG079_ToolsOfAnOpenAIClient(t *testing.T) {
+	agent, fakes := clientAgent(t)
+	fakes.tools.byHand = true
+	synctest.Test(t, func(t *testing.T) {
+		p := connect(t, serveSpeech(t, agent, fakes, nil, nil), fakes.tools).dial(t)
+		defer func() { p.conn.CloseNow(); time.Sleep(time.Second) }()
+		update := func(session string) { p.send(t, `{"type":"session.update","session":{"type":"realtime",`+session+`}}`) }
+		say := func(text string) {
+			p.send(t, `{"type":"conversation.item.create","previous_item_id":"root","item":{"type":"message","status":"completed","role":"user","content":[{"type":"input_text","text":"`+text+`"}]}}`)
+			p.send(t, `{"type":"response.create"}`)
+			time.Sleep(14 * time.Second) // never the second of a ping: this network has no buffer
+		}
+		update(`"tool_choice":"none"`)
+		update(`"tools":` + string(fakes.tools.offers(true)))
+		p.send(t, `{"type":"response.create"}`)
+		time.Sleep(4 * time.Second)
+		say("I want a checkup on Friday at nine")
+		if n := p.count("response.function_call_arguments.done"); n != 0 {
+			t.Errorf("with tool_choice none, the client was asked for %d tools", n)
+		}
+		update(`"tool_choice":"auto"`)
+		say("I want a checkup on Friday at nine")
+		asked := p.last("response.function_call_arguments.done")
+		if asked["name"] != "check_availability" {
+			t.Fatalf("with its tools on again, the client got %v", p.kinds())
+		}
+		p.send(t, `{"type":"conversation.item.create","previous_item_id":"item_1","item":{"type":"function_call_output","call_id":"`+asked["call_id"].(string)+
+			`","output":"{\"outcome\":\"taken\",\"fields\":{\"offer_day\":\"friday\",\"offer_time\":\"10:30\"}}"}}`)
+		time.Sleep(10 * time.Second)
+		if got := p.heard(); len(got) == 0 || got[len(got)-1] != offer {
+			t.Errorf("after the result the agent said %q, with the error %v", got, p.last("error"))
+		}
+		p.send(t, `{"type":"response.cancel","response_id":"resp_1"}`)
+		time.Sleep(time.Second)
+		if failed := p.last("error"); len(failed) != 0 {
+			t.Errorf("got the error %v", failed)
+		}
+	})
+}
+
 // TestRealtimeUpdate changes the instructions and the tools all the time while the agent speaks. It is for the race detector.
 func TestRealtimeUpdate(t *testing.T) {
 	agent, fakes := listeningAgent(t)
