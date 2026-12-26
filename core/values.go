@@ -27,14 +27,22 @@ func (t *turn) fit(r reading) []slotValue {
 		if v.Problem != nil {
 			value.problem = *v.Problem
 		}
-		// "No, not ten thirty" is only a no.
-		if offered, ok := waiting.Offer[slot]; ok && r.has(deny) && value.problem == "" && value.value == offered {
-			continue
-		}
 		fitted = slices.DeleteFunc(fitted, func(earlier slotValue) bool { return earlier.slot == slot })
 		fitted = append(fitted, value)
 	}
-	return fitted
+	if !r.has(deny) {
+		return fitted
+	}
+	offered := func(v slotValue) bool {
+		offer, ok := waiting.Offer[v.slot]
+		return ok && v.problem == "" && v.value == offer
+	}
+	for _, v := range fitted {
+		if _, ok := waiting.Offer[v.slot]; ok && !offered(v) {
+			return fitted // "no, Thursday at ten thirty" is another day at the time that was offered
+		}
+	}
+	return slices.DeleteFunc(fitted, offered) // "no, not ten thirty" is only a no
 }
 
 // slotFor is the slot a value goes to: the one with a cue, the one just asked, or the first empty one. "" is none.

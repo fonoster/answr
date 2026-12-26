@@ -1,6 +1,7 @@
 package core
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/fonoster/answr/spec"
@@ -45,6 +46,7 @@ func (t *turn) read(h spec.Heard) reading {
 	if r.Left != "" && len(r.Intents)+len(r.Values) > 0 && !slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == offMap }) {
 		r.Intents = append(slices.Clone(r.Intents), spec.IntentReading{ID: offMap, Confidence: 1})
 	}
+	r.Intents = t.forOpenTask(r)
 	out := reading{Reading: r, text: h.Text}
 	for _, intent := range r.Intents {
 		switch t.graph.Intents[intent.ID].Kind {
@@ -57,6 +59,34 @@ func (t *turn) read(h spec.Heard) reading {
 		}
 	}
 	return out
+}
+
+// forOpenTask reads a request for a lookup that the open task does as well as one for that task: at "shall I book it?", "is
+// three open?" gives it another time.
+func (t *turn) forOpenTask(r spec.Reading) []spec.IntentReading {
+	task := t.state.Task.Flow
+	if task == "" || t.isLookup(task) {
+		return r.Intents
+	}
+	intents := slices.Clone(r.Intents)
+	for i, intent := range intents {
+		if t.graph.Intents[intent.ID].Kind != spec.KindFlow || !t.isPartOf(intent.ID, task) {
+			continue
+		}
+		if intents[i].ID = task; len(r.Values) > 0 {
+			intents[i].ID = inform
+		}
+	}
+	return intents
+}
+
+// isPartOf says that a lookup only asks and calls what a task asks and calls too.
+func (t *turn) isPartOf(lookup, task string) bool {
+	return t.isLookup(lookup) && !slices.ContainsFunc(t.graph.Flows[lookup].Steps, func(a spec.Step) bool {
+		return !slices.ContainsFunc(t.graph.Flows[task].Steps, func(b spec.Step) bool {
+			return a.Collect == b.Collect && a.Call == b.Call && maps.Equal(a.With, b.With)
+		})
+	})
 }
 
 func (r reading) has(id string) bool {

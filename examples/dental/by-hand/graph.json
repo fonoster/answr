@@ -559,6 +559,15 @@
       "description": "The caller already has a visit and wants to move it to another day or time.",
       "replies": [
         {
+          "at": [
+            "find_visit.not_found"
+          ],
+          "not": [
+            "find_visit.found"
+          ],
+          "line": "move_visit.not_found_yet"
+        },
+        {
           "line": "move_visit.sure"
         }
       ]
@@ -567,6 +576,15 @@
       "kind": "flow",
       "description": "The caller already has a visit and wants to cancel it.",
       "replies": [
+        {
+          "at": [
+            "find_visit.not_found"
+          ],
+          "not": [
+            "find_visit.found"
+          ],
+          "line": "cancel_visit.not_found_yet"
+        },
         {
           "line": "cancel_visit.sure"
         }
@@ -2578,7 +2596,15 @@
       "text": "What name should I put the visit under, first and last?"
     },
     "book_visit.confirm": {
-      "text": "So that's a {service} on {day} at {time}. Shall I book it?"
+      "text": "So that's a {service} on {day} at {time}. Shall I book it?",
+      "cases": [
+        {
+          "at": [
+            "slot:name"
+          ],
+          "line": "book_visit.confirm.named"
+        }
+      ]
     },
     "book_visit.confirm.again": {
       "text": "Shall I book the {service} on {day} at {time}?",
@@ -2618,14 +2644,14 @@
       ]
     },
     "move_visit.name": {
-      "text": "What's your first and last name, so I can find it?",
+      "text": "What name is the visit under, first and last?",
       "ways": [
         {
-          "text": "What's your first and last name, so I can find it?",
+          "text": "What name is the visit under, first and last?",
           "weight": 1
         },
         {
-          "text": "What name is the visit under, first and last?",
+          "text": "What first and last name is the visit under?",
           "weight": 1
         }
       ],
@@ -2914,7 +2940,15 @@
       ]
     },
     "move_visit.confirm": {
-      "text": "Shall I move the {current_service} from {current_day} to {day} at {time}?"
+      "text": "Shall I move the {current_service} from {current_day} to {day} at {time}?",
+      "cases": [
+        {
+          "at": [
+            "slot:name"
+          ],
+          "line": "move_visit.confirm.named"
+        }
+      ]
     },
     "move_visit.confirm.again": {
       "text": "Shall I move the visit to {day} at {time}?"
@@ -2926,14 +2960,14 @@
       "text": "All done. The {current_service} is now on {day} at {time}."
     },
     "cancel_visit.name": {
-      "text": "What's your first and last name, so I can find it?",
+      "text": "What name is the visit under, first and last?",
       "ways": [
         {
-          "text": "What's your first and last name, so I can find it?",
+          "text": "What name is the visit under, first and last?",
           "weight": 1
         },
         {
-          "text": "What name is the visit under, first and last?",
+          "text": "What first and last name is the visit under?",
           "weight": 1
         }
       ],
@@ -3065,7 +3099,15 @@
       ]
     },
     "cancel_visit.confirm": {
-      "text": "It's on {current_day} at {current_time}. Shall I cancel it?"
+      "text": "It's on {current_day} at {current_time}. Shall I cancel it?",
+      "cases": [
+        {
+          "at": [
+            "slot:name"
+          ],
+          "line": "cancel_visit.confirm.named"
+        }
+      ]
     },
     "cancel_visit.confirm.again": {
       "text": "Shall I cancel the visit on {current_day} at {current_time}?"
@@ -3235,14 +3277,14 @@
       ]
     },
     "my_visit.name": {
-      "text": "What's your first and last name, so I can find it?",
+      "text": "What name is the visit under, first and last?",
       "ways": [
         {
-          "text": "What's your first and last name, so I can find it?",
+          "text": "What name is the visit under, first and last?",
           "weight": 1
         },
         {
-          "text": "What name is the visit under, first and last?",
+          "text": "What first and last name is the visit under?",
           "weight": 1
         }
       ],
@@ -3649,26 +3691,41 @@
     "move_visit.back": {
       "text": "Would you like me to look for another time now?"
     },
+    "move_visit.not_found_yet": {
+      "text": "I can move it once we find it."
+    },
     "move_visit.sure": {
       "text": "Sure, I can help you move it."
+    },
+    "cancel_visit.not_found_yet": {
+      "text": "I can cancel it once we find it."
     },
     "cancel_visit.sure": {
       "text": "Okay, I can help with that."
     },
+    "book_visit.confirm.named": {
+      "text": "So that's a {service} for {name} on {day} at {time}. Shall I book it?"
+    },
     "move_visit.name.other": {
-      "text": "What's their first and last name, so I can find it?"
+      "text": "What's their first and last name?"
     },
     "cancel_visit.name.other": {
-      "text": "What's their first and last name, so I can find it?"
+      "text": "What's their first and last name?"
     },
     "my_visit.name.other": {
-      "text": "What's their first and last name, so I can find it?"
+      "text": "What's their first and last name?"
     },
     "move_visit.find_visit.found.other": {
       "text": "I found it, the {current_service} on {current_day} at {current_time}."
     },
+    "move_visit.confirm.named": {
+      "text": "Shall I move the {current_service} for {name} from {current_day} to {day} at {time}?"
+    },
     "cancel_visit.find_visit.found.other": {
       "text": "I found the {current_service}."
+    },
+    "cancel_visit.confirm.named": {
+      "text": "It's on {current_day} at {current_time}, under {name}. Shall I cancel it?"
     },
     "my_visit.find_visit.found.other": {
       "text": "The {current_service} is on {current_day} at {current_time}."

@@ -41,7 +41,7 @@
       ] },
     { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "call", "call": "c2", "tool": "book", "arguments": {"time": "09:00", "name": "Ana Diaz", "day": "friday"}}
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}}
       ] },
     { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
       "effects": [

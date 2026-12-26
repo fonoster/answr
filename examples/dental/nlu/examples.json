@@ -250,7 +250,12 @@
    "ok can i book it then",
    "i'll take it",
    "i need to see a dentist",
-   "okay i'll take that one"
+   "okay i'll take that one",
+   "i'm looking to make an appointment",
+   "i was hoping to set up an appointment",
+   "i'm calling about booking an appointment",
+   "i'm looking into scheduling a visit",
+   "i'd like to see about getting an appointment"
   ],
   "check": [
    "yeah hi can i book something for monday morning",

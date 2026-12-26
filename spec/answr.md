@@ -278,6 +278,9 @@ More follow from the open question:
 - "No, that's all, thanks" in reply to a question of a flow is a `goodbye`.
 - A question about openings with a time the lookup can't use, "are you free Tuesday at two?", is about that time: an `inform`
   for the active flow, or else a request for the flow that asks for it soonest.
+- **A lookup that is a part of the open task isn't started.** When that task collects all its slots and makes all its calls, with the
+  same `with`, the runtime reads the request as an `inform`, and without a value as one for the task. "Actually, is three open?" at
+  "shall I book it?" checks three and reads it back.
 - "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
   value. At an `offer`, so does "make it Thursday".
 
@@ -423,7 +426,10 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
 - For a question, the `ask`, `again` or `confirm` of a step, `at` and `not` only see what the caller said last and what a tool answered
   since. An intent that offered a value for the slot, or emptied it, counts until the slot has a value. Elsewhere they see the whole
   call. A slot is always about now, so what a task knew is gone when it is over, except what is [kept for the call](#how-long-a-value-is-kept).
-- The cases of a `confirm` say the same slots, since a yes is to what was said.
+- The cases of a `confirm` say at least the slots of its `text`, since a yes is to what was said. One can add a name, as in "a cleaning for
+  Theo Diaz". When any of these values changes, it is asked again.
+- A voice that has only recordings leaves out the cases that weren't recorded, as it does with wordings. A line with a name never is, so
+  give the line itself a text without it.
 - A case names a line without cases.
 
 **An intent can also change what is known:**

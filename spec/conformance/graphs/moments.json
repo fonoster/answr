@@ -364,6 +364,10 @@
           }
         }
       ]
+    },
+    "is_open": {
+      "kind": "flow",
+      "description": "Asks if a time is open."
     }
   },
   "flows": {
@@ -508,6 +512,50 @@
               "set": {
                 "time": "offer_time"
               }
+            }
+          }
+        }
+      ]
+    },
+    "is_open": {
+      "steps": [
+        {
+          "id": "day",
+          "collect": "day",
+          "ask": "book.day",
+          "invalid": "book.day.invalid",
+          "again": "book.day.again"
+        },
+        {
+          "id": "time",
+          "collect": "time",
+          "ask": "book.time",
+          "invalid": "book.time.invalid",
+          "again": "book.time.again"
+        },
+        {
+          "id": "look",
+          "call": "check",
+          "with": {
+            "day": "day",
+            "time": "time"
+          },
+          "on": {
+            "open": {
+              "then": "finish",
+              "say": "is_open.open",
+              "asks": {
+                "line": "is_open.want",
+                "yes": "book"
+              }
+            },
+            "taken": {
+              "then": "finish",
+              "say": "is_open.taken"
+            },
+            "full": {
+              "then": "finish",
+              "say": "is_open.taken"
             }
           }
         }
@@ -685,6 +733,15 @@
     },
     "opening.last_one": {
       "text": "The last one on {day} is {offer_time}. Do you want it?"
+    },
+    "is_open.open": {
+      "text": "It's open."
+    },
+    "is_open.want": {
+      "text": "Shall I put you down?"
+    },
+    "is_open.taken": {
+      "text": "It's taken."
     },
     "sale": {
       "text": "It's all day on Monday."

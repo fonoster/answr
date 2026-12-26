@@ -188,6 +188,9 @@ func (t *turn) valuesOf(step spec.Step) spec.Values {
 	slots := slices.Collect(maps.Values(step.With))
 	if step.Confirm != "" {
 		slots = slotsIn(t.graph.Lines[step.Confirm].Text)
+		for _, other := range t.graph.Lines[step.Confirm].Cases { // any of them may have said more
+			slots = append(slots, slotsIn(t.graph.Lines[other.Line].Text)...)
+		}
 	}
 	used := spec.Values{}
 	for _, slot := range slots {

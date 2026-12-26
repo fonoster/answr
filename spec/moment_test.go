@@ -31,7 +31,7 @@ func TestSPC087_RepliesForAMoment(t *testing.T) {
 		{"an unknown moment", add("/lines/goodbye/cases", list(map[string]any{"at": list("book_visit.nothing"), "line": "common.welcome"})), "no outcome"},
 		{"an unknown value", add("/intents/hours", map[string]any{"kind": "answer", "description": "x", "replies": list(map[string]any{"line": "common.welcome", "offer": map[string]any{"service": "braces"}})}), "no value"},
 		{"a line and replies", add("/intents/hours/replies", list(map[string]any{"line": "common.welcome", "offer": map[string]any{"service": "braces"}})), "schema"},
-		{"another confirm", add("/lines/book_visit.confirm/cases", list(map[string]any{"at": list("hours"), "line": "common.welcome"})), "the same slots"},
+		{"another confirm", add("/lines/book_visit.confirm/cases", list(map[string]any{"at": list("hours"), "line": "common.welcome"})), "its slots too"},
 		{"replies of a no", add("/intents/deny", map[string]any{"kind": "control", "description": "x", "replies": list(map[string]any{"line": "common.welcome"})}), "nothing says"},
 		{"a value from itself", add("/slots/name/from", "name"), "another slot"},
 	} {
