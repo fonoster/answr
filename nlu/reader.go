@@ -186,11 +186,11 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 	if r.asksMore(h.Text, c.Before(), t, intents) {
 		intents = append(intents, spec.IntentReading{ID: spec.OffMap, Confidence: 1})
 	}
-	left := r.left(h.Text, intents, values)
+	left := r.left(h.Text, intents, values, false)
 	if left != "" {
 		intents = r.doubted(h.Text, t, intents, sure)
 		values = r.settled(h.Text, t, values)
-		if left = r.left(h.Text, intents, values); left != "" && !(only(intents, spec.OffMap) && len(values) == 0) {
+		if left = r.left(h.Text, intents, values, true); left != "" && !(only(intents, spec.OffMap) && len(values) == 0) {
 			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == spec.OffMap }) // it says the same
 		}
 	}

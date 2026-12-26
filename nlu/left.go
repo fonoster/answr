@@ -27,8 +27,9 @@ const enough = 2
 
 // left is what a sentence says besides the reading: from the first word that the reading doesn't explain to the last one.
 // A word is explained by the phrasings of an intent that was heard, by a value, or because it says nothing: "please". A word
-// about when, such as "after" or "morning", is enough by itself, since a value leaves it out.
-func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.ValueReading) string {
+// about when, such as "after" or "morning", is enough by itself, since a value leaves it out. Settled says that the values are the
+// ones they decided on, so another of the kind is what it replaced: "Wednesday, no, Thursday's better".
+func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.ValueReading, settled bool) string {
 	m, ok := r.matcher.(explainer)
 	if !ok {
 		return ""
@@ -63,6 +64,11 @@ func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.V
 		case typeName:
 			about.Name = true
 		}
+		if settled && v.Value != nil {
+			for key, value := range e.Values {
+				texts = append(append(texts, key, value.Say), value.Synonyms...)
+			}
+		}
 		for _, t := range texts {
 			for _, w := range strings.Fields(Clean(strings.ReplaceAll(t, "_", " "))) {
 				said[w], said[w+"s"], said[w+"'s"] = true, true, true
@@ -96,7 +102,11 @@ func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.V
 	if count < enough {
 		return ""
 	}
-	return strings.Trim(strings.Join(fields[first:last+1], " "), " ,.;:")
+	out := strings.Trim(strings.Join(fields[first:last+1], " "), " ,.;:")
+	if _, _, asks := r.lang.AsksAbout(out); has(intents, goodbye) && !asks && !strings.Contains(out, "?") {
+		return "" // a remark on the way out: "that's all, my ride is here, bye"
+	}
+	return out
 }
 
 // surely is how sure an intent has to be when the sentence has more than it explains.
