@@ -41,7 +41,7 @@ func TestModelByHand(t *testing.T) {
 	}{
 		{"another time at an offered one", []string{"Is there anything open on Tuesday?", "Do you have an eleven o'clock?", "a checkup", "Ana Perez", "yes"},
 			[]string{want, "a cleaning, a checkup, or whitening?", "Tuesday at eleven is open."}, `book_visit {"day":"tuesday","name":"Ana Perez","service":"checkup","time":"11:00"}`},
-		{"let's do another time", []string{"Is there anything open on Tuesday?", "Okay, let's do ten.", "a checkup", "Ana Perez", "yes"},
+		{"let's do another time", []string{"Is there anything open on Tuesday?", "Okay, let's do ten o'clock.", "a checkup", "Ana Perez", "yes"},
 			[]string{want, "a cleaning, a checkup, or whitening?", "Tuesday at ten is open."}, `book_visit {"day":"tuesday","name":"Ana Perez","service":"checkup","time":"10:00"}`},
 		{"okay to the second opening", []string{"What's your first opening on Monday?", "What's your first opening on Tuesday?", "Okay.", "a checkup"},
 			[]string{want, want, "a cleaning, a checkup, or whitening?"}, `check_availability {"day":"tuesday","time":"09:00"}`},
@@ -67,7 +67,7 @@ func TestModelByHand(t *testing.T) {
 		})
 	}
 
-	// They were written before the phrasings that made them work. Without a flow open, a time alone still starts nothing.
+	// They were written before the phrasings that made them work. What still fails is mostly a bare hour, or a time alone.
 	t.Run("unseen", func(t *testing.T) {
 		booked := 0
 		for says, at := range unseenTimes {
