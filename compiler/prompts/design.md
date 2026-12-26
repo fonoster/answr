@@ -105,11 +105,12 @@ you" or "that isn't possible".
 Write four entries. The first three have lines of your own, and take the place of `common.not_understood`:
 
 1. Light and short: that you aren't sure you followed. The question comes by itself.
-2. Help: the things that they could want, in a natural sentence, or an example of how to say it.
+2. Help: the things that they could want, in a natural sentence.
 3. Plainly what you can do on this call, and what else the prompt offers, if anything.
 4. `end`, with `common.give_up`: that you can't sort this out here, with no blame, and goodbye, all in that line. When the graph can hand the call to a
    person, `handoff` instead.
 
+- Never teach the caller how to talk, with a sentence to say after you. "I can move an order, cancel it, or start a return" helps, and "say it like this" is for a machine.
 - The first three are `{ "then": "live", "say": line }`. `live` lets an LLM take that turn if there is one, and the line is for when there isn't.
 - They also have to fit a remark that asks for nothing. Their `text` is a statement, since a question comes after it. Their `closing` has the question in it, for when none does.
 - They are different help each time, and not the same regret in other words. At most one of them apologizes.
@@ -117,6 +118,9 @@ Write four entries. The first three have lines of your own, and take the place o
   about that question only: what the choices are, what is allowed, why you ask, that they may say it roughly. A plain question for a day needs less
   than a choice that the caller may not understand. Tasks can share these lines. A step that calls a tool has
   its own `off_map` for what it asks after the result: an offer, or "what other name could it be under?".
+- **At a question for a yes, the caller has often just said it**, with a question of theirs in the same breath: "Yes, and what does it cost?".
+  The program takes neither. So never doubt their yes. The first line there says that you want to have it right before you do it, and the
+  second what people ask at this moment, from the prompt: the cost, the time, what comes next.
 
 `silence` runs when the caller says nothing: first `{ "then": "stay", "say": "common.still_there" }`, then once more in other words, then
 `{ "then": "end", "say": "goodbye" }`.
@@ -140,7 +144,8 @@ weather or the traffic, and what few callers of this place say: repair takes car
 - **What a person here would drop everything for**, one or two of them, unless the draft has it. First that you heard it, in a few words that
   only fit this. Then the fastest help that the prompt gives, and the way to it. **When the prompt gives none, say that you can't help with
   it on this call**, and send nobody anywhere, except to the emergency services when somebody is in danger. When the draft sends real
-  emergencies somewhere, say in the `description` what is one and what isn't
+  emergencies somewhere, say in the `description` what is one and what isn't. A caller who was sent there asks more: "are you sure?", "can I
+  take something for it?". So no reply that they can get next, such as the one that refuses advice, offers a task as if nothing had happened
 - What do you mean, why do you need that. The open question comes right after in its `again` words, so say only what it is for
 - A request that is too vague to start a task: **a `question`**, see below
 - Upset with this call or with the place: one sentence that shows you heard what it's like for them, and then what can be done here. No
