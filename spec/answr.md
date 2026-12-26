@@ -401,8 +401,9 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
 - **After `room`, the question comes back** when the caller says something for the task, only an "okay" or a "thanks", or nothing at all. A yes to a
   `confirm` or an `offer` counts only right after its own question, so a later "okay" asks it again and writes nothing.
 - **After `hold`**, an "okay" or a silence gets the `back` line of the flow, once in the call: "Would you like me to find you a time now?". A yes to
-  it goes on with the task. A no says the reply that put it on hold again, and the next "okay" ends the task. Without a `back`, the
-  open question comes back. A value for the task, or a yes, ends the hold.
+  it goes on with the task. A no is read as the intent in its `no`, such as `stop_task`. Without `no` the task stays on hold: the reply
+  that put it there is said again, for the no and for each "okay" after it. Without a `back`,
+  the open question comes back. A value for the task, or a yes, ends the hold.
 - `offer` has a value that fits this caller. The next question for that slot is then about it, when a case of its line names this
   intent: "Would you like to book a checkup?". A yes takes the value, and a no asks the question as usual. It holds for the call.
 - `asks` is a yes or no question in place of the open one. A yes and a no are read as the intents in `yes` and `no`. When `yes` is

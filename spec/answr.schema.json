@@ -478,8 +478,21 @@
           }
         },
         "back": {
-          "description": "The question that offers to go on, once, after a reply with next: hold",
-          "$ref": "#/$defs/lineId"
+          "description": "Offers to go on, once, after a reply with next: hold",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "line"
+          ],
+          "properties": {
+            "line": {
+              "$ref": "#/$defs/lineId"
+            },
+            "no": {
+              "description": "What a no means, such as stop_task. Without it the task stays on hold, and the reply that put it there is said again",
+              "$ref": "#/$defs/id"
+            }
+          }
         }
       }
     },

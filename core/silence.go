@@ -13,7 +13,7 @@ func (t *turn) silence() error {
 	if t.state.Pending != nil || t.state.Live != nil {
 		return errors.New("the caller waits for the agent")
 	}
-	if task := t.state.Task; task.Flow != "" && (task.Waiting.Room || task.Hold != "") && task.Waiting.For != spec.WaitingQuestion {
+	if task := t.state.Task; task.Flow != "" && (task.Waiting.Room || task.Hold != "") && task.Waiting.For != spec.WaitingQuestion && !t.offeredBack() {
 		t.puzzled = true
 		t.ranOut()
 		return nil

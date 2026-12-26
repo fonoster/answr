@@ -32,7 +32,7 @@
       ] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"name": "Ana Diaz", "day": "friday", "time": "09:00"}, "text": "Friday at nine for Ana Diaz, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Ana Diaz", "day": "friday"}, "text": "Friday at nine for Ana Diaz, right?"}
       ] },
     { "event": {"type": "heard", "text": "where do I park?", "reading": {"intents": [{"id": "parking", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
@@ -41,7 +41,7 @@
       ] },
     { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}}
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"name": "Ana Diaz", "day": "friday", "time": "09:00"}}
       ] },
     { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
       "effects": [

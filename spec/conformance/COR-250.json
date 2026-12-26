@@ -18,11 +18,11 @@
       ] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"name": "Mia Baker", "day": "friday", "time": "09:00"}, "text": "Friday at nine for Mia Baker, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Mia Baker"}, "text": "Friday at nine for Mia Baker, right?"}
       ] },
     { "event": {"type": "heard", "text": "this is Mia Barker, sorry", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Barker", "slot": "caller"}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Mia Barker"}, "text": "Friday at nine for Mia Barker, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Mia Barker", "day": "friday"}, "text": "Friday at nine for Mia Barker, right?"}
       ] }
   ]
 }

@@ -181,6 +181,12 @@ type Asks struct {
 	No    string `json:"no,omitzero"`
 }
 
+// Back is the offer to go on after a hold. A no stands for an intent, or for the reply that made it wait.
+type Back struct {
+	Line string `json:"line"`
+	No   string `json:"no,omitzero"`
+}
+
 // Drops ends the open task, and lets none start until one of these intents is heard. nil is never.
 type Drops struct {
 	Until []string `json:"until,omitzero"`
@@ -189,7 +195,7 @@ type Drops struct {
 // Flow is the ordered steps of a task.
 type Flow struct {
 	Steps []Step `json:"steps"`
-	Back  string `json:"back,omitzero"` // the offer to go on after a hold
+	Back  *Back  `json:"back,omitzero"`
 }
 
 // Step is one of three things, by which of Collect, Confirm and Call is set.

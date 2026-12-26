@@ -254,7 +254,7 @@ func (t *turn) answered(r reading) reading {
 	means := ""
 	switch {
 	case r.has(deny):
-		if means = q.No; q.Back {
+		if means = q.No; q.Back && means == "" {
 			means = t.state.Task.Hold
 		}
 	case r.has(affirm):
@@ -319,19 +319,24 @@ func (t *turn) leavesRoom() bool {
 	return true
 }
 
-// ranOut goes on when the caller has nothing more to say. A task that waits is offered once.
+// ranOut goes on when the caller has nothing more to say. A task on hold is offered once, and then stays on hold.
 func (t *turn) ranOut() {
 	back := t.graph.Flows[t.state.Task.Flow].Back
 	switch {
-	case t.state.Task.Hold == "" || back == "":
+	case t.state.Task.Hold == "" || back == nil:
 		t.word = spec.NextAsk
 		t.backToQuestion()
-	case t.state.Times[back] == 0:
-		t.askInstead(back, "", spec.Waiting{Back: true})
-	default: // they said no to that already
-		t.drop()
-		t.completed(afterTask)
+	case t.state.Times[back.Line] == 0:
+		t.askInstead(back.Line, "", spec.Waiting{Back: true, No: back.No})
+	default: // they said no to that already, so it waits
+		t.sayReply(t.state.Task.Hold)
 	}
+}
+
+// offeredBack says that a task on hold was already offered.
+func (t *turn) offeredBack() bool {
+	back := t.graph.Flows[t.state.Task.Flow].Back
+	return t.state.Task.Hold != "" && back != nil && t.state.Times[back.Line] > 0
 }
 
 // fitting is the question of a step as an offer of what fits this caller, when it has a line for that.

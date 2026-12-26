@@ -27,7 +27,7 @@
       ] },
     { "event": {"type": "heard", "text": "Theo Baker", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Theo Baker"}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Theo Baker"}, "text": "Friday at nine for Theo Baker, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Theo Baker", "day": "friday"}, "text": "Friday at nine for Theo Baker, right?"}
       ] },
     { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
@@ -41,11 +41,11 @@
     { "event": {"type": "heard", "text": "it's for my son, as I said, on Monday at nine", "reading": {"intents": [{"id": "for_son", "confidence": 1}, {"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
       "effects": [
         {"type": "say", "line": "for_son", "text": "Of course."},
-        {"type": "call", "call": "c3", "tool": "check", "arguments": {"time": "09:00", "day": "monday"}}
+        {"type": "call", "call": "c3", "tool": "check", "arguments": {"day": "monday", "time": "09:00"}}
       ] },
     { "event": {"type": "tool_result", "call": "c3", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"day": "monday", "time": "09:00", "name": "Theo Baker"}, "text": "Monday at nine for Theo Baker, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Theo Baker", "day": "monday"}, "text": "Monday at nine for Theo Baker, right?"}
       ] }
   ]
 }

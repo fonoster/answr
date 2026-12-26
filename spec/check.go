@@ -155,7 +155,12 @@ func (c *checker) walk() {
 		if g.Intents[id].Kind != KindFlow {
 			c.add(CodeMissingIntent, pointer("flows", id), id, "no intent of kind flow starts %q", id)
 		}
-		c.line(pointer("flows", id, "back"), flow.Back, atStart)
+		if flow.Back != nil {
+			c.line(pointer("flows", id, "back", "line"), flow.Back.Line, atStart)
+			if flow.Back.No != "" {
+				c.heard(pointer("flows", id, "back", "no"), flow.Back.No)
+			}
+		}
 		known, collected, ids := atStart, collectedBy(flow), set{}
 		for i, step := range flow.Steps {
 			at := pointer("flows", id, "steps", strconv.Itoa(i))

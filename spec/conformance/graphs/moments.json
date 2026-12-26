@@ -436,7 +436,9 @@
           }
         }
       ],
-      "back": "book.back"
+      "back": {
+        "line": "book.back"
+      }
     },
     "cancel": {
       "steps": [
