@@ -259,6 +259,7 @@ More follow from the open question:
   the rest of the reading counts, and the live model answers what was left.
   - A word is explained when it is in a phrasing of an intent of the reading, is part of a value, or says nothing: "please", "the".
     Two that aren't are enough, and one about when: "after", or "morning" without a time. `left` goes from the first to the last.
+    A goodbye and an answer explain their own words about when: "see you later". A task never does.
   - What the graph acts on then has to be surer. Next to `left`, a task or an answer needs a confidence of 0.7, or 0.5 when no
     task is open, and a "yeah" to "anything else?" isn't an `affirm`.
   - Next to other intents or to a value, `left` takes the place of `off_map`.
@@ -275,6 +276,8 @@ More follow from the open question:
   `off_map`. The yes is a firm one, not only "okay", it is over before the rest starts, and the rest only asks. With a
   condition, a doubt, a wish, a price or a "no" in it there is no yes: "yes, as long as it doesn't hurt", "yes, and could it be with Dr.
   Lee?". Nor with something that isn't a question: "yes. My husband still has to agree". The question is then asked again.
+  Nor when the rest is about what they agree to: which one it is or whose, or a day, a time or a person other than the one that
+  was read back. "Yes, please. Is mine the one on Friday?", "yes. Can my sister take it?"
 - A yes with the verb of the question is a yes, in every form that the language gives it: "yes, cancel it", or "sí, cancélela"
   and "cancélala, por favor", at "¿Cancelo la cita?". A question or a no with that verb never is: "¿sí la cancela?", "sí, pero
   no la cancele todavía". In Spanish, a verb for booking agrees to nothing at a cancel: "sí, resérvela".

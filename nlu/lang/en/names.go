@@ -14,7 +14,7 @@ var owned = strings.ReplaceAll(kin, "|", "s|") + "s"
 var names = lang.Names{
 	Strong:  lang.NewPhrases("my|the name is", "my|the names", "name is", "under the name of?", "his|her|their|full name is", "his|her|full names", "can|could|may call me", "people call me"),
 	Middle:  lang.NewPhrases("just|please|and? call me", "call me", "this is", "under", "in the name of", "belongs|belonging to", "made by", "put it under", "its under"),
-	Weak:    lang.NewPhrases("its", "it is", "thats", "that is", "that would be", "im", "i am", "its|it for", "it is for", "for"),
+	Weak:    lang.NewPhrases("its", "it is", "thats", "that is", "that would be", "im", "i am", "its|thats actually|really", "it|that is actually|really", "its|it for", "it is for", "for"),
 	Put:     lang.NewPhrases("you can|could? put"),
 	Try:     lang.NewPhrases("try"),
 	Doing:   "ing",

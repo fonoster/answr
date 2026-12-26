@@ -56,6 +56,7 @@ type Talk struct {
 	Firm       Phrases // agree and leave no doubt, besides those of Yes: "go ahead"
 	Conditions Phrases // set a condition for a yes, anywhere after it: "as long as"
 	Doubts     Phrases // leave no clear yes, anywhere after it: "I think"
+	Points     Phrases // the same, since they are about what the yes is for: "which one", "can my sister take it"
 	Wishes     Phrases // the same, only where a clause starts: "I need"
 	Reports    Phrases // have a word of those three and do none of it: "do you know if"
 
@@ -212,7 +213,7 @@ func (l language) clear(w Written, first int, a About) bool {
 		}
 		begin = to
 	}
-	if !firm || begin == end || t.at(w, begin, t.Inverts) > begin || l.finds(w, from, t.Doubts) { // "yes, and is that right?"
+	if !firm || begin == end || t.at(w, begin, t.Inverts) > begin || l.finds(w, from, t.Doubts) || w.Find(from, end, t.Points) >= 0 || l.asksOfSomeone(w, begin) { // "yes, and is that right?"
 		return false
 	}
 	for i := from; i < end; i++ {
@@ -221,6 +222,20 @@ func (l language) clear(w Written, first int, a About) bool {
 		}
 	}
 	return l.onlyAsks(w, begin, a)
+}
+
+// asksOfSomeone says that a question is about somebody by name: "can Ana go?".
+func (l language) asksOfSomeone(w Written, from int) bool {
+	to := l.grammar.Talk().Asks
+	for i := from; i < len(w.Sentence); i++ {
+		next := l.grammar.Talk().at(w, i, to)
+		if next > i && next < len(w.Sentence) && next < len(w.Raw) {
+			if name := []rune(w.Raw[next]); len(name) > 1 && unicode.IsUpper(name[0]) && unicode.IsLetter(name[1]) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // finds says that the sentence has one of the phrases from a word on, outside those that only report: "do you know if".

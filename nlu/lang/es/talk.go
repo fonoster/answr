@@ -69,6 +69,8 @@ var talk = lang.Talk{
 		"espere|espera", "primero", "cambio|cambiar|cambiarla|cambiarlo|cambie", "cancelo|cancelar|cancele", "otro|otra|otros|otras|diferente", "verdad|cierto|correcto|bien", "todavia|aun", "por ahora", "porque|ya que",
 		"costo|costos|cuesta|cuestan|costaria|precio|precios|pagar|pago|pagan|cobro|cobra|cobran|cobrar|cobrarme|cobrarian|cargo|cargos|tarifa|dinero|deposito|anticipo|reembolso|reembolsan|devuelven|devolucion|pesos|caro|extra|gratis",
 		"cuanto es|sale|seria|va"), // money is settled before a write
+	Points: lang.NewPhrases("esa|ese|eso|esas|esos|aquella", "es|fue|era esta|este|esto", "la|lo mia|mio|suya|suyo|nuestra|de", "mia|mio|suya|suyo", "cual|cuales", "de|para quien", "cita|citas|visita|visitas|reserva|turno|pedido|orden|lugar",
+		"la|lo|las|los toma|tome|tomar|lleva|lleve|usa|use|usar|puede|puedo|tiene|tenia", "tomarla|tomarlo|llevarla|usarla|usarlo|darsela|darselo|pasarsela", "tambien|ambas|ambos|seguro|segura|alguien|todo|todas|dos|sigue", "por que", "que dia|dias|fecha|nombre|servicio"),
 	Wishes:  lang.NewPhrases("quiero|quisiera|necesito|prefiero|queremos|necesitamos|tengo|tenemos", "tiene|debe|deben|debera", "tienen que", "me gustaria", "puede|puedes|podria|podrias|podemos|podriamos|puedo", "que sea|haya|tenga|venga|me|no", "dejeme|dejame|digame|dime"),
 	Reports: lang.NewPhrases("saber|sabe|sabes|decirme|digame|dime|preguntar|pregunto si", "puedo llevar|traer|estacionar|estacionarme|comer|beber|tomar|manejar|ir|venir"),
 

@@ -35,7 +35,11 @@ func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.V
 		return "", false
 	}
 	ids := []string{thanks, greet}
+	var whole []string // the intents that explain a word about when: "see you later", "how late are you open", but not a task
 	for _, i := range intents {
+		if i.ID == goodbye || i.ID == thanks || i.ID == greet || r.graph.Intents[i.ID].Kind == spec.KindAnswer {
+			whole = append(whole, i.ID)
+		}
 		switch i.ID {
 		case inform, spec.OffMap:
 		case goodbye, deny:
@@ -86,6 +90,11 @@ func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.V
 			}
 			small, when := r.lang.Adds(w, before, about)
 			before = w
+			if when {
+				if said, _ := m.Explains(w, whole); said {
+					when = false
+				}
+			}
 			if said[w] || small || explained && !when || len([]rune(w)) == 1 && !when {
 				continue
 			}

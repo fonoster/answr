@@ -483,8 +483,12 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 	case slices.Contains([]string{affirm, thanks, goodbye}, rest.Intent):
 		harmless = b.Objects == lang.NoObjection && !b.Asks
 	}
-	if b.Clear && commits(t) && rest.Intent == spec.OffMap {
+	other := b.Asks && commits(t) && r.isOther(b.Text, t)
+	switch {
+	case b.Clear && commits(t) && !other && rest.Intent == spec.OffMap:
 		return inPart, nil
+	case other && b.Objects == lang.NoObjection: // "yes, please. Is mine the one on Friday?"
+		return unclear, nil
 	}
 	// What they ask can change their mind, so it is answered before the write. "And" only adds to the yes.
 	first := b.Asks && !b.Adds && t.Waiting == spec.WaitingConfirm
@@ -499,6 +503,36 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 		return refused, nil
 	}
 	return unclear, nil
+}
+
+// isOther says that what comes after a yes has a day, a time or a name that isn't the one they agree to, or says when in another
+// way: "tomorrow", "later".
+func (r *Reader) isOther(rest string, t spec.Turn) bool {
+	for _, word := range strings.Fields(Clean(rest)) {
+		if _, when := r.lang.Adds(word, "", lang.Heard{}); when {
+			return true
+		}
+	}
+	about := r.about(t, nil)
+	for _, e := range r.entities {
+		if e.Type == typeName {
+			for _, slot := range e.slots { // "is John Carter my son?"
+				name, _ := t.Slots[slot].(string)
+				if name != "" && strings.Contains(strings.ToLower(rest), strings.ToLower(name)) {
+					return true
+				}
+			}
+		}
+		if e.Type != typeName && e.Type != typeTime && e.Type != typeWeekday {
+			continue
+		}
+		for _, h := range r.hear(e, rest, t, false, false) {
+			if h.Value.Value == nil || !slices.Contains(about.Times, fmt.Sprint(h.Value.Value)) && !slices.Contains(about.Said, r.lang.Say(e.Entity, h.Value.Value)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // onlyThanks says that a yes can be only a thank-you: "okay, thanks", at a cancel. To a visit that they came for, it agrees.

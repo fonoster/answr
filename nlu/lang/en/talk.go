@@ -91,6 +91,8 @@ var talk = lang.Talk{
 		"hope|hoping|hopefully", "guess", "think", "probably|possibly|perhaps|maybe|might", "but", "though|although|however|instead|rather", "actually", "wait|hold", "first",
 		"change|switch|swap", "cancel|canceled|cancelled", "different|other|another", "right|correct|okay|ok", "deal|agreed", "yet", "tentatively|tentative", "for now", "whether", "since|because",
 		"cost|costs|price|prices|priced|pay|pays|paying|paid|fee|fees|charge|charges|charged|bill|billed|money|deposit|refund|refunds|refunded|dollars|expensive|cheaper|extra|free", "how much"), // money is settled before a write
+	Points: lang.NewPhrases("is|was|isnt|wasnt|will|would it", "its", "take|taking|use|have|has|get|keep|share|made it", "did", "that|thats|this|these|those|one|ones|them", "mine|ours|yours|his|hers|theirs", "which|whose", "who booked|made", "visit|visits|appointment|appointments|booking|reservation|order|slot|spot|place",
+		"still|also|both|too|again|already|sure|really|why|else|someone|somebody|anyone|anybody|everything|all|two", "what|which day|days|date|name|service", "next|this|last week|month", "you mean"),
 	Wishes: lang.NewPhrases("i|we need|require|want|must|expect|have", "id|wed|ill|well want|need|like|prefer|have", "i|we would|will want|need|like|prefer|have", "it|that|this|he|she|they|you must|needs|need|has|have|better|should",
 		"youll|theyll|itll", "let|give|get|tell me", "make|put|keep|have", "can|could|would|may you|it|that|this|we|he|she|they|i"),
 	Reports: lang.NewPhrases("know|tell|say|ask|asking|wonder|wondering me? if|whether", "when do|does|did|is|are|will|can|should", "can|may|should i|we|my bring|park|eat|drink|wear|drive|come|take|get"),

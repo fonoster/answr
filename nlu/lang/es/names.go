@@ -12,7 +12,7 @@ const kin = "hijo|hija|esposo|esposa|marido|mujer|mama|papa|madre|padre|hermano|
 
 var names = lang.Names{
 	Strong: lang.NewPhrases("me llamo", "nombre completo? es", "a nombre de", "se llama", "me dicen", "puede|puedes|pueden|podes llamarme"),
-	Weak:   lang.NewPhrases("habla", "soy", "es", "es para", "para"),
+	Weak:   lang.NewPhrases("habla", "soy", "es", "es para", "para", "es en realidad", "es mas bien"),
 	Reach:  lang.NewPhrases("me puede|puedes|pueden|podes llamar"),
 	Put:    lang.NewPhrases("me? puede|puedes|pueden|podes poner"),
 	Try: lang.NewPhrases("prueba|pruebe|probar|intenta|intente|intentar con",
