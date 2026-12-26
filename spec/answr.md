@@ -652,6 +652,10 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 - **A visit for somebody else needs their name.** "One for my husband" and "my wife needs one too" give a `partial` name
   without a value, when we have another name. That empties the slot, also of a name that is kept, so the flow asks. After the
   flow has agreed on a name, only a no gives it: "no, it's for my husband".
+- **Whose visit it is counts in any wording**: "the visit of Maria Lopez", "the order that Maria Lopez made". One word, "Maria's visit",
+  is a `partial` name with that value. A name that is said and can't be read is a `partial` one without a value, like somebody else
+  without a name. If it were nothing, the flow would go on with the name it has, and cancel the wrong visit. A doctor's
+  name says who the visit is with, so it isn't one.
 - With no flow active, a name that is kept is replaced by one the caller says. One said for a lookup doesn't replace it while a
   request from before it waits: that request starts with the name it would have had, or asks.
 
