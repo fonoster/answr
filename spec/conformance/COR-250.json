@@ -14,7 +14,7 @@
     { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
       "effects": [
         {"type": "say", "line": "sure", "text": "Sure."},
-        {"type": "call", "call": "c1", "tool": "check", "arguments": {"time": "09:00", "day": "friday"}}
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
       ] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [

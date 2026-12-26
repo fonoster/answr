@@ -200,7 +200,7 @@ func slotsIn(text string) []string {
 	return slices.Compact(slots)
 }
 
-// OnlyRecorded is the graph without the wordings that have no recording, for a voice that can't say anything else: the caller
+// OnlyRecorded is the graph without the wordings and cases that have no recording, for a voice that can't say anything else: the caller
 // would hear nothing. The `text` of a line always stays.
 func OnlyRecorded(g *spec.Graph, recorded func(text string) bool) *spec.Graph {
 	const most = 1000
@@ -212,6 +212,7 @@ func OnlyRecorded(g *spec.Graph, recorded func(text string) bool) *spec.Graph {
 	for id, line := range lines {
 		line.Ways = slices.DeleteFunc(slices.Clone(line.Ways), missing)
 		line.Closing = slices.DeleteFunc(slices.Clone(line.Closing), missing)
+		line.Cases = slices.DeleteFunc(slices.Clone(line.Cases), func(c spec.Case) bool { return missing(spec.Way{Text: g.Lines[c.Line].Text}) })
 		lines[id] = line
 	}
 	only := *g

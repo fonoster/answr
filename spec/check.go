@@ -199,8 +199,9 @@ func (c *checker) step(at string, s Step, known, collected set) set {
 	case s.Confirm != "":
 		c.line(at+"/confirm", s.Confirm, known)
 		for i, other := range c.graph.Lines[s.Confirm].Cases { // a yes is to the values that were said
-			if !slices.Equal(c.slotsOf(other.Line), c.slotsOf(s.Confirm)) {
-				c.add(CodeSchema, pointer("lines", s.Confirm, "cases", strconv.Itoa(i), "line"), other.Line, "%q confirms, so %q has to say the same slots", s.Confirm, other.Line)
+			said := c.slotsOf(other.Line)
+			if slices.ContainsFunc(c.slotsOf(s.Confirm), func(slot string) bool { return !slices.Contains(said, slot) }) {
+				c.add(CodeSchema, pointer("lines", s.Confirm, "cases", strconv.Itoa(i), "line"), other.Line, "%q confirms, so %q has to say its slots too", s.Confirm, other.Line)
 			}
 		}
 		c.line(at+"/again", s.Again, known)

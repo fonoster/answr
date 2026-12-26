@@ -1,0 +1,26 @@
+{
+  "id": "COR-261",
+  "title": "Without a task it is a lookup",
+  "graph": "graphs/moments.json",
+  "change": [{"op": "add", "path": "/flows/opening/steps/1/on/found", "value": {"then": "finish", "say": "opening.found", "asks": {"line": "opening.want", "yes": "book"}}}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "is Friday at nine open?", "reading": {"intents": [{"id": "is_open", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "is_open.open", "text": "It's open."},
+        {"type": "say", "line": "is_open.want", "text": "Shall I put you down?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "call", "call": "c2", "tool": "check", "arguments": {"time": "09:00", "day": "friday"}}
+      ] }
+  ]
+}
