@@ -158,6 +158,7 @@ func (t *turn) runRest(live spec.LiveTurn) (bool, error) {
 		t.toRequests(&r, false)
 	}
 	if r.flow == "" && len(r.answers) == 0 && !slices.ContainsFunc(t.fit(r), t.isNew) {
+		t.learn(r)
 		return false, nil
 	}
 	return true, t.reply(r)

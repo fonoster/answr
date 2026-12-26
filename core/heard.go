@@ -175,9 +175,12 @@ func (t *turn) reply(r reading) error {
 		t.backToQuestion()
 		return nil
 	}
-	waited := slices.ContainsFunc(t.state.Requests, func(q spec.Request) bool { return q.At < r.at })
-	if !t.hasTask() && !(waited && t.asksLookup(r)) { // a name for a lookup isn't for what waited before it
-		t.renew(r.Values)
+	learned := false
+	if !t.waitsBehind(r) {
+		if !t.hasTask() {
+			t.renew(r.Values)
+		}
+		learned = t.learn(r)
 	}
 	inFlow, waiting, held := t.state.Task.Flow != "", t.state.Task.Waiting.For, t.isHeld()
 	values := t.fit(r)
@@ -224,7 +227,7 @@ func (t *turn) reply(r reading) error {
 		default:
 			t.backToQuestion()
 		}
-	case inFlow && r.has(t.state.Task.Flow), len(values) > 0 && r.only(inform): // row 14
+	case inFlow && r.has(t.state.Task.Flow), (len(values) > 0 || learned) && r.only(inform): // row 14
 		t.backToQuestion()
 	default: // row 15
 		t.state.Reply, t.state.Answered = last, lastAnswered
