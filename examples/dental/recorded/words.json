@@ -1,0 +1,191 @@
+{
+  "input": "sha256:b8869ac2cf2c34eac4a5fa6185c5d011e8b7ceb82830f091f05497de573921af",
+  "answer": {
+    "entities": {
+      "day": {
+        "type": "weekday",
+        "values": {
+          "monday": {
+            "say": "Monday"
+          },
+          "tuesday": {
+            "say": "Tuesday"
+          },
+          "wednesday": {
+            "say": "Wednesday"
+          },
+          "thursday": {
+            "say": "Thursday"
+          },
+          "friday": {
+            "say": "Friday"
+          }
+        }
+      },
+      "time": {
+        "type": "time",
+        "values": {
+          "09:00": {
+            "say": "nine"
+          },
+          "09:30": {
+            "say": "nine thirty"
+          },
+          "10:00": {
+            "say": "ten"
+          },
+          "10:30": {
+            "say": "ten thirty"
+          },
+          "11:00": {
+            "say": "eleven"
+          },
+          "11:30": {
+            "say": "eleven thirty"
+          },
+          "12:00": {
+            "say": "noon"
+          },
+          "12:30": {
+            "say": "twelve thirty"
+          },
+          "13:00": {
+            "say": "one"
+          },
+          "13:30": {
+            "say": "one thirty"
+          },
+          "14:00": {
+            "say": "two"
+          },
+          "14:30": {
+            "say": "two thirty"
+          },
+          "15:00": {
+            "say": "three"
+          },
+          "15:30": {
+            "say": "three thirty"
+          },
+          "16:00": {
+            "say": "four"
+          },
+          "16:30": {
+            "say": "four thirty"
+          }
+        }
+      },
+      "service": {
+        "type": "choice",
+        "values": {
+          "cleaning": {
+            "say": "cleaning",
+            "synonyms": [
+              "teeth cleaning",
+              "dental cleaning",
+              "tooth cleaning",
+              "regular cleaning",
+              "routine cleaning",
+              "clean my teeth",
+              "teeth cleaned",
+              "teeth clean",
+              "polish",
+              "scale and polish"
+            ]
+          },
+          "checkup": {
+            "say": "checkup",
+            "synonyms": [
+              "check-up",
+              "check up",
+              "dental checkup",
+              "regular checkup",
+              "exam",
+              "dental exam",
+              "examination",
+              "consultation",
+              "teeth checked",
+              "tooth checked",
+              "tooth looked at",
+              "teeth looked at"
+            ]
+          },
+          "whitening": {
+            "say": "whitening",
+            "synonyms": [
+              "teeth whitening",
+              "tooth whitening",
+              "whiten",
+              "whiten my teeth",
+              "teeth whitened",
+              "whiter teeth",
+              "bleaching",
+              "teeth bleaching",
+              "teeth bleached"
+            ]
+          }
+        }
+      },
+      "person_name": {
+        "type": "person_name",
+        "minWords": 2
+      }
+    },
+    "slots": {
+      "caller_name": {
+        "entity": "person_name",
+        "sensitive": true,
+        "cues": [
+          "my name is",
+          "my name's",
+          "this is",
+          "I'm",
+          "I am"
+        ]
+      },
+      "visit_name": {
+        "entity": "person_name",
+        "sensitive": true
+      },
+      "day": {
+        "entity": "day",
+        "cues": [
+          "to"
+        ]
+      },
+      "time": {
+        "entity": "time",
+        "cues": [
+          "to"
+        ]
+      },
+      "service": {
+        "entity": "service"
+      },
+      "offer_day": {
+        "entity": "day"
+      },
+      "offer_time": {
+        "entity": "time"
+      },
+      "first_time": {
+        "entity": "time"
+      },
+      "current_day": {
+        "entity": "day",
+        "cues": [
+          "from"
+        ]
+      },
+      "current_service": {
+        "entity": "service"
+      },
+      "current_time": {
+        "entity": "time",
+        "cues": [
+          "from"
+        ]
+      }
+    }
+  }
+}

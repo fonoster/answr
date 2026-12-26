@@ -44,7 +44,7 @@ func TestCMP008_StopsAtTheLimit(t *testing.T) {
 	// A repair is one more request.
 	ask := &inOrder{answers: []string{"no", "no", "no"}, used: half}
 	l := &LLM{Model: "test/one", Ask: ask, Dir: t.TempDir(), Price: dollar, MaxCost: 1.5}
-	if _, err := Write(t.Context(), a, l); !errors.Is(err, ErrOverLimit) || !strings.Contains(err.Error(), "draft.repair.2") || len(ask.asked) != 2 {
+	if _, err := Write(t.Context(), a, l); !errors.Is(err, ErrOverLimit) || !strings.Contains(err.Error(), "brief.repair.2") || len(ask.asked) != 2 {
 		t.Errorf("repairs: got %v after %d requests", err, len(ask.asked))
 	}
 

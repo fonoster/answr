@@ -1,0 +1,242 @@
+{
+  "input": "sha256:68801b041595d7961eee65046a0bdf0b5fbd5c70f42574f23f3feee6f769e705",
+  "answer": {
+    "situations": {
+      "book": {
+        "means": "Wants to make a new visit: \"I'd like to book an appointment\", \"can I come in for a cleaning?\", \"I need to set up a visit\""
+      },
+      "move": {
+        "means": "Wants a visit they already have on another day or at another time: \"I need to reschedule\", \"can I move my appointment?\", \"I can't make it Tuesday, could I come another day?\""
+      },
+      "cancel": {
+        "means": "Wants to call off a visit they already have: \"I need to cancel my appointment\", \"please take me off the schedule\", \"I won't be coming, cancel it\""
+      },
+      "change_something": {
+        "means": "Wants something about their visit changed but doesn't say what: \"I need to change my appointment\", \"I have to change something\", \"there's a change with my visit\""
+      },
+      "first_free": {
+        "means": "Wants the first opening there is, or to know if there is any room on a day: \"what's the first you have?\", \"as soon as possible\", \"do you have anything on Thursday?\""
+      },
+      "is_it_open": {
+        "means": "Asks if one certain day and time is free: \"is Tuesday at ten open?\", \"could I get in Friday at two?\", \"is nine on Monday taken?\""
+      },
+      "my_visit": {
+        "means": "Wants to know if they have a visit, when it is or what it is for: \"when is my appointment?\", \"do I have something booked?\", \"can you check what time I'm coming in?\""
+      },
+      "change_service": {
+        "means": "Wants a visit that is already booked to be for another service: \"can you make my cleaning a checkup instead?\", \"I'm booked for a checkup but I want whitening\", \"switch what my appointment is for\"",
+        "from": [
+          "change_service"
+        ],
+        "changes": [
+          "service"
+        ]
+      },
+      "which_service": {
+        "means": "Doesn't know which kind of visit they need: \"which one do I need?\", \"I'm not sure what to book\", \"is that a cleaning or a checkup?\"",
+        "from": [
+          "which_service"
+        ]
+      },
+      "in_pain": {
+        "means": "Tells that a tooth or the mouth hurts, with no heavy bleeding or swollen face: \"my tooth is killing me\", \"I have a toothache\", \"it hurts when I chew\"",
+        "rules_out": [
+          "Have a great day"
+        ]
+      },
+      "something_wrong": {
+        "means": "Tells that something broke, came loose or worries them, but not that it hurts: \"I think I chipped a tooth\", \"my filling fell out\", \"I noticed a dark spot on my tooth\""
+      },
+      "for_the_dentist": {
+        "means": "Asks what only a dentist can judge, such as what it could be, what to take or how to look after it: \"what could it be?\", \"can I take something for the pain until then?\", \"is whitening safe for my teeth?\"",
+        "from": [
+          "pain",
+          "knocked_out_tooth"
+        ]
+      },
+      "for_someone_else": {
+        "means": "Says that the visit is for another person, not for the caller: \"it's for my son\", \"I'm calling for my mother\", \"it's not for me, it's for my husband\"",
+        "clears": [
+          "visit_name"
+        ]
+      },
+      "more_than_one": {
+        "means": "Wants more than one visit, or visits for several people: \"I need two appointments\", \"it's for me and my daughter\", \"can you book both my kids?\""
+      },
+      "emergency": {
+        "means": "Tells of heavy bleeding, a swollen face, or trouble breathing or swallowing: \"my mouth won't stop bleeding\", \"my face is all swollen\", \"my cheek is huge and it's hard to swallow\"",
+        "from": [
+          "emergency",
+          "trouble_breathing"
+        ],
+        "drops": {
+          "until": [
+            "no_emergency"
+          ]
+        },
+        "rules_out": [
+          "Have a great day"
+        ]
+      },
+      "emergency_more": {
+        "means": "After being sent to the emergency room, doubts it or asks more about it: \"do I really have to go?\", \"can't you see me instead?\", \"what do I do on the way?\"",
+        "from": [
+          "bleeding_pressure"
+        ],
+        "at": [
+          "emergency"
+        ],
+        "rules_out": [
+          "Have a great day"
+        ]
+      },
+      "no_emergency": {
+        "means": "After being sent to the emergency room, says there is no heavy bleeding or swollen face after all: \"no, it's not that bad, it only bled a little\", \"the bleeding stopped\", \"my face isn't really swollen\"",
+        "at": [
+          "emergency",
+          "emergency_more"
+        ]
+      },
+      "not_ready": {
+        "means": "Isn't ready to book or decide yet, or has questions first: \"I have a few questions first\", \"not yet, I need to check my calendar\", \"let me think about it\""
+      },
+      "keep_visit": {
+        "means": "Wants the visit they have to stay as it is: \"just leave it as it is\", \"I'll keep my appointment\", \"don't cancel it after all\"",
+        "at": [
+          "move",
+          "cancel"
+        ]
+      },
+      "morning": {
+        "means": "Wants a time in the morning but names no hour: \"in the morning\", \"mornings are best for me\", \"something early in the day\""
+      },
+      "afternoon": {
+        "means": "Wants a time in the afternoon but names no hour: \"in the afternoon\", \"sometime after lunch\", \"afternoons work better\""
+      },
+      "after_work": {
+        "means": "Wants a time at the end of the day, after work or school: \"after work\", \"as late as you can\", \"at the end of the day\""
+      },
+      "far_ahead": {
+        "means": "Wants a visit more than a week from now, or asks how far ahead they can book: \"can I book for next month?\", \"I want something in three weeks\", \"how far out do you book?\"",
+        "from": [
+          "how_far_ahead"
+        ]
+      },
+      "hours": {
+        "means": "Asks when the clinic is open, weekends and the last visit included: \"what are your hours?\", \"are you open on Saturday?\", \"how late can I come in?\"",
+        "from": [
+          "hours"
+        ]
+      },
+      "address": {
+        "means": "Asks where the clinic is: \"where are you?\", \"what's the address?\", \"how do I find you?\"",
+        "from": [
+          "address"
+        ]
+      },
+      "parking": {
+        "means": "Asks about parking: \"is there parking?\", \"where can I leave my car?\", \"do I have to pay to park?\"",
+        "from": [
+          "parking"
+        ]
+      },
+      "price_of_one": {
+        "means": "Asks what one service costs and names it: \"how much is a cleaning?\", \"what do you charge for whitening?\", \"what does a checkup cost?\"",
+        "from": [
+          "prices"
+        ]
+      },
+      "all_prices": {
+        "means": "Asks about prices in general and names no service: \"what are your prices?\", \"how much do you charge?\", \"what does a visit cost?\"",
+        "from": [
+          "prices"
+        ]
+      },
+      "how_long": {
+        "means": "Asks how long a visit takes: \"how long does it take?\", \"how long is a cleaning?\", \"will it be more than an hour?\"",
+        "from": [
+          "how_long"
+        ]
+      },
+      "insurance": {
+        "means": "Asks if insurance is taken, a certain plan included, or what it pays: \"do you take insurance?\", \"do you take Delta Dental?\", \"will my plan cover this?\"",
+        "from": [
+          "insurance",
+          "insurance_plan"
+        ]
+      },
+      "new_patients": {
+        "means": "Asks if new people can come, or says it is their first time here: \"are you taking new patients?\", \"I've never been there before\", \"what do I do the first time?\"",
+        "from": [
+          "new_patients"
+        ]
+      },
+      "what_to_bring": {
+        "means": "Asks what to bring to the visit: \"what do I need to bring?\", \"should I have anything with me?\", \"do I need my card?\"",
+        "from": [
+          "what_to_bring"
+        ]
+      },
+      "other_work": {
+        "means": "Asks what the clinic does, or wants work other than a cleaning, a checkup or whitening: \"do you do braces?\", \"I need a filling\", \"what services do you have?\"",
+        "from": [
+          "other_work"
+        ]
+      },
+      "a_person": {
+        "means": "Wants to talk to a person: \"can I talk to someone?\", \"put me through to the front desk\", \"I want a real person\"",
+        "from": [
+          "a_person"
+        ]
+      },
+      "are_you_a_person": {
+        "means": "Asks if the agent is a person or a machine: \"are you a real person?\", \"am I talking to a robot?\", \"is this a recording?\"",
+        "from": [
+          "are_you_a_person"
+        ]
+      },
+      "asks_something_else": {
+        "means": "Asks something about the clinic or a visit that nothing else here answers: \"is there an elevator?\", \"can I pay in installments?\", \"who is the dentist?\"",
+        "live": true
+      },
+      "wants_something_else": {
+        "means": "Wants something done that can't be done on this call, such as a message, papers or an exception: \"can somebody call me back?\", \"send me my X-rays\", \"tell them I'm running late\"",
+        "live": true
+      },
+      "not_happy": {
+        "means": "Is annoyed, complains, or finds it too expensive or worse than elsewhere: \"this is ridiculous\", \"that's way too much\", \"last time I waited an hour\"",
+        "live": true
+      },
+      "tells_about_themselves": {
+        "means": "Tells something about their life or somebody close, good or bad, and asks for nothing: \"it's been a crazy week\", \"I'm getting married soon\", \"my mother has been ill\"",
+        "live": true
+      },
+      "afraid": {
+        "means": "Is afraid, nervous or ashamed about the dentist, or somebody they bring is: \"I'm terrified of dentists\", \"my son is really nervous\", \"I'm embarrassed, I haven't been in years\"",
+        "live": true
+      },
+      "more_about_that": {
+        "means": "Asks more about the visit or the time the agent just spoke of: \"which date is that?\", \"so when will I be done?\", \"what do you mean by that?\"",
+        "live": true
+      }
+    },
+    "to_live": {
+      "arrive_at": "more_about_that",
+      "date_of_visit": "more_about_that",
+      "end_time": "more_about_that",
+      "cancel_fee": "asks_something_else",
+      "children": "asks_something_else",
+      "confirmation": "asks_something_else",
+      "elevator": "asks_something_else",
+      "holidays": "asks_something_else",
+      "other_prices": "asks_something_else",
+      "payment": "asks_something_else",
+      "total_price": "asks_something_else",
+      "which_dentist": "asks_something_else",
+      "xrays_included": "asks_something_else",
+      "leave_message": "wants_something_else",
+      "records": "wants_something_else",
+      "running_late": "wants_something_else"
+    }
+  }
+}

@@ -30,7 +30,16 @@ type Source struct {
 	Files    map[string][]byte // graph.json, nlu/examples.json and maybe live.json, speech.json and the recordings
 	Examples nlu.Examples
 
+	// ToApprove is what a caller may need and the prompt of the agent lacks. Only its builder can say that it is right.
+	ToApprove []Approval
+
 	draft jsontext.Value // what the LLM wrote, for Mend. A source that was read from files has none
+}
+
+// Approval is a fact that the agent doesn't say until its prompt has it.
+type Approval struct {
+	Fact, Why string
+	Reply     string // what it says until then
 }
 
 // Write asks the LLM for everything that a bundle says and understands.
@@ -42,11 +51,7 @@ func Write(ctx context.Context, a *spec.Agent, l *LLM) (*Source, error) {
 	if _, err := time.LoadLocation(a.Timezone); err != nil {
 		return nil, fmt.Errorf("the time zone of the agent: %w", err)
 	}
-	_, written, err := draft(ctx, a, l)
-	if err != nil {
-		return nil, fmt.Errorf("writing the graph: %w", err)
-	}
-	graph, written, err := design(ctx, a, l, written)
+	d, graph, written, err := design(ctx, a, l)
 	if err != nil {
 		return nil, fmt.Errorf("designing the conversation: %w", err)
 	}
@@ -58,7 +63,12 @@ func Write(ctx context.Context, a *spec.Agent, l *LLM) (*Source, error) {
 	if err != nil {
 		return nil, fmt.Errorf("writing the phrasings: %w", err)
 	}
-	return source(a, graph, written, x)
+	s, err := source(a, graph, written, x)
+	if err != nil {
+		return nil, err
+	}
+	s.ToApprove = d.toApprove()
+	return s, nil
 }
 
 // source puts together what the LLM wrote.

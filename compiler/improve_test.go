@@ -233,18 +233,18 @@ func TestCMP029_TheNamesOfTheTasks(t *testing.T) {
 	if !strings.HasSuffix(paths[last], "phrase.alone.json") {
 		t.Fatalf("the last answer is %s", paths[last])
 	}
-	taken := "is your office on main" // a sentence of address
-	answers[last] = fmt.Sprintf(`{"book_visit": ["booking", "Booking!", %q], "move_visit": ["booking"], "cancel_visit": ["cancellation"], "find_opening": ["openings"]}`, taken)
-	ask := &inOrder{answers: slices.Insert(answers, last, `{"book_visit": ["booking"]}`)}
+	taken := "where are you guys located" // a sentence of address
+	answers[last] = fmt.Sprintf(`{"book": ["booking", "Booking!", %q], "move": ["booking"], "cancel": ["cancellation"], "first_free": ["openings"], "is_it_open": [], "my_visit": []}`, taken)
+	ask := &inOrder{answers: slices.Insert(answers, last, `{"book": ["booking"]}`)}
 	s, err := Write(t.Context(), a, &LLM{Model: "test/one", Ask: ask, Dir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if told := ask.asked[last+1].Messages[0].Text; !strings.Contains(told, `no names for the task "cancel_visit"`) {
+	if told := ask.asked[last+1].Messages[0].Text; !strings.Contains(told, `no names for the task "cancel"`) {
 		t.Error("the LLM wasn't told what is missing")
 	}
-	if got := s.Examples["book_visit"].Alone; !slices.Equal(got, []string{"booking"}) || s.Examples["move_visit"].Alone != nil {
-		t.Errorf("got %v and %v", got, s.Examples["move_visit"].Alone)
+	if got := s.Examples["book"].Alone; !slices.Equal(got, []string{"booking"}) || len(s.Examples["move"].Alone) != 0 {
+		t.Errorf("got %v and %v", got, s.Examples["move"].Alone)
 	}
 	files := map[string][]byte{GraphPath: s.Files[GraphPath], ExamplesPath: s.Files[ExamplesPath]}
 	files[ExamplesPath] = []byte(strings.Replace(string(files[ExamplesPath]), `"hours": {`, `"hours": {"alone": ["the hours of the week"],`, 1))

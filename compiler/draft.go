@@ -1,8 +1,6 @@
 package compiler
 
 import (
-	"context"
-	_ "embed"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -13,10 +11,7 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-//go:embed prompts/draft.md
-var draftPrompt string
-
-// drafted is what the LLM writes of a graph, with the names of graph.json. Code adds what it can't choose.
+// drafted is what the designer chooses of a graph, with the names of graph.json. assemble adds the rest.
 type drafted struct {
 	Entities  jsontext.Value                              `json:"entities,omitzero"`
 	Slots     jsontext.Value                              `json:"slots,omitzero"`
@@ -26,6 +21,7 @@ type drafted struct {
 	Lines     map[string]jsontext.Value                   `json:"lines,omitzero"`
 	Handlers  map[string]jsontext.Value                   `json:"handlers,omitzero"`
 	Completed jsontext.Value                              `json:"completed,omitzero"`
+	Goodbye   []spec.Case                                 `json:"goodbye,omitzero"` // other words for the end of a call
 }
 
 type graphFile struct {
@@ -54,12 +50,12 @@ var controls = map[string]jsontext.Value{
 	"inform":    jsontext.Value(`{"kind":"control","description":"the caller only gives a detail that was asked for, such as a day, a time, a name or a choice"}`),
 }
 
-// The standard behavior where the prompt asks for nothing else, as in answr.md. draft.md shows both to the LLM.
+// The standard behavior where the prompt asks for nothing else, as in answr.md.
 var (
 	standardHandlers = map[string]jsontext.Value{
 		"tool_error": jsontext.Value(`[{"then":"retry","say":"common.one_moment"},{"then":"finish","say":"common.tool_error"}]`),
 		"no":         jsontext.Value(`[{"then":"ask","say":"common.what_change"}]`),
-		"off_map": jsontext.Value(`[{"then":"live","say":"common.not_understood"},{"then":"live","say":"common.not_understood"},
+		"off_map": jsontext.Value(`[{"then":"live","say":"common.not_understood","next":"room"},{"then":"live","say":"common.not_understood","next":"room"},
 			{"then":"end","say":"common.give_up"}]`),
 		"silence": jsontext.Value(`[{"then":"stay","say":"common.still_there"},{"then":"end","say":"goodbye"}]`),
 	}
@@ -67,23 +63,7 @@ var (
 		"on":{"deny":{"then":"end","say":"goodbye"},"thanks":{"then":"end","say":"goodbye"},"affirm":{"then":"stay","say":"common.how_help"}},
 		"unasked":{"deny":{"then":"live","say":"common.all_right"},"thanks":{"then":"stay","say":"common.welcome"},
 		"affirm":{"then":"live","say":"common.all_right"}}}`)
-	// For a draft from before common.all_right.
-	olderCompleted = jsontext.Value(`{"say":"common.anything_else","on":{"deny":{"then":"end","say":"goodbye"},
-		"thanks":{"then":"end","say":"goodbye"},"affirm":{"then":"stay","say":"common.how_help"}}}`)
 )
-
-func draft(ctx context.Context, a *spec.Agent, l *LLM) (graph []byte, written jsontext.Value, err error) {
-	question, err := about(a)
-	if err != nil {
-		return nil, nil, err
-	}
-	err = l.answer(ctx, "draft", draftPrompt, question, func(answer jsontext.Value) (err error) {
-		written = answer
-		graph, err = assemble(a, answer)
-		return err
-	})
-	return graph, written, err
-}
 
 // assemble makes a graph.json out of what the LLM wrote, and checks it.
 func assemble(a *spec.Agent, answer jsontext.Value) ([]byte, error) {
@@ -107,8 +87,8 @@ func assemble(a *spec.Agent, answer jsontext.Value) ([]byte, error) {
 	}
 
 	lines := map[string]jsontext.Value{}
-	for name, text := range map[string]string{spec.LineGreeting: a.FirstMessage, spec.LineGoodbye: a.GoodbyeMessage} {
-		line, err := json.Marshal(spec.Line{Text: text})
+	for name, words := range map[string]spec.Line{spec.LineGreeting: {Text: a.FirstMessage}, spec.LineGoodbye: {Text: a.GoodbyeMessage, Cases: d.Goodbye}} {
+		line, err := json.Marshal(words)
 		if err != nil {
 			return nil, err
 		}
@@ -122,9 +102,6 @@ func assemble(a *spec.Agent, answer jsontext.Value) ([]byte, error) {
 	}
 	if g.Completed == nil {
 		g.Completed = standardCompleted
-		if _, ok := d.Lines["common.all_right"]; !ok {
-			g.Completed = olderCompleted
-		}
 	}
 	data, err := write(g)
 	if err != nil {

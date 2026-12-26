@@ -1,6 +1,5 @@
-You turn the prompt of a phone agent into a conversation graph. During a call no LLM runs: a small program follows your graph
-and plays its lines, which are recorded before the call. **What you leave out can't be said.** Answer with one JSON object and
-nothing else.
+This is the format of a conversation graph. In a call, a small program follows it and plays its lines, which are recorded before the
+call. Where it has no good reply, a live LLM that knows the whole prompt adds a sentence.
 
 ```
 {
@@ -55,10 +54,14 @@ exist. The items of a list go to slots too: `{ "each": { "day": "offer_day" } }`
 
 **Intent**: what a caller can want.
 - `{ "kind": "flow", "description": "The caller wants to ..." }`, with a flow of the same id. Use every tool in some flow.
-- `{ "kind": "answer", "description": "How much is a cleaning?", "line": "answer.price_cleaning" }`: a fact. Write one for every
-  fact in the prompt that a caller could ask about, one per question. Hours and address are two. A price for each service, and
-  one for prices in general. Also what the prompt forbids or refuses, such as advice. Its line uses no values. What needs a
-  tool is a flow.
+- `{ "kind": "answer", "description": "...", "replies": [reply] }`: something that callers say and that gets a reply. A flow can have `replies`
+  too, said when it starts.
+- **Reply**: `{ "at": [], "not": [], "line": line, "again": line, "live": true, "next": "ask" | "room" | "hold" | "end", "offer": { slot: value },
+  "asks": { "line": line, "yes": intent, "no": intent } }`. The first that fits is said, and the last has no `at` and no `not`. `at`: one of these is
+  so. `not`: none is. Names: a flow that is open, another intent that was heard in this call, `<tool>.<outcome>`, `slot:<name>` for a known
+  value. `again` is for the second time. `live`: the live LLM answers, and `line` is for when it is late. `offer`: a value that the next
+  question for that slot is about. `asks`: a yes or no question.
+- `clears`: slots that are about somebody else from now on. `drops`: danger, so the task is over: `{ "until": [intent] }`.
 
 **One task for each thing that callers get done.** The program knows a task by what the caller says, and by the values that only
 that task collects: "two seats for Sunday" starts the only task that collects seats and a day.
@@ -91,7 +94,7 @@ that task collects: "two seats for Sunday" starts the only task that collects se
   to hear more, and `set` is as in `offer`.
 - `handoff`: pass the call to a person. `end`: hang up.
 
-**Lines**: what the agent says. `{slot}` puts in a value, and only one that is known there: collected in an earlier step, given by
+**Lines**: what the agent says. A line can have `cases`, other lines for a moment: `{ "text": "...", "cases": [{ "at": [], "not": [], "line": line }] }`. `{slot}` puts in a value, and only one that is known there: collected in an earlier step, given by
 the outcome of this branch or by every way through an earlier call, or from the context.
 
 The program uses these by name. All of them are required, without values:
@@ -105,6 +108,7 @@ The program uses these by name. All of them are required, without values:
 | `common.stopped` | The caller dropped the task: says that it's fine |
 | `common.what_change` | The caller said no to a summary: asks what to change |
 | `common.not_understood` | Says that you didn't get that. No question |
+| `common.part_missed` | Says that you didn't get the other thing they said |
 | `common.give_up` | Says sorry, you can't help with this on this call, and says goodbye |
 | `common.one_moment` | Asks for a moment |
 | `common.tool_error` | Says that you can't reach the system now. No question |
@@ -118,7 +122,7 @@ The program uses these by name. All of them are required, without values:
 {
   "tool_error": [{ "then": "retry", "say": "common.one_moment" }, { "then": "finish", "say": "common.tool_error" }],
   "no":         [{ "then": "ask", "say": "common.what_change" }],
-  "off_map":    [{ "then": "live", "say": "common.not_understood" }, { "then": "live", "say": "common.not_understood" },
+  "off_map":    [{ "then": "live", "say": "common.not_understood", "next": "room" }, { "then": "live", "say": "common.not_understood", "next": "room" },
                  { "then": "end", "say": "common.give_up" }],
   "silence":    [{ "then": "stay", "say": "common.still_there" }, { "then": "end", "say": "goodbye" }]
 }
@@ -140,40 +144,3 @@ Write only the entries that change. A step can have its own `handlers`, for itse
 
 `after` is how often the offer in `say` is made, in percent: after an answer, after a task, and when the caller then says nothing.
 `times` is the most offers in a call. `on` is what a no, a thank you or a yes does after the offer, and `unasked` when there was none.
-
-# A good conversation
-
-Follow the prompt: its order, its rules, its style. Where it says nothing, do what a very good receptionist would do.
-
-- **A question before a write names what it will write**, each time that it is asked, also in its `again`. "Shall I book the
-  cleaning on Friday at nine?", never "Shall I book it?" alone. The caller may have just heard about another day.
-- A `confirm` reads back everything that the next tool writes and that no tool has checked yet. A name gets a sentence of its own:
-  "So that's a cleaning on Friday at nine. The name is Ana Perez. Shall I book it?"
-- The `confirm` before a tool that changes something says every `call` value that the tool gets, such as the name, since the caller may
-  have given it long before. Not for an agent that only has recordings, because a name can't be recorded.
-- **What a lookup finds can be used.** When a caller could go on to book what a lookup finds, send its fields to the slots
-  that the booking collects, and not to slots of their own: `"fields": { "first_opening": { "found": { "first_time": "time" } } }`.
-  The program keeps those values for the next task. So "I'll take that one" books that day and that time, and asks only for
-  the rest. Say in the line that you can book it, so that the caller goes on with that, or with another time.
-- **Whatever the caller says at an offer goes somewhere.** A yes takes it, another value is checked in its place, and a no, "that's
-  too early" or "anything else?" gets the `no` handler. So its line asks for exactly what they can choose anew, and only that is
-  cleared: after a no to a time, the service and the name stay.
-- **A correction at a `confirm` is about its values.** The caller may only say the new one, or the old one and the new one. The
-  program takes it by itself when the task collects that value, so everything that the line reads back and that the caller chose
-  needs a `collect` in that task.
-- After a no to a `confirm`, ask what they would like instead, with the things that can change. After a no to an offer, clear
-  what was offered and ask again.
-- When a line reports on a value that the caller gave, say the value: "Friday is full", not "that day is full". It is how they
-  notice that you misheard.
-- Don't promise what the prompt or a tool doesn't give you, and never make up a fact.
-
-# Lines
-
-A conversation designer writes the final words after you, and adds other wordings, repair and small talk. So write one plain and correct
-`text` for each line, without `ways` and `closing`.
-
-- They are heard on a phone: short, one question at a time, in the language of the agent. Ids stay in English.
-- Write numbers, times and prices as they are said: "ninety dollars". No digits, symbols, lists or dashes.
-- Values are said as in `say`. A sentence has to sound right with every one of them.
-- Use few values in a line. Each combination is recorded.
-- **An answer just answers.** No "is there anything else?" after it, and no question that nobody needs.

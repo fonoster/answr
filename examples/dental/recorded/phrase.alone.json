@@ -1,20 +1,38 @@
 {
-  "input": "sha256:3a1b67811a4c77e4cc36efebe92f837fb0f641e4cfb406a76693cefed19a1df8",
+  "input": "sha256:3887abf050a9d034c9933b655174d06329347c6f3db8ac992bc7408039a6e12f",
   "answer": {
-    "book_visit": [
-      "booking",
-      "a booking",
+    "book": [
       "appointment",
       "an appointment",
+      "appointments",
+      "booking",
+      "a booking",
+      "a visit",
       "new appointment",
-      "visit",
-      "a visit"
+      "a cleaning",
+      "a checkup",
+      "teeth whitening"
     ],
-    "cancel_visit": [],
-    "move_visit": [],
-    "find_opening": [
+    "cancel": [],
+    "first_free": [
       "openings",
-      "availability"
+      "an opening",
+      "availability",
+      "available times",
+      "open slots",
+      "free times",
+      "next opening",
+      "first opening"
+    ],
+    "is_it_open": [],
+    "move": [],
+    "my_visit": [
+      "my appointment",
+      "my visit",
+      "my booking",
+      "existing appointment",
+      "appointment time",
+      "my appointments"
     ]
   }
 }

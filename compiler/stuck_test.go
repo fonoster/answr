@@ -17,7 +17,7 @@ import (
 func TestCMP017_AsksAgainWhenAllThatIsRecordedIsWrong(t *testing.T) {
 	a, dir := readAgent(t, dental), t.TempDir()
 	_, answers := recorded(t, dental)
-	wrong := slices.Repeat([]string{strings.Replace(answers[0], `"common.give_up":`, `"common.gave_up":`, 1)}, 1+maxRepairs)
+	wrong := slices.Repeat([]string{strings.Replace(answers[0], `"facts":`, `"fakts":`, 1)}, 1+maxRepairs)
 	compile := func(max float64, answers ...string) (int, error) {
 		l := &LLM{Model: "test/one", Dir: dir, Price: Price{Output: 10}, MaxCost: max}
 		ask := &inOrder{answers: answers}
@@ -31,8 +31,8 @@ func TestCMP017_AsksAgainWhenAllThatIsRecordedIsWrong(t *testing.T) {
 		t.Fatalf("the first run: %v after %d questions", err, n)
 	}
 	_, err := compile(0)
-	if !errors.Is(err, ErrStillWrong) || !strings.Contains(err.Error(), "delete these files of "+dir+": draft.json, draft.repair.1.json, ") ||
-		!strings.Contains(err.Error(), "draft.repair.4.json") {
+	if !errors.Is(err, ErrStillWrong) || !strings.Contains(err.Error(), "delete these files of "+dir+": brief.json, brief.repair.1.json, ") ||
+		!strings.Contains(err.Error(), "brief.repair.4.json") {
 		t.Errorf("without --paid: got %v", err)
 	}
 	if n, err := compile(0.01, wrong...); !errors.Is(err, ErrOverLimit) || n != 0 {
@@ -56,13 +56,13 @@ func TestCMP018_HalfAFileIsNotThere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft := filepath.Join(dir, "draft.json")
-	data, err := os.ReadFile(draft)
+	brief := filepath.Join(dir, "brief.json")
+	data, err := os.ReadFile(brief)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, size := range []int{0, len(data) / 2} {
-		if err := os.WriteFile(draft, data[:size], 0o644); err != nil {
+		if err := os.WriteFile(brief, data[:size], 0o644); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := Write(t.Context(), a, &LLM{Model: "test/one", Dir: dir}); !errors.Is(err, ErrNotRecorded) || !strings.Contains(err.Error(), "half a file") {

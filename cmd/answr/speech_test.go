@@ -188,14 +188,15 @@ func (f *fakeVoices) asked() []string {
 }
 
 // TestCMP016_CompiledCall goes from the agent file to a booking over audio: compile with a limit that is too low and then with
-// enough, serve, and call. Only the one sentence with the caller's name asks the voice.
+// enough, serve, and call. Only the sentence with four values, which has too many texts,
+// and the one with the caller's name ask the voice.
 func TestCMP016_CompiledCall(t *testing.T) {
 	clinic := clinicTools(t)
 	source := strings.NewReplacer("http://127.0.0.1:8099/book_visit", clinic.Tools.HTTP("book_visit").URL,
 		"http://127.0.0.1:8099/check_availability", clinic.Tools.HTTP("check_availability").URL,
 		"voice: deepgram/aura-2-thalia-en", "voice: "+flash).Replace(string(readFile(t, dentalAgent)))
 	agent := compileAgent(t, []byte(source))
-	const sol, texts = "openai/gpt-6.2-sol", 808
+	const sol, texts = "openai/gpt-6.2-sol", 1650
 
 	got := agent.paid(sol, "1")
 	first := agent.voices.asked()
@@ -208,8 +209,8 @@ func TestCMP016_CompiledCall(t *testing.T) {
 	if files, _ := filepath.Glob(filepath.Join(agent.clips, "*.wav")); len(files) != len(first) {
 		t.Errorf("it kept %d of %d recordings", len(files), len(first))
 	}
-	got = agent.paid(sol, "5")
-	if rest := agent.voices.asked(); got.code != 0 || len(first)+len(rest) != texts || !strings.Contains(got.out, "Recorded      808 of 808 texts\n                5 lines always spoken live\n") {
+	got = agent.paid(sol, "9")
+	if rest := agent.voices.asked(); got.code != 0 || len(first)+len(rest) != texts || !strings.Contains(got.out, "Recorded      1,650 of 1,650 texts\n                15 lines always spoken live\n") {
 		t.Fatalf("the rest: got %+v after %d and %d recordings", got, len(first), len(rest))
 	}
 	bundle := readFile(t, agent.out)
@@ -243,7 +244,7 @@ providers:
 
 	caller := []string{checkup, "yes please", "Ana Perez", "yes", "no that's all, thanks"}
 	said := talk(t, s, says, caller)
-	want := []string{"", tenThirty, "first and last name?", "Shall I book it?", "You're all set for Friday at ten thirty.", "Thanks for calling."}
+	want := []string{"", "The closest I have is Friday at ten thirty, would that work?", "first and last name?", "Should I book it?", "You're all set, the checkup is booked for Friday at ten thirty.", "Thanks for calling."}
 	if len(said) != len(want) {
 		t.Fatalf("the agent said %q\n%s", said, s.log)
 	}
@@ -252,7 +253,7 @@ providers:
 			t.Errorf("reply %d is %q, want %q", i, said[i], want[i])
 		}
 	}
-	if live := agent.voices.asked(); !slices.Equal(live, []string{strings.TrimSpace(said[3])}) {
+	if live := agent.voices.asked(); !slices.Equal(live, []string{strings.TrimSpace(said[1]), strings.TrimSpace(said[3])}) {
 		t.Errorf("the voice was asked for %q", live)
 	}
 	booked := 0
@@ -270,7 +271,7 @@ providers:
 
 	// Without the voice, the recordings still play.
 	agent.voices.broken.Store(true)
-	if got := talk(t, s, says, caller[:2]); !slices.Equal(got, said[:3]) {
+	if got := talk(t, s, says, []string{"and where are you located", "book a checkup"}); len(got) != 3 || !strings.Contains(got[1], "Main Street") || !strings.Contains(got[2], "day") {
 		t.Errorf("without the voice the agent said %q", got)
 	}
 	talk(t, s, says, caller[:3])
@@ -300,7 +301,7 @@ providers:
 		t.Errorf("the record of the call has %q", dialog)
 	}
 	for _, dialog := range kept["open"] { // issue 124
-		if said := strings.Join(dialog, " "); strings.Contains(said, "Shall I book it?") {
+		if said := strings.Join(dialog, " "); strings.Contains(said, "Should I book it?") {
 			t.Errorf("the record has what no voice said: %q", said)
 		}
 	}
@@ -328,12 +329,12 @@ func TestCMP015_NoRecordings(t *testing.T) {
 		if c.unset != "" {
 			t.Setenv(c.unset, "")
 		}
-		if got := agent.paid(sol, "5"); got.code != 1 || !strings.Contains(got.err, c.want) || len(agent.llm.LLM.Requests())+len(agent.voices.asked()) != 0 {
+		if got := agent.paid(sol, "9"); got.code != 1 || !strings.Contains(got.err, c.want) || len(agent.llm.LLM.Requests())+len(agent.voices.asked()) != 0 {
 			t.Errorf("%s: got %+v", c.want, got)
 		}
 	}
 	agent := compileAgent(t, []byte(strings.Replace(source, "  "+voice+"\n", "", 1)))
-	got := agent.paid(sol, "5")
+	got := agent.paid(sol, "9")
 	if _, b := readBundle(t, agent.out); got.code != 0 || !strings.Contains(got.err, "agent.yaml has only one of call.stt and call.voice, so the agent is text only") ||
 		b.Speech != nil || b.Clips != nil || len(agent.voices.asked()) != 0 {
 		t.Errorf("only call.stt: got %+v", got)

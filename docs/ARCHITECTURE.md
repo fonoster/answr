@@ -324,9 +324,12 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | Stage | Uses | Result |
 | :--- | :--- | :--- |
 | 1. Load | | Source, checked against the schema |
-| 2. Draft | LLM | Slots, flows, answers, lines |
-| 3. Check | | Every structural problem, such as an outcome with no reply. Never style or behavior. Goes back to 2 until there are none, at most 4 times |
-| 4. Design | LLM | What the agent says: every line and its other wordings, answers for what people say besides the tasks, and repair |
+| 2. Brief | LLM | What the agent is for: its goals and lookups with their tools, the facts each needs, and the answers in the prompt, word for word |
+| 2a. Situations | LLM | A new conversation with the LLM, like each stage after it. What callers say, as few as carry the call. The kinds that have no planned answer are left to the live LLM |
+| 2b. Words | LLM | Which words mean which value of a fact |
+| 2c. Replies | LLM | What the agent says to each situation, question and result, and when it fits |
+| 3. Check | | After each question: what is missing, or can't be. Never style or behavior. It goes back to that question, at most 4 times |
+| 4. Compose | | Code puts the four answers together to a graph |
 | 5. Phrase | LLM | How callers say each intent, and what is off the map |
 | 5a. Name | LLM | What names each task and asks for nothing: "appointment" |
 | 6. Train | | Classifier and thresholds |
@@ -335,18 +338,19 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 7. Record | TTS | Clips |
 | 8. Pack | | The bundle, the score of the test, and a summary |
 
-All of them are built. What stages 4 and 5 answer is repaired like the draft. After 4 repairs the compiler stops, and writes no
+All of them are built. Each answer of the LLM is repaired in the same way. After 4 repairs the compiler stops, and writes no
 bundle. The next `--paid` run asks for that step from the start, and one without it names the files to delete.
 
 - **What the LLM writes is in the prompts**, `compiler/prompts/`: how to behave in a conversation is said there, and never in
-  code. It writes entities, slots, intents, flows and lines. The code adds the tools, the greeting, the goodbye, the intents
-  that steer any call, and the standard `handlers` and `completed`.
-- **The conversation designer is a stage of its own**, `prompts/design.md`, because an LLM that has to get tasks and tools right
-  writes lines like a form. The designer writes as the person who does this job. It can change words, and add answers, repair and
-  questions for vague requests. It can't change a task, a tool, or the values in a line that asks for a yes: `design.go` refuses
-  that. What it is based on is in [`CONVERSATION-DESIGN.md`](CONVERSATION-DESIGN.md).
-- **A question for a vague request**, such as "it's about my booking", is a flow with one step and no tool, so it stays open
-  until the caller names a task. Its slot is never filled.
+  code. The code adds the tools, the greeting, the goodbye, the intents that steer any call, and the standard `handlers` and
+  `completed`.
+- **The conversation designer never writes a graph.** It writes a plan and replies, and `compose.go` makes the slots, flows and
+  intents. Each goal has the situation with its name, so a task and its answers can't drift apart. What the replies are based on
+  is in [`CONVERSATION-DESIGN.md`](CONVERSATION-DESIGN.md).
+- **There is a limit on situations**: 20, and 10 more for each goal, with at most 8 kinds for the live LLM. Each one more makes the
+  others harder to tell apart. The compiler refuses a plan over it.
+- **What the prompt doesn't say goes to the builder.** The designer never makes up a fact. Where a caller could come to harm or be
+  stuck without it, the compiler prints what to approve, why, and what the agent says until then.
 - **The answers of the LLM are recorded** in `recorded/`, next to the agent file, a file for each step with the hash of what was
   asked. The same question isn't asked again, so a second build is free. With another prompt, agent or model it is, and only
   with `--paid`. In `examples/`, those files are in the repository, and the tests build every agent from them.

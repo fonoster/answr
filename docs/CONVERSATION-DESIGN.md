@@ -1,7 +1,7 @@
 # How a good phone conversation works
 
 What conversation designers and people who study calls have found, and what Answr does with it. The compiler's conversation
-designer, [`compiler/prompts/design.md`](../compiler/prompts/design.md), is written from this page. Read on 2026-12-25.
+designer, [`compiler/prompts/replies.md`](../compiler/prompts/replies.md), is written from this page. Read on 2026-12-25.
 
 **[J]** marks our own judgment. Everything else is in the source that is linked, and some of those we could only read in part:
 see [what we didn't read](#what-we-didnt-read).

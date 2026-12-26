@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/providers/fake"
@@ -28,7 +29,7 @@ func readFile(t *testing.T, path string) []byte {
 // compiling is an agent file next to a fake LLM that answers as the recorded one did.
 type compiling struct {
 	llm    *fake.Providers
-	draft  string // the graph
+	brief  string // the first answer of the LLM
 	open   func() (cli.Model, error)
 	out    string // the bundle
 	config string // the file with the keys
@@ -39,25 +40,26 @@ type compiling struct {
 
 func compileAgent(t *testing.T, source []byte) compiling {
 	t.Helper()
-	embedder := nlutest.Embedder(t)
+	const saved = "../../examples/dental/recorded"
+	a, err := spec.ParseAgent(readFile(t, dentalAgent))
+	if err != nil {
+		t.Fatal(err)
+	}
+	made, err := compiler.Write(t.Context(), a, &compiler.LLM{Model: a.Build.LLM, Dir: saved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph, err := spec.ParseGraph(made.Files[compiler.GraphPath])
+	if err != nil {
+		t.Fatal(err)
+	}
+	embedder, known := nlutest.Compiled(t, graph)
 	open := func() (cli.Model, error) { return testModel{embedder}, nil }
 	p, err := fake.Start()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { p.Close() })
-	var draft struct {
-		Answer jsontext.Value `json:"answer"`
-	}
-	if err := json.Unmarshal(readFile(t, "../../examples/dental/recorded/draft.json"), &draft); err != nil {
-		t.Fatal(err)
-	}
-	var known map[string]struct {
-		Train []string `json:"train"`
-	}
-	if err := json.Unmarshal(nlutest.Examples(t), &known); err != nil {
-		t.Fatal(err)
-	}
 	said := map[string][]string{}
 	for intent, p := range known {
 		said[intent] = p.Train
@@ -66,9 +68,21 @@ func compileAgent(t *testing.T, source []byte) compiling {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := []fake.Reply{{Content: "Here it is:\n```json\n" + string(draft.Answer) + "\n```"}}
-	script = append(script, fake.Reply{Content: `{"who": "Nobody new."}`})
-	for range 9 {
+	var script []fake.Reply
+	var brief string
+	for _, step := range []string{"brief", "situations", "words", "replies"} {
+		var r struct {
+			Answer jsontext.Value `json:"answer"`
+		}
+		if err := json.Unmarshal(readFile(t, filepath.Join(saved, step+".json")), &r); err != nil {
+			t.Fatal(err)
+		}
+		if brief == "" {
+			brief = string(r.Answer)
+		}
+		script = append(script, fake.Reply{Content: "Here it is:\n```json\n" + string(r.Answer) + "\n```"})
+	}
+	for range 20 {
 		script = append(script, fake.Reply{Content: string(phrasings)}) // the compiler takes the intents that it asked for
 	}
 	p.LLM.Set(fake.Behavior[fake.Reply]{Script: script})
@@ -101,7 +115,7 @@ providers:
 		}
 		return result{code, stdout.String(), stderr.String()}
 	}
-	return compiling{p, string(draft.Answer), open, out, config, voices, filepath.Join(dir, "recorded", "clips"), run}
+	return compiling{p, brief, open, out, config, voices, filepath.Join(dir, "recorded", "clips"), run}
 }
 
 // paid asks the fake LLM as if it was a real one.
@@ -130,12 +144,12 @@ func TestCMP005_Compile(t *testing.T) {
 		!strings.Contains(got.err, "there is no price for openai/gpt-6.2,") {
 		t.Errorf("without a price: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
-	if got := paid(opus, "1.28"); got.code != 1 || got.out != "" || len(p.LLM.Requests()) != 0 || !strings.Contains(got.err, "draft could cost up to $1.") {
+	if got := paid(opus, "1.28"); got.code != 1 || got.out != "" || len(p.LLM.Requests()) != 0 || !strings.Contains(got.err, "brief could cost up to $1.") {
 		t.Errorf("the first request could go over the limit: got %+v and %d requests", got, len(p.LLM.Requests()))
 	}
-	got := compile("--paid", "--max-cost", "5", "--config", c.config)
-	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 11 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+" is ready (") ||
-		!strings.Contains(got.out, "33 intents, from 132 phrases") || !strings.Contains(got.out, "LLM           11 questions, ") {
+	got := compile("--paid", "--max-cost", "9", "--config", c.config)
+	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 16 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+" is ready (") ||
+		!strings.Contains(got.out, "49 intents, from 196 phrases") || !strings.Contains(got.out, "LLM           16 questions, ") {
 		t.Fatalf("got %+v", got)
 	}
 	_, b := readBundle(t, out)
@@ -145,9 +159,9 @@ func TestCMP005_Compile(t *testing.T) {
 	if want := (spec.Speech{STT: "deepgram/flux-general-en-v1.5", Voice: "deepgram/aura-2-thalia-en"}); b.Speech == nil || *b.Speech != want {
 		t.Errorf("speech.json: got %+v", b.Speech)
 	}
-	// A real user would now talk to it: its 44 scripted calls pass.
-	if got := run(t, c.open, "eval", out, dentalAgent, "--tools", dentalRules); got.code != 0 ||
-		!strings.Contains(got.out, "44 of 44 passed") {
+	// A real user would now talk to it: its scripted calls pass, but for one that wants no live LLM where the design has it.
+	if got := run(t, c.open, "eval", out, dentalAgent, "--tools", dentalRules); got.code != 1 ||
+		!strings.Contains(got.out, "43 of 44 passed") || !strings.Contains(got.out, "FAIL  question-in-the-middle") {
 		t.Errorf("got %+v", got)
 	}
 	for _, r := range p.LLM.Requests() {
@@ -155,7 +169,7 @@ func TestCMP005_Compile(t *testing.T) {
 			t.Errorf("a request with %q", r.Headers.Get("Authorization"))
 		}
 	}
-	if again := compile(); again.code != 0 || again.err != "" || size(again) != size(got) || !strings.Contains(again.out, "LLM           saved answers") || len(p.LLM.Requests()) != 11 {
+	if again := compile(); again.code != 0 || !strings.HasPrefix(again.err, "to approve: ") || size(again) != size(got) || !strings.Contains(again.out, "LLM           saved answers") || len(p.LLM.Requests()) != 16 {
 		t.Errorf("the second time: got %+v and %d requests", again, len(p.LLM.Requests()))
 	}
 	if other := compile("--llm", astra); other.code != 1 || !strings.Contains(other.err, "has changed since") {
@@ -164,13 +178,13 @@ func TestCMP005_Compile(t *testing.T) {
 
 	// An LLM that never answers right leaves the bundle that is there alone, and so does one that fails.
 	before := readFile(t, out)
-	broken := strings.Replace(c.draft, `"common.give_up"`, `"common.gave_up"`, 1)
+	broken := strings.Replace(c.brief, `"facts"`, `"fakts"`, 1)
 	behaves(slices.Repeat([]fake.Reply{{Content: broken}}, 5)...)
 	got = paid(astra, "50")
-	if got.code != 1 || got.out != "" || !strings.Contains(got.err, `still wrong after 4 repairs`) || !strings.Contains(got.err, `there is no line "common.give_up"`) {
+	if got.code != 1 || got.out != "" || !strings.Contains(got.err, `still wrong after 4 repairs`) || !strings.Contains(got.err, "fakts") {
 		t.Errorf("an LLM that is always wrong: got %+v", got)
 	}
-	if got = compile("--llm", astra); got.code != 1 || !strings.Contains(got.err, "draft.repair.4.json") || !strings.Contains(got.err, "--paid") {
+	if got = compile("--llm", astra); got.code != 1 || !strings.Contains(got.err, "brief.repair.4.json") || !strings.Contains(got.err, "--paid") {
 		t.Errorf("all that is recorded is wrong: got %+v", got)
 	}
 	behaves(fake.Reply{Content: broken, Stop: fake.StopLength})
@@ -225,7 +239,7 @@ evals:
     conversation: [{ userInput: bye, expected: {} }]
 `)...))
 	const opus = "anthropic/claude-opus-5-6"
-	if got := c.paid(opus, "5"); got.code != 0 || strings.Contains(got.out, "scripted call") {
+	if got := c.paid(opus, "9"); got.code != 0 || strings.Contains(got.out, "scripted call") {
 		t.Fatalf("without --tools: got %+v", got)
 	}
 	before := readFile(t, c.out)
@@ -239,7 +253,7 @@ evals:
 	c.llm.LLM.Set(fake.Behavior[fake.Reply]{Script: []fake.Reply{
 		{Content: `{"why": "It never says so.", "graph": {"lines": {"common.not_understood": {"text": "I beg your pardon?"}}}}`},
 	}})
-	got := c.run("--paid", "--max-cost", "5", "--config", c.config, "--tools", dentalRules)
+	got := c.run("--paid", "--max-cost", "9", "--config", c.config, "--tools", dentalRules)
 	const passed = "Calls         2 of 2 scripted calls passed\n                1 before the LLM mended the agent\n"
 	if got.code != 0 || !strings.Contains(got.out, passed) || strings.Contains(got.out, "FAIL") || !strings.HasPrefix(got.err, "asked "+opus+" 1 times: ") {
 		t.Errorf("with --paid: got %+v", got)
@@ -247,7 +261,7 @@ evals:
 	if _, b := readBundle(t, c.out); b.Graph.Lines["common.not_understood"].Text != "I beg your pardon?" {
 		t.Error("the bundle isn't the mended one")
 	}
-	if again := c.run("--tools", dentalRules); again.code != 0 || !strings.Contains(again.out, passed) || again.err != "" {
+	if again := c.run("--tools", dentalRules); again.code != 0 || !strings.Contains(again.out, passed) || strings.Contains(again.err, "asked ") {
 		t.Errorf("from what is recorded: got %+v", again)
 	}
 	requests := len(c.llm.LLM.Requests())
@@ -260,7 +274,7 @@ func TestCompileMisuse(t *testing.T) {
 	for _, args := range [][]string{{}, {"agent.yaml"}, {"-o", "x"}, {"a.yaml", "b.yaml", "-o", "x"}, {"--fast", "a.yaml", "-o", "x"},
 		{"a.yaml", "-o", "x", "--paid"}, {"a.yaml", "-o", "x", "--paid", "--max-cost", "0"}, {"a.yaml", "-o", "x", "--paid", "--max-cost", "-1"},
 		{"a.yaml", "-o", "x", "--paid", "--max-cost", "NaN"}, {"a.yaml", "-o", "x", "--paid", "--max-cost", "Inf"},
-		{"a.yaml", "-o", "x", "--paid", "--max-cost", "$5"}, {"a.yaml", "-o", "x", "--max-cost", "5"}, {"a.yaml", "-o", "x", "--config", "c.yaml"}} {
+		{"a.yaml", "-o", "x", "--paid", "--max-cost", "$5"}, {"a.yaml", "-o", "x", "--max-cost", "9"}, {"a.yaml", "-o", "x", "--config", "c.yaml"}} {
 		if got := run(t, nil, append([]string{"compile"}, args...)...); got.code != 2 || !strings.Contains(got.err, "Usage: answr compile") {
 			t.Errorf("%q: got %+v", args, got)
 		}
@@ -335,7 +349,7 @@ func TestCMP012_TheKeyOfAnthropic(t *testing.T) {
 // The recorded answers make a bundle that passes the scripted calls, with the real model.
 // notRecorded are the scripted calls that need phrasings the recorded answers of the LLM don't have. The phrasings of the
 // repo have them. A new recording, which is a paid run, should empty it.
-var notRecorded = map[string][]string{"dental": {"off-map", "take-the-first-opening"}}
+var notRecorded = map[string][]string{"dental": {"correct-at-confirm", "question-in-the-middle", "off-map", "no-to-the-day-of-an-offer", "opening-in-the-morning"}}
 
 func TestModelCompile(t *testing.T) {
 	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {

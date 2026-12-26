@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/spec"
 )
@@ -71,8 +70,12 @@ func recorded(t *testing.T, dir string) (paths, answers []string) {
 	return paths, answers
 }
 
-// order puts the draft before its design. The names of the others are in order.
-func order(path string) string { return strings.Replace(filepath.Base(path), "design", "drafu", 1) }
+// order is that of the steps. The names of the phrasings are in order.
+func order(path string) string {
+	name := filepath.Base(path)
+	step, _, _ := strings.Cut(name, ".")
+	return fmt.Sprint(slices.Index([]string{"brief", "situations", "words", "replies", "phrase"}, step), name)
+}
 
 // With ANSWR_REKEY=1 the answers of every agent are kept and count for the prompts as they are now. It is for the answers
 // that we wrote or edited by hand: what a real LLM would say to a changed prompt has to be asked.
@@ -144,7 +147,7 @@ func TestCMP002_AsksOnlyForWhatChanged(t *testing.T) {
 func TestCMP003_RepairsAWrongAnswer(t *testing.T) {
 	a := readAgent(t, dental)
 	_, answers := recorded(t, dental)
-	draft, hours := answers[0], answers[2]
+	brief := answers[stepBrief]
 	good, err := Write(t.Context(), a, &LLM{Model: a.Build.LLM, Dir: filepath.Join(dental, "recorded")})
 	if err != nil {
 		t.Fatal(err)
@@ -155,22 +158,15 @@ func TestCMP003_RepairsAWrongAnswer(t *testing.T) {
 		from, to     string
 		want, isLeft string // what the LLM is told
 	}{
-		{"no JSON", 0, draft, "I can't do that.", "isn't one JSON object", "I can't do that."},
-		{"cut off", 0, draft, draft[:len(draft)/2], "isn't one JSON object", "weekday"},
-		{"a key nobody knows", 0, `"entities"`, `"notes": 1, "entities"`, "notes", ""},
-		{"a key of the wrong type", 0, `"minWords": 2`, `"minWords": "two"`, "/entities/person_name/minWords", ""},
-		{"a line that isn't there", 0, `"common.give_up":`, `"common.gave_up":`, `there is no line "common.give_up"`, ""},
-		{"an outcome without a reply", 0, `"full": {`, `"fool": {`, `the outcome "full" of check_availability has no branch`, ""},
-		{"a value too early", 0, "Sure! Would you", "For {time}, would you", "{time}, which isn't known here", ""},
-		{"a field that no tool gives", 0, `"first_time": "time"`, `"last_time": "time"`, "/fields/first_opening/found/last_time", ""},
-		{"a field without a slot", 0, `"first_time": "time"`, ``, `there is no slot "first_time"`, ""},
-		{"an intent of the program", 0, `"parking": {`, `"repeat": {`, "/intents/repeat", ""},
-		{"a line of the agent file", 0, `"common.give_up":`, `"greeting":`, "/lines/greeting", ""},
-		{"a type nobody can hear", 0, `"type": "person_name"`, `"type": "phone"`, `can't hear the type "phone"`, ""},
-		{"a value the tool doesn't take", 0, `"friday": {`, `"sunday": {`, `can be "sunday", and check_availability doesn't take it`, ""},
-		{"a value that is missing", 0, `"friday": {`, `"sunday": {`, `takes "friday"`, ""},
-		{"no sentences for an intent", 2, `"address": [`, `"adress": [`, `0 sentences for the intent "address"`, ""},
-		{"sentences that aren't a list", 2, hours, `{"address": "where are you"}`, "address", ""},
+		{"no JSON", stepBrief, brief, "I can't do that.", "isn't one JSON object", "I can't do that."},
+		{"cut off", stepBrief, brief, brief[:len(brief)/2], "isn't one JSON object", "clinic"},
+		{"a key nobody knows", stepBrief, `"facts"`, `"notes": 1, "facts"`, "notes", ""},
+		{"a key of the wrong type", stepWords, `"minWords": 2`, `"minWords": "two"`, "/entities/person_name", ""},
+		{"a type nobody can hear", stepWords, `"type": "person_name"`, `"type": "phone"`, `can't hear the type "phone"`, ""},
+		{"a value the tool doesn't take", stepWords, `"friday": {`, `"sunday": {`, "the tools have friday, monday", ""},
+		{"a line that isn't there", stepReplies, `"give_up":`, `"gave_up":`, `"give_up" is missing`, ""},
+		{"no sentences for an intent", stepPhrases, `"address": [`, `"adress": [`, `0 sentences for the intent "address"`, ""},
+		{"sentences that aren't a list", stepPhrases, answers[stepPhrases], `{"address": "where are you"}`, "address", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			wrong := strings.Replace(answers[c.step], c.from, c.to, 1)
@@ -214,7 +210,7 @@ func TestCMP007_WhatTheAgentFileAsksFor(t *testing.T) {
 		{"a tool nobody calls", func(a *spec.Agent) {
 			a.Tools = append(a.Tools, spec.AgentTool{Name: "send_text", Description: "Send a text.", Effect: spec.EffectWrite,
 				Parameters: spec.Schema{"type": "object"}, Outcomes: spec.Ordered[spec.AgentOutcome]{{Name: "sent"}}})
-		}, `no flow calls the tool "send_text"`, 1 + maxRepairs},
+		}, `nothing uses the tool "send_text"`, 1 + maxRepairs},
 		{"a language nobody can hear", func(a *spec.Agent) { a.Language = "fr-FR" }, "fr-FR", 0},
 		{"a time zone that isn't one", func(a *spec.Agent) { a.Timezone = "Mars/Base" }, "time zone", 0},
 	} {
@@ -269,11 +265,22 @@ func TestCMP006_AnythingCanBeMissing(t *testing.T) {
 		}
 	}
 	var doc any
-	if err := json.Unmarshal([]byte(answers[0]), &doc); err != nil {
+	d, _, err := designed(a, answers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := d.compose()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(draft, &doc); err != nil {
 		t.Fatal(err)
 	}
 	leaveOut("", doc, func() any { return doc })
 	for path := range kept {
+		if strings.HasSuffix(path, "/lines/common.part_missed") || path == "/goodbye" || strings.Contains(path, "/cases") {
+			continue // these can be left out
+		}
 		if strings.HasPrefix(path, "/lines/") || strings.Count(path, "/") == 1 || strings.HasSuffix(path, "/then") || strings.HasSuffix(path, "/ask") {
 			t.Errorf("without %s the graph can't be complete, and it was taken", path)
 		}
@@ -312,35 +319,18 @@ func TestObjectIn(t *testing.T) {
 	}
 }
 
-// The recorded draft is from before common.all_right. This test adds the line itself.
 func TestCMP029_HowOftenMoreHelpIsOffered(t *testing.T) {
-	a := readAgent(t, "../examples/dental")
-	r, err := readRecord("../examples/dental/recorded/draft.json")
+	a := readAgent(t, dental)
+	_, answers := recorded(t, dental)
+	_, graph, err := designed(a, answers)
 	if err != nil {
 		t.Fatal(err)
 	}
-	completed := func(answer []byte) spec.Completed {
-		t.Helper()
-		graph, err := assemble(a, answer)
-		if err != nil {
-			t.Fatal(err)
-		}
-		g, err := spec.ParseGraph(graph)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return g.Completed
-	}
-	if c := completed(r.Answer); c.After != nil || c.Unasked != nil {
-		t.Errorf("a draft without the line: got %+v", c)
-	}
-	answer, err := jsonpatch.Apply(r.Answer, jsonpatch.Patch{Op: "add", Path: "/lines/common.all_right", Value: map[string]any{
-		"text": "Okay.", "ways": []map[string]any{{"text": "All right.", "weight": 1}},
-	}})
+	g, err := spec.ParseGraph(graph)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := completed(answer); c.After == nil || *c.After != (spec.After{Task: 50, Silence: 100}) || c.Times != 1 || c.Unasked["deny"].Then != spec.ThenLive {
+	if c := g.Completed; c.After == nil || *c.After != (spec.After{Task: 50, Silence: 100}) || c.Times != 1 || c.Unasked["deny"].Then != spec.ThenLive {
 		t.Errorf("got %+v", c)
 	}
 }

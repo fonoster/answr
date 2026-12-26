@@ -5,251 +5,338 @@ import (
 	_ "embed"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/fonoster/answr/internal/limit"
 	"github.com/fonoster/answr/spec"
 )
 
-//go:embed prompts/design.md
-var designPrompt string
+// The conversation designer works in four steps, each a question of its own: what the agent has to do, what callers say that
+// gets a reply, the replies, and how each value is heard and said. compose makes the draft of a graph from them.
+var (
+	//go:embed prompts/brief.md
+	briefPrompt string
+	//go:embed prompts/situations.md
+	situationsPrompt string
+	//go:embed prompts/replies.md
+	repliesPrompt string
+	//go:embed prompts/words.md
+	wordsPrompt string
+)
 
-// designed is what the conversation designer writes: words, answers and repair. It has no way to change a task or a tool.
-type designed struct {
-	Who     string                    `json:"who"`   // the person that it writes as, and
-	Calls   []string                  `json:"calls"` // sample calls: both only for the LLM itself, and for who reads its answer
-	Lines   map[string]jsontext.Value `json:"lines"`
-	Intents map[string]jsontext.Value `json:"intents"`
-	// Questions ask what a vague request is about. Each is a flow with one step and no tool, so its question stays open.
-	Questions map[string]question `json:"questions"`
-	Handlers  struct {
-		OffMap  jsontext.Value `json:"off_map,omitzero"`
-		Silence jsontext.Value `json:"silence,omitzero"`
-	} `json:"handlers"`
-	Steps map[string]map[string]struct {
-		OffMap jsontext.Value `json:"off_map,omitzero"`
-	} `json:"steps"` // flow, step
+// The most situations of an agent. With more, a small model hears each one worse, and the live LLM answers what is left out.
+const (
+	situationsAtLeast = 20
+	situationsPerGoal = 10
+	liveKinds         = 8
+)
+
+// brief is the first answer: what the agent is for.
+type brief struct {
+	Who     jsontext.Value               `json:"who"`
+	Facts   map[string]fact              `json:"facts"`
+	Goals   map[string]goal              `json:"goals"`
+	Lookups map[string]lookup            `json:"lookups"`
+	Returns map[string]map[string]string `json:"returns"` // tool.outcome, field, the fact that it is or ""
+	Answers map[string]jsontext.Value    `json:"answers"`
+	Gaps    map[string]jsontext.Value    `json:"gaps"`
 }
 
-// design asks for the words of a draft. It gives the graph, and the draft with the words in it.
-func design(ctx context.Context, a *spec.Agent, l *LLM, draft jsontext.Value) (graph []byte, written jsontext.Value, err error) {
+type fact struct {
+	What   string         `json:"what"`
+	Values jsontext.Value `json:"values,omitzero"`
+	About  string         `json:"about"`
+	Param  string         `json:"param,omitzero"` // "" is the name of the fact
+	From   string         `json:"from,omitzero"`
+}
+
+type goal struct {
+	Wants    string   `json:"wants"`
+	Steps    []string `json:"steps"` // facts and tools that only read
+	Ends     string   `json:"ends"`
+	ReadBack *bool    `json:"read_back"`
+}
+
+type lookup struct {
+	Wants string   `json:"wants"`
+	Facts []string `json:"facts"`
+	Tool  string   `json:"tool"`
+}
+
+// What a fact is about.
+const (
+	aboutCaller = "caller"
+	aboutOther  = "other"
+	aboutThing  = "thing"
+)
+
+// plan is the second answer: what callers say. The goals and the lookups are in it too, under their ids.
+type plan struct {
+	Situations map[string]situation `json:"situations"`
+	ToLive     map[string]string    `json:"to_live"`
+}
+
+type situation struct {
+	Means    string      `json:"means"`
+	From     []string    `json:"from,omitzero"`
+	Gives    []string    `json:"gives,omitzero"`
+	Clears   []string    `json:"clears,omitzero"`
+	Changes  []string    `json:"changes,omitzero"`
+	Drops    *spec.Drops `json:"drops,omitzero"`
+	Live     bool        `json:"live,omitzero"`
+	At       []string    `json:"at,omitzero"`
+	RulesOut []string    `json:"rules_out,omitzero"`
+}
+
+// replies is the third answer: all that the agent says.
+type replies struct {
+	Asks       map[string][]asking  `json:"asks"`
+	ReadBacks  map[string]readBack  `json:"read_backs"`
+	Outcomes   map[string][]told    `json:"outcomes"`
+	Situations map[string][]said    `json:"situations"`
+	Controls   map[string][]control `json:"controls"`
+	Back       map[string]back      `json:"back"`
+	Always     map[string]string    `json:"always"`
+	Approve    map[string]struct {
+		Fact string `json:"fact"`
+		Why  string `json:"why"`
+	} `json:"approve"`
+}
+
+type asking struct {
+	spec.Moment `json:",inline"`
+	Say         string `json:"say"`
+	Again       string `json:"again,omitzero"`
+	Invalid     string `json:"invalid,omitzero"`
+	Partial     string `json:"partial,omitzero"`
+}
+
+type readBack struct {
+	Say   string `json:"say"`
+	Again string `json:"again"`
+	No    string `json:"no"`
+}
+
+type back struct {
+	Say string `json:"say"`
+	No  string `json:"no,omitzero"` // the situation or control that a no means
+}
+
+type told struct {
+	spec.Moment `json:",inline"`
+	Say         string            `json:"say"`
+	Ask         string            `json:"ask,omitzero"`
+	Again       string            `json:"again,omitzero"`
+	Offer       map[string]string `json:"offer,omitzero"` // fact to field
+	Clears      []string          `json:"clears,omitzero"`
+	Yes         string            `json:"yes,omitzero"` // the goal that Ask offers after a lookup
+}
+
+type said struct {
+	spec.Moment `json:",inline"`
+	Act         string         `json:"act"`
+	Say         string         `json:"say"`
+	Again       string         `json:"again,omitzero"`
+	WayOut      string         `json:"way_out,omitzero"`
+	Leaves      string         `json:"leaves,omitzero"`
+	Offer       map[string]any `json:"offer,omitzero"`
+	Instead     *struct {
+		Ask string `json:"ask"`
+		Yes string `json:"yes"`
+		No  string `json:"no,omitzero"`
+	} `json:"instead,omitzero"`
+	Next string `json:"next,omitzero"`
+}
+
+type control struct {
+	spec.Moment `json:",inline"`
+	Say         string `json:"say"`
+}
+
+// words is the fourth answer: how the values are heard and said.
+type words struct {
+	Entities map[string]jsontext.Value `json:"entities"`
+	Slots    map[string]struct {
+		Entity    string   `json:"entity"`
+		Sensitive bool     `json:"sensitive,omitzero"`
+		Cues      []string `json:"cues,omitzero"`
+	} `json:"slots"`
+}
+
+// design asks for the four answers. It gives the graph, and the draft that it is made of.
+func design(ctx context.Context, a *spec.Agent, l *LLM) (d *designer, graph []byte, written jsontext.Value, err error) {
 	agent, err := about(a)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	shown := draft.Clone()
-	if err := shown.Canonicalize(); err != nil {
-		return nil, nil, err
+	d = &designer{agent: a}
+	if err := l.answer(ctx, "brief", briefPrompt, agent, func(answer jsontext.Value) error {
+		return read(answer, &d.brief, d.checkBrief)
+	}); err != nil {
+		return nil, nil, nil, fmt.Errorf("the brief: %w", err)
 	}
-	question := fmt.Sprintf("%s\nThe draft:\n%s\n", agent, shown)
-	err = l.answer(ctx, "design", designPrompt, question, func(answer jsontext.Value) (err error) {
-		if written, err = worded(draft, answer); err != nil {
+
+	whole, err := shown(d.brief)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	question := agent + "\nThe brief:\n" + whole
+	system := strings.Replace(situationsPrompt, "{LIMIT}", strconv.Itoa(d.most()), 1)
+	if err := l.answer(ctx, "situations", system, question, func(answer jsontext.Value) error {
+		return read(answer, &d.plan, d.checkPlan)
+	}); err != nil {
+		return nil, nil, nil, fmt.Errorf("the situations: %w", err)
+	}
+
+	short := d.brief
+	short.Answers, short.Gaps = nil, nil
+	if whole, err = shown(short); err != nil {
+		return nil, nil, nil, err
+	}
+	question = agent + "\nThe brief:\n" + whole
+	if err := l.answer(ctx, "words", wordsPrompt, question, func(answer jsontext.Value) error {
+		return read(answer, &d.words, d.checkWords)
+	}); err != nil {
+		return nil, nil, nil, fmt.Errorf("the words: %w", err)
+	}
+
+	list, err := shown(d.plan.Situations)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := l.answer(ctx, "replies", repliesPrompt, question+"\nThe situations:\n"+list, func(answer jsontext.Value) (err error) {
+		if err := read(answer, &d.replies, d.checkReplies); err != nil {
+			return err
+		}
+		if written, err = d.compose(); err != nil {
 			return err
 		}
 		graph, err = assemble(a, written)
-		return err
-	})
-	return graph, written, err
+		return d.placed(err)
+	}); err != nil {
+		return nil, nil, nil, fmt.Errorf("the replies: %w", err)
+	}
+	return d, graph, written, nil
 }
 
-// worded is a draft with what the designer wrote.
-func worded(draft, answer jsontext.Value) (jsontext.Value, error) {
-	var d designed
-	if err := json.Unmarshal(answer, &d, json.RejectUnknownMembers(true)); err != nil {
-		return nil, spec.Problems{{Code: spec.CodeSchema, Message: err.Error()}}
-	}
-	var whole drafted
-	if err := json.Unmarshal(draft, &whole); err != nil {
-		return nil, err
-	}
-	var problems spec.Problems
-	add := func(code, path, format string, args ...any) {
-		problems = append(problems, spec.Problem{Code: code, Path: path, Message: fmt.Sprintf(format, args...)})
-	}
+func shown(v any) (string, error) {
+	data, err := json.Marshal(v, json.Deterministic(true))
+	return string(data) + "\n", err
+}
 
-	for _, id := range slices.Sorted(maps.Keys(d.Intents)) {
-		var intent spec.Intent
-		at := "/intents/" + limit.Short(id)
-		if _, ok := whole.Intents[id]; ok {
-			add(spec.CodeDuplicateID, at, "the draft has this intent. Only its line can change")
-		} else if err := json.Unmarshal(d.Intents[id], &intent); err != nil {
-			add(spec.CodeSchema, at, "%v", err)
-		} else if intent.Kind != spec.KindAnswer {
-			add(spec.CodeSchema, at, `the kind has to be "answer": the tasks are fixed`)
+// read takes an answer that has only the keys of its type.
+func read[T any](answer jsontext.Value, to *T, check func() spec.Problems) error {
+	var v T
+	if err := json.Unmarshal(answer, &v, json.RejectUnknownMembers(true)); err != nil {
+		return spec.Problems{{Code: spec.CodeSchema, Message: err.Error()}}
+	}
+	*to = v
+	if problems := check(); len(problems) > 0 {
+		return problems
+	}
+	return nil
+}
+
+// designer has the answers so far.
+type designer struct {
+	agent   *spec.Agent
+	brief   brief
+	plan    plan
+	words   words
+	replies replies
+
+	from map[string]string // a line of the draft to the reply that it is, for who mends it
+}
+
+func (d *designer) toApprove() (all []Approval) {
+	for _, id := range keys(d.replies.Approve) {
+		says := d.replies.Situations[id]
+		all = append(all, Approval{d.replies.Approve[id].Fact, d.replies.Approve[id].Why, says[len(says)-1].Say})
+	}
+	return all
+}
+
+func (d *designer) most() int { return situationsAtLeast + situationsPerGoal*len(d.brief.Goals) }
+
+func (d *designer) tool(name string) *spec.AgentTool {
+	i := slices.IndexFunc(d.agent.Tools, func(t spec.AgentTool) bool { return t.Name == name })
+	if i < 0 {
+		return nil
+	}
+	return &d.agent.Tools[i]
+}
+
+// facts are those of a goal or a lookup, in their order.
+func (d *designer) facts(task string) []string {
+	if look, ok := d.brief.Lookups[task]; ok {
+		return look.Facts
+	}
+	return slices.DeleteFunc(slices.Clone(d.brief.Goals[task].Steps), func(step string) bool { _, ok := d.brief.Facts[step]; return !ok })
+}
+
+func (d *designer) parameter(id string) string {
+	if p := d.brief.Facts[id].Param; p != "" {
+		return p
+	}
+	return id
+}
+
+// given is the fact of a task that a parameter takes, or "".
+func (d *designer) given(facts []string, parameter string) string {
+	for _, id := range facts {
+		if d.parameter(id) == parameter {
+			return id
 		}
 	}
-	for _, id := range slices.Sorted(maps.Keys(d.Questions)) {
-		_, old := whole.Intents[id]
-		_, answer := d.Intents[id]
-		if old || answer || defines(whole.Slots, id) || defines(whole.Entities, id) {
-			add(spec.CodeDuplicateID, "/questions/"+limit.Short(id), "an intent, a slot or an entity has this id")
+	return ""
+}
+
+func (d *designer) isTask(id string) bool {
+	_, goal := d.brief.Goals[id]
+	_, look := d.brief.Lookups[id]
+	return goal || look
+}
+
+// fields are the fields that a <tool>.<outcome> gives. ok is false when there is no such outcome.
+func (d *designer) fields(name string) (fields map[string]spec.Schema, ok bool) {
+	tool, outcome, _ := strings.Cut(name, ".")
+	t := d.tool(tool)
+	if t == nil {
+		return nil, false
+	}
+	o, ok := t.Outcomes.Get(outcome)
+	return o.Fields, ok
+}
+
+// outcomes are all the <tool>.<outcome>, in the order of the agent file.
+func (d *designer) outcomes() (names []string) {
+	for _, t := range d.agent.Tools {
+		for _, o := range t.Outcomes {
+			names = append(names, t.Name+"."+o.Name)
 		}
 	}
-	flows := map[string]flow{}
-	for id, data := range whole.Flows {
-		var f flow
-		if err := json.Unmarshal(data, &f); err != nil {
-			return nil, err
-		}
-		flows[id] = f
-	}
-	for _, id := range slices.Sorted(maps.Keys(agreed(flows))) {
-		if text, ok := d.Lines[id]; ok && !slices.Equal(valuesIn(text), valuesIn(whole.Lines[id])) {
-			add(spec.CodeSchema, "/lines/"+limit.Short(id), "this line asks for a yes, so it says exactly the values of the draft: %s",
-				strings.Join(valuesIn(whole.Lines[id]), " "))
-		}
-	}
-	for _, id := range slices.Sorted(maps.Keys(d.Steps)) {
-		for _, name := range slices.Sorted(maps.Keys(d.Steps[id])) {
-			i := slices.IndexFunc(flows[id].Steps, func(s map[string]jsontext.Value) bool { return textOf(s["id"]) == name })
-			if i < 0 {
-				add(spec.CodeUnknownRef, "/steps/"+limit.Short(id)+"/"+limit.Short(name), "the draft has no such step")
-				continue
-			}
-			if d.Steps[id][name].OffMap == nil {
-				continue
-			}
-			step := flows[id].Steps[i]
-			own := map[string]jsontext.Value{}
-			if old := step["handlers"]; old != nil {
-				if err := json.Unmarshal(old, &own); err != nil {
-					return nil, err
-				}
-			}
-			var err error
-			if step["handlers"], err = json.Marshal(merged(own, map[string]jsontext.Value{"off_map": d.Steps[id][name].OffMap}),
-				json.Deterministic(true)); err != nil {
-				return nil, err
-			}
-		}
-		if f, ok := flows[id]; ok {
-			data, err := json.Marshal(f, json.Deterministic(true))
-			if err != nil {
-				return nil, err
-			}
-			whole.Flows[id] = data
-		}
-	}
-	if len(problems) > 0 {
-		return nil, problems
-	}
-
-	whole.Lines = merged(whole.Lines, d.Lines)
-	whole.Intents, whole.Flows = merged(whole.Intents, d.Intents), merged(whole.Flows, nil)
-	for id, q := range d.Questions {
-		if err := q.addTo(&whole, id); err != nil {
-			return nil, err
-		}
-	}
-	handlers := map[string]jsontext.Value{}
-	if d.Handlers.OffMap != nil {
-		handlers["off_map"] = d.Handlers.OffMap
-	}
-	if d.Handlers.Silence != nil {
-		handlers["silence"] = d.Handlers.Silence
-	}
-	whole.Handlers = merged(whole.Handlers, handlers)
-	return json.Marshal(whole, json.Deterministic(true))
+	return names
 }
 
-type question struct {
-	Description string         `json:"description"`
-	Ask         string         `json:"ask"`
-	Again       string         `json:"again"`
-	OffMap      jsontext.Value `json:"off_map,omitzero"`
+// list collects what is wrong with an answer.
+type list spec.Problems
+
+func (l *list) add(path, format string, args ...any) {
+	*l = append(*l, spec.Problem{Code: spec.CodeSchema, Path: path, Message: fmt.Sprintf(format, args...)})
 }
 
-// addTo adds the question to a draft. What the caller answers starts another flow, so the slot is never filled: the only value
-// of its entity is a word that nobody says.
-func (q question) addTo(d *drafted, id string) error {
-	step := map[string]any{"id": "which", "collect": id, "ask": q.Ask, "again": q.Again, "invalid": q.Again}
-	if q.OffMap != nil {
-		step["handlers"] = map[string]any{"off_map": q.OffMap}
+func at(parts ...string) string {
+	var path strings.Builder
+	for _, part := range parts {
+		path.WriteString("/" + limit.Short(part))
 	}
-	entity := map[string]any{"type": "choice", "values": map[string]any{"unsaid": map[string]any{"say": id + "_unsaid"}}}
-	return errors.Join(
-		put(d.Intents, id, map[string]any{"kind": spec.KindFlow, "description": q.Description}),
-		put(d.Flows, id, map[string]any{"steps": []any{step}}),
-		putIn(&d.Slots, id, map[string]any{"entity": id}),
-		putIn(&d.Entities, id, entity))
+	return path.String()
 }
 
-func put(to map[string]jsontext.Value, id string, v any) (err error) {
-	to[id], err = json.Marshal(v, json.Deterministic(true))
-	return err
-}
+func keys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
 
-func putIn(object *jsontext.Value, id string, v any) error {
-	all := map[string]jsontext.Value{}
-	if *object != nil {
-		if err := json.Unmarshal(*object, &all); err != nil {
-			return err
-		}
-	}
-	if err := put(all, id, v); err != nil {
-		return err
-	}
-	data, err := json.Marshal(all, json.Deterministic(true))
-	*object = data
-	return err
-}
-
-// flow is one of the draft, with its steps as they were written.
-type flow struct {
-	Steps []map[string]jsontext.Value `json:"steps"`
-}
-
-// agreed are the lines that ask for a yes: a caller must hear all that they agree to.
-func agreed(flows map[string]flow) map[string]bool {
-	ids := map[string]bool{}
-	for _, f := range flows {
-		for _, step := range f.Steps {
-			if confirm := textOf(step["confirm"]); confirm != "" {
-				ids[confirm], ids[textOf(step["again"])] = true, true
-			}
-			var on map[string]spec.Branch
-			if json.Unmarshal(step["on"], &on) != nil {
-				continue // assemble has checked the draft
-			}
-			for _, b := range on {
-				switch b.Then {
-				case spec.ThenOffer:
-					ids[b.Say], ids[b.Again] = true, true
-				case spec.ThenChoose:
-					ids[b.Option] = true
-				}
-			}
-		}
-	}
-	delete(ids, "")
-	return ids
-}
-
-func defines(object jsontext.Value, id string) bool {
-	var all map[string]jsontext.Value
-	_ = json.Unmarshal(object, &all) // assemble has checked the draft
-	_, ok := all[id]
-	return ok
-}
-
-func textOf(v jsontext.Value) string {
-	var text string
-	_ = json.Unmarshal(v, &text) // "" when it is something else or nothing
-	return text
-}
-
-var value = regexp.MustCompile(`\{[^{}]*\}`)
-
-// valuesIn are the {values} in the text of a line. Its other wordings are only said when they have the same ones.
-func valuesIn(line jsontext.Value) []string {
-	var l spec.Line
-	_ = json.Unmarshal(line, &l) // assemble says what is wrong with it
-	values := value.FindAllString(l.Text, -1)
-	slices.Sort(values)
-	return slices.Compact(values)
-}
+func has[V any](m map[string]V, key string) bool { _, ok := m[key]; return ok }

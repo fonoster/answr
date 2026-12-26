@@ -119,7 +119,7 @@ func TestCMP024_WhatAMendCanChange(t *testing.T) {
 			"lines": {"answer.pets": {"text": "Sorry, no pets."}},
 			"completed": {"say": "common.anything_else", "on": {"deny": {"then": "end", "say": "goodbye"},
 				"thanks": {"then": "stay", "say": "common.welcome"}, "affirm": {"then": "stay", "say": "common.how_help"}}}},
-		"sentences": {"pets": {"add": ["can I bring my dog", "are cats fine", "do you mind a dog", "is my parrot welcome", "any rule on pets"]},
+		"sentences": {"pets": {"add": ["can my dog come along", "are cats fine", "do you mind a dog", "is my parrot welcome", "any rule on pets"]},
 			"off_map": {"add": ["`+gone+` for a hippo"]}, "address": {"drop": ["`+first.Examples["address"].Train[0]+`"]}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -143,8 +143,8 @@ func TestCMP024_WhatAMendCanChange(t *testing.T) {
 		`{"draft": {}}`:            "draft",
 		`{"graph": {"tools": {}}}`: "tools",
 		`{"sentences": {"petz": {"add": ["can I bring my dog"]}}}`:                                               `no intent "petz"`,
-		`{"graph": {"intents": {"pets": {"kind": "answer", "description": "Pets?", "line": "answer.parking"}}}}`: `0 sentences for the intent "pets"`,
-		`{"graph": {"flows": {"cancel_visit": null}}}`:                                                           "cancel_visit",
+		`{"graph": {"intents": {"pets": {"kind": "answer", "description": "Pets?", "line": "said.parking.0"}}}}`: `0 sentences for the intent "pets"`,
+		`{"graph": {"flows": {"cancel": null}}}`:                                                                 `"cancel"`,
 	} {
 		if _, err := first.patched(a, []byte(answer)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", answer, err, want)

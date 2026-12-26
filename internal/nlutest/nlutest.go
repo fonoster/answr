@@ -3,6 +3,7 @@
 package nlutest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -27,7 +28,18 @@ const phrasings = 5
 // sentence is an error, so a test can't depend on a guess.
 func Embedder(t testing.TB) nlu.Embedder {
 	t.Helper()
-	g := dentalGraph(t)
+	return embedderOf(t, dentalGraph(t), nil)
+}
+
+// Compiled is the same for the graph that the compiler makes for the dental agent, whose intents have other names.
+func Compiled(t testing.TB, g *spec.Graph) (nlu.Embedder, nlu.Examples) {
+	t.Helper()
+	return embedderOf(t, g, map[string]string{"book_visit": "book", "move_visit": "move", "cancel_visit": "cancel", "find_opening": "first_free",
+		"prices": "all_prices", "price_checkup": "price_of_one", "price_whitening": "price_of_one", "weekends": "hours"}), examples(intents(g))
+}
+
+func embedderOf(t testing.TB, g *spec.Graph, names map[string]string) nlu.Embedder {
+	t.Helper()
 	e := embedder{intents: intents(g), known: map[string]string{}}
 	for intent, p := range examples(e.intents) {
 		for _, text := range p.Train {
@@ -44,8 +56,9 @@ func Embedder(t testing.TB) nlu.Embedder {
 		t.Fatal(err)
 	}
 	for clean, match := range recorded.Matches {
+		match.Intent = cmp.Or(names[match.Intent], match.Intent)
 		if !slices.Contains(e.intents, match.Intent) {
-			t.Fatalf("%q was recorded with the intent %q, which the dental graph doesn't have", clean, match.Intent)
+			t.Fatalf("%q was recorded with the intent %q, which the graph doesn't have", clean, match.Intent)
 		}
 		if lowest := g.Intents[match.Intent].Confidence; lowest != nil && match.Confidence < *lowest {
 			match.Intent = spec.OffMap

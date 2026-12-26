@@ -1,0 +1,799 @@
+{
+  "input": "sha256:d818091d51063dfa9ba09ef649e698a37c82b91db169ee046a7a7dd25f49efec",
+  "answer": {
+    "asks": {
+      "service": [
+        {
+          "at": [
+            "in_pain",
+            "something_wrong",
+            "no_emergency",
+            "for_the_dentist"
+          ],
+          "say": "Should we make it a checkup?",
+          "again": "So, a checkup then?"
+        },
+        {
+          "at": [
+            "other_work"
+          ],
+          "say": "Should I put you down for that checkup?",
+          "again": "Would a checkup be all right?"
+        },
+        {
+          "at": [
+            "which_service"
+          ],
+          "say": "Should we go with a cleaning?",
+          "again": "Would a cleaning be all right?"
+        },
+        {
+          "say": "What would you like to come in for?",
+          "again": "So what's the visit for?",
+          "invalid": "By phone I can book a cleaning, a checkup or whitening. Which one would you like?"
+        }
+      ],
+      "day": [
+        {
+          "at": [
+            "first_free"
+          ],
+          "say": "Which day should I look at first?",
+          "again": "Which day should I look at?"
+        },
+        {
+          "at": [
+            "move"
+          ],
+          "say": "What day would you like instead?",
+          "again": "So which day would be better?"
+        },
+        {
+          "say": "Is there a day that works for you?",
+          "again": "So what day would you like?",
+          "invalid": "We're open Monday to Friday, and we book up to a week ahead. Which day would you like?"
+        }
+      ],
+      "time": [
+        {
+          "at": [
+            "after_work"
+          ],
+          "say": "Would our last one, at four thirty, be late enough?",
+          "again": "Would four thirty work for you?"
+        },
+        {
+          "at": [
+            "afternoon"
+          ],
+          "say": "Would two o'clock suit you?",
+          "again": "Would two o'clock work?"
+        },
+        {
+          "at": [
+            "morning"
+          ],
+          "say": "Would ten o'clock suit you?",
+          "again": "Would ten o'clock work?"
+        },
+        {
+          "at": [
+            "first_opening.found"
+          ],
+          "say": "Would {first_time} work for you?",
+          "again": "Is {first_time} all right?"
+        },
+        {
+          "say": "And what time would be good?",
+          "again": "So what time would you like?",
+          "invalid": "Visits start every half hour, from nine until four thirty. What time would you like?"
+        }
+      ],
+      "visit_name": [
+        {
+          "at": [
+            "for_someone_else"
+          ],
+          "say": "What's their first and last name?",
+          "again": "So what's their full name?",
+          "partial": "And their last name?"
+        },
+        {
+          "at": [
+            "cancel",
+            "move",
+            "my_visit"
+          ],
+          "say": "What name is the visit under, first and last?",
+          "again": "So what's the full name on the visit?",
+          "partial": "And the last name?"
+        },
+        {
+          "say": "Who's the visit for, first and last name?",
+          "again": "So what name should I put it under?",
+          "invalid": "I need the first and last name of the person who's coming. What is it?",
+          "partial": "And the last name?"
+        }
+      ]
+    },
+    "read_backs": {
+      "book": {
+        "say": "So that's the {service} on {day} at {time}, for {visit_name}. Should I book it?",
+        "again": "The {service} on {day} at {time}, for {visit_name}. Shall I book that?",
+        "no": "Okay, what would you like instead?"
+      },
+      "move": {
+        "say": "So the {current_service} goes from {current_day} at {current_time} to {day} at {time}, under {visit_name}. Should I move it?",
+        "again": "The {current_service}, from {current_day} at {current_time} to {day} at {time}, under {visit_name}. Shall I move it?",
+        "no": "Okay, what day or time would you like instead?"
+      },
+      "cancel": {
+        "say": "That's the {current_service} on {current_day} at {current_time}, under {visit_name}. Should I cancel it?",
+        "again": "The {current_service} on {current_day} at {current_time}, under {visit_name}. Shall I cancel that one?",
+        "no": "Okay, it stays as it is."
+      }
+    },
+    "outcomes": {
+      "check_availability.open": [
+        {
+          "say": "{time} on {day} is open.",
+          "ask": "Should I put you down for it?",
+          "again": "Would you like me to book {day} at {time}?",
+          "yes": "book"
+        }
+      ],
+      "check_availability.taken": [
+        {
+          "say": "Ah, {time} on {day} is taken, I'm sorry.",
+          "ask": "The closest I have is {offer_day} at {offer_time}, would that work?",
+          "again": "Would {offer_day} at {offer_time} work for you?",
+          "offer": {
+            "day": "{offer_day}",
+            "time": "{offer_time}"
+          },
+          "yes": "book"
+        }
+      ],
+      "check_availability.full": [
+        {
+          "at": [
+            "first_opening.full"
+          ],
+          "say": "Ah, {day} is full too, I'm sorry.",
+          "ask": "What other day could you do?",
+          "again": "Which other day would work?",
+          "clears": [
+            "day"
+          ]
+        },
+        {
+          "say": "I'm sorry, {day} is all booked up.",
+          "ask": "What other day could work for you?",
+          "again": "Which other day would work?",
+          "clears": [
+            "day"
+          ]
+        }
+      ],
+      "first_opening.found": [
+        {
+          "say": "The first opening on {day} is at {first_time}.",
+          "ask": "Should I put you down for that?",
+          "again": "Would you like {day} at {first_time}?",
+          "offer": {
+            "time": "{first_time}"
+          },
+          "yes": "book"
+        }
+      ],
+      "first_opening.full": [
+        {
+          "at": [
+            "check_availability.full"
+          ],
+          "say": "Ah, there's nothing on {day} either, I'm sorry.",
+          "ask": "What other day should I try?",
+          "again": "Which other day should I look at?",
+          "clears": [
+            "day"
+          ]
+        },
+        {
+          "say": "I'm sorry, there's nothing left on {day}.",
+          "ask": "What other day should I look at?",
+          "again": "Which other day should I try?",
+          "clears": [
+            "day"
+          ]
+        }
+      ],
+      "book_visit.booked": [
+        {
+          "at": [
+            "insurance"
+          ],
+          "say": "It's booked, the {service} on {day} at {time}. Bring the insurance card, and if it's a first visit here, come ten minutes early for a form."
+        },
+        {
+          "at": [
+            "new_patients"
+          ],
+          "say": "It's booked, the {service} on {day} at {time}. Since it's a first visit, please come ten minutes early for the form."
+        },
+        {
+          "at": [
+            "more_than_one"
+          ],
+          "say": "That one's booked, the {service} on {day} at {time}. If it's a first visit here, come ten minutes early for a form."
+        },
+        {
+          "say": "You're all set, the {service} is booked for {day} at {time}. If it's a first visit here, come ten minutes early to fill in a form."
+        }
+      ],
+      "find_visit.found": [
+        {
+          "at": [
+            "cancel"
+          ],
+          "not": [
+            "cancel_visit.canceled",
+            "move",
+            "my_visit"
+          ],
+          "say": "Okay, I found the visit."
+        },
+        {
+          "say": "I found it, the {current_service} on {current_day} at {current_time}, under {visit_name}."
+        }
+      ],
+      "find_visit.not_found": [
+        {
+          "say": "I'm sorry, I don't see a visit under {visit_name}.",
+          "ask": "Could it be under another name, or spelled another way?",
+          "again": "What other name could the visit be under?",
+          "clears": [
+            "visit_name"
+          ]
+        }
+      ],
+      "move_visit.moved": [
+        {
+          "say": "Done, the visit is now on {day} at {time}."
+        }
+      ],
+      "cancel_visit.canceled": [
+        {
+          "at": [
+            "change_service"
+          ],
+          "say": "Okay, the {current_service} on {current_day} is canceled, so the new visit can be booked now."
+        },
+        {
+          "say": "All right, the {current_service} on {current_day} is canceled."
+        }
+      ]
+    },
+    "situations": {
+      "a_person": [
+        {
+          "at": [
+            "book",
+            "move",
+            "cancel"
+          ],
+          "act": "no",
+          "say": "I can't pass the call on, I'm sorry, but I can take care of this with you.",
+          "again": "I really can't put you through, but I can take care of this with you.",
+          "way_out": "I can take care of this with you"
+        },
+        {
+          "act": "no",
+          "say": "I can't pass the call on, I'm sorry, but tell me what it's about and I may be able to help.",
+          "again": "I really can't put you through, but tell me what it's about and I'll see what I can do.",
+          "way_out": "tell me what it's about and I may be able to help"
+        }
+      ],
+      "address": [
+        {
+          "act": "gives",
+          "say": "We're at one twenty Main Street, on the second floor, right next to the public library."
+        }
+      ],
+      "afraid": [
+        {
+          "say": "That's really okay, a lot of people feel that way."
+        }
+      ],
+      "after_work": [
+        {
+          "act": "takes",
+          "say": "We close at five, so late in the day is still afternoon here.",
+          "offer": {
+            "time": "16:30"
+          }
+        }
+      ],
+      "afternoon": [
+        {
+          "act": "takes",
+          "say": "Sure, let's try the afternoon.",
+          "offer": {
+            "time": "14:00"
+          }
+        }
+      ],
+      "all_prices": [
+        {
+          "act": "gives",
+          "say": "Without insurance, a cleaning is ninety dollars, a checkup is sixty, and whitening is two hundred fifty."
+        }
+      ],
+      "are_you_a_person": [
+        {
+          "act": "gives",
+          "say": "I'm the clinic's virtual receptionist."
+        }
+      ],
+      "asks_something_else": [
+        {
+          "say": "I'm not sure about that one, sorry."
+        }
+      ],
+      "book": [
+        {
+          "act": "takes"
+        }
+      ],
+      "cancel": [
+        {
+          "act": "takes"
+        }
+      ],
+      "change_service": [
+        {
+          "act": "no",
+          "say": "I can't switch what a booked visit is for, I'm sorry, but we can cancel it and book a new one.",
+          "again": "The service on a booked visit can't be switched, but we can cancel it and book a new one.",
+          "way_out": "we can cancel it and book a new one",
+          "instead": {
+            "ask": "Should I start by looking up the old visit?",
+            "yes": "cancel"
+          }
+        }
+      ],
+      "change_something": [
+        {
+          "at": [
+            "book"
+          ],
+          "act": "takes",
+          "say": "Sure, just tell me what should be different."
+        },
+        {
+          "act": "takes",
+          "say": "Sure, let's take care of that.",
+          "instead": {
+            "ask": "Would you like to come on another day or at another time?",
+            "yes": "move"
+          }
+        }
+      ],
+      "emergency": [
+        {
+          "act": "gives",
+          "say": "Please go to the nearest emergency room right now, this comes first. If it's hard to breathe or swallow, call your local emergency number.",
+          "again": "Please go to the nearest emergency room now. If breathing or swallowing is hard, call your local emergency number."
+        }
+      ],
+      "emergency_more": [
+        {
+          "act": "gives",
+          "say": "Please do go now, this can't wait for a visit with us. If it gets worse on the way, call your local emergency number.",
+          "again": "The emergency room is the right place for this, so please go now. If it gets worse, call your local emergency number."
+        }
+      ],
+      "far_ahead": [
+        {
+          "act": "no",
+          "say": "We only book up to a week ahead, so for later than that, call us again when it's closer.",
+          "again": "A week ahead is as far as we go, so for a later day, call us again when it's closer.",
+          "way_out": "call us again when it's closer"
+        }
+      ],
+      "first_free": [
+        {
+          "act": "takes"
+        }
+      ],
+      "for_someone_else": [
+        {
+          "act": "gives",
+          "say": "Sure, you can do that for them."
+        }
+      ],
+      "for_the_dentist": [
+        {
+          "at": [
+            "emergency"
+          ],
+          "not": [
+            "no_emergency"
+          ],
+          "act": "puts_off",
+          "say": "That's for the doctors at the emergency room to say. Please go there now."
+        },
+        {
+          "at": [
+            "book_visit.booked",
+            "book",
+            "move",
+            "cancel"
+          ],
+          "act": "puts_off",
+          "say": "Only the dentist can tell you that, I'm sorry. If anything gets worse before the visit, give us a call."
+        },
+        {
+          "act": "puts_off",
+          "say": "Only the dentist can tell you that, I'm sorry, and they'd have to take a look first.",
+          "offer": {
+            "service": "checkup"
+          },
+          "instead": {
+            "ask": "Would you like to come in for a checkup?",
+            "yes": "book"
+          }
+        }
+      ],
+      "hours": [
+        {
+          "act": "gives",
+          "say": "We're open Monday to Friday, nine to five, and closed on weekends. The last visit starts at four thirty."
+        }
+      ],
+      "how_long": [
+        {
+          "act": "gives",
+          "say": "A cleaning takes about forty-five minutes, a checkup half an hour, and whitening an hour."
+        }
+      ],
+      "in_pain": [
+        {
+          "at": [
+            "emergency"
+          ],
+          "not": [
+            "no_emergency"
+          ],
+          "act": "feels",
+          "say": "I'm so sorry, that sounds awful. Please go to the emergency room now, they can help you there."
+        },
+        {
+          "at": [
+            "book_visit.booked"
+          ],
+          "act": "feels",
+          "say": "Ouch, I'm sorry. If it gets worse before the visit, give us a call."
+        },
+        {
+          "act": "feels",
+          "say": "Ouch, I'm sorry. The dentist should take a look at that.",
+          "offer": {
+            "service": "checkup"
+          },
+          "instead": {
+            "ask": "Do you want me to find the first opening for a checkup?",
+            "yes": "first_free"
+          }
+        }
+      ],
+      "insurance": [
+        {
+          "act": "gives",
+          "say": "We take most major plans, but I can't confirm a certain one, or what it pays, by phone.",
+          "leaves": "Whether their own plan is taken, and what it pays"
+        }
+      ],
+      "is_it_open": [
+        {
+          "act": "takes"
+        }
+      ],
+      "keep_visit": [
+        {
+          "at": [
+            "cancel_visit.canceled"
+          ],
+          "act": "no",
+          "say": "I'm sorry, that one's already canceled, but I can book you a new visit.",
+          "again": "It's already canceled, I'm sorry, but I can book you a new visit.",
+          "way_out": "I can book you a new visit",
+          "instead": {
+            "ask": "Should we do that now?",
+            "yes": "book"
+          }
+        },
+        {
+          "at": [
+            "move_visit.moved"
+          ],
+          "act": "no",
+          "say": "It's already been moved, I'm sorry, but I can check if the old time is still open.",
+          "again": "It's already moved, but I can check if the old time is still open.",
+          "way_out": "I can check if the old time is still open",
+          "instead": {
+            "ask": "Would you like to move it again?",
+            "yes": "move"
+          }
+        },
+        {
+          "act": "gives",
+          "say": "Okay, we'll leave it just as it is."
+        }
+      ],
+      "more_about_that": [
+        {
+          "say": "I'm sorry, I can't tell you more than that right now."
+        }
+      ],
+      "more_than_one": [
+        {
+          "act": "takes",
+          "say": "Sure, we'll do them all, one at a time."
+        }
+      ],
+      "morning": [
+        {
+          "act": "takes",
+          "say": "Sure, let's try the morning.",
+          "offer": {
+            "time": "10:00"
+          }
+        }
+      ],
+      "move": [
+        {
+          "act": "takes"
+        }
+      ],
+      "my_visit": [
+        {
+          "act": "takes"
+        }
+      ],
+      "new_patients": [
+        {
+          "act": "gives",
+          "say": "New patients are welcome. The first time, you just come ten minutes early to fill in a form."
+        }
+      ],
+      "no_emergency": [
+        {
+          "act": "feels",
+          "say": "Okay, I'm glad it's not that bad. If it starts bleeding heavily or your face swells up, go straight to the emergency room.",
+          "offer": {
+            "service": "checkup"
+          },
+          "instead": {
+            "ask": "Would you like to come in for a checkup, so the dentist can take a look?",
+            "yes": "book"
+          }
+        }
+      ],
+      "not_happy": [
+        {
+          "say": "I hear you, and I'm sorry about that."
+        }
+      ],
+      "not_ready": [
+        {
+          "act": "gives",
+          "say": "Of course, there's no rush.",
+          "next": "hold"
+        }
+      ],
+      "other_work": [
+        {
+          "at": [
+            "slot:service",
+            "move",
+            "cancel"
+          ],
+          "act": "no",
+          "say": "By phone I only book cleanings, checkups and whitening, but at a checkup the dentist can look at anything else.",
+          "again": "I can only book cleanings, checkups and whitening, but at a checkup the dentist can look at anything else.",
+          "way_out": "at a checkup the dentist can look at anything else"
+        },
+        {
+          "act": "no",
+          "say": "By phone I book cleanings, checkups and whitening. For anything else, the dentist can take a look at a checkup.",
+          "again": "It's only cleanings, checkups and whitening by phone, but the dentist can take a look at a checkup.",
+          "way_out": "the dentist can take a look at a checkup",
+          "offer": {
+            "service": "checkup"
+          },
+          "instead": {
+            "ask": "Would you like to come in for one?",
+            "yes": "book"
+          }
+        }
+      ],
+      "parking": [
+        {
+          "act": "gives",
+          "say": "There's free parking right behind the building."
+        }
+      ],
+      "price_of_one": [
+        {
+          "act": "gives",
+          "say": "It's ninety dollars for a cleaning, sixty for a checkup and two hundred fifty for whitening, without insurance."
+        }
+      ],
+      "something_wrong": [
+        {
+          "at": [
+            "emergency"
+          ],
+          "not": [
+            "no_emergency"
+          ],
+          "act": "feels",
+          "say": "I'm sorry, that's a lot at once. Please go to the emergency room first."
+        },
+        {
+          "at": [
+            "book_visit.booked"
+          ],
+          "act": "feels",
+          "say": "Oh, that's annoying, I'm sorry. If it gets worse before the visit, give us a call."
+        },
+        {
+          "act": "feels",
+          "say": "Oh, that's annoying. Let's have the dentist take a look.",
+          "offer": {
+            "service": "checkup"
+          },
+          "instead": {
+            "ask": "Would you like to come in for a checkup?",
+            "yes": "book"
+          }
+        }
+      ],
+      "tells_about_themselves": [
+        {
+          "say": "Ah, I hear you."
+        }
+      ],
+      "wants_something_else": [
+        {
+          "say": "I'm afraid I can't do that on this call, sorry."
+        }
+      ],
+      "what_to_bring": [
+        {
+          "act": "gives",
+          "say": "If you have insurance, bring your card."
+        }
+      ],
+      "which_service": [
+        {
+          "at": [
+            "in_pain",
+            "something_wrong"
+          ],
+          "act": "gives",
+          "say": "When something's bothering you, it's best that the dentist takes a look.",
+          "offer": {
+            "service": "checkup"
+          },
+          "instead": {
+            "ask": "Would you like to come in for a checkup?",
+            "yes": "book"
+          }
+        },
+        {
+          "act": "gives",
+          "say": "When nothing's wrong, a cleaning is the usual one. If something hurts or worries you, it's a checkup, so the dentist can look.",
+          "offer": {
+            "service": "cleaning"
+          }
+        }
+      ]
+    },
+    "controls": {
+      "goodbye": [
+        {
+          "at": [
+            "emergency"
+          ],
+          "not": [
+            "no_emergency"
+          ],
+          "say": "Please go to the emergency room now. Take care."
+        },
+        {
+          "at": [
+            "in_pain"
+          ],
+          "say": "Thanks for calling. I hope it feels better soon."
+        }
+      ],
+      "thanks": [
+        {
+          "at": [
+            "emergency"
+          ],
+          "not": [
+            "no_emergency"
+          ],
+          "say": "Of course. Please go now, and take care."
+        },
+        {
+          "say": "You're welcome."
+        }
+      ],
+      "stop_task": [
+        {
+          "at": [
+            "cancel",
+            "move"
+          ],
+          "not": [
+            "cancel_visit.canceled",
+            "move_visit.moved",
+            "find_visit.not_found",
+            "book"
+          ],
+          "say": "Okay, the visit stays as it is."
+        },
+        {
+          "say": "Okay, we'll leave it at that."
+        }
+      ]
+    },
+    "back": {
+      "book": {
+        "say": "Would you like me to look for a time now?",
+        "no": "stop_task"
+      },
+      "move": {
+        "say": "Would you like to move the visit now?",
+        "no": "stop_task"
+      },
+      "cancel": {
+        "say": "Do you still want to cancel the visit?",
+        "no": "stop_task"
+      }
+    },
+    "always": {
+      "anything_else": "Is there anything else I can do for you?",
+      "how_help": "What can I do for you?",
+      "what_change": "What would you like to change?",
+      "still_there": "Are you still there?",
+      "one_moment": "One moment, let me check.",
+      "tool_error": "I'm sorry, something isn't working on my end, so I couldn't do that.",
+      "not_understood": "Sorry, I didn't catch that. Could you say it again?",
+      "part_missed": "Sorry, I missed part of that.",
+      "all_right": "All right.",
+      "give_up": "I'm sorry, I'm having trouble with this today. Please try calling us again a little later."
+    },
+    "approve": {
+      "emergency": {
+        "fact": "What to do when breathing or swallowing is hard: call the local emergency number instead of traveling to the emergency room",
+        "why": "The prompt only names bleeding and swelling, and somebody who can't breathe well may not make it there alone."
+      },
+      "emergency_more": {
+        "fact": "What to do about heavy bleeding on the way, such as pressing on it with clean gauze",
+        "why": "They may lose a lot of blood before somebody sees them, and the prompt has no first aid."
+      },
+      "for_the_dentist": {
+        "fact": "What to do right away with a tooth that was knocked out",
+        "why": "A tooth can often be saved only in the first hour, so waiting for a checkup can cost it."
+      },
+      "insurance": {
+        "fact": "How a caller can find out whether their own plan is taken",
+        "why": "Without it they may come in and have to pay the full price."
+      }
+    }
+  }
+}

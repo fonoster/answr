@@ -1,105 +1,151 @@
 package compiler
 
 import (
-	"errors"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/spec"
 )
 
-// The designer changes words, and adds answers and repair. Its answer is made up.
-func TestCMP040_TheDesignerWritesTheWords(t *testing.T) {
-	a := readAgent(t, dental)
-	_, answers := recorded(t, dental)
-	const robot = `{"who": "Dana at the desk.", "calls": ["Caller: hi"],
-		"lines": {"book_visit.day": {"text": "Which day suits you?"}, "aside.robot": {"text": "I'm the clinic's automated assistant.",
-			"closing": [{"text": "I'm an automated assistant. What do you need?", "weight": 1}]},
-			"repair.first": {"text": "I'm not sure I followed."}, "repair.day": {"text": "Any weekday is fine."},
-			"visit.ask": {"text": "Do you want to move it, or cancel it?"}, "visit.again": {"text": "So, move it or cancel it?"}},
-		"intents": {"are_you_a_robot": {"kind": "answer", "description": "Are you a robot?", "line": "aside.robot"}},
-		"handlers": {"off_map": [{"then": "live", "say": "repair.first"}, {"then": "end", "say": "common.give_up"}]},
-		"questions": {"about_a_visit": {"description": "Has a visit, and doesn't say what for.", "ask": "visit.ask", "again": "visit.again",
-			"off_map": [{"then": "live", "say": "repair.first"}]}},
-		"steps": {"book_visit": {"day": {"off_map": [{"then": "live", "say": "repair.day"}]},
-			"check_availability": {"off_map": [{"then": "live", "say": "repair.first"}]}}}}`
-	l := &LLM{Model: "test/one", Dir: t.TempDir(), Ask: &inOrder{answers: []string{answers[0], robot}}}
-	_, draft, err := draft(t.Context(), a, l)
+// The steps, in the order in which they are asked.
+const (
+	stepBrief = iota
+	stepSituations
+	stepWords
+	stepReplies
+	stepPhrases // the first one
+)
+
+// designed has the recorded answers of the designer, one of them maybe changed. It gives the first problem.
+func designed(a *spec.Agent, answers []string) (*designer, []byte, error) {
+	d := &designer{agent: a}
+	if err := read(jsontext.Value(answers[stepBrief]), &d.brief, d.checkBrief); err != nil {
+		return nil, nil, err
+	}
+	if err := read(jsontext.Value(answers[stepSituations]), &d.plan, d.checkPlan); err != nil {
+		return nil, nil, err
+	}
+	if err := read(jsontext.Value(answers[stepWords]), &d.words, d.checkWords); err != nil {
+		return nil, nil, err
+	}
+	if err := read(jsontext.Value(answers[stepReplies]), &d.replies, d.checkReplies); err != nil {
+		return nil, nil, err
+	}
+	draft, err := d.compose()
 	if err != nil {
-		t.Fatal(err)
+		return nil, nil, err
 	}
-	before := graphOf(t, a, draft)
-	graph, written, err := design(t.Context(), a, l, draft)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g, err := spec.ParseGraph(graph)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.Lines["book_visit.day"].Text != "Which day suits you?" || g.Intents["are_you_a_robot"].Line != "aside.robot" ||
-		g.Lines["book_visit.time"].Text != before.Lines["book_visit.time"].Text {
-		t.Error("the words aren't the designer's, or one that it left out changed")
-	}
-	if len(g.Handlers.OffMap) != 2 || !slices.Equal(says(g.Handlers.Silence), says(before.Handlers.Silence)) {
-		t.Errorf("the handlers: got %+v", g.Handlers)
-	}
-	steps, old := g.Flows["book_visit"].Steps, before.Flows["book_visit"].Steps
-	for i, step := range steps {
-		want := map[string]string{"day": "repair.day", "check_availability": "repair.first"}[step.ID]
-		if got := strings.Join(says(step.Handlers.OffMap), " "); got != want {
-			t.Errorf("the repair of %s: got %q", step.ID, got)
-		}
-		if step.ID != old[i].ID || step.Call != old[i].Call || !slices.Equal(says(step.Handlers.No), says(old[i].Handlers.No)) {
-			t.Errorf("the step %s isn't the one of the draft", step.ID)
-		}
-	}
-	question := g.Flows["about_a_visit"].Steps
-	if g.Intents["about_a_visit"].Kind != spec.KindFlow || len(question) != 1 || question[0].Ask != "visit.ask" ||
-		strings.Join(says(question[0].Handlers.OffMap), " ") != "repair.first" {
-		t.Errorf("the question: got %+v", question)
-	}
-	// What is mended later is the designed agent.
-	if again := graphOf(t, a, written); again.Lines["repair.day"].Text != "Any weekday is fine." {
-		t.Error("the draft that is kept has no design")
-	}
+	graph, err := assemble(a, draft)
+	return d, graph, d.placed(err)
 }
 
-func TestCMP041_WhatTheDesignerCantChange(t *testing.T) {
+func TestCMP042_WhatTheDesignerIsTold(t *testing.T) {
 	a := readAgent(t, dental)
 	_, answers := recorded(t, dental)
-	for name, c := range map[string]struct{ answer, want string }{
-		"a task":                     {`{"flows": {}}`, "flows"},
-		"a tool error":               {`{"handlers": {"tool_error": []}}`, "tool_error"},
-		"a no at a step":             {`{"steps": {"book_visit": {"confirm": {"no": []}}}}`, "no"},
-		"a new task":                 {`{"intents": {"sing": {"kind": "flow", "description": "Sing."}}}`, `/intents/sing: the kind has to be "answer"`},
-		"an intent of the draft":     {`{"intents": {"parking": {"kind": "answer", "description": "Parking?", "line": "common.welcome"}}}`, "/intents/parking"},
-		"an intent of the program":   {`{"intents": {"repeat": {"kind": "answer", "description": "What?", "line": "common.welcome"}}}`, "/intents/repeat"},
-		"what a yes agrees to":       {`{"lines": {"book_visit.confirm.again": {"text": "Shall I book it?"}}}`, "/lines/book_visit.confirm.again"},
-		"what an offer offers":       {`{"lines": {"book_visit.check_availability.taken": {"text": "How about {offer_time}?"}}}`, "exactly the values of the draft: {offer_day} {offer_time}"},
-		"a question with a taken id": {`{"questions": {"service": {"description": "What?", "ask": "common.welcome", "again": "common.welcome"}}}`, "/questions/service"},
-		"a step that isn't there":    {`{"steps": {"book_visit": {"dance": {}}}}`, "/steps/book_visit/dance"},
-		"a flow that isn't there":    {`{"steps": {"sing": {"day": {"off_map": []}}}}`, "/steps/sing/day"},
-		"a line that nobody wrote":   {`{"handlers": {"off_map": [{"then": "live", "say": "repair.lost"}]}}`, "repair.lost"},
-		"a value that isn't known":   {`{"lines": {"book_visit.day": {"text": "What day, {name}?"}}}`, "{name}, which isn't known here"},
-		"the greeting of the author": {`{"lines": {"greeting": {"text": "Yo."}}}`, "/lines/greeting"},
+	for _, c := range []struct {
+		name            string
+		step            int
+		op, path, value string
+		want            string
+	}{
+		{"a tool that nothing uses", stepBrief, "remove", "/lookups/first_free", "", `nothing uses the tool "first_opening"`},
+		{"a tool before its facts", stepBrief, "replace", "/goals/book/steps", `["service", "day", "check_availability", "time", "visit_name"]`,
+			`check_availability needs "time", and no fact before it gives that`},
+		{"a goal that ends with a lookup", stepBrief, "replace", "/goals/book/ends", `"find_visit"`, `"find_visit" is no tool that changes something`},
+		{"one question as two lookups", stepBrief, "add", "/lookups/when_is_it", `{"wants": "When is it?", "facts": ["visit_name"], "tool": "find_visit"}`,
+			"has the same tool and the same facts, so they are one"},
+		{"words that the prompt doesn't have", stepBrief, "replace", "/answers/parking/quotes", `["Parking is free on Mars."]`, "word for word"},
+		{"a goal without a situation", stepSituations, "remove", "/situations/move", "", `the goal or lookup "move" is missing`},
+		{"a name that stays", stepSituations, "remove", "/situations/for_someone_else/clears", "", "visit_name can be about somebody else, and nothing clears it"},
+		{"a control as a situation", stepSituations, "add", "/situations/repeat", `{"means": "Again?"}`, "it needs another id"},
+		{"a value that no tool has", stepWords, "add", "/entities/service/values/braces", `{"say": "braces"}`, "braces"},
+		{"a field without a slot", stepWords, "remove", "/slots/offer_day", "", `"offer_day" is missing`},
+		{"an outcome without a reply", stepReplies, "remove", "/outcomes/check_availability.full", "", `"check_availability.full" is missing`},
+		{"a reply that may not fit", stepReplies, "add", "/situations/parking/0/at", `["book"]`, "the last one, and only that"},
+		{"a moment that doesn't exist", stepReplies, "add", "/situations/parking/0/not", `["mars"]`, `outcome or fact "mars"`},
+		{"an offer without its question", stepReplies, "add", "/situations/parking/0/offer", `{"day": "monday"}`, "/asks/day: parking offers a value for it"},
+		{"a value too early", stepReplies, "replace", "/situations/parking/0/say", `"Free on {day}."`, "It is situations.parking[0].say of the replies"},
+		{"a line that is missing", stepReplies, "remove", "/always/give_up", "", `"give_up" is missing`},
 	} {
-		t.Run(name, func(t *testing.T) {
-			ask := &inOrder{answers: append(slices.Clone(answers[:1]), slices.Repeat([]string{c.answer}, 9)...)}
-			_, err := Write(t.Context(), a, &LLM{Model: "test/one", Ask: ask, Dir: t.TempDir()})
-			if !errors.Is(err, ErrStillWrong) || !strings.Contains(err.Error(), c.want) {
+		t.Run(c.name, func(t *testing.T) {
+			p := jsonpatch.Patch{Op: c.op, Path: jsontext.Pointer(c.path)}
+			if c.value != "" {
+				if err := json.Unmarshal([]byte(c.value), &p.Value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			wrong, err := jsonpatch.Apply(jsontext.Value(answers[c.step]), p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			all := slices.Clone(answers)
+			all[c.step] = string(wrong)
+			if _, _, err := designed(a, all); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("got %v", err)
 			}
 		})
 	}
 }
 
-func says(branches []spec.Branch) (lines []string) {
-	for _, b := range branches {
-		lines = append(lines, b.Say)
+func TestCMP043_NoMoreSituationsThanCanBeToldApart(t *testing.T) {
+	a := readAgent(t, dental)
+	_, answers := recorded(t, dental)
+	d, _, err := designed(a, answers)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return lines
+	if d.most() != 50 {
+		t.Fatalf("%d for %d goals", d.most(), len(d.brief.Goals))
+	}
+	for i := range d.most() + 1 - len(d.plan.Situations) {
+		d.plan.Situations["more_"+string(rune('a'+i))] = situation{Means: "More."}
+	}
+	if err := d.checkPlan(); !strings.Contains(err.Error(), "there are 51, and at most 50") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestCMP044_AReplyForAMoment(t *testing.T) {
+	a := readAgent(t, dental)
+	_, answers := recorded(t, dental)
+	d, _, err := designed(a, answers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.replies.Outcomes["check_availability.open"] = []told{
+		{Moment: spec.Moment{At: []string{"move"}}, Say: "In move."},
+		{Moment: spec.Moment{At: []string{"cancel", "parking"}}, Say: "After parking."},
+		{Say: "Usual."},
+	}
+	draft, err := d.compose()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := graphOf(t, a, draft)
+	if l := g.Lines["move.check_availability.open"]; l.Text != "In move." || l.Cases != nil {
+		t.Errorf("in the flow itself: got %+v", l)
+	}
+	l := g.Lines["book.check_availability.open"]
+	if l.Text != "Usual." || len(l.Cases) != 1 || !slices.Equal(l.Cases[0].At, []string{"parking"}) || g.Lines[l.Cases[0].Line].Text != "After parking." {
+		t.Errorf("in another flow: got %+v", l)
+	}
+	// What the lookup finds is there for the booking that a yes starts.
+	found, _ := g.Tools["first_opening"].Outcomes.Get("found")
+	if found.Fields["first_time"].Slot != "time" || g.Flows["first_free"].Steps[1].On["found"].Asks.Yes != "book" {
+		t.Errorf("got %+v", found)
+	}
+	if s := g.Slots["visit_name"]; s.From != "caller_name" || s.Keep != spec.KeepCall || g.Slots["day"].Keep != spec.KeepTask {
+		t.Errorf("got %+v", s)
+	}
+
+	d.replies.Outcomes["check_availability.open"][1].Clears = []string{"day"}
+	if _, err := d.compose(); err == nil || !strings.Contains(err.Error(), "only the words can be for a moment") {
+		t.Errorf("a moment that changes the task: got %v", err)
+	}
 }
 
 func graphOf(t *testing.T, a *spec.Agent, draft []byte) *spec.Graph {

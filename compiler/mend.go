@@ -17,8 +17,12 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-//go:embed prompts/mend.md
-var mendPrompt string
+var (
+	//go:embed prompts/mend.md
+	mendPrompt string
+	//go:embed prompts/graph.md
+	graphPrompt string
+)
 
 // maxMends is how often the LLM may mend an agent whose scripted calls fail.
 const maxMends = 2
@@ -50,7 +54,7 @@ func Mend(ctx context.Context, a *spec.Agent, l *LLM, s *Source, play func(conte
 		}
 		var next *Source
 		var patch jsontext.Value
-		system := mendPrompt + "\n<first_guide>\n" + draftPrompt + "</first_guide>\n\n<second_guide>\n" + phrasePrompt + "</second_guide>\n\n<third_guide>\n" + designPrompt + "</third_guide>\n"
+		system := mendPrompt + "\n<first_guide>\n" + graphPrompt + "</first_guide>\n\n<second_guide>\n" + phrasePrompt + "</second_guide>\n\n<third_guide>\n" + repliesPrompt + "</third_guide>\n"
 		err = l.answer(ctx, fmt.Sprintf("mend.%d", n), system, question+tried, func(answer jsontext.Value) (err error) {
 			patch = answer
 			next, err = best.patched(a, answer)

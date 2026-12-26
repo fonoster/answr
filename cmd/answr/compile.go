@@ -153,7 +153,9 @@ func (c command) compile(ctx context.Context, args []string) error {
 	var mended *compiler.Mended
 	var improved *compiler.Improved
 	var matching nlu.Embedder
+	var toApprove []compiler.Approval
 	if err == nil {
+		toApprove = source.ToApprove
 		m, openErr := c.open()
 		if err = openErr; err == nil {
 			defer m.Close()
@@ -183,6 +185,9 @@ func (c command) compile(ctx context.Context, args []string) error {
 		return fmt.Errorf("%w. Asking the LLM costs money and needs --paid and --max-cost", err)
 	} else if err != nil {
 		return err
+	}
+	for _, a := range toApprove {
+		fmt.Fprintf(c.err, "to approve: %s\n  why: %s\n  until the prompt says it, the agent says: %q\n", a.Fact, a.Why, a.Reply)
 	}
 	c.stopped("the LLM can write more phrases for the weak intents", improved.Stopped, *paid)
 	if mended != nil {
