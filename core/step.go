@@ -40,10 +40,10 @@ type turn struct {
 	stopped bool        // a stop just took back a request, with no task open
 	freed   string      // the flow whose call, or live turn, just got its answer
 
-	word      string     // who has the word next. "" asks the open question
-	asks      *spec.Asks // the question of a reply, which comes in place of the open one
-	settled   bool       // they only answered a question that agrees to nothing
-	forbidden bool       // they asked for a flow, and none can start
+	word      string       // who has the word next. "" asks the open question
+	asks      *spec.Asking // the question of a reply, which comes in place of the open one
+	settled   bool         // they only answered a question that agrees to nothing
+	forbidden bool         // they asked for a flow, and none can start
 
 	owed     func()     // asks the open question, which comes once nothing waits
 	ending   ending     // what owed is about, when no question is open

@@ -18,7 +18,7 @@
       ] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Mia Baker"}, "text": "Friday at nine for Mia Baker, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"name": "Mia Baker", "day": "friday", "time": "09:00"}, "text": "Friday at nine for Mia Baker, right?"}
       ] },
     { "event": {"type": "heard", "text": "it's for my son", "reading": {"intents": [{"id": "for_son", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
@@ -27,11 +27,11 @@
       ] },
     { "event": {"type": "heard", "text": "Theo Baker", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Theo Baker"}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Theo Baker", "day": "friday"}, "text": "Friday at nine for Theo Baker, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Theo Baker"}, "text": "Friday at nine for Theo Baker, right?"}
       ] },
     { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "time": "09:00", "name": "Theo Baker"}}
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"time": "09:00", "name": "Theo Baker", "day": "friday"}}
       ] },
     { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
       "effects": [
@@ -45,7 +45,7 @@
       ] },
     { "event": {"type": "tool_result", "call": "c3", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Theo Baker", "day": "monday"}, "text": "Monday at nine for Theo Baker, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"day": "monday", "time": "09:00", "name": "Theo Baker"}, "text": "Monday at nine for Theo Baker, right?"}
       ] }
   ]
 }

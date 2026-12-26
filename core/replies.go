@@ -1,6 +1,7 @@
 package core
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -110,7 +111,7 @@ func (t *turn) use(id string, r *spec.Reply) {
 		}
 	}
 	if r.Asks != nil {
-		t.asks = r.Asks
+		t.asks = &spec.Asking{Asks: *r.Asks, Offer: r.Offer}
 	}
 	if t.giveWord(r.Next); r.Next == spec.NextHold && t.state.Task.Flow != "" {
 		t.state.Task.Hold = id
@@ -261,6 +262,12 @@ func (t *turn) answered(r reading) reading {
 		if means = q.Yes; q.Back {
 			t.state.Task.Hold = ""
 		}
+		if t.graph.Intents[means].Kind == spec.KindFlow {
+			t.state.Carried = maps.Clone(t.state.Carried)
+			for slot, value := range q.Offer {
+				put(&t.state.Carried, slot, value)
+			}
+		}
 	default:
 		return r
 	}
@@ -277,19 +284,22 @@ func (t *turn) answered(r reading) reading {
 
 // askOwn asks the question that came with a reply. It says if there was one to ask.
 func (t *turn) askOwn() bool {
-	asks := t.asks
-	t.asks = nil
-	if asks == nil || t.state.Task.Flow != "" && t.graph.Intents[asks.Yes].Kind == spec.KindFlow || asks.Again == "" && t.state.Times[asks.Line] > 0 {
+	if t.asks == nil {
 		return false
 	}
-	t.askInstead(asks.Line, asks.Again, spec.Waiting{Yes: asks.Yes, No: asks.No})
+	asks, offer := t.asks.Asks, t.asks.Offer
+	t.asks = nil
+	if t.state.Task.Flow != "" && t.graph.Intents[asks.Yes].Kind == spec.KindFlow || asks.Again == "" && t.state.Times[asks.Line] > 0 {
+		return false
+	}
+	t.askInstead(asks.Line, asks.Again, spec.Waiting{Yes: asks.Yes, No: asks.No, Offer: offer})
 	return true
 }
 
 // askInstead opens a yes or no question, and keeps the one that is open.
 func (t *turn) askInstead(line, again string, w spec.Waiting) {
 	q := t.question(spec.WaitingQuestion, spec.Step{}, line, again)
-	q.Yes, q.No, q.Back = w.Yes, w.No, w.Back
+	q.Yes, q.No, q.Back, q.Offer = w.Yes, w.No, w.Back, w.Offer
 	if open := t.state.Task.Waiting; open.For != "" && open.For != spec.WaitingQuestion {
 		q.Instead = &open
 	} else {

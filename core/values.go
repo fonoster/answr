@@ -51,6 +51,12 @@ func (t *turn) slotFor(v spec.ValueReading, fitted []slotValue) string {
 		if slices.Contains(slots, *v.Slot) {
 			return *v.Slot
 		}
+		half := v.Problem != nil && *v.Problem == spec.ProblemPartial && v.Value != nil
+		for _, slot := range slots { // the rest of the caller's name is asked where the name is needed
+			if half && t.graph.Slots[slot].From == *v.Slot && !t.state.Cut[slot] {
+				return slot
+			}
+		}
 		return ""
 	case len(slots) == 1:
 		return slots[0]

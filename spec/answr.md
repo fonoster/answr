@@ -406,6 +406,7 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
   the open question comes back. A value for the task, or a yes, ends the hold.
 - `offer` has a value that fits this caller. The next question for that slot is then about it, when a case of its line names this
   intent: "Would you like to book a checkup?". A yes takes the value, and a no asks the question as usual. It holds for the call.
+  With an `asks` in the same reply, a yes that starts a flow takes the value along.
 - `asks` is a yes or no question in place of the open one. A yes and a no are read as the intents in `yes` and `no`. When `yes` is
   a flow, the question is left out while a task is open. Without `again` it is asked once in the call. A branch with `then: finish` can
   have one too, as after a lookup. It agrees to nothing: no `write` follows without its own `confirm`.

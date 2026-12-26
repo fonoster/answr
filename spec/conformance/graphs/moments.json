@@ -348,6 +348,22 @@
           "line": "goodbye"
         }
       ]
+    },
+    "sale": {
+      "kind": "answer",
+      "description": "Asks about Monday's sale.",
+      "replies": [
+        {
+          "line": "sale",
+          "offer": {
+            "day": "monday"
+          },
+          "asks": {
+            "line": "sale.book",
+            "yes": "book"
+          }
+        }
+      ]
     }
   },
   "flows": {
@@ -669,6 +685,12 @@
     },
     "opening.last_one": {
       "text": "The last one on {day} is {offer_time}. Do you want it?"
+    },
+    "sale": {
+      "text": "It's all day on Monday."
+    },
+    "sale.book": {
+      "text": "Shall I book you in for Monday?"
     },
     "sure": {
       "text": "Sure."

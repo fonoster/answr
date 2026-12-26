@@ -233,7 +233,9 @@ func (t *turn) branch(b spec.Branch, step spec.Step) error {
 		return t.walk()
 	case spec.ThenFinish:
 		t.sayIfAny(b.Say)
-		t.asks = b.Asks
+		if b.Asks != nil {
+			t.asks = &spec.Asking{Asks: *b.Asks}
+		}
 		return t.finish()
 	case spec.ThenAsk:
 		if t.isWrite(step) {
