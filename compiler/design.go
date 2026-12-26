@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -20,11 +21,13 @@ var designPrompt string
 
 // designed is what the conversation designer writes: words, answers and repair. It has no way to change a task or a tool.
 type designed struct {
-	Who      string                    `json:"who"`   // the person that it writes as, and
-	Calls    []string                  `json:"calls"` // sample calls: both only for the LLM itself, and for who reads its answer
-	Lines    map[string]jsontext.Value `json:"lines"`
-	Intents  map[string]jsontext.Value `json:"intents"`
-	Handlers struct {
+	Who     string                    `json:"who"`   // the person that it writes as, and
+	Calls   []string                  `json:"calls"` // sample calls: both only for the LLM itself, and for who reads its answer
+	Lines   map[string]jsontext.Value `json:"lines"`
+	Intents map[string]jsontext.Value `json:"intents"`
+	// Questions ask what a vague request is about. Each is a flow with one step and no tool, so its question stays open.
+	Questions map[string]question `json:"questions"`
+	Handlers  struct {
 		OffMap  jsontext.Value `json:"off_map,omitzero"`
 		Silence jsontext.Value `json:"silence,omitzero"`
 	} `json:"handlers"`
@@ -80,6 +83,13 @@ func worded(draft, answer jsontext.Value) (jsontext.Value, error) {
 			add(spec.CodeSchema, at, `the kind has to be "answer": the tasks are fixed`)
 		}
 	}
+	for _, id := range slices.Sorted(maps.Keys(d.Questions)) {
+		_, old := whole.Intents[id]
+		_, answer := d.Intents[id]
+		if old || answer || defines(whole.Slots, id) || defines(whole.Entities, id) {
+			add(spec.CodeDuplicateID, "/questions/"+limit.Short(id), "an intent, a slot or an entity has this id")
+		}
+	}
 	flows := map[string]flow{}
 	for id, data := range whole.Flows {
 		var f flow
@@ -130,7 +140,12 @@ func worded(draft, answer jsontext.Value) (jsontext.Value, error) {
 	}
 
 	whole.Lines = merged(whole.Lines, d.Lines)
-	whole.Intents = merged(whole.Intents, d.Intents)
+	whole.Intents, whole.Flows = merged(whole.Intents, d.Intents), merged(whole.Flows, nil)
+	for id, q := range d.Questions {
+		if err := q.addTo(&whole, id); err != nil {
+			return nil, err
+		}
+	}
 	handlers := map[string]jsontext.Value{}
 	if d.Handlers.OffMap != nil {
 		handlers["off_map"] = d.Handlers.OffMap
@@ -140,6 +155,48 @@ func worded(draft, answer jsontext.Value) (jsontext.Value, error) {
 	}
 	whole.Handlers = merged(whole.Handlers, handlers)
 	return json.Marshal(whole, json.Deterministic(true))
+}
+
+type question struct {
+	Description string         `json:"description"`
+	Ask         string         `json:"ask"`
+	Again       string         `json:"again"`
+	OffMap      jsontext.Value `json:"off_map,omitzero"`
+}
+
+// addTo adds the question to a draft. What the caller answers starts another flow, so the slot is never filled: the only value
+// of its entity is a word that nobody says.
+func (q question) addTo(d *drafted, id string) error {
+	step := map[string]any{"id": "which", "collect": id, "ask": q.Ask, "again": q.Again, "invalid": q.Again}
+	if q.OffMap != nil {
+		step["handlers"] = map[string]any{"off_map": q.OffMap}
+	}
+	entity := map[string]any{"type": "choice", "values": map[string]any{"unsaid": map[string]any{"say": id + "_unsaid"}}}
+	return errors.Join(
+		put(d.Intents, id, map[string]any{"kind": spec.KindFlow, "description": q.Description}),
+		put(d.Flows, id, map[string]any{"steps": []any{step}}),
+		putIn(&d.Slots, id, map[string]any{"entity": id}),
+		putIn(&d.Entities, id, entity))
+}
+
+func put(to map[string]jsontext.Value, id string, v any) (err error) {
+	to[id], err = json.Marshal(v, json.Deterministic(true))
+	return err
+}
+
+func putIn(object *jsontext.Value, id string, v any) error {
+	all := map[string]jsontext.Value{}
+	if *object != nil {
+		if err := json.Unmarshal(*object, &all); err != nil {
+			return err
+		}
+	}
+	if err := put(all, id, v); err != nil {
+		return err
+	}
+	data, err := json.Marshal(all, json.Deterministic(true))
+	*object = data
+	return err
 }
 
 // flow is one of the draft, with its steps as they were written.
@@ -171,6 +228,13 @@ func agreed(flows map[string]flow) map[string]bool {
 	}
 	delete(ids, "")
 	return ids
+}
+
+func defines(object jsontext.Value, id string) bool {
+	var all map[string]jsontext.Value
+	_ = json.Unmarshal(object, &all) // assemble has checked the draft
+	_, ok := all[id]
+	return ok
 }
 
 func textOf(v jsontext.Value) string {

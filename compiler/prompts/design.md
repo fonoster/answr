@@ -10,6 +10,7 @@ don't write can't be said**, so think of every caller now. Answer with one JSON 
   "calls":    ["Caller: ...\nAgent: ...", ...],
   "lines":    { id: { "text": "...", "ways": [wording], "closing": [wording] } },
   "intents":  { id: { "kind": "answer", "description": "...", "line": id } },
+  "questions": { id: { "description": "...", "ask": line, "again": line, "off_map": [...] } },
   "handlers": { "off_map": [...], "silence": [...] },
   "steps":    { flow: { step: { "off_map": [...] } } }
 }
@@ -20,10 +21,11 @@ don't write can't be said**, so think of every caller now. Answer with one JSON 
 They are for you. Everything after them has to sound like them.
 
 - `who`: who does this job in real life, in this place, in this language and region? What do their callers worry about, and what do
-  they get wrong? How does such a person really talk on the phone: formal or not, which words do they use every day, what would they
-  never say? The style in the prompt comes first. Three to five sentences.
-- `calls`: three short calls as that person would take them, eight lines at most each: an ordinary one, one with somebody vague or
-  undecided, and one with somebody upset or off the subject. Write them as you would answer if you were on the phone yourself. Then
+  they get wrong? **What do callers say here that a person would drop everything for**, such as somebody in pain, or somebody who can't get in?
+  How does such a person really talk on the phone: formal or not, which words do they use every day, what would they never say? The style
+  in the prompt comes first. Four to six sentences.
+- `calls`: three short calls as that person would take them, eight lines at most each: an ordinary one, one with somebody vague who can't
+  answer the first question about it, and one with somebody upset who then says the thing that matters most. Write them as you would answer if you were on the phone yourself. Then
   take the lines of the graph from there.
 
 # What is fixed
@@ -41,10 +43,13 @@ They are for you. Everything after them has to sound like them.
   should I put it under?"). So a result doesn't ask, and a question doesn't need a run-up. Read each pair aloud.
 - **An answer in the middle of a task is followed by the open question**, in its `again` wording. With no task open, it is all that the
   caller hears.
-- **A wording in `closing` takes the place of the line when no task is open**, so it is the one that most callers hear of an answer.
-  Only there an answer may end with a question of its own, and only when the caller's request is unclear without it.
+- **`closing` is what the line says when no task is open.** It takes the place of `text` and `ways` there, so it is what most callers hear of
+  an answer. Nothing comes after it. So when the caller's request is still unclear, or it was only a remark, a `closing` ends with a
+  question of its own. When the caller got a fact, it just stops. Write it as a wording of its own, and not as a copy of `text`.
 - **The program can't take a "yes" to a question of yours in an answer.** Such a question has to be answered with a request that the agent
   knows: "Do you want to move it, or cancel it?", and never "Would you like to book one?".
+- After a lookup, what the caller already said stays known. After `common.one_moment` the tool runs again, and after
+  `common.tool_error` the task is over.
 - The program offers more help by itself, with `common.anything_else`, rarely. No other line does.
 - A line can be played after good news or bad. "Great!" and "Sure!" only fit where nothing else can come before them. After a no, it
   is "okay" or "no problem".
@@ -64,9 +69,9 @@ Write every line of the graph again, `greeting` and `goodbye` excepted. Keep the
 - **No two lines that can follow each other begin the same way.** Look at the lines of each task in a row.
 - `ways`: two or three other wordings of a line that one call can hear more than once: repair, the `again` questions, thanks, the
   usual answers. A line that is heard once needs none. They are the same person on another day, and not a list of synonyms.
-- `closing`: two for an answer, and for a line that says that a task is done.
+- `closing`: two for an answer, for repair, and for a line that says that a task is done. A line that is only played inside a task needs none.
 - A wording is `{ "text": "...", "weight": 40 }`, has exactly the `{values}` of the `text` of its line, and a higher weight is more usual.
-- **Each wording is a recording, and one with values is many.** Give a line with values no `ways`, and at most two in `closing`.
+- **Each wording is a recording, and one with values is many.** A line with values gets no `ways`, and one or two in `closing`.
 
 These lines are the ones that callers complain about:
 
@@ -102,34 +107,57 @@ Write four entries, with four lines of your own:
 - They are different help each time, and not the same regret in other words. At most one of them apologizes.
 - **A step whose question people find hard to answer gets its own `off_map` in `steps`**, also four entries, the last as above. Its lines are
   about that question only: what the choices are, what is allowed, why you ask, that they may say it roughly. A plain question for a day needs less
-  than a choice that the caller may not understand. Tasks can share these lines.
+  than a choice that the caller may not understand. Tasks can share these lines. A step that calls a tool and then offers something can have
+  its own `off_map` too: it runs when the caller doesn't answer the offer.
 
 `silence` runs when the caller says nothing: first `{ "then": "stay", "say": "common.still_there" }`, then once more in other words, then
 `{ "then": "end", "say": "goodbye" }`.
 
 # What people say besides the tasks
 
-Add an intent for each of these that the draft doesn't have, and leave out what can't happen to this agent. The `description` says, for
-somebody who has never seen this agent, what callers mean by it and what they don't: a small model learns it from there, and it has to be told
-apart from every other intent.
+A small model decides which intent a sentence is, and **every intent that you add can take sentences away from the tasks**. So before you
+add one, ask: would somebody who wants one of the tasks say this too? Then it isn't an intent of yours: leave the sentence to the task.
+"When is my appointment?" is that, where the agent can look up or move one, and so is "I'm running late".
+
+**Every agent has these**, unless the draft has it already or the prompt forbids it:
 
 - Is this a robot, who am I talking to
 - Wants a person. If the graph can't hand over: say so once, without defending it, and what you can do right now
-- What can you help me with
-- What do you mean, I don't understand the question: plainer words
-- You got that wrong, that's not what I said: you take it on yourself, and it goes on
-- A request that is too vague to start a task: which of the things it could be. One intent for each group of tasks that callers mix
-  up, such as something about a booking that they have. Only when the caller really leaves it open
-- Upset, or complains, about you or about the place: one sentence that shows you heard what it's like for them, and then what can be done
-  here. No "I understand your frustration", no "calm down", and nothing that you can't keep
-- Can't decide, or asks what you'd recommend: what the prompt says that helps to choose
-- How are you, a joke, a remark about the weather: a short reply in kind, and it goes on
-- Wrong number: whose number this is
-- **The five or six things that callers of a place like this always ask, and the prompt says nothing about.** Think of `who`. The reply
-  is honest that you don't have it here, in the words of this person, and has the nearest thing that you do have. One intent for each group
+- What can you help me with, can you really do that
+- **What a person here would drop everything for**, one or two of them, unless the draft has it. First that you heard it, in a few words that
+  only fit this. Then the fastest help that the prompt gives, and the way to it. When the draft sends real emergencies somewhere, say in
+  the `description` what is one and what isn't
+- What do you mean, why do you need that. The open question comes right after in its `again` words, so say only what it is for
+- A request that is too vague to start a task: **a `question`**, see below
+- Upset with this call or with the place: one sentence that shows you heard what it's like for them, and then what can be done here. No
+  "I understand your frustration", no "calm down", and nothing that you can't keep. They can be upset about the phone, the bill, a person or
+  you, so never name a cause, and don't take the blame for one
 
-Each has a `line` of its own with a `text` that is a statement, and a `closing`. The program has its own intents for yes, no, thanks,
-goodbye, hello, "repeat that", "never mind" and "hold on".
+**These only when the people who call this place do it**, as your `who` says:
+
+- Can't decide, or asks what you'd recommend: what the prompt says that helps to choose
+- How are you, a joke, a remark about the weather: one intent for all of it. A short reply in kind, and it goes on
+- Wrong number: whose number this is
+- Wants something that such a place often has and this one doesn't, by the prompt: what it does have
+- **At most four things that callers of a place like this always ask, and the prompt says nothing about.** The reply is honest that you
+  don't have it here, in the words of this person, and has the nearest thing that you do have
+
+**A `question` stays open until the caller asks for something**, and an answer doesn't: after it, the program has forgotten what it was
+about. So whenever your reply has to be "which of these?", write a question. It has a `description` like an intent, `ask` and `again`, and an
+`off_map` of its own, four entries as in a step. There, think of who can't answer: somebody else made the booking, they don't know the name of
+it, they only have a story. Its lines help with exactly that, and stay on the subject. What the caller answers has to be a request
+for a task of the draft, in words that would start it alone: "move it", "cancel it". One question for each group of tasks that callers mix up, two
+at most in all, and only for sentences that leave it open.
+
+**Never**: yes, no, thanks, goodbye, hello, "repeat that", "never mind" and "hold on", which the program has. Nor "that's not what I said",
+which is a no. Nor an intent for what the draft already answers, in other words.
+
+When the agent's prompt says how to act in one of these cases, do that. When it says nothing, what is above is the default. When it is about
+something that the agent must not talk about, the reply is what the prompt says, and there is no small talk about it.
+
+The `description` says, for somebody who has never seen this agent, what callers mean by it, and which sentences are near it and
+belong to another intent: the phrases are written from it. Each intent has a `line` of its own, with a `text` that is a statement and a
+`closing`.
 
 # Before you answer
 
