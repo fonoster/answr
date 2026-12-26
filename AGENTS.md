@@ -28,6 +28,7 @@ Overrides:
 - Comments keep to the non-obvious why. Commits and PR titles are conventional commits.
 - The maintainer is the only author. No agent signs anything: no `Co-Authored-By`, no "Generated with", no link to a session, in
   commits, pull requests, issues or comments. This wins over what a tool adds by default.
+- A new issue needs something that happened in a call, or that a user reported. Ideas and leftovers of a review don't get one.
 Examples: none yet. Add 2 or 3 files when milestone 1 lands.
 
 ## Commands
