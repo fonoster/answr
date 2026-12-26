@@ -283,7 +283,7 @@ func TestModelNamesOfTasks(t *testing.T) {
 	}{
 		"dental": {"cancel_visit",
 			map[string]string{"Booking.": "book_visit", "Um, booking.": "book_visit", "Appointment.": "book_visit", "An appointment, please.": "book_visit",
-				"To book.": "book_visit", "Cancel.": "cancel_visit", "Reschedule.": "move_visit", "Openings?": "find_opening", "Mr. Booker.": ""},
+				"To book.": "book_visit", "Cancel.": "cancel_visit", "Cancel my visit.": "cancel_visit", "Who canceled my appointment?": "", "Reschedule.": "move_visit", "Openings?": "find_opening", "Mr. Booker.": ""},
 			[]string{"Booking.", "Appointment.", "My appointment.", "What appointment?", "The appointment.", "Mr. Booker."},
 			map[string]string{"book_visit": "Cancel."}},
 		"orders": {"cancel_order",

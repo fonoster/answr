@@ -135,7 +135,7 @@ func (h *Head) best(v []float32, spelled []feature) best {
 			miss = max(miss, dot(h.vectors[i*d:(i+1)*d], v))
 		}
 	}
-	if miss >= nearMiss && miss > similarity {
+	if p[top] < sure && miss >= nearMiss && miss > similarity {
 		return best{spec.OffMap, p[top], miss}
 	}
 	return best{h.intents[top], p[top], similarity}
@@ -144,6 +144,9 @@ func (h *Head) best(v []float32, spelled []feature) best {
 // nearMiss is how close a sentence has to be to a phrasing of off_map to be off the map, whatever intent it sounds like. The
 // weights can't tell "why was my visit canceled" from "I want my visit canceled", since off_map has phrasings about everything.
 const nearMiss = 0.85
+
+// sure is the confidence from where that doesn't count: "cancel my visit" is close to "who canceled my visit" too.
+const sure = 0.9
 
 // nearName is how close a sentence has to be to a phrasing of "alone" to only name what a task is for. "An appointment, please"
 // is, and "a visit for my son" isn't.

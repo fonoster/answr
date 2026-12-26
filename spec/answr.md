@@ -158,7 +158,7 @@ the features of its words. It
 counts when that probability is at least `minConfidence`, and the closest training phrasing **of that intent** has a dot
 product with `v` of at least `minSimilarity`. Otherwise the sentence is `off_map`.
 
-It is also `off_map` when a training phrasing of `off_map` has a dot product with `v` of at least 0.85, and more than any of
+It is also `off_map` when the confidence is under 0.9 and a training phrasing of `off_map` has a dot product with `v` of at least 0.85, and more than any of
 the best intent. So the phrasings of `off_map` can be near misses: with "why was my visit canceled" there, "how come my visit
 got canceled" asks for no cancellation.
 
