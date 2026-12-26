@@ -1,0 +1,37 @@
+{
+  "id": "COR-276",
+  "title": "With an again, a lookup asks its question each time, and the yes is for the last one",
+  "graph": "graphs/moments.json",
+  "change": [
+    {"op": "add", "path": "/flows/opening/steps/1/on/found", "value": {"then": "finish", "say": "opening.found", "asks": {"line": "opening.want", "yes": "book", "again": "opening.want"}}}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "what's the first on Friday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "first_opening", "arguments": {"day": "friday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "found", "fields": {"time": "09:00"}},
+      "effects": [
+        {"type": "say", "line": "opening.found", "values": {"offer_time": "09:00", "day": "friday"}, "text": "The first one on Friday is nine."},
+        {"type": "say", "line": "opening.want", "text": "Do you want it?"}
+      ] },
+    { "event": {"type": "heard", "text": "and on Monday?", "reading": {"intents": [{"id": "opening", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "first_opening", "arguments": {"day": "monday"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "found", "fields": {"time": "09:00"}},
+      "effects": [
+        {"type": "say", "line": "opening.found", "values": {"offer_time": "09:00", "day": "monday"}, "text": "The first one on Monday is nine."},
+        {"type": "say", "line": "opening.want", "text": "Do you want it?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] }
+  ]
+}

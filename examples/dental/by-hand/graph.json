@@ -552,7 +552,7 @@
   "intents": {
     "book_visit": {
       "kind": "flow",
-      "description": "The caller wants to book a new visit, such as a cleaning, a checkup or whitening."
+      "description": "The caller wants to book a new visit, such as a cleaning, a checkup or whitening, or wants a time or asks if it is open, such as \"do you have eleven?\" after we named another one."
     },
     "move_visit": {
       "kind": "flow",
@@ -592,7 +592,7 @@
     },
     "find_opening": {
       "kind": "flow",
-      "description": "The caller asks which times are open on a day, or when the first open time is, without booking yet."
+      "description": "The caller asks which times are open on a day, or when the first open time is, without booking yet and without naming a time."
     },
     "my_visit": {
       "kind": "flow",
@@ -1884,6 +1884,7 @@
               "say": "find_opening.first_opening.found",
               "asks": {
                 "line": "find_opening.want",
+                "again": "find_opening.want",
                 "yes": "book_visit"
               }
             },
@@ -2165,14 +2166,6 @@
         {
           "text": "What can I help you with?",
           "weight": 35
-        },
-        {
-          "text": "Sure, what do you need?",
-          "weight": 20
-        },
-        {
-          "text": "Of course. What can I help with?",
-          "weight": 15
         }
       ]
     },
