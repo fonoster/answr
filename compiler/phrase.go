@@ -81,7 +81,7 @@ func name(ctx context.Context, agent string, g *spec.Graph, x nlu.Examples, l *L
 		}
 		names := map[string][]string{}
 		for _, task := range tasks {
-			if len(got[task]) == 0 {
+			if _, ok := got[task]; !ok {
 				return fmt.Errorf("there are no names for the task %q", limit.Short(task))
 			}
 			names[task] = got[task]

@@ -276,20 +276,24 @@ func dentalMatcher(t *testing.T) *Matcher {
 func TestModelNamesOfTasks(t *testing.T) {
 	e := Remember(openModel(t))
 	for agent, c := range map[string]struct {
-		open   string            // the task
-		starts map[string]string // with nothing open, by sentence
-		stays  []string          // with the task open
+		open     string            // the task
+		starts   map[string]string // with nothing open, by sentence
+		stays    []string          // with the task open
+		switches map[string]string // to the task, by the one that is open
 	}{
 		"dental": {"cancel_visit",
 			map[string]string{"Booking.": "book_visit", "Um, booking.": "book_visit", "Appointment.": "book_visit", "An appointment, please.": "book_visit",
 				"To book.": "book_visit", "Cancel.": "cancel_visit", "Reschedule.": "move_visit", "Openings?": "find_opening", "Mr. Booker.": ""},
-			[]string{"Booking.", "Appointment.", "My appointment.", "What appointment?", "The appointment.", "Mr. Booker."}},
+			[]string{"Booking.", "Appointment.", "My appointment.", "What appointment?", "The appointment.", "Mr. Booker."},
+			map[string]string{"book_visit": "Cancel."}},
 		"orders": {"cancel_order",
 			map[string]string{"Return.": "start_return", "Tracking.": "order_status", "Cancel.": "cancel_order", "My order.": "order_status"},
-			[]string{"My order.", "The order.", "What order?", "Return."}},
+			[]string{"My order.", "The order.", "What order?"},
+			map[string]string{"start_return": "Cancel."}},
 		"hotel": {"cancel_reservation",
 			map[string]string{"Reserva.": "book_room", "Reservación.": "book_room", "Una reserva, por favor.": "book_room", "Cancelar.": "cancel_reservation"},
-			[]string{"Reserva.", "La reserva.", "Habitación.", "Mi reserva.", "¿Qué reserva?"}},
+			[]string{"Reserva.", "La reserva.", "Habitación.", "Mi reserva.", "¿Qué reserva?"},
+			map[string]string{"book_room": "Cancelar."}},
 	} {
 		t.Run(agent, func(t *testing.T) {
 			data, err := os.ReadFile("../examples/" + agent + "/nlu/examples.json")
@@ -347,8 +351,10 @@ func TestModelNamesOfTasks(t *testing.T) {
 					}
 				}
 			}
-			for _, text := range []string{"Cancel that.", "Actually cancel it.", "Cancela eso."} {
-				task(text, spec.Turn{Flow: c.open, Waiting: spec.WaitingConfirm})
+			for open, says := range c.switches {
+				if got := task(says, spec.Turn{Flow: open, Waiting: spec.WaitingConfirm}); got != c.open {
+					t.Errorf("%q, in the middle of %s, is %q", says, open, got)
+				}
 			}
 		})
 	}

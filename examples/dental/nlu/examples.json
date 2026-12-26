@@ -408,10 +408,6 @@
    "canceling my cleaning for tomorrow",
    "can you cancel me for tomorrow",
    "money's a little tight right now so i need to cancel my whitening"
-  ],
-  "alone": [
-   "cancellation",
-   "a cancellation"
   ]
  },
  "deny": {
@@ -1423,10 +1419,6 @@
    "my appointment's at nine and that's just too early for me can i get something later instead",
    "i want a different time for the appointment i already have",
    "i'd like to keep my appointment but on another day"
-  ],
-  "alone": [
-   "rescheduling",
-   "a change of appointment"
   ]
  },
  "new_patients": {

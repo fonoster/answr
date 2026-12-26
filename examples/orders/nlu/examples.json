@@ -129,10 +129,6 @@
       "void my order please",
       "actually let's cancel it instead",
       "please cancel everything I ordered"
-    ],
-    "alone": [
-      "cancellation",
-      "a cancellation"
     ]
   },
   "cancel_policy": {
@@ -265,10 +261,6 @@
       "I gotta work a double on friday so is monday open for my delivery",
       "I'm having a party saturday and need the dishes before then, can you bring my delivery up to friday",
       "I'd like to pick a new day for my order to come"
-    ],
-    "alone": [
-      "delivery change",
-      "a delivery change"
     ]
   },
   "delivery_hours": {
@@ -1884,11 +1876,6 @@
       "the shade on my lamp is torn",
       "now I need a return for my mother's order as well, hers came broken",
       "the handle fell off the first time I used the pot so I'm sending it back"
-    ],
-    "alone": [
-      "return",
-      "a return",
-      "returns"
     ]
   },
   "stop_task": {

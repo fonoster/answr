@@ -1,5 +1,5 @@
 {
-  "input": "sha256:f88ad68e62fe93560d2d854353739a30b7a913c2d6ad453328658f710eca407b",
+  "input": "sha256:3a1b67811a4c77e4cc36efebe92f837fb0f641e4cfb406a76693cefed19a1df8",
   "answer": {
     "book_visit": [
       "booking",
@@ -10,14 +10,8 @@
       "visit",
       "a visit"
     ],
-    "cancel_visit": [
-      "cancellation",
-      "a cancellation"
-    ],
-    "move_visit": [
-      "rescheduling",
-      "a change of appointment"
-    ],
+    "cancel_visit": [],
+    "move_visit": [],
     "find_opening": [
       "openings",
       "availability"

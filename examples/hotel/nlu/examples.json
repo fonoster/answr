@@ -565,10 +565,6 @@
       "no pues con ese costo mejor cancele la que ya tengo reservada",
       "al final no viajamos, ¿me cancela el cuarto?",
       "quiero cancelar la reservación de mi jefe, el señor Tomás Aguilar, la del jueves"
-    ],
-    "alone": [
-      "cancelación",
-      "una cancelación"
     ]
   },
   "change_reservation": {
