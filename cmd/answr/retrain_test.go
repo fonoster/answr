@@ -310,7 +310,7 @@ var modelBundles = map[string][]byte{}
 // modelBundle is a copy of the bundle of an example with the real model, which is trained once for all tests.
 func modelBundle(t *testing.T, example string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), example+".answr")
+	path := filepath.Join(t.TempDir(), filepath.Base(example)+".answr")
 	if modelBundles[example] == nil {
 		if got := run(t, cli.OpenModel, "retrain", filepath.Join(repo, "examples", example), "-o", path); got.code != 0 {
 			t.Fatalf("got %+v", got)

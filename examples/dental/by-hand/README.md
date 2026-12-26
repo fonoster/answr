@@ -12,6 +12,7 @@ go run ./cmd/answr run by-hand.answr --tools examples/dental/fake-tools.json
 | Say | What it shows |
 | :--- | :--- |
 | "How much is a cleaning?", "yes", "not yet", "where are you?", "okay" | An answer leaves you the word, and the task waits |
+| "What's your first opening on Tuesday?", "do you have eleven o'clock?" | Another time than the one offered is checked, and booked |
 | "It's for my son", in the middle of a booking | Your name isn't his |
 | "My crown came off", "yes" | The question offers what fits |
 | "I have a terrible toothache", "yes", "yes", "book me a cleaning" | Nothing is booked in an emergency |
