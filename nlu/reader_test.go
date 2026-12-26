@@ -36,6 +36,7 @@ type readingCase struct {
 type readingItem struct {
 	Turn    caseTurn      `json:"turn"`
 	Matches fakeMatcher   `json:"matches"`
+	Words   fakeWords     `json:"words"`
 	Text    *string       `json:"text"`
 	Final   bool          `json:"final"`
 	Ended   bool          `json:"ended"`
@@ -70,6 +71,18 @@ func (f fakeMatcher) Match(_ context.Context, text string) (Match, error) {
 	return Match(m), nil
 }
 
+// fakeWords says which intents have a word in their phrasings.
+type fakeWords map[string][]string
+
+type wordsMatcher struct {
+	fakeMatcher
+	words fakeWords
+}
+
+func (m wordsMatcher) Explains(word string, intents []string) (explains, known bool) {
+	return slices.ContainsFunc(m.words[word], func(i string) bool { return slices.Contains(intents, i) }), m.words != nil
+}
+
 func runReading(ctx context.Context, data []byte) error {
 	var c readingCase
 	if err := json.Unmarshal(data, &c, json.RejectUnknownMembers(true)); err != nil {
@@ -97,7 +110,7 @@ func (i readingItem) run(ctx context.Context, g *spec.Graph) error {
 	if i.Text == nil || i.Reading == nil {
 		return errors.New("needs a text and a reading")
 	}
-	r, err := NewReader(g, i.Matches)
+	r, err := NewReader(g, wordsMatcher{i.Matches, i.Words})
 	if err != nil {
 		return err
 	}

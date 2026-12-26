@@ -65,7 +65,7 @@ var names = lang.Names{
 		children son sons daughter daughters wife husband mother mom father dad brother sister baby girl woman lady person people
 		partner spouse grandmother grandfather grandson granddaughter aunt uncle cousin myself himself herself name names surname
 		spelled spelt spell spelling misspelled misspelt letters hyphen dash apostrophe double anonymous private personal none
-		unknown regarding concerning actually instead except until till before after since during around near circumstances stress
+		odd unknown regarding concerning actually instead except until till before after since during around near circumstances stress
 		control construction review age okay alright goodness god representative operator agent robot human machine complicated
 		confidential raining snowing depends forget forgetting necessary simple louder slower clearer personally seriously literally
 		obviously totally completely fully clearly frankly generally usually hopefully unfortunately ridiculous annoying frustrating

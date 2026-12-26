@@ -17,6 +17,8 @@ import (
 type Language interface {
 	// Hear finds the value of an entity in a sentence. False: the sentence has none.
 	Hear(text string, e spec.Entity, h Hint) (Value, bool)
+	// Named is how many values of an entity a sentence leaves open: 2 in "Monday or Tuesday", and 1 in "Monday, no, Tuesday".
+	Named(text string, e spec.Entity, h Hint) int
 	// Say writes a value as it is spoken.
 	Say(e spec.Entity, value any) string
 	// Correct gives a person_name after a correction or a spelling. False: the sentence is not about the name.
@@ -53,6 +55,9 @@ type Language interface {
 	Spelling(text string) bool
 	// FirstNameOnly says that the caller gives only a first name: "First name, Marco."
 	FirstNameOnly(text string) bool
+	// Adds says what a word adds to what was heard, given the word before it. Small: nothing, like "please", "at" next to a time,
+	// or the "morning" of "good morning". When: something about when, that no value has: "after", or "morning" without a time.
+	Adds(word, before string, h Heard) (small, when bool)
 	// WantsAgain says that the caller wants to hear something once more: "what were your hours again?"
 	WantsAgain(text string) bool
 }
@@ -63,6 +68,9 @@ type Correction struct {
 	Expected bool   // we just asked for the name
 	Refused  bool   // only a sentence that turns Before down is a correction: "it's Sofia, not Safia"
 }
+
+// Heard are the kinds of values that a sentence gave.
+type Heard struct{ Time, Day, Name bool }
 
 // Hint is what is known about the call when a sentence is heard.
 type Hint struct {
@@ -246,6 +254,61 @@ func (l language) moments(s Sentence, h Hint, kind Kind) []Mention {
 	return slices.DeleteFunc(l.keep(s, all, things), func(m Mention) bool { return m.Kind != kind })
 }
 
+func (l language) Named(text string, e spec.Entity, h Hint) int {
+	s := Parse(text)
+	var all []Mention
+	var things []Sentence
+	kind := Choice
+	switch e.Type {
+	case typeChoice:
+		all = choices(s, e.Values)
+	case typeWeekday, typeTime:
+		if e.Type == typeWeekday {
+			kind = Day
+		} else {
+			kind = Time
+		}
+		days := l.grammar.Days(s, newCalendar(h.Date))
+		all = slices.Concat(days, l.grammar.Times(s, days))
+		slices.SortStableFunc(all, func(a, b Mention) int { return a.From - b.From })
+		for _, thing := range h.Things {
+			things = append(things, Parse(thing))
+		}
+	}
+	fates := l.fates(s, all, things)
+	var named, turned []Mention
+	for i, m := range all {
+		if i > 0 && l.fixes(s, all[i-1].To, m.From) {
+			named = nil
+		}
+		like := func(o Mention) bool { return o.same(m) && o.choice == m.choice }
+		switch {
+		case m.Kind != kind || fates[i] == elsewhere || m.Weak && !h.Expected:
+		case fates[i] == refused:
+			turned = append(turned, m)
+			if len(named) > 0 && !slices.ContainsFunc(named, like) { // "Monday I'm busy, that won't work Wednesday"
+				named = append(named, m)
+			}
+		case slices.ContainsFunc(turned, like): // "never Wednesday, I'm there on Wednesdays"
+			named = append(named, m, m)
+		case !slices.ContainsFunc(named, like):
+			named = append(named, m)
+		}
+	}
+	return len(named)
+}
+
+// fixes says that the words from from up to to replace what came before them: "no, wait".
+func (l language) fixes(s Sentence, from, to int) bool {
+	n := l.grammar.Names()
+	for i := from; i < to; i++ {
+		if n.Fix[s.Text(i)] || s.Find(i, to, n.Means) == i {
+			return true
+		}
+	}
+	return false
+}
+
 type fate int
 
 const (
@@ -256,6 +319,17 @@ const (
 
 // keep drops what the caller turns down, and what is not about the visit they want.
 func (l language) keep(s Sentence, all []Mention, things []Sentence) []Mention {
+	fates := l.fates(s, all, things)
+	var out []Mention
+	for i, m := range all {
+		if fates[i] == kept {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func (l language) fates(s Sentence, all []Mention, things []Sentence) []fate {
 	fates := make([]fate, len(all))
 	linked := make([]bool, len(all)) // it got its fate from the other half of the same moment
 	for i, m := range all {
@@ -287,13 +361,7 @@ func (l language) keep(s Sentence, all []Mention, things []Sentence) []Mention {
 	if len(all) > 0 && all[0].Kind != Choice {
 		l.weigh(s, all, fates, things)
 	}
-	var out []Mention
-	for i, m := range all {
-		if fates[i] == kept {
-			out = append(out, m)
-		}
-	}
-	return out
+	return fates
 }
 
 // choices finds every name of a value. Of names inside one another, only the longest counts.

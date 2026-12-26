@@ -33,6 +33,7 @@ type Head struct {
 	aloneOwner    []int32   // the intent of each of those
 	minConfidence float64
 	minSimilarity float64
+	vocabulary    map[string][]int32 // the intents that have a word in their phrasings, by position. Nil for a head from before it was kept
 }
 
 type header struct {
@@ -55,6 +56,7 @@ type metadata struct {
 	MinConfidence string `json:"minConfidence"`
 	MinSimilarity string `json:"minSimilarity"`
 	Words         string `json:"words,omitzero"`
+	Vocabulary    string `json:"vocabulary,omitzero"`
 }
 
 type tensor struct {
@@ -106,6 +108,13 @@ func (h *Head) Bytes() ([]byte, error) {
 	}
 	if h.words > 0 {
 		head.Metadata.Words = strconv.Itoa(h.words)
+	}
+	if h.vocabulary != nil {
+		vocabulary, err := json.Marshal(h.vocabulary, json.Deterministic(true))
+		if err != nil {
+			return nil, fmt.Errorf("writing the vocabulary: %w", err)
+		}
+		head.Metadata.Vocabulary = string(vocabulary)
 	}
 	text, err := json.Marshal(head)
 	if err != nil {
@@ -244,6 +253,16 @@ func (m metadata) read() (*Head, error) {
 	for i, intent := range h.intents[1:] {
 		if before := h.intents[i]; strings.Compare(before, intent) >= 0 {
 			return nil, fmt.Errorf("intents are not sorted, or repeated: %q comes after %q", intent, before)
+		}
+	}
+	if m.Vocabulary != "" {
+		if err := json.Unmarshal([]byte(m.Vocabulary), &h.vocabulary); err != nil {
+			return nil, fmt.Errorf("vocabulary: %w", err)
+		}
+		for word, owners := range h.vocabulary {
+			if slices.ContainsFunc(owners, func(i int32) bool { return i < 0 || int(i) >= len(h.intents) }) {
+				return nil, fmt.Errorf("vocabulary: %q has an intent that is not one of the %d", word, len(h.intents))
+			}
 		}
 	}
 	if err := json.Unmarshal([]byte(m.Model), &h.model, json.RejectUnknownMembers(true)); err != nil {

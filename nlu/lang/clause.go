@@ -61,6 +61,7 @@ func (l language) weigh(s Sentence, all []Mention, fates []fate, things []Senten
 		rescued  []int // those that it turned down, until "but it'll do"
 		supposed []int // the values of every Supposed clause
 	)
+	wanted := make([]bool, len(all))
 	var stance Stance
 	for _, c := range clauses(l.grammar, s, all) {
 		var in []int
@@ -90,6 +91,9 @@ func (l language) weigh(s Sentence, all []Mention, fates []fate, things []Senten
 			stance, at = was, c.From
 		}
 		listed, rescued = nil, nil
+		for _, i := range in {
+			wanted[i] = stance == Wanted
+		}
 		switch stance {
 		case Turned:
 			hit := l.turned(s, all, in, at)
@@ -117,6 +121,14 @@ func (l language) weigh(s Sentence, all []Mention, fates []fate, things []Senten
 		for j, m := range all {
 			if m.Kind == all[i].Kind && fates[j] == kept && !slices.Contains(supposed, j) {
 				set(fates, []int{i}, elsewhere)
+			}
+		}
+	}
+	// "Any day but Friday, Friday I sleep in" never takes it back, as "Friday works" does.
+	for i, m := range all {
+		for j := range i {
+			if fates[i] == kept && fates[j] == refused && all[j].same(m) && !wanted[i] {
+				fates[i] = refused
 			}
 		}
 	}

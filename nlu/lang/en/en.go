@@ -38,6 +38,9 @@ var (
 		"i cant|cannot", "i can not", "im not free|available")
 
 	outside = lang.NewPhrases("until|till|til|before|since|through") // before a day or a time
+	// A time that only starts or ends when they can: "after two", "three thirty or later".
+	atLeast = lang.NewPhrases("after", "no earlier|later than", "any time|anytime past|from")
+	orMore  = lang.NewPhrases("or|and later|after|earlier|before|sooner|onwards|on", "onwards")
 	// Their week and their day, before the value and after it.
 	dayOut = lang.NewPhrases("i|we work", "im|were|is|shes|hes working|busy|away", "in|at school|work", "have the|my kids", "have work|school|class",
 		"see|to you")
@@ -253,7 +256,7 @@ func (e english) Times(s lang.Sentence, days []lang.Mention) []lang.Mention {
 }
 
 // Words that change a time for another: "nine, sorry, ten".
-var corrections = []string{"sorry", "no", "wait", "actually", "i", "mean", "meant", "make", "that", "scratch", "oh", "oops", "or", "rather", "better", "say", "um", "uh", "well", "if", "not"}
+var corrections = []string{"sorry", "no", "wait", "actually", "i", "mean", "meant", "make", "that", "scratch", "oh", "oops", "rather", "better", "say", "um", "uh", "well", "if", "not"}
 
 // timeAt reads the time at i. A To beyond i without a time says how much isn't one.
 func (e english) timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
@@ -308,6 +311,8 @@ func (e english) timeAt(s lang.Sentence, i int) (lang.Mention, bool) {
 		return m, false // "either of the two", "at 12 Main Street"
 	case hour < 1 || hour > 23, s.Is(i-1, labels...), s.Stop(m.To) == 0 && s.Is(m.To, counted...), s.Extra(i, m.To, isNumber) >= 3:
 		return m, false
+	case m.Weak && s.Is(i-1, "shes", "hes"):
+		return m, false // "she's five"
 	case s.Is(i, "ones") && !s.Is(i-1, "at") && s.Stop(s.Back(i, filler...)) == 0:
 		return m, false // "the first one's fine"
 	case m.Weak && s.Is(i, "one"):
@@ -495,6 +500,9 @@ func (e english) Elsewhere(s lang.Sentence, m lang.Mention, all []lang.Mention, 
 			return true
 		}
 	} else {
+		if s.Before(s.Back(m.From, "like", "around", "about", "maybe"), atLeast) || s.After(m.To, orMore) {
+			return true
+		}
 		if s.Before(m.From, dueBy) || s.Before(m.From, hourOut) || s.Is(m.From-1, "from") && s.Is(m.To, "to") {
 			return true
 		}
@@ -509,6 +517,8 @@ func (e english) Elsewhere(s lang.Sentence, m lang.Mention, all []lang.Mention, 
 
 var (
 	my        = lang.NewPhrases("my")
+	have      = lang.NewPhrases("i|we have|got", "ive|weve got")
+	gone      = lang.NewPhrases("is|was gone|off|canceled|cancelled|out")
 	after     = lang.NewPhrases("after")
 	aWeek     = lang.NewPhrases("week")
 	fromOrOne = lang.NewPhrases("from", "the one on")
@@ -571,12 +581,18 @@ func (english) visit(s lang.Sentence, m lang.Mention, start int, things []lang.S
 			}
 		}
 	}
+	if m.Kind == lang.Day && s.Stop(start) == 0 && s.Before(start, have) { // "change a cleaning I have on Thursday"
+		at := s.Back(start, "i", "we", "have", "got", "ive", "weve") - 1
+		if s.Is(at, visits...) || s.Named(at, at+1, things) {
+			return true
+		}
+	}
 	if s.Stop(m.To) != 0 || !s.Is(m.From-1, "the") {
 		return false
 	}
 	changes := slices.ContainsFunc(s[:m.From], func(w lang.Word) bool { return moves(w) || strings.HasPrefix(w.Text, "cancel") })
 	if s.Is(m.To, "one") {
-		return changes
+		return changes || s.After(m.To+1, gone)
 	}
 	named := false
 	for to := m.To + 1; to <= min(m.To+5, len(s)); to++ {

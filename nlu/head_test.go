@@ -118,6 +118,7 @@ func TestReadHeadRefuses(t *testing.T) {
 		{"a null threshold", `"0.50"`, `"null"`, "not a number"},
 		{"a threshold under 0", `"0.50"`, `"-0.1"`, "not a number"},
 		{"a threshold over 1", `"0.50"`, `"1.1"`, "not a number"},
+		{"a vocabulary with an intent that isn't there", `{\"a\":[0`, `{\"a\":[2`, "not one of the 2"},
 		{"words that aren't there", `"format":`, `"words":"4","format":`, "coef"},
 		{"no words", `"format":`, `"words":"0","format":`, "words"},
 		{"words that aren't a number", `"format":`, `"words":"+4","format":`, "words"},
@@ -135,7 +136,7 @@ func TestReadHeadRefuses(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			changed := strings.Replace(header, c.old, c.new, 1)
 			if c.name == "a missing key" {
-				changed = strings.Replace(changed, ",}", "}", 1)
+				changed = strings.Replace(strings.Replace(changed, ",}", "}", 1), ",,", ",", 1)
 			}
 			if changed == header {
 				t.Fatalf("nothing to change in %s", header)

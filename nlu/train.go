@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/fonoster/answr/spec"
@@ -38,6 +39,7 @@ func Learn(ctx context.Context, e Embedder, x Examples) (*Head, []Result, error)
 
 func learn(ctx context.Context, e Embedder, x Examples, words int) (*Head, []Result, error) {
 	h := &Head{model: e.Model(), words: words, intents: slices.Sorted(maps.Keys(x))}
+	h.vocabulary = vocabulary(h.intents, x)
 	var texts []string
 	var spelled [][]feature
 	var round []int // of each phrasing. It is what the classifier of that round isn't trained on
@@ -365,4 +367,19 @@ func largest(a []float64) float64 {
 		top = max(top, math.Abs(x))
 	}
 	return top
+}
+
+// vocabulary says which intents have each word in their phrasings.
+func vocabulary(intents []string, x Examples) map[string][]int32 {
+	out := map[string][]int32{}
+	for i, intent := range intents {
+		for _, text := range slices.Concat(x[intent].Train, x[intent].Alone) {
+			for _, word := range strings.Fields(Clean(text)) {
+				if of := out[word]; len(of) == 0 || of[len(of)-1] != int32(i) {
+					out[word] = append(of, int32(i))
+				}
+			}
+		}
+	}
+	return out
 }
