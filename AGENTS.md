@@ -69,7 +69,8 @@ go run ./cmd/answr serve dental.answr
 go build -o answr ./cmd/answr && .scripts/make-agents.sh ./answr
 .scripts/release.sh v0.0.0 macos-arm64
 ```
-A tag `v*` makes a release. Before it, run the Release workflow by hand on `main`: only then and for a tag do the tests run on macOS.
+A tag `v*` makes a release. Before it, run the Release workflow by hand on `main`: only then and for a tag do
+all the tests run on macOS and on Linux arm64.
 Its file names never change, because the README downloads `releases/latest/download/<name>`.
 It has a card to share, drawn from the titles of its pull requests, so write them for people who use Answr.
 Building needs cgo and a C compiler, because of `nlu/onnx`.
