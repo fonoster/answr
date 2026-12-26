@@ -299,8 +299,9 @@ More follow from the open question:
   for the active flow, or else a request for the flow that asks for it soonest.
 - **A lookup that is a part of the open task isn't started.** When that task collects all its slots and makes all its calls, with the
   same `with`, the runtime reads the request as an `inform`. "Actually, is three open?" at "shall I book it?" checks three and reads it
-  back. Without a value it is a question, and runs as any lookup does: "and when is mine?" at "shall I cancel it?" gets its answer, and
-  then the open question again. It says nothing about a no before it.
+  back. Without a value that the lookup collects it is a question, and runs as any lookup does: "and when is mine?" at "shall I
+  cancel it?" gets its answer, and then the open question again. So does one in a task with a `write` that no `confirm`
+  comes before, since a question must not send it. It says nothing about a no before it.
 - "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
   value. At an `offer`, so does "make it Thursday".
 
