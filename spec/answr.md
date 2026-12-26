@@ -457,16 +457,19 @@ position ("the first one") or with any value that fits a single option ("Friday"
 
 A line has a `text`, and can have other `ways` to say it, each with a `weight`: how usual it is.
 
-- **A line is first said as its `text`.** When that would be the same words again in this call, it is said in the wording
-  that was said the fewest times, and among those the one with the highest `weight`. With other values the words aren't the same.
+- **Which wording is said**: of the `text` and the `ways`, those that were said the fewest times in this call, and among those one
+  that is drawn with the seed, by `weight`. So two calls don't sound the same, and one call doesn't repeat itself. The `text`
+  has the weight of the way with the same words, else the highest one of its line.
+- **A wording with a recording goes first.** A host can tell the runtime which texts are recorded. When any of those that could be
+  drawn is, the others are left out, since a voice would start them later. With no such host, all are alike.
 - `repeat` says the last reply word for word, and so does a reply that is said again because it was `unheard`.
 - **A wording that uses other slots than the `text` is never said**, or a yes could agree to a value that nobody heard.
 - With a `policy.variety` of 0, a line is always said as its `text`. Any other value does the above.
 - **`closing` has the wordings for the end of a reply**, when nothing is open and [no offer follows](#when-a-task-is-over). They
-  take the place of `text` and `ways` there. One that was said the fewest times is drawn with the seed, by `weight`. They make no
-  offer of more help: only `completed` does.
+  take the place of `text` and `ways` there. They are drawn in the same way. When none of them is recorded and the line as it was
+  drawn is, it stays. They make no offer of more help: only `completed` does.
 - **How the seed draws**, from 0 up to `n`: the 32 bit FNV-1a of `<seed>/<number of the sentence>/<what>`, modulo `n`. For an offer,
-  `what` is `offer` and `n` is 100. For a closing, they are the id of the line and the sum of the weights.
+  `what` is `offer` and `n` is 100. For a wording, they are the id of the line and the sum of the weights.
 
 ### Lines the runtime uses by name
 

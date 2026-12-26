@@ -85,42 +85,21 @@ func (t *turn) close() {
 	if !ok || last.Line != reply[len(reply)-1].Line || last.Text != reply[len(reply)-1].Text {
 		return
 	}
-	ways := closings(t.graph, last)
-	if len(ways) == 0 {
+	l := t.graph.Lines[last.Line]
+	ways := filled(t.graph, l, l.Closing, last.Values)
+	if t.graph.Policy.Variety == 0 || len(ways) == 0 {
 		return
 	}
-	if t.state.Said == nil {
-		t.state.Said = map[string]int{}
-	}
-	if t.state.Said[last.Text]--; t.state.Said[last.Text] <= 0 {
+	if t.state.Said[last.Text] > 1 {
+		t.state.Said[last.Text]--
+	} else {
 		delete(t.state.Said, last.Text)
 	}
-	fewest := t.state.Said[slices.MinFunc(ways, func(a, b spec.Way) int { return t.state.Said[a.Text] - t.state.Said[b.Text] }).Text]
-	ways = slices.DeleteFunc(ways, func(w spec.Way) bool { return t.state.Said[w.Text] > fewest })
-	total := 0
-	for _, w := range ways {
-		total += w.Weight
+	text := t.pick(last.Line, ways)
+	if t.recorded(spec.Way{Text: text}) || !t.recorded(spec.Way{Text: last.Text}) {
+		last.Text = text
 	}
-	at := t.draw(last.Line, total)
-	i := slices.IndexFunc(ways, func(w spec.Way) bool { at -= w.Weight; return at < 0 })
-	last.Text = ways[i].Text
-	t.state.Said[last.Text]++
+	t.saidOnce(last.Text)
 	t.effects[len(t.effects)-1] = last
 	t.state.Reply = append(slices.Clone(reply[:len(reply)-1]), last)
-}
-
-// closings are the wordings of a line for the end of a reply, with its values.
-func closings(g *spec.Graph, line spec.Say) []spec.Way {
-	if g.Policy.Variety == 0 {
-		return nil
-	}
-	l := g.Lines[line.Line]
-	var ways []spec.Way
-	for _, way := range l.Closing {
-		if slices.Equal(slotsIn(way.Text), slotsIn(l.Text)) {
-			way.Text, _ = fillIn(g, way.Text, line.Values)
-			ways = append(ways, way)
-		}
-	}
-	return ways
 }

@@ -41,11 +41,12 @@ func (s *serving) connectSpeech(a *served) error {
 		return err
 	}
 	voice, noVoice := speech.Voice{Name: want.Voice, TTS: onlyRecorded{}}, ""
+	has := func(text string) bool {
+		_, ok := a.bundle.Clips[spec.ClipID(want.Voice, text)]
+		return ok
+	}
 	if recorded {
-		a.bundle.Graph = core.OnlyRecorded(a.bundle.Graph, func(text string) bool {
-			_, ok := a.bundle.Clips[spec.ClipID(want.Voice, text)]
-			return ok
-		})
+		a.bundle.Graph = core.OnlyRecorded(a.bundle.Graph, has)
 	} else {
 		if voice, noVoice, err = s.voice(a, want.Voice); err != nil {
 			return err
@@ -62,6 +63,9 @@ func (s *serving) connectSpeech(a *served) error {
 		return s.wrong(hears, err)
 	}
 	voice.Clips = speech.Recordings(a.bundle.Clips)
+	graph := *a.bundle.Graph
+	graph.Recorded = has
+	a.bundle.Graph = &graph
 	a.speech = &engine.Speech{STT: stt, Model: model, Voice: voice}
 	return nil
 }

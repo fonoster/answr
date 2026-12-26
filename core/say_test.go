@@ -69,3 +69,18 @@ func TestOnlyRecorded(t *testing.T) {
 		t.Error("the graph itself changed")
 	}
 }
+
+// Where a voice has recordings, a wording that would start later is only said when all the recorded ones were.
+func TestRecordedWordingsGoFirst(t *testing.T) {
+	g := loadGraph(t, dentalGraph)
+	const line, only = "book_visit.name", "Can I get your first and last name?"
+	g.Recorded = func(text string) bool { return text == only }
+	for seed := range int64(20) {
+		turn := turn{graph: g, state: spec.State{Seed: seed}}
+		turn.say(line)
+		turn.say(line)
+		if first, second := turn.state.Reply[0].Text, turn.state.Reply[1].Text; first != only || second == only {
+			t.Errorf("seed %d: %q, then %q", seed, first, second)
+		}
+	}
+}

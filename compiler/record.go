@@ -55,7 +55,7 @@ type Voice struct {
 	Speaker  string        // the voice that TTS is asked for
 	Language string
 	Dir      string
-	Ways     int // up to how many recordings of a line with values its other wordings are recorded too. Without it, they are spoken live
+	Ways     int // how many recordings the other wordings of a line with values may take. Without it, they are spoken live
 
 	Price   float64 // in dollars for a million characters
 	MaxCost float64 // in dollars, for what this Voice records

@@ -59,8 +59,8 @@ func TestScript(t *testing.T) {
 		wrong, asked int
 		over         bool
 	}{
-		"as expected":               {most: 1, asked: 14},
-		"questions of its own":      {asks: " Which day would you like?", most: 1, wrong: 9, asked: 14},
+		"as expected":               {most: 1, asked: 18},
+		"questions of its own":      {asks: " Which day would you like?", most: 1, wrong: 9, asked: 18},
 		"it stops before the limit": {most: 0.0001, over: true},
 	} {
 		t.Run(name, func(t *testing.T) {

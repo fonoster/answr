@@ -19,6 +19,10 @@ type Graph struct {
 	Completed Completed         `json:"completed"`
 	Lines     map[string]Line   `json:"lines"`
 	Policy    Policy            `json:"policy"`
+
+	// Recorded says if a text has a recording. It isn't part of the file: a host sets it for a voice that starts later without
+	// one. nil makes all wordings alike.
+	Recorded func(text string) bool `json:"-"`
 }
 
 // GraphAgent says whose graph it is.

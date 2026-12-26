@@ -1,0 +1,35 @@
+{
+  "id": "COR-212",
+  "title": "Each line is said in a wording that is drawn, the first time too, and in all of them before one comes again",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op":"replace","path":"/policy/variety","value":0.7},
+    {"op":"add","path":"/lines/answer.hours/ways","value":[{"text":"Nine o'clock.","weight":3},{"text":"We open at nine.","weight":1},{"text":"From nine.","weight":2}]}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 3},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"From nine."},
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"We open at nine."},
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"Nine o'clock."},
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"From nine."},
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] }
+  ]
+}
