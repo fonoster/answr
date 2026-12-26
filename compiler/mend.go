@@ -90,7 +90,11 @@ func (m *Mended) question(agent string) (string, error) {
 	if err := draft.Canonicalize(); err != nil {
 		return "", err
 	}
-	sentences, err := json.Marshal(m.said, json.Deterministic(true))
+	said := map[string][]string{}
+	for intent, p := range m.Examples {
+		said[intent] = p.Train // the LLM never sees the test
+	}
+	sentences, err := json.Marshal(said, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}
@@ -183,23 +187,24 @@ func (s *Source) patched(a *spec.Agent, answer jsontext.Value) (*Source, error) 
 	if err != nil {
 		return nil, err
 	}
-	said, err := s.reworded(g, p)
+	x, err := s.reworded(g, p)
 	if err != nil {
 		return nil, err
 	}
-	return source(a, graph, mended, said)
+	return source(a, graph, mended, x)
 }
 
-// reworded are the sentences of every intent of g.
-func (s *Source) reworded(g *spec.Graph, p patch) (map[string][]string, error) {
-	said := map[string][]string{}
+// reworded are the sentences of every intent of g. Those of the test stay as they are, and a new intent has none.
+func (s *Source) reworded(g *spec.Graph, p patch) (nlu.Examples, error) {
+	said, tests := map[string][]string{}, map[string][]string{}
 	for _, intent := range append(slices.Collect(maps.Keys(g.Intents)), spec.OffMap) {
-		change := p.Sentences[intent]
+		change, old := p.Sentences[intent], s.Examples[intent]
 		drop := map[string]bool{}
 		for _, text := range change.Drop {
 			drop[nlu.Clean(text)] = true
 		}
-		said[intent] = slices.Concat(slices.DeleteFunc(slices.Clone(s.said[intent]), func(text string) bool { return drop[nlu.Clean(text)] }), change.Add)
+		said[intent] = slices.Concat(slices.DeleteFunc(slices.Clone(old.Train), func(text string) bool { return drop[nlu.Clean(text)] }), change.Add)
+		tests[intent] = append([]string{}, old.Check...)
 	}
 	var problems []error
 	for _, intent := range slices.Sorted(maps.Keys(p.Sentences)) {
@@ -207,5 +212,21 @@ func (s *Source) reworded(g *spec.Graph, p patch) (map[string][]string, error) {
 			problems = append(problems, fmt.Errorf("/sentences: there is no intent %q", limit.Short(intent)))
 		}
 	}
-	return said, errors.Join(problems...)
+	if err := errors.Join(problems...); err != nil {
+		return nil, err
+	}
+	usable, err := sift(said, tests)
+	if err != nil {
+		return nil, err
+	}
+	x := nlu.Examples{}
+	for intent, sentences := range usable {
+		x[intent] = nlu.Phrasings{Train: sentences, Check: tests[intent]}
+	}
+	names := map[string][]string{}
+	for intent, p := range s.Examples {
+		names[intent] = p.Alone
+	}
+	named(x, names)
+	return x, nil
 }

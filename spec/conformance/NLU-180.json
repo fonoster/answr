@@ -1,0 +1,58 @@
+{
+  "id": "NLU-180",
+  "title": "The name of a task starts it when nothing is open",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {
+      "turn": {
+        "date": "2026-12-21"
+      },
+      "matches": {
+        "appointment": {
+          "intent": "off_map",
+          "confidence": 0.5,
+          "alone": "book_visit"
+        }
+      },
+      "text": "Appointment.",
+      "reading": {
+        "intents": [
+          {
+            "id": "book_visit",
+            "confidence": 0.5
+          }
+        ],
+        "complete": true,
+        "aside": false
+      },
+      "final": true
+    },
+    {
+      "turn": {
+        "date": "2026-12-21",
+        "flow": "cancel_visit",
+        "waiting": "completed"
+      },
+      "matches": {
+        "appointment": {
+          "intent": "off_map",
+          "confidence": 0.5,
+          "alone": "book_visit"
+        }
+      },
+      "text": "Appointment.",
+      "reading": {
+        "intents": [
+          {
+            "id": "book_visit",
+            "confidence": 0.5
+          }
+        ],
+        "complete": true,
+        "aside": false
+      },
+      "final": true
+    }
+  ]
+}

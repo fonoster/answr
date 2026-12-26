@@ -1,0 +1,52 @@
+{
+  "id": "NLU-183",
+  "title": "Whose visit it is, in any wording",
+  "format": "hear",
+  "entities": "entities",
+  "entity": "name",
+  "date": "2026-12-23",
+  "sentences": {
+    "en": [
+      { "text": "Cancel the visit of Maria Lopez", "value": "Maria Lopez" },
+      { "text": "cancel the visit of maria lopez", "value": "Maria Lopez" },
+      { "text": "Cancel the appointment of my husband Leo Marsh", "value": "Leo Marsh" },
+      { "text": "Maria Lopez's visit needs to be canceled", "value": "Maria Lopez" },
+      { "text": "I want to cancel Maria Lopez's cleaning", "value": "Maria Lopez" },
+      { "text": "cancel the visit in the name of Maria Lopez", "value": "Maria Lopez" },
+      { "text": "cancel the visit that's in Maria Lopez's name", "value": "Maria Lopez" },
+      { "text": "cancel the appointment Maria Lopez has on Friday", "value": "Maria Lopez" },
+      { "text": "cancel the visit that belongs to Maria Lopez", "value": "Maria Lopez" },
+      { "text": "cancel Maria Lopez", "value": "Maria Lopez" },
+      { "text": "where's the order of Nora Fields", "value": "Nora Fields" },
+      { "text": "it's for my husband Leo Marsh", "value": "Leo Marsh" },
+      { "text": "Cancel the visit of Maria.", "value": "Maria", "problem": "partial" },
+      { "text": "cancel the visit for Maria", "value": "Maria", "problem": "partial" },
+      { "text": "Cancel the visit of Dr. Reyes", "value": null },
+      { "text": "cancel the visit of Friday", "value": null },
+      { "text": "cancel the visit of tomorrow", "value": null },
+      { "text": "the visit of last week", "value": null },
+      { "text": "cancel my visit", "value": null },
+      { "text": "book a visit with Maria Lopez", "value": null },
+      { "text": "I have a visit in San Antonio", "value": null }
+    ],
+    "es": [
+      { "text": "Cancele la reserva de María López", "value": "María López" },
+      { "text": "cancele la reserva de maría lópez", "value": "María López" },
+      { "text": "cancele la reserva a nombre de María López", "value": "María López" },
+      { "text": "la reserva que hizo María López", "value": "María López" },
+      { "text": "la reserva es de María López", "value": "María López" },
+      { "text": "cambie la reserva del señor Juan Pérez", "value": "Juan Pérez" },
+      { "text": "¿dónde está el pedido de Nora Campos?", "value": "Nora Campos" },
+      { "text": "es para mi esposo Leo Marsh", "value": "Leo Marsh" },
+      { "text": "cancele la reserva de María", "value": "María", "problem": "partial" },
+      { "text": "la reserva de la señora López", "value": "López", "problem": "partial" },
+      { "text": "la reserva de la habitación doble", "value": null },
+      { "text": "la reserva de una suite", "value": null },
+      { "text": "la reserva de mañana", "value": null },
+      { "text": "la reserva del viernes", "value": null },
+      { "text": "la reserva de dos noches", "value": null },
+      { "text": "la cita del doctor Reyes", "value": null },
+      { "text": "cancele mi reserva", "value": null }
+    ]
+  }
+}

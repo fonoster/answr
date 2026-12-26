@@ -9,11 +9,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/files"
 	"github.com/fonoster/answr/internal/limit"
+	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -41,36 +43,33 @@ func (c command) retrain(ctx context.Context, args []string) error {
 		return cli.Misuse(errors.New("-o is needed: the file to write"), retrainUsage)
 	}
 
+	start := time.Now()
 	source, err := readSource(dirs[0])
 	if err != nil {
 		return err
 	}
-	return c.pack(ctx, source, *out)
-}
-
-// pack trains the classifier, writes the bundle and says what is in it.
-func (c command) pack(ctx context.Context, s *compiler.Source, path string) error {
 	m, err := c.open()
 	if err != nil {
 		return err
 	}
 	defer m.Close()
-	data, err := s.Pack(ctx, m)
+	return c.pack(ctx, source, m, *out, built{start: start})
+}
+
+// pack trains the classifier, writes the bundle and says what is in it.
+func (c command) pack(ctx context.Context, s *compiler.Source, e nlu.Embedder, path string, b built) error {
+	packed, err := s.Finish(ctx, e)
 	if err != nil {
 		return err
 	}
-	written, err := spec.ReadBundle(data)
+	bundle, err := spec.ReadBundle(packed.Bundle)
 	if err != nil {
 		return err
 	}
-	if err := files.Replace(path, data); err != nil {
+	if err := files.Replace(path, packed.Bundle); err != nil {
 		return err
 	}
-	phrasings := 0
-	for _, p := range s.Examples {
-		phrasings += len(p.Train) + len(p.Check)
-	}
-	fmt.Fprintf(c.out, "%s: %d intents, %d phrasings, %s\n", path, len(s.Examples), phrasings, written.Digest)
+	c.summary(path, s, packed, bundle, b)
 	return nil
 }
 

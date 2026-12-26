@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -44,10 +45,20 @@ type matchCase struct {
 		Owner         []int32     `json:"owner"`
 		MinConfidence float64     `json:"minConfidence"`
 		MinSimilarity float64     `json:"minSimilarity"`
+		Alone         [][]float64 `json:"alone,omitzero"`
+		AloneOwner    []int32     `json:"aloneOwner,omitzero"`
 	} `json:"head"`
 	Vector     []float64 `json:"vector"`
 	Intent     string    `json:"intent"`
 	Confidence float64   `json:"confidence"`
+	Alone      string    `json:"alone,omitzero"`
+}
+
+type wordsCase struct {
+	caseHeader
+	Clean    string             `json:"clean"`
+	Features int                `json:"features"`
+	Values   map[string]float64 `json:"values"`
 }
 
 type trainCase struct {
@@ -125,6 +136,8 @@ func runCase(ctx context.Context, name string, data []byte) error {
 	switch h.Format {
 	case "clean":
 		return runClean(data)
+	case "words":
+		return runWords(data)
 	case "match":
 		return runMatch(ctx, data)
 	case "train":
@@ -172,6 +185,21 @@ func runClean(data []byte) error {
 	return err
 }
 
+func runWords(data []byte) error {
+	c, err := readCase[wordsCase](data)
+	if err != nil {
+		return err
+	}
+	got := map[string]float64{}
+	for _, f := range spell(c.Clean, c.Features) {
+		got[strconv.Itoa(f.at)] = f.value
+	}
+	if !maps.EqualFunc(got, c.Values, func(a, b float64) bool { return math.Abs(a-b) <= 1e-4 }) {
+		return fmt.Errorf("got %v, want %v", got, c.Values)
+	}
+	return nil
+}
+
 func runMatch(ctx context.Context, data []byte) error {
 	c, err := readCase[matchCase](data)
 	if err != nil {
@@ -185,6 +213,8 @@ func runMatch(ctx context.Context, data []byte) error {
 		bias:          toFloat32(c.Head.Bias),
 		vectors:       toFloat32(slices.Concat(c.Head.Vectors...)),
 		owner:         c.Head.Owner,
+		alone:         toFloat32(slices.Concat(c.Head.Alone...)),
+		aloneOwner:    c.Head.AloneOwner,
 		minConfidence: c.Head.MinConfidence,
 		minSimilarity: c.Head.MinSimilarity,
 	}).Bytes()
@@ -203,8 +233,8 @@ func runMatch(ctx context.Context, data []byte) error {
 	if err != nil {
 		return err
 	}
-	if got.Intent != c.Intent || math.Abs(got.Confidence-c.Confidence) > 1e-4 {
-		return fmt.Errorf("got %+v, want %s with %v", got, c.Intent, c.Confidence)
+	if got.Intent != c.Intent || got.Alone != c.Alone || math.Abs(got.Confidence-c.Confidence) > 1e-4 {
+		return fmt.Errorf("got %+v, want %s with %v and alone %q", got, c.Intent, c.Confidence, c.Alone)
 	}
 	return nil
 }
@@ -222,7 +252,7 @@ func runTrain(ctx context.Context, data []byte) error {
 			owner = append(owner, int32(i))
 		}
 	}
-	coef, bias, err := fit(ctx, vectors, owner, len(c.Vectors))
+	coef, bias, err := fit(ctx, newObjective(vectors, nil, 0, owner, len(c.Vectors)))
 	if err != nil {
 		return err
 	}

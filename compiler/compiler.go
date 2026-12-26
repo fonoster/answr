@@ -30,9 +30,7 @@ type Source struct {
 	Files    map[string][]byte // graph.json, nlu/examples.json and maybe live.json, speech.json and the recordings
 	Examples nlu.Examples
 
-	// What the LLM wrote, for Mend. A source that was read from files has neither.
-	draft jsontext.Value
-	said  map[string][]string // by intent
+	draft jsontext.Value // what the LLM wrote, for Mend. A source that was read from files has none
 }
 
 // Write asks the LLM for everything that a bundle says and understands.
@@ -56,24 +54,20 @@ func Write(ctx context.Context, a *spec.Agent, l *LLM) (*Source, error) {
 	if err != nil {
 		return nil, err
 	}
-	said, err := phrase(ctx, a, g, l)
+	x, err := phrase(ctx, a, g, l)
 	if err != nil {
 		return nil, fmt.Errorf("writing the phrasings: %w", err)
 	}
-	return source(a, graph, written, said)
+	return source(a, graph, written, x)
 }
 
-// source puts together what the LLM wrote. It fails when an intent has too few sentences.
-func source(a *spec.Agent, graph []byte, draft jsontext.Value, said map[string][]string) (*Source, error) {
-	x, err := examples(said)
-	if err != nil {
-		return nil, err
-	}
+// source puts together what the LLM wrote.
+func source(a *spec.Agent, graph []byte, draft jsontext.Value, x nlu.Examples) (*Source, error) {
 	data, err := write(x)
 	if err != nil {
 		return nil, err
 	}
-	s := &Source{Files: map[string][]byte{GraphPath: graph, ExamplesPath: data}, Examples: x, draft: draft, said: said}
+	s := &Source{Files: map[string][]byte{GraphPath: graph, ExamplesPath: data}, Examples: x, draft: draft}
 	if a.Call.LLM != "" {
 		if s.Files[LivePath], err = write(spec.Live{LLM: a.Call.LLM, SystemPrompt: a.SystemPrompt}); err != nil {
 			return nil, err
@@ -107,6 +101,11 @@ func Read(files map[string][]byte) (*Source, error) {
 			return nil, fmt.Errorf("%s: the intent %q isn't in %s", ExamplesPath, limit.Short(intent), GraphPath)
 		}
 	}
+	for _, intent := range slices.Sorted(maps.Keys(x)) {
+		if len(x[intent].Alone) > 0 && g.Intents[intent].Kind != spec.KindFlow {
+			return nil, fmt.Errorf("%s: %q has phrasings in \"alone\", and it isn't a task", ExamplesPath, limit.Short(intent))
+		}
+	}
 	if live, ok := files[LivePath]; ok {
 		if _, err := spec.ParseLive(live); err != nil {
 			return nil, fmt.Errorf("%s: %w", LivePath, err)
@@ -120,19 +119,45 @@ func Read(files map[string][]byte) (*Source, error) {
 	return &Source{Files: files, Examples: x}, nil
 }
 
+// Packed is a bundle, with how well its classifier understands.
+type Packed struct {
+	Bundle  []byte
+	Learned []nlu.Result // of the phrasings that it was trained on, each by a classifier that didn't have it
+	Tested  []nlu.Result // of those that nothing has read before
+}
+
 // Pack trains the classifier and makes the bundle.
 func (s *Source) Pack(ctx context.Context, e nlu.Embedder) ([]byte, error) {
-	h, err := nlu.Train(ctx, e, s.Examples)
+	data, _, _, err := s.pack(ctx, e)
+	return data, err
+}
+
+// Finish is Pack for the last time: it also scores the test.
+func (s *Source) Finish(ctx context.Context, e nlu.Embedder) (*Packed, error) {
+	data, h, learned, err := s.pack(ctx, e)
 	if err != nil {
 		return nil, err
+	}
+	tested, err := h.Test(ctx, e, s.Examples)
+	if err != nil {
+		return nil, err
+	}
+	return &Packed{data, learned, tested}, nil
+}
+
+func (s *Source) pack(ctx context.Context, e nlu.Embedder) ([]byte, *nlu.Head, []nlu.Result, error) {
+	h, learned, err := nlu.Learn(ctx, e, s.Examples)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	head, err := h.Bytes()
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	files := maps.Clone(s.Files)
 	files[headPath] = head
-	return spec.WriteBundle(files, e.Model())
+	data, err := spec.WriteBundle(files, e.Model())
+	return data, h, learned, err
 }
 
 // about is what every prompt says about the agent. The evals stay out, or the compiler would write to the test. Only Mend

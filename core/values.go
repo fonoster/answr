@@ -239,6 +239,8 @@ func (t *turn) keep(v slotValue) {
 	case spec.ProblemPartial:
 		if v.value != nil {
 			put(&task.Partial, v.slot, v.value)
+		} else {
+			t.disown(v.slot)
 		}
 	}
 	delete(task.Slots, v.slot)
@@ -307,6 +309,9 @@ func (t *turn) goOn(changed map[string]bool) error {
 func (t *turn) fill(slot string, value any) {
 	task := &t.state.Task
 	put(&task.Slots, slot, value)
+	if t.isForCall(slot) && !task.Own[slot] {
+		put(&t.state.Known, slot, value)
+	}
 	delete(task.Partial, slot)
 	delete(task.Rejected, slot)
 	if task.Asked == slot {

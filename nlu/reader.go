@@ -146,7 +146,7 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 	}
 	intents := []spec.IntentReading{{ID: inform, Confidence: 1}}
 	if !corrected {
-		m, err := r.match(ctx, h.Text)
+		m, err := r.match(ctx, h.Text, t)
 		if err != nil {
 			return spec.Reading{}, err
 		}
@@ -224,7 +224,7 @@ func (r *Reader) afterNo(ctx context.Context, text string, t spec.Turn, intents 
 	if rest == "" {
 		return intents, nil
 	}
-	m, err := r.match(ctx, rest)
+	m, err := r.match(ctx, rest, t)
 	switch {
 	case err != nil:
 		return nil, err
@@ -432,7 +432,7 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 	case b.Holds:
 		return unclear, nil
 	}
-	rest, err := r.match(ctx, b.Text, deny) // less sure of a no is enough: a yes that is a no can write
+	rest, err := r.match(ctx, b.Text, t, deny) // less sure of a no is enough: a yes that is a no can write
 	if err != nil {
 		return unclear, err
 	}
@@ -726,8 +726,9 @@ func (r *Reader) changes(flow, open string) bool {
 
 func (r *Reader) answers(m Match) bool { return r.graph.Intents[m.Intent].Kind == spec.KindAnswer }
 
-// match applies the confidence that the graph asks for, except to the intents in without.
-func (r *Reader) match(ctx context.Context, text string, without ...string) (Match, error) {
+// match applies the confidence that the graph asks for, except to the intents in without. A sentence that only names a task
+// starts it when nothing is open, and never switches to a task from another one: "appointment", while they cancel theirs.
+func (r *Reader) match(ctx context.Context, text string, t spec.Turn, without ...string) (Match, error) {
 	m, err := r.matcher.Match(ctx, text)
 	if err != nil {
 		return Match{}, fmt.Errorf("%w: %w", ErrModel, err)
@@ -735,6 +736,14 @@ func (r *Reader) match(ctx context.Context, text string, without ...string) (Mat
 	least := r.graph.Intents[m.Intent].Confidence
 	if least != nil && m.Confidence < *least && !slices.Contains(without, m.Intent) {
 		m.Intent = spec.OffMap
+	}
+	if m.Alone != "" {
+		switch {
+		case t.Flow == "" || t.Waiting == spec.WaitingCompleted:
+			m.Intent = m.Alone
+		case r.graph.Intents[m.Intent].Kind == spec.KindFlow && m.Intent != t.Flow:
+			m.Intent = spec.OffMap
+		}
 	}
 	return m, nil
 }

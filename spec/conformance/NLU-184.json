@@ -1,0 +1,13 @@
+{
+  "id": "NLU-184",
+  "title": "A name that is said and can't be read is missing, and never the one we have",
+  "format": "reading",
+  "graph": "../../examples/dental/graph.json",
+  "items": [
+    {"turn": {"date": "2026-12-25", "slots": {"name": "Ida Wells"}}, "matches": {"cancel the visit of maria lopez": {"intent": "cancel_visit", "confidence": 0.9}}, "final": true, "text": "Cancel the visit of Maria Lopez", "reading": {"intents": [{"id": "cancel_visit", "confidence": 0.9}], "values": [{"entity": "person_name", "value": "Maria Lopez"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "slots": {"name": "Ida Wells"}}, "matches": {"cancel maria's visit": {"intent": "cancel_visit", "confidence": 0.9}}, "final": true, "text": "Cancel Maria's visit", "reading": {"intents": [{"id": "cancel_visit", "confidence": 0.9}], "values": [{"entity": "person_name", "value": "Maria", "problem": "partial"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "slots": {"name": "Ida Wells"}}, "matches": {"cancel the visit of my husband": {"intent": "cancel_visit", "confidence": 0.9}}, "final": true, "text": "cancel the visit of my husband", "reading": {"intents": [{"id": "cancel_visit", "confidence": 0.9}], "values": [{"entity": "person_name", "problem": "partial"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "slots": {"name": "Ida Wells"}}, "matches": {"cancel ingrid's mother's visit": {"intent": "cancel_visit", "confidence": 0.9}}, "final": true, "text": "Cancel Ingrid's mother's visit", "reading": {"intents": [{"id": "cancel_visit", "confidence": 0.9}], "values": [{"entity": "person_name", "problem": "partial"}], "complete": true, "aside": false}},
+    {"turn": {"date": "2026-12-25", "slots": {"name": "Ida Wells"}}, "matches": {"cancel the visit of ana maria lopez diaz ruiz gomez": {"intent": "cancel_visit", "confidence": 0.9}}, "final": true, "text": "Cancel the visit of Ana Maria Lopez Diaz Ruiz Gomez", "reading": {"intents": [{"id": "cancel_visit", "confidence": 0.9}], "values": [{"entity": "person_name", "problem": "partial"}], "complete": true, "aside": false}}
+  ]
+}

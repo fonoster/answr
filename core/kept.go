@@ -228,12 +228,12 @@ func (t *turn) keepForAside(r *reading) bool {
 }
 
 // renew replaces a name that outlived its task with one said since, or forgets it when they only say that it is for
-// somebody else.
+// somebody else. What is kept for the call by its graph is for learn.
 func (t *turn) renew(values []spec.ValueReading) {
 	for _, v := range values {
 		for slot := range t.lasting(t.state.Task.Slots) {
 			switch {
-			case v.Entity != t.graph.Slots[slot].Entity || v.Slot != nil && *v.Slot != slot:
+			case t.isForCall(slot) || v.Entity != t.graph.Slots[slot].Entity || v.Slot != nil && *v.Slot != slot:
 			case v.Problem == nil:
 				t.state.Task.Slots[slot] = v.Value
 			case v.Value == nil:
@@ -269,6 +269,9 @@ func (t *turn) forgetAside() {
 		for _, v := range t.fitIn(aside.Flow, k.Heard.Reading.Values) {
 			if v.problem == "" && t.isLasting(v.slot) {
 				put(&t.state.Task.Slots, v.slot, v.value)
+				if t.isForCall(v.slot) && !aside.Own[v.slot] {
+					put(&t.state.Known, v.slot, v.value)
+				}
 			}
 		}
 		return true

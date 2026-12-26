@@ -326,12 +326,14 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 3. Check | | Every structural problem, such as an outcome with no reply. Never style or behavior. Goes back to 2 until there are none, at most 4 times |
 | 4. Design | LLM | What the agent says: every line and its other wordings, answers for what people say besides the tasks, and repair |
 | 5. Phrase | LLM | How callers say each intent, and what is off the map |
+| 5a. Name | LLM | What names each task and asks for nothing: "appointment" |
 | 6. Train | | Classifier and thresholds |
+| 6a. Improve | LLM | More phrases for the intents that are taken for others, until the target, a round that doesn't help or the cost limit |
 | 6b. Mend | LLM | With `--tools`: plays the scripted calls of the agent file, and the LLM mends what fails. At most 2 rounds |
 | 7. Record | TTS | Clips |
-| 8. Pack | | The bundle and its report |
+| 8. Pack | | The bundle, the score of the test, and a summary |
 
-All of them are built, except the report. What stages 4 and 5 answer is repaired like the draft. After 4 repairs the compiler stops, and writes no
+All of them are built. What stages 4 and 5 answer is repaired like the draft. After 4 repairs the compiler stops, and writes no
 bundle. The next `--paid` run asks for that step from the start, and one without it names the files to delete.
 
 - **What the LLM writes is in the prompts**, `compiler/prompts/`: how to behave in a conversation is said there, and never in
@@ -347,6 +349,12 @@ bundle. The next `--paid` run asks for that step from the start, and one without
   asked. The same question isn't asked again, so a second build is free. With another prompt, agent or model it is, and only
   with `--paid`. In `examples/`, those files are in the repository, and the tests build every agent from them.
   Half a file counts as not there, and nothing is asked when the directory can't be written.
+- **Every fifth phrase of an intent is for the test**, from the moment it is written. Neither the training, nor the thresholds, nor
+  a prompt has it, and it is scored once, for the summary. The LLM that wrote the others wrote it too, so it says how well the agent
+  understands what that LLM thinks of, and real callers can be harder.
+- **Improving** needs no scripted calls. Each phrase to train on is also tried by a classifier that didn't learn it, which shows the
+  weak intents and what they are taken for. The LLM gets those with some of the misses, and only adds phrases. The target is 90%
+  right and at most 2% wrong. Every round is measured on the phrases of before the first one, and one that isn't better is taken back.
 - **Mending** gives the LLM the calls that failed, with how each sentence was understood and what the tools answered. It answers
   with the entries of the graph and the sentences that change. A version is kept only when more calls pass than with the best one
   before it, so mending never makes an agent worse by its own calls. When the LLM fails or the limit is reached, the best one is

@@ -14,9 +14,12 @@ JSON object and nothing else: `{ "intent": ["a sentence", "another"] }`, with ex
   its details at once, without a verb or with one.
 - For a question about what is free, include the ones that name no day, that ask for the soonest, and that name a part of the day.
 - Mind the words that sound like another task: to push back, delay or bring forward something changes it, and doesn't cancel it.
+- `stop_task` calls off what is being done right now: "cancel that", "scratch that". A task that cancels something says what: "cancel
+  my visit".
 - `affirm` and `deny` answer whatever was just asked. `affirm` also recognizes what was read back: "that one's mine".
 - `inform` only gives a detail that was asked for, or corrects one: "I said the ninth, not the fifth", "make that three people".
 - `goodbye` is only for a caller who is done and leaves. A caller who wonders about another option, such as a later, cheaper or
   bigger one, without saying which, stays: that is `off_map`.
-- `off_map` is everything that the agent can't do or answer: questions close to its topics that the prompt has no answer for,
-  requests that it can't serve, small talk, complaints, unclear speech. Many of them share words with the other intents.
+- `off_map` is everything that no intent of the list covers: questions close to the agent's topics that the prompt has no answer
+  for, requests that it can't serve, unclear speech, and small talk, complaints or asking for a person when no intent is for
+  those. Read the list first: a sentence that one of its intents would take is never `off_map`. Many share words with the others.
