@@ -491,6 +491,9 @@ overrides an entry only when it needs something else. The closest one wins.
 - **A handler never loses the task.** Slots stay filled, and the flow goes on from where it was, unless the branch clears a
   slot, finishes or ends.
 - `no` is a no to a `confirm`, an `offer` or a `choose`, or to a `write` that hasn't gone out yet.
+- **A `no` that asks what to change needs a way out**, or a caller with nothing to change hears it for ever. Its list has one: ask
+  what to change, then ask if they still want it, then `finish`. A yes to either question asks the `confirm` again, and never
+  sends the `write`. It is for the `no` of a `confirm`: a `write` without one has nothing to ask again.
 - The four entries are required, so nothing is left for a runtime to invent. The compiler takes them from the prompt, and
   from a standard set where the prompt says nothing.
 

@@ -95,7 +95,7 @@ func TestRetrain(t *testing.T) {
   Understands   34 intents, from 170 phrases
                 5 more for what it should not act on
   Does          5 tasks, with 6 tools
-  Says          103 lines, in 587 wordings
+  Says          107 lines, in 591 wordings
 `
 	if want := path + summary; seconds.ReplaceAllString(got.out, ", * s)") != want {
 		t.Errorf("got %q, want %q", got.out, want)

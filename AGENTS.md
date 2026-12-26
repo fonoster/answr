@@ -44,14 +44,14 @@ ANSWR_MODEL_TESTS=1 go test -race -v -run TestModelConcurrent ./nlu/
 # The bundle of the dental agent, with the same model. No LLM and no network.
 go run ./cmd/answr retrain examples/dental -o dental.answr
 
-# The same agent from its agent.yaml. The LLM's answers are in examples/dental/recorded, so it is free. It passes 42 of the 44 calls.
+# The same agent from its agent.yaml. The LLM's answers are in examples/dental/recorded, so it is free. It passes 42 of the 45 calls.
 go run ./cmd/answr compile examples/dental/agent.yaml -o dental.answr
 ANSWR_REKEY=1 go test -run TestCMP001 ./compiler   # after a change to a prompt, keep the recorded answers
 
 # Talk to it. Each line you type is a sentence of the caller. The tools are fake, so nothing real is booked.
 go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
 
-# Its 44 scripted calls. The exit code is 1 when one fails.
+# Its 45 scripted calls. The exit code is 1 when one fails.
 go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
 
 # Serve it over HTTP on 127.0.0.1:26797, to test an app against. docs/FAKES.md says how to script its tools.

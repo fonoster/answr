@@ -1,0 +1,29 @@
+{
+  "id": "COR-232",
+  "title": "\"Never mind\" after a no drops the task at once",
+  "graph": "graphs/visits.json",
+  "change": [{"op": "replace", "path": "/handlers/no", "value": [{"then": "ask", "say": "common.what_change", "again": "common.what_change.again"}, {"then": "ask", "say": "common.go_ahead"}, {"then": "finish", "say": "common.stopped"}]}, {"op": "replace", "path": "/lines/common.what_change/text", "value": "No problem. What would you like to change?"}, {"op": "add", "path": "/lines/common.what_change.again", "value": {"text": "What would you like to change?"}}, {"op": "add", "path": "/lines/common.go_ahead", "value": {"text": "Would you still like to go ahead?"}}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Mia Baker", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Mia Baker"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"call","call":"c1","tool":"check","arguments":{"day":"friday","time":"09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type":"say","line":"book.confirm","values":{"day":"friday","name":"Mia Baker","time":"09:00"},"text":"Friday at nine for Mia Baker, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"common.what_change","text":"No problem. What would you like to change?"}
+      ] },
+    { "event": {"type": "heard", "text": "never mind", "reading": {"intents": [{"id": "stop_task", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"common.stopped","text":"Okay, I dropped it."},
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] }
+  ]
+}
