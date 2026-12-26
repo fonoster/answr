@@ -1,0 +1,21 @@
+{
+  "id": "COR-258",
+  "title": "A yes to the question of a reply takes the value that the reply offered along",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "when is the sale?", "reading": {"intents": [{"id": "sale", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sale", "text": "It's all day on Monday."},
+        {"type": "say", "line": "sale.book", "text": "Shall I book you in for Monday?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "say", "line": "book.time", "text": "What time?"}
+      ] }
+  ]
+}

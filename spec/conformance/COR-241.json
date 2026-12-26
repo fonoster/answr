@@ -19,7 +19,7 @@
     { "event": {"type": "heard", "text": "how much is it?", "reading": {"intents": [{"id": "price", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
         {"type": "say", "line": "answer.price", "text": "A visit is forty dollars."},
-        {"type": "say", "line": "book.confirm.again", "values": {"time": "09:00", "day": "friday"}, "text": "So, Friday at nine?"}
+        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
       ] },
     { "event": {"type": "heard", "text": "how much is it?", "reading": {"intents": [{"id": "price", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [

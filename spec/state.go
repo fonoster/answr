@@ -138,14 +138,20 @@ type Request struct {
 
 // LiveTurn is a sentence the live model has, until its LiveDone.
 type LiveTurn struct {
-	Rest   Kept   `json:"rest"`            // what else the sentence has, for when the model fails or hands it back
-	Backup string `json:"backup,omitzero"` // the line to say when the model fails
-	Waited bool   `json:"waited,omitzero"` // the sentence was said during a call or another live turn
-	Denied bool   `json:"denied,omitzero"` // the caller said no since
-	More   bool   `json:"more,omitzero"`   // a question about what we just answered, whose line is what to say when the model fails
-	Next   string `json:"next,omitzero"`   // who has the word after it
-	Asks   *Asks  `json:"asks,omitzero"`   // the question that comes after it
-	Task   bool   `json:"task,omitzero"`   // a task is over, which the end of the reply is about
+	Rest   Kept    `json:"rest"`            // what else the sentence has, for when the model fails or hands it back
+	Backup string  `json:"backup,omitzero"` // the line to say when the model fails
+	Waited bool    `json:"waited,omitzero"` // the sentence was said during a call or another live turn
+	Denied bool    `json:"denied,omitzero"` // the caller said no since
+	More   bool    `json:"more,omitzero"`   // a question about what we just answered, whose line is what to say when the model fails
+	Next   string  `json:"next,omitzero"`   // who has the word after it
+	Asks   *Asking `json:"asks,omitzero"`   // the question that comes after it
+	Task   bool    `json:"task,omitzero"`   // a task is over, which the end of the reply is about
+}
+
+// Asking is the question of a reply, with the values that the same reply offered. A yes that starts a flow takes them along.
+type Asking struct {
+	Asks  Asks   `json:"asks"`
+	Offer Values `json:"offer,omitzero"`
 }
 
 // Clone copies everything that a step of the state machine changes in place.
