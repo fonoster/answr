@@ -51,7 +51,7 @@ func TestServeSpeechStarts(t *testing.T) {
 
 	t.Run("mistakes", func(t *testing.T) {
 		config := func(bundle, providers string) string {
-			return modeOn + "agents: { front-desk: " + bundle + " }\nproviders: { " + providers + " }"
+			return "agents: { front-desk: " + bundle + " }\nproviders: { " + providers + " }"
 		}
 		const ears, mouth = `deepgram: { apiKey: "${ANSWR_TEST_KEY}" }`, `elevenlabs: { apiKey: "${ANSWR_TEST_KEY}" }`
 		for _, c := range []struct{ config, want string }{
@@ -211,7 +211,7 @@ func TestServeMixes(t *testing.T) {
 			agent := unpackWith(t, bundle, map[string][]byte{compiler.SpeechPath: speech})
 			command := serveCommand(open)
 			command.addresses = map[string]string{"deepgram": server.URL, "elevenlabs": server.URL}
-			s := startServe(t, command, "--config", writeConfig(t, anyPort+modeOn+"agents: { front-desk: "+agent+` }
+			s := startServe(t, command, "--config", writeConfig(t, anyPort+"agents: { front-desk: "+agent+` }
 providers:
   deepgram: { apiKey: "${ANSWR_TEST_DEEPGRAM}" }
   elevenlabs: { apiKey: "${ANSWR_TEST_ELEVENLABS}" }
@@ -325,7 +325,7 @@ func TestCMP016_CompiledCall(t *testing.T) {
 	command := serveCommand(agent.open)
 	command.addresses = map[string]string{"deepgram": fakeDeepgram(t, says), "elevenlabs": agent.voices.url}
 	records := receiveRecords(t)
-	s := startServe(t, command, "--config", writeConfig(t, anyPort+modeOn+records.config()+"agents: { front-desk: "+agent.out+` }
+	s := startServe(t, command, "--config", writeConfig(t, anyPort+records.config()+"agents: { front-desk: "+agent.out+` }
 providers:
   deepgram: { apiKey: "${ANSWR_TEST_DEEPGRAM}" }
   elevenlabs: { apiKey: "${ANSWR_TEST_ELEVENLABS}" }

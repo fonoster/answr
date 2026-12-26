@@ -486,9 +486,11 @@ func (c *realtime) update(e sessionUpdate) *failure {
 	if c.call != nil && (in != c.in || out != c.out || s.Answr.Context != nil) {
 		return invalid("session_started", "session", "the audio formats and the context can only change before the call starts")
 	}
-	c.in, c.out = in, out
-	if s.Answr.Context != nil {
-		c.context = s.Answr.Context
+	if c.call == nil { // later, the call reads them
+		c.in, c.out = in, out
+		if s.Answr.Context != nil {
+			c.context = s.Answr.Context
+		}
 	}
 	c.mu.Lock()
 	if string(s.ToolChoice) == `"none"` {

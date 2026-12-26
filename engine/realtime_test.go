@@ -764,6 +764,27 @@ func TestRealtimeFails(t *testing.T) {
 	})
 }
 
+// TestRealtimeUpdate changes the instructions and the tools all the time while the agent speaks. It is for the race detector.
+func TestRealtimeUpdate(t *testing.T) {
+	agent, fakes := listeningAgent(t)
+	fakes.STT.Set(fake.Behavior[fake.Heard]{Script: untilConfirm[:1]})
+	synctest.Test(t, func(t *testing.T) {
+		p := connect(t, serveSpeech(t, agent, fakes, nil, nil), fakes.tools).call(t, formatPCM)
+		update := `{"type":"session.update","session":{"type":"realtime","instructions":"Be kind.","tools":` + string(fakes.tools.offers(true)) + `}}`
+		for range 100 { // the voice sends its sound at these moments
+			for range 5 {
+				p.send(t, update)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if got := p.heard(); p.count("error") != 0 || !slices.Equal(got, []string{greeting, offer}) {
+			t.Errorf("the caller heard %q, with the error %v", got, p.last("error"))
+		}
+		p.conn.CloseNow()
+		time.Sleep(time.Second)
+	})
+}
+
 func TestRealtimeRefused(t *testing.T) {
 	agent, fakes := listeningAgent(t)
 	t.Setenv("ANSWR_TEST_KEY", "right")

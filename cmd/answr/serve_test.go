@@ -34,7 +34,6 @@ const (
 	checkup    = "I want a checkup on Friday at nine"
 	tenThirty  = "The closest I have is Friday at ten thirty."
 	toolFailed = "Sorry, I can't reach our system right now."
-	modeOn     = "llm: { enabled: true }\n"
 	chatOff    = "llm: { enabled: false }\n"
 	anyPort    = "listen: 127.0.0.1:0\n"
 )
