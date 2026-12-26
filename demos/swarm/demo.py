@@ -1,15 +1,16 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0", "faster-whisper==1.2.1"]
+# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0", "faster-whisper==1.2.1", "kokoro-onnx==0.6.1"]
 # ///
 """Call an agent of Answr on the swarm page. Run it in the folder that has agents/, such as the download of Answr:
 
     uv run <this folder>/demo.py
 
 When Answr can hear and speak, with a Deepgram key, it does. If not, Whisper hears you here, and the recordings of the agent play,
-as in examples/playground.py."""
+as in examples/playground.py. Kokoro says what isn't recorded, such as the words of a live LLM."""
 
 import asyncio
+import concurrent.futures
 import contextlib
 import functools
 import hashlib
@@ -17,6 +18,7 @@ import json
 import logging
 import os
 import pathlib
+import re
 import sys
 import threading
 import time
@@ -35,7 +37,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "examples")
 import numpy as np
 import playground  # examples/playground.py
 from fastapi.responses import HTMLResponse
-from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame, OutputTransportMessageFrame
+from kokoro_onnx import Kokoro
+from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame, OutputTransportMessageFrame, TTSAudioRawFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -187,7 +190,53 @@ def answr_speech(agent, turns):
     return [], speech, [], PipelineParams(audio_in_sample_rate=24000)
 
 
-# ---- The other: Whisper hears, and the recordings play. The parts are those of examples/playground.py.
+# ---- The other: Whisper hears, the recordings play, and Kokoro says the rest. The parts are those of examples/playground.py.
+
+
+VOICE = playground.WHISPER.parent / "kokoro"
+VOICE_FROM = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
+VOICE_FILES = {
+    "kokoro-v1.0.onnx": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
+    "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+}
+kokoro = None
+mouth = concurrent.futures.ThreadPoolExecutor(1)  # one thread for Kokoro, which takes a second to start on each new one
+
+
+def get_voice():
+    """Without it, a line that isn't recorded is only shown."""
+    missing = [name for name in VOICE_FILES if not (VOICE / name).exists()]
+    if missing:
+        question = "\nTo say what isn't recorded, it needs a voice, Kokoro, which runs on this computer. Download its 354 MB? [y/N] "
+        if not sys.stdin.isatty() or input(question).strip().lower() not in ("y", "yes"):
+            return None
+        VOICE.mkdir(parents=True, exist_ok=True)
+    for name in missing:
+        part = VOICE / f"{name}.part"  # so that half a download isn't taken for a whole one
+        try:
+            playground.download(VOICE_FROM + name, part)
+        except playground.httpx.HTTPError as err:
+            sys.exit(
+                f"\nThe download stopped. Check your connection, and run this again.\n({err or type(err).__name__})"
+            )
+        if playground.sha256(part) != VOICE_FILES[name]:
+            part.unlink()
+            sys.exit("The download is damaged, so I deleted it. Run this again.")
+        part.rename(VOICE / name)
+    return Kokoro(*(str(VOICE / name) for name in VOICE_FILES))
+
+
+def speak(sentence, voice):
+    """16-bit samples, without the silence that Kokoro begins with."""
+    try:
+        samples, _ = kokoro.create(sentence, voice=voice, lang="en-us")
+    except ValueError:  # nothing in it can be spoken, such as "-"
+        return b""
+    loud = np.nonzero(np.abs(samples) > 0.01)[0]
+    if not len(loud):
+        return b""
+    samples = samples[max(0, loud[0] - playground.RATE // 50) : loud[-1] + playground.RATE // 8]
+    return (samples * 32767).astype(np.int16).tobytes()
 
 
 class Text(playground.Answr):
@@ -208,9 +257,19 @@ class Recordings(playground.Recordings):
         self.turns, self.bundle = turns, bundle
 
     async def run_tts(self, text, context_id):
-        yield self.turns.playing(text, self.bundle, speaks=False)
-        async for frame in super().run_tts(text, context_id):
-            yield frame
+        yield self.turns.playing(text, self.bundle, speaks=kokoro is not None)
+        if kokoro is None or recording(text, self.bundle):
+            async for frame in super().run_tts(text, context_id):
+                yield frame
+            return
+        playground.tell(f"Agent: {text}")
+        maker, _, voice = self.bundle.voice.partition("/")
+        for sentence in re.split(r"(?<=[.!?]) +", text):  # so that the first one doesn't wait for the others
+            voice = voice if maker == "kokoro" else "af_heart"
+            sound = await asyncio.get_running_loop().run_in_executor(mouth, speak, sentence, voice)
+            await self.stop_ttfb_metrics()
+            for i in range(0, len(sound), playground.RATE // 5):  # 100 ms
+                yield TTSAudioRawFrame(sound[i : i + playground.RATE // 5], playground.RATE, 1, context_id=context_id)
 
 
 def whisper_and_recordings(agent, turns):
@@ -283,6 +342,12 @@ if __name__ == "__main__":
     if needs_whisper():
         playground.whisper = playground.WhisperModel(str(playground.get_whisper()), compute_type="int8")
         playground.hear(np.zeros(16000, np.float32))  # the first time is slow
+        try:
+            kokoro = get_voice()
+        except (KeyboardInterrupt, EOFError):
+            sys.exit("\nStopped.")
+        if kokoro:
+            mouth.submit(speak, "Hello.", "af_heart").result()
     page = pathlib.Path(__file__).with_name("swarm.html").read_text()
 
     @app.get("/", include_in_schema=False)

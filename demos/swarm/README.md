@@ -15,11 +15,12 @@ uv run demos/swarm/demo.py          # in a second terminal. It opens http://loca
 The page lists the agents that Answr serves.
 
 - **With a Deepgram key**, `answr serve` hears and speaks by itself, so every agent it serves can be called. This costs money.
-- **Without one**, Whisper hears you on this machine and the recordings in the bundle play. It is free, and it needs an English
-  agent with recordings. Of the ready-made agents, only the dental one has them. The others are listed with the reason why they
+- **Without one**, Whisper hears you on this machine and the recordings in the bundle play. Both are free, and a live
+  LLM may cost money. It needs an English agent with recordings. Of the ready-made agents, only the dental one has them. The others are listed with the reason why they
   can't be called.
 
-In the free way, a sentence without a recording is shown, but you can't hear it.
+In the second way, a sentence without a recording, such as what [a live LLM](../../docs/SERVE.md#a-live-llm) says, is spoken by
+Kokoro on this machine. The demo asks before it downloads that voice, 354 MB. Without it, such a sentence is only shown.
 
 ## The numbers
 
