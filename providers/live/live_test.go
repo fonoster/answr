@@ -140,6 +140,8 @@ ALREADY SAID: (nothing)
 THE PROGRAM THEN SAYS: So, what day works for you?`},
 		"keys in order": {Turn{Ask: spec.AskLive{Text: "hi"}, Date: "2026-12-21", Known: spec.Values{"time": "09:00", "day": "friday"}},
 			"Today is 2026-12-21.\nKNOWN: {\"day\":\"friday\",\"time\":\"09:00\"}\n\nCaller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
+		"what the client adds": {Turn{Ask: spec.AskLive{Text: "hi"}, Context: "Parrots are welcome."},
+			"Caller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
 		"nothing else": {Turn{Ask: spec.AskLive{Text: "hi"}}, "Caller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -148,7 +150,11 @@ THE PROGRAM THEN SAYS: So, what day works for you?`},
 				got = r
 				return providers.Completion{Text: "ok"}, nil
 			}), g, "You are a clinic.", c.turn)
-			system := "You are a clinic.\n\n---\n" + task + "\n\n" + handOver + "\n\n" + topics(g)
+			system := "You are a clinic."
+			if c.turn.Context != "" {
+				system += "\n\n---\n" + c.turn.Context
+			}
+			system += "\n\n---\n" + task + "\n\n" + handOver + "\n\n" + topics(g)
 			if got.System != system || got.MaxTokens != 2000 || len(got.Messages) != 1 || got.Messages[0] != (providers.Message{Text: c.want}) {
 				t.Errorf("got %+v\nwant %s", got, c.want)
 			}

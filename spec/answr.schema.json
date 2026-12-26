@@ -215,60 +215,22 @@
       }
     },
     "when": {
-      "description": "How an HTTP answer becomes this outcome. The first match in document order wins",
+      "description": "How the result of the tool becomes this outcome. The first match in document order wins",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "status": {
-          "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 100,
-            "maximum": 599
-          }
-        },
         "match": {
           "description": "JSON Pointer to the exact value it must have",
           "type": "object",
           "propertyNames": {
             "pattern": "^/"
-          }
+          },
+          "minProperties": 1
         }
-      }
-    },
-    "http": {
-      "type": "object",
-      "additionalProperties": false,
+      },
       "required": [
-        "method",
-        "url"
-      ],
-      "properties": {
-        "method": {
-          "enum": [
-            "GET",
-            "POST",
-            "PUT",
-            "PATCH",
-            "DELETE"
-          ]
-        },
-        "url": {
-          "type": "string"
-        },
-        "headers": {
-          "description": "Secrets are references, secret://name, never values",
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "timeoutMs": {
-          "type": "integer",
-          "minimum": 1,
-          "default": 5000
-        }
-      }
+        "match"
+      ]
     },
     "target": {
       "description": "The slot that a value of an answer fills. With `enum`, any other value makes the answer an error",
@@ -371,9 +333,6 @@
               }
             }
           }
-        },
-        "http": {
-          "$ref": "#/$defs/http"
         }
       }
     },

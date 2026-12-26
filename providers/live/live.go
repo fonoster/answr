@@ -50,6 +50,8 @@ type Turn struct {
 	Date  string      // as in the start event
 	Known spec.Values // slot to value
 	Talk  []Said      // the call so far, oldest first, without Ask.Text
+	// Context is what the client adds to the prompt, as it is.
+	Context string
 }
 
 // isPart says that the program has done or said something about the sentence. Then there is nothing to hand back, and there may
@@ -69,7 +71,7 @@ func Answer(ctx context.Context, llm providers.LLM, g *spec.Graph, systemPrompt 
 	defer cancel()
 	parameters := parametersOf(g)
 	r := providers.Request{
-		System:    systemPrompt + "\n\n---\n" + task,
+		System:    withContext(systemPrompt, t.Context) + "\n\n---\n" + task,
 		Messages:  []providers.Message{{Text: prompt(g, t)}},
 		MaxTokens: maxTokens,
 	}
@@ -87,6 +89,13 @@ func Answer(ctx context.Context, llm providers.LLM, g *spec.Graph, systemPrompt 
 		return spec.LiveDone{Failed: &failed}, c.Usage, asProviderError(err)
 	}
 	return done, c.Usage, nil
+}
+
+func withContext(systemPrompt, context string) string {
+	if strings.TrimSpace(context) == "" {
+		return systemPrompt
+	}
+	return systemPrompt + "\n\n---\n" + context
 }
 
 func asProviderError(err error) error {

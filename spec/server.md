@@ -19,9 +19,6 @@ providers:
   groq: { apiKey: "${GROQ_API_KEY}" }
   our-llama: { type: openai, baseUrl: "http://10.0.0.5:11434/v1" }
 
-secrets:
-  clinic: "Bearer ${CLINIC_TOKEN}"
-
 records:
   url: https://example.com/answr-records
   key: "${RECORDS_KEY}"
@@ -32,14 +29,13 @@ records:
 | `listen` | no | `host:port`, with a port up to 65535. Default `127.0.0.1:26797` |
 | `apiKey` | no | A secret. What clients send as `Authorization: Bearer` |
 | `agents` | yes | A name and its bundle, one or more. A name has 1 to 64 letters, digits, `.`, `_` or `-`. A relative path starts at the directory of the file |
-| `llm.enabled` | no | Chat Completions. A mode that isn't there is off |
+| `llm.enabled` | no Chat Completions. Default `true`. With `false`, a request gets 503 with the code `unavailable`
 | `providers` | no | How to reach the models that agents ask for. See [providers](#providers) |
-| `secrets` | no | What each `secret://name` of an [agent file](agent.md) is |
 | `records` | no | Where the [record](answr.md#call-records) of each call is sent. Without it none is kept |
 | `records.url` | yes, in `records` | An `https` address. `http` is only for this machine: `localhost` or a loopback IP. A user or a password in it is refused |
 | `records.key` | no | A secret. What the receiver gets as `Authorization: Bearer` |
 
-Any other key is an error. So is `speechToSpeech`: an agent with `call.stt` and `call.voice` takes audio without it.
+Any other key is an error. Speech to speech has no key: an agent with `call.stt` and `call.voice` has it, once their providers are there.
 
 ## Providers
 
@@ -71,7 +67,7 @@ They are the same as in Routr and Roomr.
 
 ## Secrets
 
-`apiKey`, also that of a provider, `records.key` and the values of `secrets` are secrets. Reading the file only checks how they are written. Their values are read
+`apiKey`, also that of a provider, and `records.key` are secrets. Reading the file only checks how they are written. Their values are read
 later, by `providers/secret`, and no error shows one.
 
 - A secret needs a reference. A key written in the file is an error, and so is a default: `${NAME:-default}`. Routr and Roomr

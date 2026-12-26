@@ -16,12 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fonoster/answr/evals"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/notes"
-	"github.com/fonoster/answr/providers"
-	"github.com/fonoster/answr/providers/fake"
-	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -47,12 +45,16 @@ func TestDental(t *testing.T) {
 	if len(file.Evals.Scenarios) != 45 {
 		t.Fatalf("%d scenarios, not 45", len(file.Evals.Scenarios))
 	}
-	agent, _ := dentalAgent(t)
-	e := serve(t, monday, agent)
+	agent, fakes := dentalAgent(t)
+	tools, err := evals.Pretend(readGraph(t, dental+"graph.json"), file.Evals.ToolResults)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := client{serve(t, monday, agent), fakes.tools}
 	streamed := false
 	for _, scenario := range file.Evals.Scenarios {
 		t.Run(scenario.Ref, func(t *testing.T) {
-			direct, _, err := agent.Start(t.Context(), session.Options{ID: scenario.Ref, Date: "2026-12-21"})
+			direct, _, err := agent.Start(t.Context(), session.Options{Date: "2026-12-21", Tools: tools})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -74,13 +76,13 @@ func TestDental(t *testing.T) {
 }
 
 func TestStream(t *testing.T) {
-	agent, _ := dentalAgent(t)
-	c := caller{h: serve(t, monday, agent), id: "call-1"}
+	agent, fakes := dentalAgent(t)
+	c := caller{h: client{serve(t, monday, agent), fakes.tools}, id: "call-1"}
 	for _, text := range booking {
 		c.say(t, text)
 	}
 	c.stream = true
-	const head = `data: {"id":"chatcmpl-call-1-4","object":"chat.completion.chunk","created":1797865200,"model":"front-desk","choices":[`
+	const head = `data: {"id":"chatcmpl-call-1-6","object":"chat.completion.chunk","created":1797865200,"model":"front-desk","choices":[`
 	const zeros = `{"prompt_tokens":0,"completion_tokens":0,"total_tokens":0}`
 	pieces := []string{
 		`{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}]`,
@@ -128,7 +130,7 @@ func TestModels(t *testing.T) {
 func TestEngine(t *testing.T) {
 	t.Run("many calls at once", func(t *testing.T) {
 		agent, fakes := dentalAgent(t)
-		e := serve(t, monday, agent)
+		e := client{serve(t, monday, agent), fakes.tools}
 		var wg sync.WaitGroup
 		for _, id := range strings.Fields("a b c d e f g h") {
 			wg.Go(func() {
@@ -150,7 +152,7 @@ func TestEngine(t *testing.T) {
 
 	t.Run("the same request twice at once", func(t *testing.T) {
 		agent, fakes := dentalAgent(t)
-		c := confirming(t, serve(t, monday, agent))
+		c := confirming(t, client{serve(t, monday, agent), fakes.tools})
 		var wg sync.WaitGroup
 		got := make([]answered, 2)
 		for i := range got {
@@ -164,10 +166,10 @@ func TestEngine(t *testing.T) {
 
 	t.Run("a client that leaves and asks again", func(t *testing.T) {
 		agent, fakes := dentalAgent(t)
-		server := httptest.NewServer(serve(t, monday, agent))
+		server := httptest.NewServer(client{serve(t, monday, agent), fakes.tools})
 		defer server.Close()
 		c := confirming(t, server.Config.Handler)
-		slow(t, fakes, 300)
+		fakes.tools.set(dentalResults(t), 300*time.Millisecond, false)
 		send := func(ctx context.Context) (*http.Response, error) {
 			r, err := http.NewRequestWithContext(ctx, "POST", server.URL+"/v1/chat/completions", bytes.NewReader(c.body(t, nil)))
 			if err != nil {
@@ -190,14 +192,14 @@ func TestEngine(t *testing.T) {
 		if err := json.UnmarshalRead(resp.Body, &got); err != nil {
 			t.Fatal(err)
 		}
-		if n := bookings(fakes); n != 1 || !strings.HasPrefix(got.Choices[0].Message.Content, booked) || got.ID != "chatcmpl-call-1-4" {
+		if n := bookings(fakes); n != 1 || !strings.HasPrefix(*got.Choices[0].Message.Content, booked) || got.ID != "chatcmpl-call-1-6" {
 			t.Errorf("booked %d times, and got %+v", n, got)
 		}
 	})
 
 	t.Run("a client that left before its sentence was read", func(t *testing.T) {
 		g := readGraph(t, dental+"graph.json")
-		e := serve(t, monday, session.New(g, impatient{}, toolsFunc(nil)))
+		e := serve(t, monday, session.New(g, impatient{}))
 		c := caller{h: e, id: "call-1", messages: []any{said("user", "hello")}}
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
@@ -250,39 +252,14 @@ func TestEngine(t *testing.T) {
 		}
 		o := monday
 		o.Log = slog.New(slog.NewTextHandler(&log, nil))
-		c := caller{id: "call-1", h: serve(t, o, session.New(g, reader, toolsFunc(func() (spec.ToolResult, error) {
-			fields := map[string]any{"offer_day": "friday", "offer_time": "10:30"}
-			return spec.ToolResult{Call: "c1", Outcome: "taken", Fields: fields}, nil
-		})))}
+		c := caller{id: "call-1", h: serve(t, o, session.New(g, reader))}
+		c.h = client{c.h, newFakes(t, g, dentalResults(t)).tools}
 		c.say(t, booking[0])
 		c.messages = append(c.messages, said("user", "Yes, and my number is 555 0100"))
 		w := c.send(t, nil)
 		if got := log.String(); w.Code != http.StatusInternalServerError || !strings.Contains(got, "the matching model failed") ||
 			strings.Contains(got+w.Body.String(), "number") {
 			t.Errorf("got %d, %s and the log %s", w.Code, w.Body, got)
-		}
-	})
-
-	t.Run("a session that failed", func(t *testing.T) {
-		calls := 0
-		g := readGraph(t, dental+"graph.json")
-		reader, err := nlu.NewReader(g, matches{"i want a checkup on friday at nine": {"book_visit", 1}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		e := serve(t, monday, session.New(g, reader, toolsFunc(func() (spec.ToolResult, error) {
-			calls++
-			return spec.ToolResult{Call: "c99", Outcome: "open"}, nil
-		})))
-		c := caller{h: e, id: "call-1", messages: []any{said("user", booking[0])}}
-		for _, messages := range [][]any{c.messages, c.messages, nil} {
-			c.messages = messages
-			if w := c.send(t, nil); w.Code != http.StatusInternalServerError {
-				t.Errorf("got %d: %s", w.Code, w.Body)
-			}
-		}
-		if calls != 1 {
-			t.Errorf("the tools ran %d times", calls)
 		}
 	})
 
@@ -304,7 +281,7 @@ func TestEngine(t *testing.T) {
 			c.send(t, extra)
 		}
 		for want, times := range map[string]int{
-			"field=temperature": 2, "field=user": 2, "field=metadata.campaign": 2, `field="messages with the role system"`: 2,
+			"field=temperature": 2, "field=user": 2, "field=metadata.campaign": 2, `field="messages of the system, since no live LLM reads them"`: 2,
 			"agent=billing field=temperature": 1, "the same messages again": 2,
 			"0.71828": 0, "Ana": 0, "winter": 0, "pirate": 0, "yes": 0,
 		} {
@@ -317,25 +294,17 @@ func TestEngine(t *testing.T) {
 	t.Run("a check that is retried, and an app with the same words", func(t *testing.T) {
 		g := readGraph(t, dental+"graph.json")
 		g.Policy.Variety = 0
-		rules, err := os.ReadFile(dental + "fake-tools.json")
-		if err != nil {
-			t.Fatal(err)
-		}
-		fakes, runner := fakeTools(t, g, rules)
+		fakes := newFakes(t, g, dentalResults(t))
 		reader, err := nlu.NewReader(g, matches{
 			"i need to move my visit": {"move_visit", 1}, "maria lopez": {"inform", 1}, "friday at two": {"inform", 1}, "yes": {"affirm", 1},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		c := caller{h: serve(t, monday, session.New(g, reader, runner)), id: "call-1"}
+		c := caller{h: client{serve(t, monday, session.New(g, reader)), fakes.tools}, id: "call-1"}
 		c.say(t, "I need to move my visit")
 		c.say(t, "Maria Lopez")
-		script, err := fake.LoadRules(rules)
-		if err != nil {
-			t.Fatal(err)
-		}
-		fakes.Tools.Set(fake.Behavior[fake.Rule]{FailNext: providers.KindUnavailable, Script: script})
+		fakes.tools.set(dentalResults(t), 0, true)
 		const question = "That time is open. Shall I move your visit to Friday at two?"
 		c.messages = append(c.messages, said("user", "Friday at two"))
 		if got := readCompletion(t, c.send(t, nil)).content; got != "One moment, please. "+question {
@@ -352,10 +321,10 @@ func TestEngine(t *testing.T) {
 
 	t.Run("an app that says other words", func(t *testing.T) {
 		var log bytes.Buffer
-		agent, _ := dentalAgent(t)
+		agent, fakes := dentalAgent(t)
 		o := monday
 		o.Log = slog.New(slog.NewTextHandler(&log, nil))
-		e := serve(t, o, agent)
+		e := client{serve(t, o, agent), fakes.tools}
 		for _, id := range []string{"call-1", "call-2"} {
 			c := caller{h: e, id: id}
 			for _, text := range []string{booking[0], "yes", "yes"} {
@@ -387,12 +356,11 @@ func TestEngine(t *testing.T) {
 		}
 		running := make(chan struct{}, 1)
 		var over atomic.Bool
-		e := serve(t, monday, session.New(g, reader, toolsFunc(func() (spec.ToolResult, error) {
+		e := serve(t, monday, session.New(g, slowly{reader, func() {
 			running <- struct{}{}
 			time.Sleep(50 * time.Millisecond)
 			over.Store(true)
-			return spec.ToolResult{Call: "c1", Outcome: "open"}, nil
-		})))
+		}}))
 		c := caller{h: e, id: "call-1", messages: []any{said("user", booking[0])}}
 		var wg sync.WaitGroup
 		wg.Go(func() { c.send(t, nil) })
@@ -451,15 +419,22 @@ func TestHasWordsOf(t *testing.T) {
 	}
 }
 
-type toolsFunc func() (spec.ToolResult, error)
+// slowly reads a sentence after it did something.
+type slowly struct {
+	nlu.Understander
+	first func()
+}
 
-func (f toolsFunc) Run(context.Context, string, spec.Call) (spec.ToolResult, error) { return f() }
+func (s slowly) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Reading, error) {
+	s.first()
+	return s.Understander.Read(ctx, c, t)
+}
 
-// dentalAgent has the classifier of nlutest and fake tools with the rules of the example.
-func dentalAgent(t *testing.T) (*session.Agent, *fake.Providers) {
+// dentalAgent has the classifier of nlutest, and a client whose tools pretend as the example says.
+func dentalAgent(t *testing.T) (*session.Agent, fakes) {
 	t.Helper()
-	reader, runner, fakes := dentalParts(t, nlutest.Embedder(t))
-	return session.New(reader.graph, reader, runner), fakes
+	reader, fakes := dentalParts(t, nlutest.Embedder(t))
+	return session.New(reader.graph, reader), fakes
 }
 
 type graphReader struct {
@@ -468,15 +443,10 @@ type graphReader struct {
 }
 
 // dentalParts are what the dental agent is made of. It hears with an embedder.
-func dentalParts(t *testing.T, hears nlu.Embedder) (graphReader, *tools.Runner, *fake.Providers) {
+func dentalParts(t *testing.T, hears nlu.Embedder) (graphReader, fakes) {
 	t.Helper()
 	g := readGraph(t, dental+"graph.json")
 	g.Policy.Variety = 0
-	rules, err := os.ReadFile(dental + "fake-tools.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	fakes, runner := fakeTools(t, g, rules)
 	matcher, err := nlu.NewMatcher(nlutest.Head(t), hears)
 	if err != nil {
 		t.Fatal(err)
@@ -485,7 +455,7 @@ func dentalParts(t *testing.T, hears nlu.Embedder) (graphReader, *tools.Runner, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return graphReader{reader, g}, runner, fakes
+	return graphReader{reader, g}, newFakes(t, g, dentalResults(t))
 }
 
 func serve(t *testing.T, o Options, a *session.Agent) *Engine {
@@ -497,28 +467,15 @@ func serve(t *testing.T, o Options, a *session.Agent) *Engine {
 	return e
 }
 
-// slow makes every tool wait.
-func slow(t *testing.T, fakes *fake.Providers, delayMs int) {
-	t.Helper()
-	data, err := os.ReadFile(dental + "fake-tools.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules, err := fake.LoadRules(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fakes.Tools.Set(fake.Behavior[fake.Rule]{DelayMs: delayMs, Script: rules})
-}
-
-func bookings(fakes *fake.Providers) int {
-	n := 0
-	for _, r := range fakes.Tools.Requests() {
-		if r.Path == "/tools/book_visit" {
-			n++
+// bookings counts a call and its repetitions once, as a client has to.
+func bookings(f fakes) int {
+	ids := map[string]bool{}
+	for _, c := range f.tools.got() {
+		if c.Function.Name == "book_visit" {
+			ids[c.ID] = true
 		}
 	}
-	return n
+	return len(ids)
 }
 
 // caller is a client that sends the whole conversation each time.

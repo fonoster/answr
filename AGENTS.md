@@ -78,13 +78,14 @@ It has a card to share, drawn from the titles of its pull requests, so write the
 Building needs cgo and a C compiler, because of `nlu/onnx`.
 
 ## Compatibility
-Nothing is released, so formats may still break, with the maintainer's word. What will count: the schemas in `spec/`, the
+Until Answr is stable, nothing has to stay compatible: break what is wrong, delete the old behavior, and keep no shims. A break that
+users will notice goes in the release note. What will count: the schemas in `spec/`, the
 meaning of events and effects, CLI commands and flags, `answr.yaml` keys, the engine's HTTP and WebSocket events, and the
 control API of `answr-fake`.
 
 ## Risk hotspots
 - `spec/`: every runtime and bundle depends on it.
-- Tool calls with `effect: write`: a retry must never book or cancel twice.
+- Tool calls with `effect: write`: a retry must have the same id, or the client books or cancels twice.
 
 ## Expert notes
 ### performance-engineer
@@ -123,3 +124,9 @@ control API of `answr-fake`.
 - 2026-12-25: A reply can depend on the moment and on what is known, never on a value (`at` and `not`).
 - 2026-12-25: The graph leads the call. The live LLM is part of the design: it adds one piece of reply where the plan has no good one, between
   our start and our question. It never asks the next question and never writes. When it is late, our planned words are said.
+- 2026-12-26: Answr never runs a tool. The client does, over Chat Completions and over audio. `tools` in the agent file is the contract, and
+  `evals.toolResults` is what they pretend to answer in `compile`, `eval` and `run`.
+- 2026-12-26: Answr has no knowledge base. What a client adds to the system prompt goes to the live LLM as it is. The graph comes first.
+- 2026-12-26: `Answr-Session` is optional. Without it a call is recognized from its conversation, and when that isn't sure, it starts over.
+- 2026-12-26: What an interface can't deliver is `unavailable`, and `answr serve` says at the start what each agent has.
+- 2026-12-26: Everything that is a demo is in `demos/`. The build and the tests don't need it.

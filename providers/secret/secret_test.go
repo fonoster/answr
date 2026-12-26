@@ -63,24 +63,6 @@ func TestSecret(t *testing.T) {
 			t.Errorf("got %s (%v)", data, err)
 		}
 	})
-
-	names := Names{
-		"clinic": "Bearer ${ANSWR_TEST_KEY}", "unset": "${ANSWR_TEST_UNSET}", "pasted": fakeKey,
-	}
-	if v, err := names.Resolve("secret://clinic"); err != nil || v.Reveal() != "Bearer "+fakeKey {
-		t.Errorf("got %q (%v)", v.Reveal(), err)
-	}
-	for _, c := range []struct{ ref, want string }{
-		{"secret://unset", `secret "unset": ${ANSWR_TEST_UNSET}: unset or empty`},
-		{"secret://pasted", `secret "pasted": use ${NAME}, secret://env/NAME or secret://file/<path>`},
-		{"secret://other", `secret "other": no secret has this name`},
-		{"secret://env/ANSWR_TEST_KEY", `secret "env/ANSWR_TEST_KEY": no secret has this name`},
-		{fakeKey, `use secret://name`},
-	} {
-		if v, err := names.Resolve(c.ref); err == nil || err.Error() != c.want || v.Reveal() != "" {
-			t.Errorf("got %q (%v), want %s", v.Reveal(), err, c.want)
-		}
-	}
 }
 
 func TestResolve(t *testing.T) {

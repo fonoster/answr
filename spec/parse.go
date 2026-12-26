@@ -11,7 +11,6 @@ import (
 	"io"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -29,28 +28,7 @@ func ParseAgent(data []byte) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	var problems Problems
-	for i, tool := range a.Tools {
-		if tool.HTTP != nil && hasLogin(tool.HTTP.URL) {
-			problems = append(problems, Problem{Code: CodeBadSecret, Path: pointer("tools", strconv.Itoa(i), "http", "url"), Message: loginAdvice})
-		}
-	}
-	if len(problems) > 0 {
-		return nil, problems
-	}
 	return a, nil
-}
-
-// The advice doesn't repeat the URL.
-const loginAdvice = "a url can't have a user or a password. Put them in a header, as a secret://name"
-
-// hasLogin finds a user or a password in a URL, also in one that net/url can't read.
-func hasLogin(url string) bool {
-	_, rest, _ := strings.Cut(url, "//")
-	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
-		rest = rest[:end]
-	}
-	return strings.Contains(rest, "@")
 }
 
 func adviseVoice(err error, path string) { advisePath(err, path, voiceAdvice) }

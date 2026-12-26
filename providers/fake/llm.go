@@ -250,7 +250,8 @@ func argumentsText(arguments any) string {
 	if text, ok := arguments.(string); ok {
 		return text
 	}
-	return asText(orEmpty(arguments))
+	data, _ := json.Marshal(orEmpty(arguments), json.Deterministic(true)) // it came from JSON
+	return string(data)
 }
 
 func orEmpty(arguments any) any {

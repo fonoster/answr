@@ -3,7 +3,7 @@
   "title": "Records go to an https address, or to this machine, with a key that is a reference",
   "format": "server",
   "rows": [
-    {"text": "agents: { a: a.answr }\nrecords: { url: \"https://${HOST}/records\", key: \"${KEY}\" }\n", "env": {"HOST": "example.com"}, "problems": [], "value": {"listen": "127.0.0.1:26797", "agents": {"a": "a.answr"}, "llm": {"enabled": false}, "records": {"url": "https://example.com/records", "key": "${KEY}"}}},
+    {"text": "agents: { a: a.answr }\nrecords: { url: \"https://${HOST}/records\", key: \"${KEY}\" }\n", "env": {"HOST": "example.com"}, "problems": [], "value": {"listen": "127.0.0.1:26797", "agents": {"a": "a.answr"}, "llm": {"enabled": true}, "records": {"url": "https://example.com/records", "key": "${KEY}"}}},
     {"text": "agents: { a: a.answr }\nrecords: { url: \"http://127.0.0.1:9000\" }\n", "problems": []},
     {"text": "agents: { a: a.answr }\nrecords: { url: \"http://[::1]:9000/\" }\n", "problems": []},
     {"text": "agents: { a: a.answr }\nrecords: { url: \"http://localhost:9000/\" }\n", "problems": []},

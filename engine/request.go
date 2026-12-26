@@ -9,8 +9,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-
-	"github.com/fonoster/answr/providers/tools"
 )
 
 const (
@@ -21,19 +19,86 @@ const (
 
 	user      = "user"
 	assistant = "assistant"
+	tool      = "tool"
 )
 
 // request is what Answr uses of a request.
 type request struct {
 	model        string
-	session      string
-	messages     []message // of the user and the assistant
+	session      string          // "" when the client doesn't say which call it is
+	messages     []message       // of the user, the assistant and the tools
+	context      string          // the text of the system messages
+	tools        map[string]bool // that the client can run now
 	stream       bool
 	includeUsage bool
 	ignored      []string // names of fields
 }
 
-type message struct{ role, text string }
+type message struct {
+	role, text string
+	ids        string // of the tool calls of the assistant, or of the one that a tool answers, joined with a space
+}
+
+// result is what the client says that a tool answered, since the agent last spoke.
+func (r *request) result(id string) (output string, ok bool) {
+	for i := len(r.messages) - 1; i >= 0 && r.messages[i].role != assistant; i-- {
+		if m := r.messages[i]; m.role == tool && m.ids == id {
+			return m.text, true
+		}
+	}
+	return "", false
+}
+
+// answersTool says that the last message is from a tool.
+func (r *request) answersTool() bool {
+	return len(r.messages) > 0 && r.messages[len(r.messages)-1].role == tool
+}
+
+// talk is what was said up to the last sentence, without the tools, which an app can leave out.
+func (r *request) talk() []message {
+	var talk []message
+	for _, m := range r.messages[:lastBy(r.messages, user)+1] {
+		last := len(talk) - 1
+		switch {
+		case m.role == tool || m.text == "":
+		case m.role == assistant && last >= 0 && talk[last].role == assistant:
+			talk[last].text += " " + m.text
+		default:
+			talk = append(talk, message{role: m.role, text: m.text})
+		}
+	}
+	return talk
+}
+
+// before is the talk of the request before this one, and what the agent said after it.
+func (r *request) before() (talk []message, spoken string) {
+	earlier := *r
+	if _, said := r.sentence(); said {
+		earlier.messages = r.messages[:len(r.messages)-1]
+	}
+	return earlier.talk(), spokenIn(earlier.messages[lastBy(earlier.messages, user)+1:])
+}
+
+// lastBy is the index of the last message of a role, or -1.
+func lastBy(messages []message, role string) int {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].role == role {
+			return i
+		}
+	}
+	return -1
+}
+
+// spokenIn is what the assistant said in some messages.
+func spokenIn(messages []message) string {
+	var spoken []string
+	for _, m := range messages {
+		if m.role == assistant && m.text != "" {
+			spoken = append(spoken, m.text)
+		}
+	}
+	return strings.Join(spoken, " ")
+}
 
 // sentence is the last message, when it is from the user.
 func (r *request) sentence() (text string, said bool) {
@@ -54,13 +119,16 @@ func (r *request) sentences() int {
 	return n
 }
 
-// digest tells whether two requests have the same messages.
-func (r *request) digest() [sha256.Size]byte {
+type digest = [sha256.Size]byte
+
+// digestOf tells whether two requests to an agent have the same messages.
+func (r *request) digestOf(messages []message) digest {
 	h := sha256.New()
-	for _, m := range r.messages {
-		fmt.Fprintf(h, "%s %d %s", m.role, len(m.text), m.text)
+	fmt.Fprintf(h, "%q", r.model)
+	for _, m := range messages {
+		fmt.Fprintf(h, "%q %q %q", m.role, m.ids, m.text)
 	}
-	return [sha256.Size]byte(h.Sum(nil))
+	return digest(h.Sum(nil))
 }
 
 type object = map[string]jsontext.Value
@@ -78,7 +146,12 @@ func parse(header http.Header, body []byte, there string) (*request, *failure) {
 	var list []struct {
 		Role    string         `json:"role"`
 		Content jsontext.Value `json:"content"`
+		CallID  string         `json:"tool_call_id"`
+		Calls   []struct {
+			ID string `json:"id"`
+		} `json:"tool_calls"`
 	}
+	var context []string
 	var options, metadata object
 	for _, f := range []struct {
 		name string
@@ -109,17 +182,27 @@ func parse(header http.Header, body []byte, there string) (*request, *failure) {
 	for i, m := range list {
 		at := fmt.Sprintf("messages[%d]", i)
 		switch m.Role {
-		case user, assistant:
+		case user, assistant, tool, "system", "developer":
 			text, part, ok := textOf(m.Content)
 			if !ok {
 				return nil, badField(at+".content", "must be a string or a list of parts")
 			}
-			other = ""
+			if m.Role == user || m.Role == assistant {
+				other = ""
+			}
 			if m.Role == user && part >= 0 {
 				other = fmt.Sprintf("%s.content[%d]", at, part)
 			}
-			r.messages = append(r.messages, message{m.Role, text})
-		case "system", "developer", "tool", "function":
+			if m.Role == "system" || m.Role == "developer" {
+				context = append(context, text)
+				continue
+			}
+			said := message{role: m.Role, text: text, ids: m.CallID}
+			for _, call := range m.Calls {
+				said.ids = strings.TrimSpace(said.ids + " " + call.ID)
+			}
+			r.messages = append(r.messages, said)
+		case "function":
 			if name := "messages with the role " + m.Role; !slices.Contains(r.ignored, name) {
 				r.ignored = append(r.ignored, name)
 			}
@@ -128,9 +211,18 @@ func parse(header http.Header, body []byte, there string) (*request, *failure) {
 		}
 	}
 
+	r.context = strings.Join(context, "\n\n")
+	var ok bool
+	if r.tools, ok = offered(fields["tools"]); !ok {
+		return nil, badField("tools", "must be a list of tools")
+	}
+	if string(fields["tool_choice"]) == `"none"` {
+		r.tools = nil
+	}
+
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
 		switch name {
-		case "model", "messages", "stream", "stream_options", "metadata":
+		case "model", "messages", "stream", "stream_options", "metadata", "tools", "parallel_tool_calls":
 			continue
 		}
 		refused, ignored := judge(name, fields[name])
@@ -221,9 +313,8 @@ func judge(name string, v jsontext.Value) (refused string, ignored bool) {
 		return "the reply is only text", false
 	case "tool_choice", "function_call":
 		if !is(`"auto"`, `"none"`) {
-			return "no tool call is sent to the client, so none can be required", false
+			return "the agent decides when it needs a tool, so none can be required", false
 		}
-		return "", true
 	case "logprobs":
 		if !is("false") {
 			return "there are no log probabilities", false
@@ -242,6 +333,7 @@ func judge(name string, v jsontext.Value) (refused string, ignored bool) {
 	return "", false
 }
 
+// sessionOf is "" when no place has it.
 func sessionOf(header http.Header, metadata object) (string, *failure) {
 	bad := invalid("bad_session", "", "the session must be printable ASCII without quotes or backslashes, not empty, at most 200 characters, and the same in every place")
 	keys := slices.Clone(header.Values(sessionHeader))
@@ -253,12 +345,16 @@ func sessionOf(header http.Header, metadata object) (string, *failure) {
 		keys = append(keys, key)
 	}
 	if len(keys) == 0 {
-		return "", invalid("missing_session", "", "say which call this is, in the Answr-Session header or in metadata.answr_session")
+		return "", nil
 	}
 	for _, key := range keys {
-		if key != keys[0] || len(key) > maxSession || !tools.ValidSession(key) {
+		if key != keys[0] || len(key) > maxSession || !validSession(key) {
 			return "", bad
 		}
 	}
 	return keys[0], nil
+}
+
+func validSession(id string) bool {
+	return id != "" && !strings.ContainsFunc(id, func(r rune) bool { return r < ' ' || r > '~' || r == '"' || r == '\\' })
 }

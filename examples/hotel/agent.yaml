@@ -145,6 +145,16 @@ call:
 policy:
   variety: 0.7
 evals:
+  # What the tools pretend to answer in answr run, eval and compile. The first one whose parameters the call has, answers.
+  toolResults:
+  - {"tool": "check_room", "parameters": {"day": "saturday"}, "result": {"outcome": "full", "fields": {"offer_day": "sunday"}}}
+  - {"tool": "check_room", "result": {"outcome": "available"}}
+  - {"tool": "book_room", "result": {"outcome": "booked"}}
+  - {"tool": "find_reservation", "parameters": {"name": "Lucía Herrera"}, "result": {"outcome": "found", "fields": {"booked_room": "double", "booked_day": "friday"}}}
+  - {"tool": "find_reservation", "parameters": {"name": "Tomás Aguirre"}, "result": {"outcome": "found", "fields": {"booked_room": "suite", "booked_day": "tuesday"}}}
+  - {"tool": "find_reservation", "result": {"outcome": "not_found"}}
+  - {"tool": "cancel_reservation", "result": {"outcome": "canceled"}}
+  - {"tool": "schedule_wake_up", "result": {"outcome": "scheduled"}}
   scenarios:
   - ref: reservar
     conversation:

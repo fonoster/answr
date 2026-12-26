@@ -20,8 +20,6 @@ func TestServerErrors(t *testing.T) {
 		agents + "listen: \"127.0.0.1:${PORT}\"":     "/listen: the environment variable PORT is unset or empty. Set it, or write ${PORT:-default} (unset_variable)",
 		agents + "listen: \"127.0.0.1:${EMPTY}\"":    "/listen: the environment variable EMPTY is unset or empty. Set it, or write ${EMPTY:-default} (unset_variable)",
 		agents + "apiKey: hush":                      "/apiKey: " + reference + " (bad_secret)",
-		agents + "secrets: { clinic: Bearer hush }":  "/secrets/clinic: " + reference + " (bad_secret)",
-		agents + "secrets: { clinic: \"\" }":         "/secrets/clinic: it's empty: " + reference + " (bad_secret)",
 		agents + "apiKey:":                           "/apiKey: it's empty: " + reference + " (bad_secret)",
 		agents + "apiKey: 12345":                     "/apiKey: " + reference + " (bad_secret)",
 		agents + "apiKey: \"${KEY:-hush}\"":          "/apiKey: a secret can't have a default (bad_secret)",
@@ -67,11 +65,11 @@ func TestServerKeepsTheOrderOfItsAgents(t *testing.T) {
 
 // A secret can be the target of an alias. Filling in the alias must leave the secret as it is written.
 func TestServerAliasOfASecret(t *testing.T) {
-	s, err := ParseServer([]byte("secrets: { a: &a \"${HOST}\" }\nagents: { a: *a }"), lookup(map[string]string{"HOST": "x"}))
+	s, err := ParseServer([]byte("apiKey: &a \"${HOST}\"\nagents: { a: *a }"), lookup(map[string]string{"HOST": "x"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if path, _ := s.Agents.Get("a"); path != "x" || s.Secrets["a"] != "${HOST}" {
+	if path, _ := s.Agents.Get("a"); path != "x" || s.APIKey != "${HOST}" {
 		t.Errorf("got %+v", s)
 	}
 }

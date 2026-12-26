@@ -145,25 +145,3 @@ func resolveKey(text string) (secret.Value, error) {
 	}
 	return key, err
 }
-
-// offTheMap says what each agent has for the turns that its graph can't answer.
-func (s *serving) offTheMap() string {
-	var has, missing []string
-	asks := false
-	for _, a := range s.agents {
-		switch {
-		case a.llm != nil:
-			asks = true
-			has = append(has, a.name+" asks "+a.bundle.Live.LLM)
-		default:
-			has = append(has, a.name+" has backup lines only")
-		}
-		if a.missing != "" {
-			missing = append(missing, fmt.Sprintf(". %s wants %s: %s", a.name, a.bundle.Live.LLM, a.missing))
-		}
-	}
-	if !asks {
-		has = []string{"backup lines only"}
-	}
-	return strings.Join(has, ", ") + strings.Join(missing, "")
-}

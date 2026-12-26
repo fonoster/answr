@@ -9,7 +9,9 @@
     "i need a trip from austin to boston": {"intent": "trip", "confidence": 0.99},
     "nine": {"intent": "inform", "confidence": 0.99}
   },
-  "tools": [{"tool": "check_route", "outcome": "none"}],
+  "tools": [
+    {"tool": "check_route", "result": {"outcome": "none"}}
+  ],
   "steps": [
     {
       "session": "s1",

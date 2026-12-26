@@ -3,14 +3,6 @@
   "title": "A variable that is unset or empty is an error, one for each",
   "format": "server",
   "rows": [
-    {
-      "env": {"EMPTY": ""},
-      "text": "listen: \"${HOST}:${PORT}\"\nagents: { a: \"${EMPTY}/a.answr\" }\nsurprise: true\n",
-      "problems": [
-        {"code": "unset_variable", "path": "/agents/a"},
-        {"code": "unset_variable", "path": "/listen"},
-        {"code": "unset_variable", "path": "/listen"}
-      ]
-    }
+    {"env": {"EMPTY": ""}, "text": "listen: \"${HOST}:${PORT}\"\nagents: { a: \"${EMPTY}/a.answr\" }\nsurprise: true\n", "problems": [{"code": "unset_variable", "path": "/agents/a"}, {"code": "unset_variable", "path": "/listen"}, {"code": "unset_variable", "path": "/listen"}]}
   ]
 }

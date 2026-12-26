@@ -135,9 +135,6 @@ func (c *checker) walk() {
 		for _, outcome := range tool.Outcomes {
 			c.fields(pointer("tools", id, "outcomes", outcome.Name, "fields"), outcome.Value.Fields)
 		}
-		if tool.HTTP != nil && hasLogin(tool.HTTP.URL) {
-			c.add(CodeBadSecret, pointer("tools", id, "http", "url"), "", loginAdvice)
-		}
 	}
 	inAnyFlow := set{}
 	for _, flow := range g.Flows {

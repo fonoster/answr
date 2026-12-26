@@ -14,7 +14,6 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -30,7 +29,6 @@ import (
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/providers/secret"
-	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 	"github.com/fonoster/answr/speech"
@@ -147,7 +145,7 @@ func TestRealtime(t *testing.T) {
 			fakes.TTS.Set(fake.Behavior[struct{}]{DelayMs: c.voice})
 			synctest.Test(t, func(t *testing.T) {
 				var log strings.Builder
-				line := connect(t, serveSpeech(t, agent, fakes, nil, &log))
+				line := connect(t, serveSpeech(t, agent, fakes, nil, &log), fakes.tools)
 				p := line.call(t, cmp.Or(c.format, formatPCM))
 				if status := p.wait(t); status != websocket.StatusNormalClosure {
 					t.Errorf("the connection closed with %v", status)
@@ -170,14 +168,14 @@ func TestRealtime(t *testing.T) {
 }
 
 type realtimeCase struct {
-	ID      string         `json:"id"`
-	Title   string         `json:"title"`
-	Format  string         `json:"format"`
-	Graph   string         `json:"graph"`
-	Date    string         `json:"date"`
-	Matches matches        `json:"matches"`
-	Tools   jsontext.Value `json:"tools"`
-	Hears   []fake.Heard   `json:"hears"`
+	ID      string          `json:"id"`
+	Title   string          `json:"title"`
+	Format  string          `json:"format"`
+	Graph   string          `json:"graph"`
+	Date    string          `json:"date"`
+	Matches matches         `json:"matches"`
+	Tools   []spec.EvalTool `json:"tools"`
+	Hears   []fake.Heard    `json:"hears"`
 	Steps   []struct {
 		Send    jsontext.Value `json:"send"`
 		AudioMs int            `json:"audio_ms"`
@@ -196,7 +194,7 @@ func runRealtimeCase(t *testing.T, id string, data []byte) {
 	}
 	g := readGraph(t, filepath.Join(cases, c.Graph))
 	g.Policy.Variety = 0
-	fakes, runner := fakeTools(t, g, c.Tools)
+	fakes := newFakes(t, g, c.Tools)
 	reader, err := nlu.NewReader(g, c.Matches)
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +202,7 @@ func runRealtimeCase(t *testing.T, id string, data []byte) {
 	warmUp(t, fakes)
 	fakes.STT.Set(fake.Behavior[fake.Heard]{Script: c.Hears})
 	synctest.Test(t, func(t *testing.T) {
-		p := connect(t, serveSpeech(t, session.New(g, reader, runner), fakes, nil, nil)).dial(t)
+		p := connect(t, serveSpeech(t, session.New(g, reader), fakes, nil, nil), fakes.tools).dial(t)
 		for i, step := range c.Steps {
 			replies, errors := len(p.heard()), p.count("error")
 			if (step.Send == nil) == (step.AudioMs == 0) {
@@ -268,7 +266,7 @@ func TestENG051_Silence(t *testing.T) {
 			agent, fakes := listeningAgent(t)
 			fakes.STT.Set(fake.Behavior[fake.Heard]{Script: c.says})
 			synctest.Test(t, func(t *testing.T) {
-				p := connect(t, serveSpeech(t, agent, fakes, nil, nil)).call(t, formatPCM)
+				p := connect(t, serveSpeech(t, agent, fakes, nil, nil), fakes.tools).call(t, formatPCM)
 				began := time.Now()
 				for _, ms := range slices.Sorted(maps.Keys(c.at)) {
 					time.Sleep(time.Until(began.Add(time.Duration(ms) * time.Millisecond)))
@@ -363,7 +361,7 @@ func TestENG052_AVoiceThatHangs(t *testing.T) {
 				c.voice.TTS, c.voice.hung = fakes.TTS, new(0)
 				e.agents[0].Speech.Voice.TTS = c.voice
 				began := time.Now()
-				p := connect(t, e).call(t, formatPCM)
+				p := connect(t, e, fakes.tools).call(t, formatPCM)
 				if status := p.wait(t); status != c.status || time.Since(began) > c.by {
 					t.Errorf("the connection closed with %v after %v", status, time.Since(began))
 				}
@@ -440,7 +438,7 @@ func TestYesBut(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				e := serveSpeech(t, agent, fakes, nil, nil)
 				e.agents[0].Speech.STT = eagerEars{fakes.STT}
-				p := connect(t, e).call(t, formatPCM)
+				p := connect(t, e, fakes.tools).call(t, formatPCM)
 				time.Sleep(24 * time.Second)
 				if got := visits(fakes); !slices.Equal(got, c.booked) {
 					t.Errorf("booked %v, want %v, after %q", got, c.booked, p.heard())
@@ -468,14 +466,14 @@ func TestENG053_ARecognizerThatIsSlowToConnect(t *testing.T) {
 				e := serveSpeech(t, agent, fakes, nil, nil)
 				e.agents[0].Speech.STT = slowEars{fakes.STT, c.takes}
 				began := time.Now()
-				p := connect(t, e).call(t, formatPCM)
+				p := connect(t, e, fakes.tools).call(t, formatPCM)
 				if status := p.wait(t); status != c.status || time.Since(began) > c.by {
 					t.Errorf("the connection closed with %v after %v", status, time.Since(began))
 				}
 				if got := p.heard(); !slices.Equal(got, c.heard) {
 					t.Errorf("the caller heard %q", got)
 				}
-				if failed, _ := p.last("error")["error"].(event); (failed["code"] == "engine_error") != (c.status == websocket.StatusInternalError) {
+				if failed, _ := p.last("error")["error"].(event); (failed["code"] == "unavailable") != (c.status == websocket.StatusInternalError) {
 					t.Errorf("got the error %v", failed)
 				}
 			})
@@ -499,7 +497,7 @@ func TestENG060_LateWords(t *testing.T) {
 			}})
 			synctest.Test(t, func(t *testing.T) {
 				var log strings.Builder
-				p := connect(t, serveSpeech(t, agent, fakes, nil, &log)).call(t, formatPCM)
+				p := connect(t, serveSpeech(t, agent, fakes, nil, &log), fakes.tools).call(t, formatPCM)
 				p.wait(t)
 				_, got, _ := strings.Cut(log.String(), " ") // without the time
 				session, _ := p.last("session.created")["session"].(event)
@@ -515,7 +513,7 @@ func TestENG060_LateWords(t *testing.T) {
 func TestENG054_OneMoment(t *testing.T) {
 	agent, fakes := clientAgent(t)
 	synctest.Test(t, func(t *testing.T) {
-		p := connect(t, serveSpeech(t, agent, fakes, nil, nil)).call(t, formatPCM)
+		p := connect(t, serveSpeech(t, agent, fakes, nil, nil), fakes.tools).call(t, formatPCM)
 		time.Sleep(5 * time.Second)
 		say := func(text string) {
 			p.send(t, `{"type":"conversation.item.create","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"`+text+`"}]}}`)
@@ -561,14 +559,13 @@ func TestRealtimeDropped(t *testing.T) {
 	}{"before the yes": {false, nil}, "during the booking": {true, []string{visit}}} {
 		t.Run(name, func(t *testing.T) {
 			agent, fakes := listeningAgent(t)
-			slow(t, fakes, 100)
+			fakes.tools.set(dentalResults(t), 100*time.Millisecond, false)
 			fakes.STT.Set(fake.Behavior[fake.Heard]{Script: append(slices.Clone(untilConfirm), fake.Heard{AtMs: 21000, Text: "yep"})})
 			synctest.Test(t, func(t *testing.T) {
 				e := serveSpeech(t, agent, fakes, nil, nil)
-				p := connect(t, e).call(t, formatPCM)
+				p := connect(t, e, fakes.tools).call(t, formatPCM)
 				if c.during {
-					for bookings(fakes) == 0 { // the clock stands still while a tool runs
-						runtime.Gosched()
+					for bookings(fakes) == 0 {
 						time.Sleep(time.Millisecond)
 					}
 				} else {
@@ -589,7 +586,7 @@ func TestRealtimeDropped(t *testing.T) {
 	agent, fakes := listeningAgent(t)
 	synctest.Test(t, func(t *testing.T) {
 		e := serveSpeech(t, agent, fakes, nil, nil)
-		p := connect(t, e).call(t, formatPCM)
+		p := connect(t, e, fakes.tools).call(t, formatPCM)
 		time.Sleep(time.Second)
 		e.Reset()
 		if p.wait(t); openCalls(e) != 0 {
@@ -598,20 +595,13 @@ func TestRealtimeDropped(t *testing.T) {
 	})
 }
 
-// clientAgent has tools that the client runs.
-func clientAgent(t *testing.T) (*session.Agent, *fake.Providers) {
+// clientAgent has a client whose tools the test answers.
+func clientAgent(t *testing.T) (*session.Agent, fakes) {
 	t.Helper()
-	reader, _, fakes := dentalParts(t, nlutest.Embedder(t))
-	for name, tool := range reader.graph.Tools {
-		tool.HTTP = nil
-		reader.graph.Tools[name] = tool
-	}
-	runner, err := tools.New(reader.graph, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	reader, fakes := dentalParts(t, nlutest.Embedder(t))
+	fakes.tools.byHand = true
 	warmUp(t, fakes)
-	return session.New(reader.graph, reader, runner), fakes
+	return session.New(reader.graph, reader), fakes
 }
 
 // TestRealtimeEvents types to the agent, runs its tools in the client, and gets an error for all that Answr can't do.
@@ -619,25 +609,27 @@ func TestRealtimeEvents(t *testing.T) {
 	agent, fakes := clientAgent(t)
 	clips := recordings{spec.ClipID("fake/anna", greeting): make([]byte, 2*24000)}
 	synctest.Test(t, func(t *testing.T) {
-		p := connect(t, serveSpeech(t, agent, fakes, clips, nil)).dial(t)
+		p := connect(t, serveSpeech(t, agent, fakes, clips, nil), fakes.tools).dial(t)
 		for _, c := range []struct{ event, code, param string }{
 			{`nonsense`, "bad_request", ""},
 			{`{"type":"session.begin"}`, "unsupported_event", "type"},
-			{`{"type":"session.update","session":{"instructions":"Be kind to Bob"}}`, "unsupported_parameter", "session.instructions"},
 			{`{"type":"session.update","session":{"output_modalities":["text"]}}`, "unsupported_parameter", "session.output_modalities"},
 			{`{"type":"session.update","session":{"audio":{"input":{"format":{"type":"audio/opus"}}}}}`, "bad_request", "session.audio.input.format"},
 			{`{"type":"session.update","session":{"answr":{"context":{"name":["Bob"]}}}}`, "bad_request", "session.answr.context"},
+			{`{"type":"session.update","session":{"model":"another"}}`, "unsupported_parameter", "session.model"},
+			{`{"type":"response.create","response":{"conversation":"none"}}`, "unsupported_parameter", "response"},
+			{`{"type":"response.create","response":{"input":[]}}`, "unsupported_parameter", "response"},
 			{`{"type":"input_audio_buffer.append","audio":"AA=="}`, "bad_request", "audio"},
 			{`{"type":"input_audio_buffer.clear"}`, "nothing_to_clear", "type"},
 			{`{"type":"input_audio_buffer.commit"}`, "input_audio_buffer_commit_empty", "type"},
 			{`{"type":"response.cancel"}`, "response_cancel_not_active", "type"},
 			{`{"type":"conversation.item.truncate","item_id":"item_reply_1","content_index":0,"audio_end_ms":1}`, "bad_request", "item_id"},
-			{`{"type":"session.update","event_id":"mine","session":{"type":"realtime"}}`, "", ""},
+			{`{"type":"session.update","event_id":"mine","session":{"type":"realtime","tools":` + string(fakes.tools.offers(true)) + `}}`, "", ""},
 			{`{"type":"response.create"}`, "", ""},
 			{`{"type":"session.update","session":{"audio":{"output":{"format":{"type":"audio/pcmu"}}}}}`, "session_started", "session"},
 			{`{"type":"conversation.item.truncate","item_id":"item_9","content_index":0,"audio_end_ms":1}`, "bad_request", "item_id"},
 			{`{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"c9","output":"{\"outcome\":\"open\"}"}}`, "bad_request", "item.call_id"},
-			{`{"type":"conversation.item.create","item":{"type":"message","role":"system","content":[{"type":"input_text","text":"Bob"}]}}`, "bad_request", "item"},
+			{`{"type":"conversation.item.create","item":{"type":"message","role":"assistant","content":[{"type":"input_text","text":"Bob"}]}}`, "bad_request", "item"},
 		} {
 			before := p.count("error")
 			p.send(t, c.event)
@@ -714,8 +706,26 @@ func TestRealtimeLive(t *testing.T) {
 		untilConfirm[0], {AtMs: 6000, Text: "can I bring my parrot?"}, {AtMs: 11000, Text: "bye"},
 	}})
 	synctest.Test(t, func(t *testing.T) {
-		p := connect(t, serveSpeech(t, agent, fakes, nil, nil)).call(t, formatPCM)
+		var log strings.Builder
+		p := connect(t, serveSpeech(t, agent, fakes, nil, &log), fakes.tools).dial(t)
+		// What an app for OpenAI sends. Answr has no use for the voice and the pauses.
+		p.send(t, `{"type":"session.update","session":{"type":"realtime","instructions":"The clinic is painted green.","tools":`+
+			string(fakes.tools.offers(true))+`,"tool_choice":"auto","audio":{"input":{"turn_detection":{"type":"server_vad"}},"output":{"voice":"marin"}}}}`)
+		p.send(t, `{"type":"conversation.item.create","item":{"type":"message","role":"system","content":[{"type":"input_text","text":"It is raining."}]}}`)
+		p.send(t, `{"type":"response.create"}`)
+		p.silence(t)
 		p.wait(t)
+		if n := p.count("error"); n != 0 {
+			t.Errorf("got %v", p.last("error"))
+		}
+		for _, name := range []string{"session.audio.input.turn_detection", "session.audio.output.voice"} {
+			if strings.Count(log.String(), "field="+name) != 1 {
+				t.Errorf("%s isn't in the log once:\n%s", name, log.String())
+			}
+		}
+		if !strings.Contains(asked, "The clinic is painted green.\n\nIt is raining.") || strings.Contains(log.String(), "green") {
+			t.Errorf("the live LLM got %s\nand the log has %s", asked, log.String())
+		}
 		if got := p.heard(); len(got) < 3 || got[1] != "Sorry, that time is |" || got[2] != "Sure, parrots are welcome." {
 			t.Errorf("the caller heard %q", got)
 		}
@@ -733,7 +743,7 @@ func TestRealtimeFails(t *testing.T) {
 		var log strings.Builder
 		e := serveSpeech(t, agent, fakes, nil, &log)
 		fakes.TTS.Set(fake.Behavior[struct{}]{FailNext: "provider_unavailable"})
-		p := connect(t, e).call(t, formatPCM)
+		p := connect(t, e, fakes.tools).call(t, formatPCM)
 		time.Sleep(12 * time.Second)
 		if got := p.heard(); len(got) < 2 || got[0] != sorry || got[1] != offer {
 			t.Errorf("without its greeting, the call went on with %q", got)
@@ -742,9 +752,9 @@ func TestRealtimeFails(t *testing.T) {
 		time.Sleep(time.Second)
 
 		fakes.STT.Set(fake.Behavior[fake.Heard]{RejectKey: true})
-		p = connect(t, e).call(t, formatPCM)
+		p = connect(t, e, fakes.tools).call(t, formatPCM)
 		p.wait(t)
-		if failed, _ := p.last("error")["error"].(event); failed["code"] != "engine_error" {
+		if failed, _ := p.last("error")["error"].(event); failed["code"] != "unavailable" {
 			t.Errorf("without a recognizer the client got %v", failed)
 		}
 		if out := log.String(); strings.Count(out, "\n") != 2 || !strings.Contains(out, "provider_unavailable") ||
@@ -767,7 +777,7 @@ func TestRealtimeRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	synctest.Test(t, func(t *testing.T) {
-		line := connect(t, e)
+		line := connect(t, e, fakes.tools)
 		for _, c := range []struct {
 			key, path, session string
 			status             int
@@ -775,7 +785,7 @@ func TestRealtimeRefused(t *testing.T) {
 			{"", "?model=front-desk", "", 401},
 			{"Bearer wrong", "?model=front-desk", "", 401},
 			{"Bearer right", "?model=nobody", "", 404},
-			{"Bearer right", "?model=text", "", 400},
+			{"Bearer right", "?model=text", "", 503},
 			{"Bearer right", "?model=front-desk", "call-1", 400},
 			{"Bearer right", "?model=front-desk", "", 101},
 		} {
@@ -842,15 +852,15 @@ func (g guesses) Embed(ctx context.Context, clean string) ([]float32, error) {
 	return g.Embedder.Embed(ctx, cmp.Or(known[clean], clean))
 }
 
-func listeningAgent(t *testing.T) (*session.Agent, *fake.Providers) {
+func listeningAgent(t *testing.T) (*session.Agent, fakes) {
 	t.Helper()
-	reader, runner, fakes := dentalParts(t, guesses{nlutest.Embedder(t)})
+	reader, fakes := dentalParts(t, guesses{nlutest.Embedder(t)})
 	warmUp(t, fakes)
-	return session.New(reader.graph, reader, runner), fakes
+	return session.New(reader.graph, reader), fakes
 }
 
 // warmUp uses the fakes once outside of synctest, which refuses to share a channel that was made inside.
-func warmUp(t *testing.T, fakes *fake.Providers) {
+func warmUp(t *testing.T, fakes fakes) {
 	t.Helper()
 	s, err := fakes.STT.Listen(t.Context(), providers.Listen{Rate: 8000})
 	if err != nil {
@@ -858,7 +868,6 @@ func warmUp(t *testing.T, fakes *fake.Providers) {
 	}
 	s.Close()
 	fakes.Reset()
-	slow(t, fakes, 0)
 }
 
 type recordings map[string][]byte
@@ -868,7 +877,7 @@ func (r recordings) Clip(id string, rate int) ([]byte, bool) {
 	return pcm, ok && rate == 24000
 }
 
-func serveSpeech(t *testing.T, a *session.Agent, fakes *fake.Providers, clips speech.Clips, log *strings.Builder) *Engine {
+func serveSpeech(t *testing.T, a *session.Agent, fakes fakes, clips speech.Clips, log *strings.Builder) *Engine {
 	t.Helper()
 	o := Options{Now: func() time.Time { return time.Date(2026, 12, 21, 17, 0, 0, 0, time.UTC) }}
 	if log != nil {
@@ -888,15 +897,12 @@ func openCalls(e *Engine) int {
 	return len(e.realtimes)
 }
 
-// visits are the arguments of each booking that the tools got.
-func visits(fakes *fake.Providers) []string {
+// visits are the arguments of each booking that the client got.
+func visits(f fakes) []string {
 	var out []string
-	for _, r := range fakes.Tools.Requests() {
-		if r.Path == "/tools/book_visit" {
-			var body any
-			json.Unmarshal(r.Body, &body)
-			data, _ := json.Marshal(body, json.Deterministic(true))
-			out = append(out, string(data))
+	for _, c := range f.tools.got() {
+		if c.Function.Name == "book_visit" {
+			out = append(out, c.Function.Arguments)
 		}
 	}
 	return out
@@ -904,6 +910,7 @@ func visits(fakes *fake.Providers) []string {
 
 // pipes is a network inside the process, so that the clock of synctest can jump.
 type pipes struct {
+	tools *toolbox
 	conns chan net.Conn
 	done  chan struct{}
 	once  sync.Once
@@ -921,8 +928,8 @@ func (p *pipes) Close() error   { p.once.Do(func() { close(p.done) }); return ni
 func (p *pipes) Addr() net.Addr { return &net.TCPAddr{} }
 
 // connect serves an engine until the test ends.
-func connect(t *testing.T, e *Engine) *pipes {
-	p := &pipes{conns: make(chan net.Conn), done: make(chan struct{})}
+func connect(t *testing.T, e *Engine, tools *toolbox) *pipes {
+	p := &pipes{tools: tools, conns: make(chan net.Conn), done: make(chan struct{})}
 	server := &http.Server{Handler: e}
 	go server.Serve(p)
 	t.Cleanup(func() { server.Close(); e.Reset() })
@@ -943,6 +950,7 @@ func (p *pipes) open(t *testing.T, path string, header http.Header) (*websocket.
 // phone is a client that sends the caller's audio and plays what it gets, as a real one would.
 type phone struct {
 	conn   *websocket.Conn
+	tools  *toolbox
 	closed chan struct{}
 	status websocket.StatusCode
 	bytes  int // of the agent's audio in a ms
@@ -965,7 +973,7 @@ func (p *pipes) dial(t *testing.T) *phone {
 		t.Fatal(err)
 	}
 	conn.SetReadLimit(1 << 20)
-	ph := &phone{conn: conn, closed: make(chan struct{}), bytes: 48}
+	ph := &phone{conn: conn, tools: p.tools, closed: make(chan struct{}), bytes: 48}
 	go ph.listen(t)
 	return ph
 }
@@ -976,7 +984,7 @@ func (p *pipes) call(t *testing.T, format string) *phone {
 	if format != formatPCM {
 		ph.bytes = 8
 	}
-	ph.send(t, `{"type":"session.update","session":{"type":"realtime","audio":{"input":{"format":{"type":"`+format+
+	ph.send(t, `{"type":"session.update","session":{"type":"realtime","tools":`+string(p.tools.offers(true))+`,"audio":{"input":{"format":{"type":"`+format+
 		`"}},"output":{"format":{"type":"`+format+`"}}}}}`)
 	ph.send(t, `{"type":"response.create"}`)
 	ph.silence(t)
@@ -1044,7 +1052,18 @@ func (p *phone) listen(t *testing.T) {
 			p.until = now
 		}
 		p.mu.Unlock()
+		if e["type"] == "response.function_call_arguments.done" && !p.tools.byHand {
+			go p.runTool(t, e)
+		}
 	}
+}
+
+func (p *phone) runTool(t *testing.T, e event) {
+	name, arguments, id := e["name"].(string), e["arguments"].(string), e["call_id"].(string)
+	output := p.tools.run(toolCall{ID: id, Function: function{name, arguments}})
+	data, _ := json.Marshal(event{"type": "conversation.item.create", "item": event{"type": "function_call_output", "call_id": id, "output": output}})
+	p.conn.Write(t.Context(), websocket.MessageText, data)
+	p.conn.Write(t.Context(), websocket.MessageText, []byte(`{"type":"response.create"}`))
 }
 
 // wait waits until the server closes the connection.

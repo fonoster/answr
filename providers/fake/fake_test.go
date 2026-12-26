@@ -135,10 +135,6 @@ func callers(p *Providers) []caller {
 			p.LLM.Set(Behavior[Reply]{d, f, r, []Reply{{Content: "scripted"}}})
 		}, overHTTP(p.LLM.URL()+"/v1/chat/completions", chatRequest, "scripted"),
 			func() int { return len(p.LLM.Requests()) }, p.LLM.put},
-		{"tools", func(d int, f providers.Kind, r bool) {
-			p.Tools.Set(Behavior[Rule]{d, f, r, []Rule{{Tool: "a", Outcome: "scripted"}}})
-		}, overHTTP(p.Tools.URL()+"/tools/a", "", "scripted"),
-			func() int { return len(p.Tools.Requests()) }, p.Tools.put},
 		{"tts", func(d int, f providers.Kind, r bool) {
 			p.TTS.Set(Behavior[struct{}]{DelayMs: d, FailNext: f, RejectKey: r})
 		}, func(ctx context.Context) error {
@@ -235,7 +231,7 @@ func TestFailures(t *testing.T) {
 	})
 
 	t.Run("close ends what is held open", func(t *testing.T) {
-		for i, name := range []string{"llm", "tools", "tts", "stt"} {
+		for i, name := range []string{"llm", "tts", "stt"} {
 			p := start(t)
 			c := callers(p)[i]
 			c.set(0, providers.KindTimeout, false)

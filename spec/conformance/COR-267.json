@@ -2,7 +2,7 @@
   "id": "COR-267",
   "title": "A name that a tool didn't find is still what the call knows, so a visit for somebody else asks for a name",
   "graph": "graphs/visits.json",
-  "change": [{"op": "add", "path": "/slots/name/keep", "value": "call"}, {"op": "add", "path": "/tools/cancel/outcomes/not_found", "value": {"when": {"status": [404]}}}, {"op": "add", "path": "/flows/cancel/steps/2/on/not_found", "value": {"then": "ask", "say": "cancel.name.invalid", "clear": ["name"]}}],
+  "change": [{"op": "add", "path": "/slots/name/keep", "value": "call"}, {"op": "add", "path": "/tools/cancel/outcomes/not_found", "value": {}}, {"op": "add", "path": "/flows/cancel/steps/2/on/not_found", "value": {"then": "ask", "say": "cancel.name.invalid", "clear": ["name"]}}],
   "steps": [
     { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
       "effects": [

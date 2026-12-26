@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -15,13 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/evals"
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/providers/fake"
-	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -31,10 +29,10 @@ func TestSession(t *testing.T) {
 	b := bundle(t, embedder)
 
 	t.Run("a scenario, with the exact events and effects", func(t *testing.T) {
-		fakes, runner := dentalTools(t, b, 0)
+		tools := dentalTools(t, b)
 		var watched []session.Step
-		s, r := start(t, load(t, b, embedder, runner), session.Options{
-			ID: "s1", Date: "2026-12-21", Seed: 7, Watch: func(step session.Step) { watched = append(watched, step) },
+		s, r := start(t, load(t, b, embedder), session.Options{
+			Date: "2026-12-21", Seed: 7, Tools: tools.run, Watch: func(step session.Step) { watched = append(watched, step) },
 		})
 		steps := r.Steps
 		for _, text := range scenario {
@@ -63,13 +61,6 @@ func TestSession(t *testing.T) {
 		if !reflect.DeepEqual(watched, steps) {
 			t.Errorf("Watch got\n%s", strings.Join(written(t, watched), "\n"))
 		}
-		var keys []string
-		for _, request := range fakes.Tools.Requests() {
-			keys = append(keys, request.Headers.Get("Idempotency-Key"))
-		}
-		if want := []string{`"s1/c1"`, `"s1/c2"`}; !slices.Equal(keys, want) {
-			t.Errorf("got the keys %v, want %v", keys, want)
-		}
 	})
 
 	t.Run("another model", func(t *testing.T) {
@@ -82,7 +73,7 @@ func TestSession(t *testing.T) {
 			"the manifest": {rewritten(t, b, other.Model()), embedder},
 			"both":         {b, other},
 		} {
-			if _, err := session.Load(c.bundle, c.given, nil, nil); !errors.Is(err, nlu.ErrOtherModel) {
+			if _, err := session.Load(c.bundle, c.given, nil); !errors.Is(err, nlu.ErrOtherModel) {
 				t.Errorf("%s: got %v", name, err)
 			}
 		}
@@ -90,10 +81,11 @@ func TestSession(t *testing.T) {
 
 	t.Run("Watch gets the call before the tool answers", func(t *testing.T) {
 		const delay = 200
-		_, runner := dentalTools(t, b, delay)
+		tools := dentalTools(t, b)
+		tools.delay = delay * time.Millisecond
 		var at []time.Time
-		s, _ := start(t, load(t, b, embedder, runner), session.Options{
-			ID: "s1", Date: "2026-12-21", Watch: func(session.Step) { at = append(at, time.Now()) },
+		s, _ := start(t, load(t, b, embedder), session.Options{
+			Date: "2026-12-21", Tools: tools.run, Watch: func(session.Step) { at = append(at, time.Now()) },
 		})
 		hear(t, s, scenario[0])
 		if len(at) != 3 || at[2].Sub(at[1]) < delay*time.Millisecond {
@@ -102,14 +94,17 @@ func TestSession(t *testing.T) {
 	})
 
 	t.Run("the context ends during the booking", func(t *testing.T) {
-		fakes, runner := dentalTools(t, b, 0)
+		tools := dentalTools(t, b)
 		ctx, cancel := context.WithCancel(t.Context())
-		s, _ := start(t, load(t, b, embedder, toolsFunc(func(toolCtx context.Context, id string, c spec.Call) (spec.ToolResult, error) {
+		s, _ := start(t, load(t, b, embedder), with(func(toolCtx context.Context, c spec.Call) (spec.ToolResult, error) {
 			if c.Tool == "book_visit" {
 				cancel()
 			}
-			return runner.Run(toolCtx, id, c)
-		})), options)
+			if err := toolCtx.Err(); err != nil {
+				return session.NoResult(c, err)
+			}
+			return tools.run(toolCtx, c)
+		}))
 		for _, text := range scenario[:3] {
 			hear(t, s, text)
 		}
@@ -117,7 +112,7 @@ func TestSession(t *testing.T) {
 		if err != nil || !strings.HasPrefix(r.Text(), "You're all set for Friday at ten thirty.") {
 			t.Errorf("got %q and %v", r.Text(), err)
 		}
-		if booked := requests(fakes, "book_visit"); booked != 1 {
+		if booked := tools.count("book_visit"); booked != 1 {
 			t.Errorf("booked %d times", booked)
 		}
 		if r := hear(t, s, "bye"); s.Status() != session.Ended || r.Text() != "Thanks for calling. Have a great day!" {
@@ -126,9 +121,8 @@ func TestSession(t *testing.T) {
 	})
 
 	t.Run("a reader that fails once", func(t *testing.T) {
-		_, runner := dentalTools(t, b, 0)
 		flaky := &flakyEmbedder{Embedder: embedder}
-		s, _ := start(t, load(t, b, flaky, runner), options)
+		s, _ := start(t, load(t, b, flaky), dentalTools(t, b).options())
 		hear(t, s, scenario[0])
 		flaky.fails.Store(true)
 		if r, err := s.Hear(t.Context(), notes.Words{Text: scenario[1], Final: true}); !errors.Is(err, errFlaky) || len(r.Steps) > 0 {
@@ -140,8 +134,7 @@ func TestSession(t *testing.T) {
 	})
 
 	t.Run("a sentence off the map", func(t *testing.T) {
-		_, runner := dentalTools(t, b, 0)
-		s, _ := start(t, load(t, b, embedder, runner), options)
+		s, _ := start(t, load(t, b, embedder), dentalTools(t, b).options())
 		r, failed := hear(t, s, "can I bring my parrot?"), true
 		if len(r.Steps) != 2 || !reflect.DeepEqual(r.Steps[1].Event, spec.LiveDone{Failed: &failed}) || !strings.HasPrefix(r.Text(), "Sorry, I didn't catch that.") {
 			t.Errorf("got %q in %d steps", r.Text(), len(r.Steps))
@@ -152,53 +145,72 @@ func TestSession(t *testing.T) {
 	})
 
 	t.Run("a tool that fails", func(t *testing.T) {
-		fakes, noRules := dentalTools(t, b, 0)
-		fakes.Tools.Set(fake.Behavior[fake.Rule]{})
-		s, _ := start(t, load(t, b, embedder, noRules), options)
+		s, _ := start(t, load(t, b, embedder), (&dentalResults{Tools: noResults}).options())
 		r := hear(t, s, scenario[0])
 		if !strings.Contains(r.Text(), "I can't reach our system right now.") || s.Status() != session.Open {
 			t.Errorf("got %q and %s", r.Text(), s.Status())
 		}
-		if err := r.Steps[1].Err; err == nil || !strings.Contains(err.Error(), "HTTP 404") {
+		if err := r.Steps[1].Err; !errors.Is(err, errNoResult) {
 			t.Errorf("got the error %v", err)
 		}
 	})
 
 	t.Run("a result that the state machine refuses", func(t *testing.T) {
-		for name, c := range map[string]struct {
-			tools session.Tools
-			want  string
-		}{
-			"another call id": {toolsFunc(func(context.Context, string, spec.Call) (spec.ToolResult, error) {
-				return spec.ToolResult{Call: "c99", Outcome: "open"}, nil
-			}), `"c99"`},
-		} {
-			calls := 0
-			s, _ := start(t, load(t, b, embedder, toolsFunc(func(ctx context.Context, id string, call spec.Call) (spec.ToolResult, error) {
-				calls++
-				return c.tools.Run(ctx, id, call)
-			})), options)
-			r, err := s.Hear(t.Context(), notes.Words{Text: scenario[0], Final: true})
-			if err == nil || !strings.Contains(err.Error(), c.want) || len(r.Steps) != 1 {
-				t.Errorf("%s: got %d steps and %v", name, len(r.Steps), err)
+		calls := 0
+		s, _ := start(t, load(t, b, embedder), with(func(context.Context, spec.Call) (spec.ToolResult, error) {
+			calls++
+			return spec.ToolResult{Call: "c99", Outcome: "open"}, nil
+		}))
+		r, err := s.Hear(t.Context(), notes.Words{Text: scenario[0], Final: true})
+		if err == nil || !strings.Contains(err.Error(), `"c99"`) || len(r.Steps) != 1 || s.Status() != session.Failed {
+			t.Errorf("got %d steps, %v and the status %s", len(r.Steps), err, s.Status())
+		}
+		if r, again := s.Hear(t.Context(), notes.Words{Text: scenario[0], Final: true}); again != err || len(r.Steps) > 0 || calls != 1 {
+			t.Errorf("then got %q, %v and %d calls", r.Text(), again, calls)
+		}
+	})
+
+	t.Run("a turn that waits for its host to run the tools", func(t *testing.T) {
+		direct, _ := start(t, load(t, b, embedder), dentalTools(t, b).options())
+		s, _ := start(t, load(t, b, embedder), session.Options{Date: "2026-12-21"})
+		tools := dentalTools(t, b)
+		for _, text := range scenario {
+			got := hear(t, s, text)
+			for {
+				call, waits := s.Waiting()
+				if !waits {
+					break
+				}
+				if _, err := s.Hear(t.Context(), notes.Words{Text: "bye", Final: true}); err != session.ErrWaiting {
+					t.Errorf("heard a sentence while it waits: %v", err)
+				}
+				if _, err := s.Answer(t.Context(), spec.ToolResult{Call: "c99", Outcome: "open"}, nil); err == nil {
+					t.Error("took the result of another call")
+				}
+				r, err := s.Answer(t.Context(), must(tools.run(t.Context(), call)), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got.Steps = append(got.Steps, r.Steps...)
 			}
-			if s.Status() != session.Failed {
-				t.Errorf("%s: got the status %s", name, s.Status())
+			if want := hear(t, direct, text); !reflect.DeepEqual(got, want) {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, strings.Join(written(t, got.Steps), "\n"), strings.Join(written(t, want.Steps), "\n"))
 			}
-			if r, again := s.Hear(t.Context(), notes.Words{Text: scenario[0], Final: true}); again != err || len(r.Steps) > 0 || calls != 1 {
-				t.Errorf("%s: then got %q, %v and %d calls", name, r.Text(), again, calls)
-			}
+		}
+		if n := tools.count("book_visit"); n != 1 {
+			t.Errorf("booked %d times", n)
 		}
 	})
 
 	t.Run("calls that never stop", func(t *testing.T) {
 		n := 0
-		a := session.New(graph(t, "testdata/loop.json"), reads("loop"),
-			toolsFunc(func(_ context.Context, _ string, c spec.Call) (spec.ToolResult, error) {
-				n++
-				return spec.ToolResult{Call: c.Call, Outcome: "done", Fields: map[string]any{"value": strconv.Itoa(n)}}, nil
-			}))
-		s, _ := start(t, a, session.Options{ID: "s1", Date: "2026-12-21", Context: spec.Values{"a": "0"}})
+		a := session.New(graph(t, "testdata/loop.json"), reads("loop"))
+		o := with(func(_ context.Context, c spec.Call) (spec.ToolResult, error) {
+			n++
+			return spec.ToolResult{Call: c.Call, Outcome: "done", Fields: map[string]any{"value": strconv.Itoa(n)}}, nil
+		})
+		o.Context = spec.Values{"a": "0"}
+		s, _ := start(t, a, o)
 		r, err := s.Hear(t.Context(), notes.Words{Text: "go"})
 		if err == nil || !strings.Contains(err.Error(), "more than 100 events") || n != 100 || len(r.Steps) != 101 {
 			t.Fatalf("got %d calls, %d steps and %v", n, len(r.Steps), err)
@@ -209,8 +221,7 @@ func TestSession(t *testing.T) {
 	})
 
 	t.Run("the end", func(t *testing.T) {
-		_, runner := dentalTools(t, b, 0)
-		s, _ := start(t, load(t, b, embedder, runner), options)
+		s, _ := start(t, load(t, b, embedder), dentalTools(t, b).options())
 		if s.Status() != session.Open {
 			t.Errorf("got %s", s.Status())
 		}
@@ -221,20 +232,14 @@ func TestSession(t *testing.T) {
 	})
 
 	t.Run("bad options", func(t *testing.T) {
-		_, runner := dentalTools(t, b, 0)
-		a := load(t, b, embedder, runner)
+		a := load(t, b, embedder)
 		for _, o := range []session.Options{
-			{ID: "", Date: "2026-12-21"},
-			{ID: `a"b`, Date: "2026-12-21"},
-			{ID: "s1"},
-			{ID: "s1", Date: "2026-02-30"},
+			{},
+			{Date: "2026-02-30"},
 		} {
 			if _, _, err := a.Start(t.Context(), o); err == nil {
 				t.Errorf("%+v started", o)
 			}
-		}
-		if _, _, err := load(t, b, embedder, nil).Start(t.Context(), options); err == nil {
-			t.Error("an agent with tools started without them")
 		}
 	})
 
@@ -243,19 +248,19 @@ func TestSession(t *testing.T) {
 		for zone, want := range map[string]string{"America/New_York": "2026-12-21", "": "2026-12-22"} {
 			g := *b.Graph
 			g.Agent.Timezone = zone
-			if got, err := session.New(&g, nil, nil).Today(now); err != nil || got != want {
+			if got, err := session.New(&g, nil).Today(now); err != nil || got != want {
 				t.Errorf("%q: got %s and %v, want %s", zone, got, err, want)
 			}
 		}
 	})
 
 	t.Run("many at once", func(t *testing.T) {
-		fakes, runner := dentalTools(t, b, 0)
-		a := load(t, b, embedder, runner)
+		tools := dentalTools(t, b)
+		a := load(t, b, embedder)
 		var wg sync.WaitGroup
-		for n := range 8 {
+		for range 8 {
 			wg.Go(func() {
-				s, _, err := a.Start(t.Context(), session.Options{ID: fmt.Sprintf("s%d", n), Date: "2026-12-21"})
+				s, _, err := a.Start(t.Context(), tools.options())
 				if err != nil {
 					t.Error(err)
 					return
@@ -273,7 +278,7 @@ func TestSession(t *testing.T) {
 			})
 		}
 		wg.Wait()
-		if booked := requests(fakes, "book_visit"); booked != 8 {
+		if booked := tools.count("book_visit"); booked != 8 {
 			t.Errorf("booked %d times", booked)
 		}
 	})
@@ -284,8 +289,8 @@ func TestSession(t *testing.T) {
 func TestReplay(t *testing.T) {
 	embedder := nlutest.Embedder(t)
 	b := bundle(t, embedder)
-	fakes, runner := dentalTools(t, b, 0)
-	s, _ := start(t, load(t, b, embedder, runner), options)
+	tools := dentalTools(t, b)
+	s, _ := start(t, load(t, b, embedder), tools.options())
 	var want []spec.Event
 	for i, w := range []notes.Words{
 		{Text: scenario[0], Final: true},
@@ -304,7 +309,7 @@ func TestReplay(t *testing.T) {
 			}
 		}
 	}
-	if booked := requests(fakes, "book_visit"); booked != 1 || len(want) != 5 {
+	if booked := tools.count("book_visit"); booked != 1 || len(want) != 5 {
 		t.Fatalf("booked %d times in %d turns", booked, len(want))
 	}
 
@@ -344,9 +349,8 @@ func TestReplay(t *testing.T) {
 func TestFailedSentence(t *testing.T) {
 	embedder := nlutest.Embedder(t)
 	b := bundle(t, embedder)
-	_, runner := dentalTools(t, b, 0)
 	flaky := &flakyEmbedder{Embedder: embedder}
-	s, _ := start(t, load(t, b, flaky, runner), options)
+	s, _ := start(t, load(t, b, flaky), dentalTools(t, b).options())
 	flaky.fails.Store(true)
 	if _, err := s.Hear(t.Context(), notes.Words{Text: scenario[0], Final: true}); !errors.Is(err, errFlaky) || len(s.Notes()) != 0 {
 		t.Errorf("got %v and the notes %+v", err, s.Notes())
@@ -360,7 +364,7 @@ func TestFailedSentence(t *testing.T) {
 
 // TestNotComplete keeps what was said while the caller goes on, and the state machine hears nothing.
 func TestNotComplete(t *testing.T) {
-	s, _ := start(t, session.New(graph(t, "testdata/loop.json"), partial{}, toolsFunc(nil)), session.Options{ID: "s1", Date: "2026-12-21"})
+	s, _ := start(t, session.New(graph(t, "testdata/loop.json"), partial{}), session.Options{Date: "2026-12-21"})
 	r, err := s.Hear(t.Context(), notes.Words{Text: "go"})
 	if err != nil || len(r.Steps) != 0 || len(s.Notes()) != 2 {
 		t.Errorf("got %d steps, %v and the notes %+v", len(r.Steps), err, s.Notes())
@@ -370,13 +374,11 @@ func TestNotComplete(t *testing.T) {
 // scenario is book-taken-offer-accepted, of examples/dental/agent.yaml.
 var scenario = []string{"I want a checkup on Friday at nine", "yeah that works", "My name is Bob Smith", "yep"}
 
-var options = session.Options{ID: "s1", Date: "2026-12-21"}
-
-type toolsFunc func(ctx context.Context, session string, c spec.Call) (spec.ToolResult, error)
-
-func (f toolsFunc) Run(ctx context.Context, session string, c spec.Call) (spec.ToolResult, error) {
-	return f(ctx, session, c)
+func with(tools evals.Tools) session.Options {
+	return session.Options{Date: "2026-12-21", Tools: tools}
 }
+
+func must(r spec.ToolResult, _ error) spec.ToolResult { return r }
 
 // reads is an understander that finds the same intent in every sentence.
 type reads string
@@ -460,43 +462,72 @@ func rewritten(t *testing.T, b *spec.Bundle, m spec.MatchModel) *spec.Bundle {
 	return out
 }
 
-// dentalTools are fakes with the rules of the dental agent, and the runner that calls them.
-func dentalTools(t *testing.T, b *spec.Bundle, delayMs int) (*fake.Providers, *tools.Runner) {
-	t.Helper()
-	data, err := os.ReadFile("../examples/dental/fake-tools.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules, err := fake.LoadRules(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fakes, err := fake.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { fakes.Close() })
-	fakes.Tools.Set(fake.Behavior[fake.Rule]{DelayMs: delayMs, Script: rules})
-	runner, err := tools.New(cli.OnFakes(b.Graph, fakes.Tools), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return fakes, runner
+// dentalResults are the tools of the dental agent, which pretend as its file says.
+type dentalResults struct {
+	evals.Tools
+	delay time.Duration
+	mu    sync.Mutex
+	calls []spec.Call
 }
 
-func requests(p *fake.Providers, tool string) int {
+func (d *dentalResults) run(ctx context.Context, c spec.Call) (spec.ToolResult, error) {
+	d.mu.Lock()
+	d.calls = append(d.calls, c)
+	d.mu.Unlock()
+	time.Sleep(d.delay)
+	return d.Tools(ctx, c)
+}
+
+func (d *dentalResults) options() session.Options { return with(d.run) }
+
+func (d *dentalResults) count(tool string) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	n := 0
-	for _, request := range p.Tools.Requests() {
-		if request.Path == "/tools/"+tool {
+	for _, c := range d.calls {
+		if c.Tool == tool {
 			n++
 		}
 	}
 	return n
 }
 
-func load(t *testing.T, b *spec.Bundle, e nlu.Embedder, tools session.Tools) *session.Agent {
+var errNoResult = errors.New("nobody answers")
+
+func noResults(_ context.Context, c spec.Call) (spec.ToolResult, error) {
+	return session.NoResult(c, errNoResult)
+}
+
+func dentalTools(t *testing.T, b *spec.Bundle) *dentalResults {
 	t.Helper()
-	a, err := session.Load(b, e, tools, nil)
+	data, err := os.ReadFile("../examples/dental/agent.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := spec.ParseAgent(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, err := evals.Pretend(b.Graph, a.Evals.ToolResults)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &dentalResults{Tools: tools}
+}
+
+func startFakes(t *testing.T) *fake.Providers {
+	t.Helper()
+	fakes, err := fake.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { fakes.Close() })
+	return fakes
+}
+
+func load(t *testing.T, b *spec.Bundle, e nlu.Embedder) *session.Agent {
+	t.Helper()
+	a, err := session.Load(b, e, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

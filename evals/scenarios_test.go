@@ -2,22 +2,16 @@ package evals
 
 import (
 	"context"
-	"errors"
 	"os"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
-	"github.com/fonoster/answr/providers/fake"
-	"github.com/fonoster/answr/providers/tools"
-	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -29,31 +23,17 @@ const (
 func TestDental(t *testing.T) {
 	d := newDental(t)
 	x := agentFile(t, string(read(t, dental+"agent.yaml")))
-	calls := recorder{Tools: d.tools(t, string(read(t, dental+"fake-tools.json"))), made: map[string][]spec.EvalTool{}}
-	results, err := Scenarios(t.Context(), d.bundle, d.embedder, calls, x, monday)
+	results, err := Scenarios(t.Context(), d.bundle, d.embedder, x, monday)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(results) != 45 {
 		t.Fatalf("%d scenarios, not 45", len(results))
 	}
-	for i, r := range results {
+	for _, r := range results {
 		t.Run(r.Ref, func(t *testing.T) {
 			if r.Failure != nil {
 				t.Errorf("got %+v", *r.Failure)
-			}
-			var listed []spec.EvalTool
-			for _, turn := range x.Scenarios[i].Conversation {
-				listed = append(listed, turn.Expected.Tools...)
-			}
-			writes := func(all []spec.EvalTool) []spec.EvalTool {
-				return slices.DeleteFunc(slices.Clone(all), func(c spec.EvalTool) bool {
-					return d.bundle.Graph.Tools[c.Tool].Effect != spec.EffectWrite
-				})
-			}
-			made := calls.made["eval-"+strconv.Itoa(i+1)]
-			if got, want := writes(made), writes(listed); !slices.EqualFunc(got, want, func(a, b spec.EvalTool) bool { return reflect.DeepEqual(a, b) }) {
-				t.Errorf("the whole call wrote %v, want %v", got, want)
 			}
 		})
 	}
@@ -63,10 +43,12 @@ func TestDental(t *testing.T) {
 func TestDentalBroken(t *testing.T) {
 	d := newDental(t)
 	x := agentFile(t, string(read(t, dental+"agent.yaml")))
-	rules := string(read(t, dental+"fake-tools.json"))
-	const booked = `{ "tool": "book_visit", "outcome": "booked" }`
-	if strings.Count(rules, booked) != 1 {
-		t.Fatalf("no rule %s", booked)
+	booked := func(change func(*spec.EvalTool)) spec.Evals {
+		y := x
+		y.ToolResults = slices.Clone(x.ToolResults)
+		i := slices.IndexFunc(y.ToolResults, func(r spec.EvalTool) bool { return r.Tool == "book_visit" })
+		change(&y.ToolResults[i])
+		return y
 	}
 	early := newDental(t, jsonpatch.Patch{Op: "add", Path: "/flows/book_visit/steps/5", Value: map[string]any{
 		"id": "too_early", "call": "book_visit",
@@ -75,18 +57,19 @@ func TestDentalBroken(t *testing.T) {
 	}})
 	const book = `book_visit {"day":"tuesday","name":"Ana Perez","service":"cleaning","time":"10:00"}`
 	for _, c := range []struct {
-		name, rules string
-		agent       dentalAgent
-		want        Failure // of the scenario book
+		name  string
+		evals spec.Evals
+		agent dentalAgent
+		want  Failure // of the scenario book
 	}{
-		{"no rule for the booking", strings.Replace(rules, booked, `{ "tool": "cancel_visit", "outcome": "canceled" }`, 1), d,
-			Failure{"yes please", "every tool answers", `tool "book_visit": HTTP 404: no outcome fits`}},
-		{"the booking answers 500", strings.Replace(rules, booked, `{ "tool": "book_visit", "status": 500 }`, 1), d,
-			Failure{"yes please", "every tool answers", `tool "book_visit": HTTP 500: no outcome fits, and the answer isn't JSON`}},
-		{"it books before the yes", rules, early, Failure{"Ana Perez", "tools no write", "tools " + book}},
+		{"no result for the booking", booked(func(r *spec.EvalTool) { r.Parameters = map[string]any{"name": "Nobody"} }), d,
+			Failure{"yes please", "every tool answers", `tool "book_visit": evals.toolResults has no result for these arguments`}},
+		{"the booking fails", booked(func(r *spec.EvalTool) { r.Result = &spec.EvalResult{Outcome: spec.OutcomeError} }), d,
+			Failure{"yes please", "every tool answers", `tool "book_visit": the client says that it failed`}},
+		{"it books before the yes", x, early, Failure{"Ana Perez", "tools no write", "tools " + book}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			results, err := Scenarios(t.Context(), c.agent.bundle, c.agent.embedder, c.agent.tools(t, c.rules), x, monday)
+			results, err := Scenarios(t.Context(), c.agent.bundle, c.agent.embedder, c.evals, monday)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -108,7 +91,6 @@ func TestDentalBroken(t *testing.T) {
 func TestDentalOnAnyDay(t *testing.T) {
 	d := newDental(t)
 	x := agentFile(t, string(read(t, dental+"agent.yaml")))
-	runner := d.tools(t, string(read(t, dental+"fake-tools.json")))
 	first, err := time.Parse(time.DateOnly, monday)
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +98,7 @@ func TestDentalOnAnyDay(t *testing.T) {
 	for n := range 7 {
 		day := first.AddDate(0, 0, n)
 		t.Run(day.Weekday().String(), func(t *testing.T) {
-			results, err := Scenarios(t.Context(), d.bundle, d.embedder, runner, x, day.Format(time.DateOnly))
+			results, err := Scenarios(t.Context(), d.bundle, d.embedder, x, day.Format(time.DateOnly))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -131,9 +113,9 @@ func TestDentalOnAnyDay(t *testing.T) {
 			if tomorrow := day.AddDate(0, 0, 1).Weekday(); tomorrow != time.Saturday && tomorrow != time.Sunday {
 				expected = "{tools: [{tool: check_availability, parameters: {day: " + strings.ToLower(tomorrow.String()) + ", time: '16:00'}}]}"
 			}
-			relative := agentFile(t, small+"evals: {scenarios: [{ref: one, conversation: ["+
+			relative := pretending(t, small+"evals: {scenarios: [{ref: one, conversation: ["+
 				"{userInput: I want a whitening tomorrow at 4, expected: "+expected+"}]}]}")
-			results, err = Scenarios(t.Context(), d.bundle, tomorrowEmbedder{d.embedder}, runner, relative, day.Format(time.DateOnly))
+			results, err = Scenarios(t.Context(), d.bundle, tomorrowEmbedder{d.embedder}, relative, day.Format(time.DateOnly))
 			if err != nil || results[0].Failure != nil {
 				t.Errorf("tomorrow: got %+v and %v", results[0].Failure, err)
 			}
@@ -143,7 +125,6 @@ func TestDentalOnAnyDay(t *testing.T) {
 
 func TestScenarios(t *testing.T) {
 	d := newDental(t)
-	runner := d.tools(t, string(read(t, dental+"fake-tools.json")))
 	const (
 		taken  = "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"
 		booked = "You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. " +
@@ -198,9 +179,9 @@ func TestScenarios(t *testing.T) {
 			&Failure{"I want a checkup on Friday at nine", "offMap true", "offMap false"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			x := agentFile(t, small+"evals: {scenarios: [{ref: one, conversation: ["+c.turns+"]}, "+
+			x := pretending(t, small+"evals: {scenarios: [{ref: one, conversation: ["+c.turns+"]}, "+
 				"{ref: two, conversation: [{userInput: bye, expected: {}}]}]}")
-			got, err := Scenarios(t.Context(), d.bundle, d.embedder, runner, x, monday)
+			got, err := Scenarios(t.Context(), d.bundle, d.embedder, x, monday)
 			for i := range got {
 				if call := got[i].Call; len(call) < 1 || !strings.HasPrefix(call[0], "Agent: ") {
 					t.Errorf("the call has %q", call)
@@ -214,29 +195,18 @@ func TestScenarios(t *testing.T) {
 	}
 
 	t.Run("a write that is sent again counts once", func(t *testing.T) {
-		failed := false
-		flaky := toolsFunc(func(ctx context.Context, id string, c spec.Call) (spec.ToolResult, error) {
-			if c.Tool == "book_visit" && !failed {
-				failed = true
-				return spec.ToolResult{Call: c.Call, Outcome: spec.OutcomeError}, errors.New("no answer in time")
-			}
-			return runner.Run(ctx, id, c)
-		})
-		calls := recorder{Tools: flaky, made: map[string][]spec.EvalTool{}}
-		x := agentFile(t, small+"evals: {scenarios: [{ref: one, conversation: ["+yep("{tools: [{tool: book_visit}]}")+"]}]}")
-		got, err := Scenarios(t.Context(), d.bundle, d.embedder, calls, x, monday)
-		if err != nil || got[0].Failure != nil {
-			t.Errorf("got %+v and %v", got, err)
-		}
-		if n := len(calls.made["eval-1"]); n != 3 { // the check, and the booking twice
-			t.Errorf("got %d requests", n)
+		x := pretending(t, small+"evals: {scenarios: [{ref: one, conversation: ["+yep("{tools: [{tool: book_visit, result: {outcome: error}}]}")+"]}]}")
+		got, err := Scenarios(t.Context(), d.bundle, d.embedder, x, monday)
+		want := Failure{"yep", "every tool answers", `tool "book_visit": the client says that it failed`} // and not that it booked twice
+		if err != nil || got[0].Failure == nil || *got[0].Failure != want {
+			t.Errorf("got %+v and %v", got[0].Failure, err)
 		}
 	})
 
 	t.Run("a read that fails", func(t *testing.T) {
 		x := agentFile(t, small+"evals: {scenarios: [{ref: one, conversation: ["+friday("{}")+"]}]}")
-		got, err := Scenarios(t.Context(), d.bundle, d.embedder, d.tools(t, "[]"), x, monday)
-		want := Failure{"I want a checkup on Friday at nine", "every tool answers", `tool "check_availability": HTTP 404: no outcome fits`}
+		got, err := Scenarios(t.Context(), d.bundle, d.embedder, x, monday)
+		want := Failure{"I want a checkup on Friday at nine", "every tool answers", `tool "check_availability": evals.toolResults has no result for these arguments`}
 		if err != nil || got[0].Failure == nil || *got[0].Failure != want {
 			t.Errorf("got %+v and %v", got[0].Failure, err)
 		}
@@ -259,16 +229,16 @@ func TestScenarios(t *testing.T) {
 	})
 
 	t.Run("not supported", func(t *testing.T) {
-		never := recorder{Tools: failingTools{t}, made: map[string][]spec.EvalTool{}}
 		scenario := func(expected string) string {
 			return "evals: {scenarios: [{ref: one, conversation: [{userInput: bye, expected: {}}, " + friday(expected) + "]}]}"
 		}
 		for want, evals := range map[string]string{
 			"no evals.scenarios": "evals: {simulations: [{ref: hurried, caller: A student, goal: Book a cleaning}]}",
-			"evals.toolResults":  "evals: {toolResults: {book_visit: {outcome: booked}}, scenarios: [{ref: one, conversation: [{userInput: bye, expected: {}}]}]}",
-			`the scenario "one", turn 2: SIMILAR needs a judge`: scenario("{text: {type: SIMILAR, response: taken}}"),
+			`toolResults, number 2: the agent has no tool "book"`: "evals: {toolResults: [{tool: book_visit, result: {outcome: booked}}, {tool: book, result: {outcome: booked}}], scenarios: [{ref: one, conversation: [{userInput: bye, expected: {}}]}]}",
+			`tool "book_visit": no outcome fits`:                  "evals: {toolResults: [{tool: book_visit, result: {outcome: bokoed}}], scenarios: [{ref: one, conversation: [{userInput: bye, expected: {}}]}]}",
+			`the scenario "one", turn 2: SIMILAR needs a judge`:   scenario("{text: {type: SIMILAR, response: taken}}"),
 		} {
-			got, err := Scenarios(t.Context(), d.bundle, d.embedder, never, agentFile(t, small+evals), monday)
+			got, err := Scenarios(t.Context(), d.bundle, d.embedder, agentFile(t, small+evals), monday)
 			if err == nil || !strings.Contains(err.Error(), want) || got != nil {
 				t.Errorf("got %v and %v, want %s", got, err, want)
 			}
@@ -303,28 +273,12 @@ func (e tomorrowEmbedder) Embed(ctx context.Context, clean string) ([]float32, e
 	return e.Embedder.Embed(ctx, strings.Replace(clean, "tomorrow", "thursday", 1))
 }
 
-// recorder remembers the requests of each session.
-type recorder struct {
-	session.Tools
-	made map[string][]spec.EvalTool
-}
-
-func (r recorder) Run(ctx context.Context, id string, c spec.Call) (spec.ToolResult, error) {
-	r.made[id] = append(r.made[id], spec.EvalTool{Tool: c.Tool, Parameters: c.Arguments})
-	return r.Tools.Run(ctx, id, c)
-}
-
-type toolsFunc func(ctx context.Context, id string, c spec.Call) (spec.ToolResult, error)
-
-func (f toolsFunc) Run(ctx context.Context, id string, c spec.Call) (spec.ToolResult, error) {
-	return f(ctx, id, c)
-}
-
-type failingTools struct{ t *testing.T }
-
-func (f failingTools) Run(_ context.Context, _ string, c spec.Call) (spec.ToolResult, error) {
-	f.t.Errorf("%s was called", c.Tool)
-	return spec.ToolResult{}, errors.New("no call should be made")
+// pretending is an agent file whose tools pretend as the ones of the dental agent.
+func pretending(t *testing.T, text string) spec.Evals {
+	t.Helper()
+	x := agentFile(t, text)
+	x.ToolResults = agentFile(t, string(read(t, dental+"agent.yaml"))).ToolResults
+	return x
 }
 
 // dentalAgent is the dental agent with the phrasings of nlutest.
@@ -355,26 +309,6 @@ func newDental(t *testing.T, changes ...jsonpatch.Patch) dentalAgent {
 		t.Fatal(err)
 	}
 	return dentalAgent{e, b}
-}
-
-// tools runs the tools of the agent on fakes with these rules.
-func (d dentalAgent) tools(t *testing.T, rules string) session.Tools {
-	t.Helper()
-	script, err := fake.LoadRules([]byte(rules))
-	if err != nil {
-		t.Fatal(err)
-	}
-	fakes, err := fake.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { fakes.Close() })
-	fakes.Tools.Set(fake.Behavior[fake.Rule]{Script: script})
-	runner, err := tools.New(cli.OnFakes(d.bundle.Graph, fakes.Tools), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return runner
 }
 
 func agentFile(t *testing.T, text string) spec.Evals {

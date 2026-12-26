@@ -8,11 +8,10 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/spec"
 )
 
-// Every agent in examples/ parses, and its fake tools answer what its scripted calls ask them. No model is needed for that.
+// Every agent in examples/ parses, and its tools pretend to answer what its scripted calls ask them. No model is needed for that.
 func TestExamples(t *testing.T) {
 	files, err := filepath.Glob("../examples/*/agent.yaml")
 	if err != nil || len(files) == 0 {
@@ -28,23 +27,19 @@ func TestExamples(t *testing.T) {
 			if err := Check(a.Evals); err != nil {
 				t.Fatal(err)
 			}
-			rules, err := fake.LoadRules(read(t, filepath.Join(dir, "fake-tools.json")))
-			if err != nil {
-				t.Fatal(err)
-			}
 			tools := map[string]spec.AgentTool{}
 			for _, tool := range a.Tools {
 				tools[tool.Name] = tool
-				if !slices.ContainsFunc(rules, func(r fake.Rule) bool { return r.Tool == tool.Name && r.Arguments == nil }) {
-					t.Errorf("%s has no answer for the arguments that no rule names", tool.Name)
+				if !slices.ContainsFunc(a.Evals.ToolResults, func(r spec.EvalTool) bool { return r.Tool == tool.Name && r.Parameters == nil }) {
+					t.Errorf("%s has no answer for the arguments that no result names", tool.Name)
 				}
 			}
-			for _, r := range rules {
-				outcome, ok := tools[r.Tool].Outcomes.Get(r.Outcome)
-				if !ok || !slices.Equal(slices.Sorted(maps.Keys(r.Fields)), slices.Sorted(maps.Keys(outcome.Fields))) {
-					t.Errorf("%s doesn't declare %s with the fields %v", r.Tool, r.Outcome, r.Fields)
+			for _, r := range a.Evals.ToolResults {
+				outcome, ok := tools[r.Tool].Outcomes.Get(r.Result.Outcome)
+				if !ok || !slices.Equal(slices.Sorted(maps.Keys(r.Result.Fields)), slices.Sorted(maps.Keys(outcome.Fields))) {
+					t.Errorf("%s doesn't declare %s with the fields %v", r.Tool, r.Result.Outcome, r.Result.Fields)
 				}
-				for field, value := range r.Fields {
+				for field, value := range r.Result.Fields {
 					fits(t, r.Tool+" "+field, outcome.Fields[field], value)
 				}
 			}

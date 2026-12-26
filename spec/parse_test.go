@@ -24,15 +24,14 @@ tools:
     effect: read
     parameters: { type: object, properties: { day: { type: string, enum: [2026-12-24] } }, required: [day] }
     outcomes:
-      zulu: { description: Found., fields: { day: { type: string } }, when: { status: [200], match: { /ok: true } } }
+      zulu: { description: Found., fields: { day: { type: string } }, when: { match: { /ok: true } } }
       alpha: {}
       mike: {}
-    http: { method: POST, url: https://clinic.example, headers: { Authorization: secret://clinic }, timeoutMs: 100 }
 build: { llm: a/b, judge: a/b }
 call: { llm: a/b/c, stt: a/b, voice: a/b }
 policy: { variety: 0 }
 evals:
-  toolResults: { find: { outcome: zulu, fields: { day: 2026-12-24 } } }
+  toolResults: [{ tool: find, parameters: { name: Ana }, result: { outcome: zulu, fields: { day: 2026-12-24 } } }]
   scenarios:
     - ref: one
       description: d
@@ -58,7 +57,7 @@ func TestParseAgentKeepsEveryKey(t *testing.T) {
 	}
 	assertSameJSON(t, agent, source)
 
-	if got := agent.Evals.ToolResults["find"].Fields["day"]; got != "2026-12-24" {
+	if got := agent.Evals.ToolResults[0].Result.Fields["day"]; got != "2026-12-24" {
 		t.Errorf("an unquoted date became %#v", got)
 	}
 	var order []string
@@ -99,8 +98,7 @@ func TestParseGraphKeepsEveryKey(t *testing.T) {
 	data := change(t, dental(t),
 		patch{"add", "/entities/guests", map[string]any{"type": "integer", "minimum": 0.0, "maximum": 9.0, "minWords": 1.0, "pattern": "x"}},
 		patch{"add", "/slots/day", map[string]any{"entity": "weekday", "description": "d", "cues": []any{"on"}, "filledBy": "caller", "sensitive": false}},
-		patch{"add", "/tools/find_visit/http", map[string]any{"method": "GET", "url": "u", "headers": map[string]any{"a": "b"}, "timeoutMs": 1.0}},
-		patch{"add", "/tools/find_visit/outcomes/found/when", map[string]any{"status": []any{200.0}, "match": map[string]any{"/a": nil}}},
+		patch{"add", "/tools/find_visit/outcomes/found/when", map[string]any{"match": map[string]any{"/a": nil}}},
 		patch{"add", "/tools/find_visit/outcomes/found/fields/list", map[string]any{"each": map[string]any{"a": "day"}}},
 		patch{"add", "/lines/greeting/closing", []any{map[string]any{"text": "x", "weight": 1.0}}},
 	)
@@ -142,7 +140,6 @@ func TestDefaults(t *testing.T) {
 	graph, err := ParseGraph(change(t, dental(t),
 		patch{"replace", "/policy", map[string]any{}},
 		patch{"add", "/tools/check_availability/outcomes/full/fields", map[string]any{"openings": map[string]any{"each": map[string]any{"day": "offer_day"}}}},
-		patch{"add", "/tools/check_availability/http", map[string]any{"method": "GET", "url": "u"}},
 		patch{"replace", "/flows/book_visit/steps/3/on/full", choose},
 	))
 	if err != nil {
@@ -152,7 +149,6 @@ func TestDefaults(t *testing.T) {
 	for name, got := range map[string][2]any{
 		"variety":               {graph.Policy.Variety, 0.7},
 		"filledBy":              {graph.Slots["day"].FilledBy, "caller"},
-		"timeoutMs":             {graph.Tools["check_availability"].HTTP.TimeoutMs, 5000},
 		"max of a choose":       {on["full"].Max, 3},
 		"max of another":        {on["open"].Max, 0},
 		"sensitive set by hand": {graph.Slots["name"].Sensitive, true},

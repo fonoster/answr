@@ -69,7 +69,7 @@ The codes, and the place each one points to:
 | `not_collected` | A `clear` names a slot that no `collect` of its flow fills, so nothing would fill it again. In the agent's `handlers` and in `completed`, one flow that collects it is enough | The entry in `clear` |
 | `newer_format` | The bundle needs a newer runtime. Only in a manifest | `/answr` |
 | `unset_variable` | A `${NAME}` without a default is unset or empty. Only in a server | The value that has it |
-| `bad_secret` | In a server, a secret isn't written as a reference, or has a default. In an agent or a graph, the `url` of a tool has a user or a password | The secret, or the `url` |
+| `bad_secret` | A secret isn't written as a reference, or has a default. Only in a server | The secret |
 
 `syntax` is checked first, then `schema`, then the rest together, sorted by path, code and missing name. Two missing things are two
 problems. In a manifest, `newer_format` is checked right after `syntax`, and then it is the only problem.
@@ -133,43 +133,33 @@ A `TRN` case is the notes of one call and the times at which the host asks wheth
 | `heard` | What the caller said, when they are done: the event without its `type`. Without it, the answer must be to wait |
 | `again` | When to ask next if no other note comes. Without it, the answer must be that there is no such time |
 
-### Tools over HTTP
+### Results of tools
 
-A case with the format `tool_http` is one call of a tool: the answer of its service, and the result it must give.
+A case with the format `tool_result` is what a client sends back for one call of a tool, and what Answr reads in it.
 
 ```json
 {
-  "id": "ENG-005",
-  "title": "The first outcome that fits wins",
-  "format": "tool_http",
+  "id": "ENG-061",
+  "title": "The first outcome that fits wins, also over the one that the result names",
+  "format": "tool_result",
   "tool": {
     "description": "Check a time.",
     "effect": "read",
     "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
-    "outcomes": {
-      "open": { "when": { "status": [200] } },
-      "taken": { "when": { "match": { "/status": "taken" } } }
-    },
-    "http": { "method": "POST", "url": "/tools/check" }
+    "outcomes": { "open": { "when": { "match": { "/ok": true } } }, "taken": {} }
   },
-  "session": "s1",
   "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
-  "answer": { "status": 200, "body": { "status": "taken" } },
-  "request": { "method": "POST", "path": "/tools/check", "headers": { "Idempotency-Key": "\"s1/c1\"" }, "body": { "day": "friday" } },
+  "output": "{\"ok\": true, \"outcome\": \"taken\"}",
   "result": { "call": "c1", "outcome": "open" }
 }
 ```
 
 | Key | What |
 | :--- | :--- |
-| `tool` | A tool as in `graph.json`. The runner puts the address of its server before `url` |
-| `session` | The session id |
+| `tool` | A tool as in `graph.json` |
 | `call` | The `call` effect, without its `type` |
-| `answer` | `status` with `body` (any JSON) or `text` (sent as it is), and optional `headers`. Or `"timeout"`: no answer comes |
-| `request` | Optional: what the service must get. `path` has the query, with its names in byte order and a space as `+`. Only the headers listed are compared. Without `body`, there must be none |
+| `output` | The text that the client sends |
 | `result` | The exact `tool_result` event, without its `type` |
-
-In every case the service must get exactly one request.
 
 ### Chat Completions
 
@@ -203,7 +193,7 @@ A case with the format `chat` is one or more requests to the engine, in order, a
 | `date` | The day of every call |
 | `key` | Optional: the key that the engine asks for |
 | `matches` | As in a `reading` case |
-| `tools` | What the tools answer: the rules of [`FAKES.md`](../docs/FAKES.md#tools) |
+| `tools` | What the tools answer, as [`evals.toolResults`](agent.md#a-scripted-call). Only for the steps that the runner's client takes |
 | `llm` | Optional: how the live LLM behaves, with the keys of [`FAKES.md`](../docs/FAKES.md#behavior). Only `agent` has it |
 | `steps` | The requests |
 
@@ -212,13 +202,14 @@ The engine serves the same graph twice, as `agent` and as `other`. The keys of a
 | Key | What |
 | :--- | :--- |
 | `request` | The method and the path. Without it, `POST /v1/chat/completions` |
-| `session`, `authorization` | The headers `Answr-Session` and `Authorization`. Without the key, there is no header |
-| `body` | Any JSON, or a string that is sent as it is |
+| `session`, `authorization` | The headers `Answr-Session` and `Authorization`. Without the key, there is no header. With `session`, and no `tools` in the body, the request goes through a client that runs the tools and joins what the agent says |
+| `body` | Any JSON, or a string that is sent as it is. `$call` in it is the id of the last tool call |
 | `status` | The HTTP status |
 | `content`, `answr` | The whole text of the answer, and its `answr` object. When the body has `"stream": true` the runner joins the chunks, and checks that the stream is as in [`ARCHITECTURE.md`](../docs/ARCHITECTURE.md#llm-interface) |
+| `tool_call` | The `tool` and the `arguments` that the answer asks for. Without it, it must ask for none |
 | `models` | Instead of those two, for `GET /v1/models`: the ids, in order |
 | `error` | Instead of those: the `code` of the error, its `param` unless it is null, and optionally `names`, which its message must have |
-| `calls` | Optional: how many requests the tools got in this step |
+| `calls` | Optional: how many tools the client ran in this step |
 
 ### Calls over audio
 
@@ -228,8 +219,8 @@ A case with the format `realtime` is one connection to `/v1/realtime`, with an a
 ```json
 "hears": [{ "atMs": 1000, "text": "I'd like to book a cleaning" }],
 "steps": [
-  { "send": { "type": "session.update", "session": { "instructions": "Be brief." } },
-    "error": { "code": "unsupported_parameter", "param": "session.instructions" } },
+  { "send": { "type": "session.update", "session": { "output_modalities": ["text"] } },
+    "error": { "code": "unsupported_parameter", "param": "session.output_modalities" } },
   { "audio_ms": 3000, "says": "What day works for you?" }
 ]
 ```
@@ -382,16 +373,21 @@ A `reading` case is a sentence with the call around it, and the whole reading it
 | `COR` | State machine: events in, effects out |
 | `NLU` | Values and matching, per language |
 | `CMP` | Compiler stages, with recorded LLM answers |
-| `ENG` | HTTP and WebSocket contracts. So far, tools over HTTP, Chat Completions and calls over audio |
+| `ENG` | HTTP and WebSocket contracts. Results of tools, Chat Completions and calls over audio |
 
 `SPC`, `COR`, `NLU` and `ENG` have cases so far. Those of `CMP` are Go tests, with the recorded answers in `examples/`. So are `ENG-051` to `ENG-054` and `ENG-060`,
-which need a clock, and providers that hang. Run them all, one family, or one case:
+which need a clock, and providers that hang, and `ENG-074` and `ENG-075`.
+
+These cases are gone, with the HTTP tools of version 0.2: `ENG-005`, `006`, `008`, `011`, `016` to `019`, `024`, `048` and `058`, and `SPC-081` and
+`SPC-082`. Their numbers are never used again.
+
+Run them all, one family, or one case:
 
 ```bash
 go test -run TestConformance ./...
 go test -run TestConformance ./spec/...            # SPC
 go test -run TestConformance ./core/...            # COR
-go test -run TestConformance ./providers/tools     # ENG, tools over HTTP
+go test -run TestConformance ./session             # ENG, results of tools
 go test -run TestConformance ./engine              # ENG, Chat Completions and calls over audio
 go test -run TestConformance ./nlu/                # NLU, matching and reading
 go test -run TestConformance ./nlu/lang/           # NLU, hear, say and correct

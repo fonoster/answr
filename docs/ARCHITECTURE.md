@@ -45,7 +45,7 @@ a conversation should go is written in the prompt and proven by evals. See
 | 4 | Runtime shape | A pure function: state and event in, state and effects out |
 | 5 | Matching model | Swappable, by retraining the classifier and never by swapping the file alone |
 | 6 | How others use it | They call the engine. Autopilot does too |
-| 7 | LLM interface | Chat Completions with a session key, then Responses |
+| 7 | LLM interface | Chat Completions, for any OpenAI client. Then Responses |
 | 8 | Speech interface | A subset of OpenAI Realtime over WebSocket |
 | 9 | Conversation behavior | Comes from the prompt and evals, never from the engine or libraries |
 | 10 | Spoken languages | English and Spanish from the start |
@@ -126,17 +126,16 @@ One Go module. The compiler, runtime and evals are packages, and the commands ar
 | `providers/deepgram` | Speaks with Deepgram's voices, and hears with its Flux models | providers, providers/secret, providers/internal/speech |
 | `providers/elevenlabs` | Speaks with ElevenLabs' voices | providers, providers/secret, providers/internal/speech |
 | `providers/internal/speech` | The request and the audio that the voice clients share | providers, providers/secret |
-| `providers/tools` | Runs a tool over HTTP: a `call` effect in, a `tool_result` out | spec, providers/secret |
 | `providers/secret` | Reads secrets from their references and keeps them out of logs | internal/envref |
 | `internal/envref` | The `${NAME}` references of `answr.yaml`, and how a secret may be written | |
 | `providers/fake` | An LLM, tools, a voice and a recognizer with scripted answers, delays and failures | spec, providers |
 | `speech` | One call over audio: the recognizer's words to `session`, and the replies as sound. Knows what the caller had heard | spec, notes, providers, session |
-| `session` | One call: gives the events to `core` in order, and runs the tools and the live LLM. The loop that every host shares | spec, core, notes, nlu, providers, providers/live, providers/tools |
+| `session` | One call: gives the events to `core` in order, asks the live LLM, and waits while its host has a tool run. The loop that every host shares | spec, core, notes, nlu, providers, providers/live |
 | `record` | Turns a call into a vCon, from the steps and notes of its session, and sends it | spec, core, notes, providers/secret, session |
 | `internal/audio` | G.711, and the WAV files of the recordings | |
 | `compiler` | Source in, bundle out | spec, core, nlu, providers, internal/audio |
 | `evals` | Scenarios, simulated callers, judge | spec, core, notes, nlu, providers, session |
-| `engine` | The server | spec, core, notes, nlu, providers, providers/secret, providers/tools, record, session, speech |
+| `engine` | The server | spec, core, notes, nlu, providers, providers/secret, record, session, speech |
 | `cmd/answr`, `cmd/answr-fake` | The commands | all |
 
 The rule that matters: **`core` and `spec` never import a provider, a model or a network**.
@@ -318,7 +317,7 @@ Each step works on its own, and a component stays only if it does better than wh
 
 ```
 answr compile agent.yaml -o dental.answr --llm anthropic/claude-opus-5-6
-answr eval dental.answr agent.yaml --tools fake-tools.json
+answr eval dental.answr agent.yaml
 ```
 
 | Stage | Uses | Result |
@@ -331,7 +330,7 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 5. Word | LLM | Several wordings per line, taken from whole calls, then checked |
 | 6. Train | | Classifier and thresholds |
 | 6a. Improve | LLM | More phrases for the intents that are taken for others, until the target, a round that doesn't help or the cost limit |
-| 6b. Mend | LLM | With `--tools`: plays the scripted calls of the agent file, and the LLM mends what fails. At most 2 rounds |
+| 6b. Mend | LLM | Plays the scripted calls of the agent file, and the LLM mends what fails. At most 2 rounds |
 | 7. Record | TTS | Clips |
 | 8. Pack | | The bundle, the score of the test, and a summary |
 
@@ -414,9 +413,10 @@ Answr-Session: call-1
   in `answr-fake`.
 - **Without a key, `answr serve` only listens on this machine**, and wraps the engine in `LocalOnly`. That refuses a request
   from a web page of another site, and one whose `Host` isn't this machine.
-- **The session.** Chat Completions is stateless and Answr is not. Running the history again would repeat tool calls, and the
-  history changes when a caller interrupts. So a request **must say which call it is**, in the `Answr-Session` header or in
-  `metadata.answr_session`. A new key starts a call.
+- **Which call it is.** Chat Completions is stateless and Answr is not. An app sends the whole conversation, as for any LLM, and Answr
+  recognizes the call by the ids of its tool calls, or else by what was said. When it can't, or when two calls that ran tools could be
+  the one, the call starts over: a guess could book for somebody else. An app that changes or cuts the history says which call it is, in
+  the header `Answr-Session` or in `metadata.answr_session`. A new value starts a call, and then only the last sentence is needed.
 - **`answr.status`** is `open`, `ended` (the agent said goodbye: hang up) or `handoff` (pass the call to a person). After
   `ended` or `handoff`, a new sentence is an error.
 - `usage` is 0. What the live LLM used isn't counted yet.
@@ -426,18 +426,20 @@ Answr-Session: call-1
 `stream()` helper of OpenAI's Python library leaves it out of its final completion. `stream_options.include_usage` works as in
 OpenAI's API. The turn runs first and is sent when it is over, so an error is always a normal HTTP error.
 
-**What counts as the caller's sentence.** Of the `user` and `assistant` messages, in this order:
+**What counts as the caller's sentence.** Of the `user`, `assistant` and `tool` messages, in this order:
 
 | The messages | The session | What happens |
 | :--- | :--- | :--- |
 | Equal to those of the last request that was heard | Started | The same request again: the same answer, with the same `id`. Nothing is heard |
+| The last one is from a `tool` | Started, and waits for it | The agent goes on with the result. See [Tools](#tools) |
+| The last one is from the `user`, and a tool has no result | Started | The tool failed. The sentence is heard after what the agent does then, as one that was said before the answer came |
 | The last one isn't from the `user`, or there is none | Started | Nothing new was said. Also the last answer again |
 | The last one isn't from the `user`, or there is none | New | The call starts, and the answer is the agent's first message |
 | The last one is from the `user` | New | The call starts and hears it. The first message isn't said: the app has greeted already, or doesn't want to |
 | The last one is from the `user`, and the last answer wasn't heard (below) | Started | It hears the last message, but a yes, a no or a thanks in it answers nothing, and the question is asked again. If the call is over, the last answer again |
 | The last one is from the `user` | Started | It hears that message. Those before it are ignored |
 
-**So an app sends the whole conversation, as Chat Completions asks.** Clients send a request again when it takes long, and a
+**So an app sends the whole conversation, also with `Answr-Session`.** Clients send a request again when it takes long, and a
 "yes" heard twice could book what nobody confirmed. Only the messages tell those requests from a new sentence. With only the
 last sentence in each request, a second "yes" in a row gets the first answer again.
 
@@ -474,8 +476,9 @@ sentences of the caller.
 | Field | What we do |
 | :--- | :--- |
 | `temperature`, `top_p`, `frequency_penalty`, `presence_penalty`, `logit_bias`, `seed`, `stop`, `max_tokens`, `max_completion_tokens`, `reasoning_effort`, `verbosity`, `prediction` | Ignored: they steer an LLM |
-| `tools`, `functions`, `parallel_tool_calls`; `tool_choice` and `function_call` that are `auto` or `none` | Ignored: the agent has its own tools |
-| `system`, `developer`, `tool` and `function` messages | Ignored: the bundle has the instructions |
+| `tools`, and a `tool_choice` that is `auto` or `none` | Which tools the client can run now. See [Tools](#tools) |
+| `system` and `developer` messages | Go to the live LLM as they are. See [Knowledge](#knowledge). Without a live LLM they are ignored |
+| `functions`, `function_call` and `function` messages | Ignored: `tools` took their place |
 | `store`, `service_tier`, `user`, `safety_identifier`, `prompt_cache_key`, `prompt_cache_options`, `prompt_cache_retention`, `stream_options.include_obfuscation`, other keys of `metadata` | Ignored: they are about OpenAI's service |
 | Any field that isn't OpenAI's | Ignored |
 | `n` over 1, `response_format` other than `text`, `modalities` with `audio`, `audio`, a `tool_choice` or `function_call` that asks for a call, `logprobs`, `top_logprobs`, `web_search_options`, `moderation` | Error: the client waits for something that never comes |
@@ -488,14 +491,15 @@ A field that is `null` counts as not there. A `content` is a string or a list of
 | :--- | :--- | :--- |
 | 401 | `invalid_api_key` | The key is missing or wrong. The answer has the header `WWW-Authenticate: Bearer` |
 | 403 | `forbidden_origin` | `LocalOnly`: a web page of another site sent it, or its `Host` isn't this machine |
-| 400 | `missing_session` | No session key |
 | 400 | `bad_session` | It is empty, has more than 200 characters, isn't printable ASCII, has `"` or `\`, or the header and `metadata` differ |
+| 400 | `unknown_tool_call` | The last message is the result of a call that Answr didn't ask for, or that it forgot |
 | 400 | `session_ended` | The call is over, and the caller said something new |
 | 400 | `other_model` | The session started with another agent |
 | 400 | `unsupported_parameter` | See the fields above. `param` names it: `n`, `messages[2].content[0]` |
 | 400 | `bad_request` | Not JSON, over 1 MiB, no `model` or `messages`, an unknown `role`, a wrong type in a field we use, a sentence with no text or with more than 2,000 characters. Without a `model`, the message lists the agents |
 | 404 | `model_not_found` | No agent has that name. The message lists those there are |
 | 500 | `engine_error` | The turn failed. The reason goes to the log, without what the caller said |
+| 503 | `unavailable` | Chat Completions is off on this server, or the agent can't do speech to speech here |
 | 503 | `too_many_sessions` | 10,000 calls are open, and this one is new |
 
 A refused request changes nothing and starts no session. Every error has the header `x-should-retry: false`, because OpenAI's
@@ -504,21 +508,22 @@ libraries send a 500 twice more by themselves.
 **When a tool fails**, the log has a line for each attempt, with the reason and without what was sent or answered:
 
 ```text
-level=WARN msg="a tool failed" agent=front-desk session=call-1 call=c3 reason="tool \"book_visit\": HTTP 503: no outcome fits"
+level=WARN msg="a tool failed" agent=front-desk session=call-1 call=c3 reason="tool \"book_visit\": no outcome fits the result"
 ```
 
 ### Speech interface
 
 `GET /v1/realtime?model=<agent>`, WebSocket. The client sends the caller's audio and plays what it gets. The events are a
 subset of OpenAI's Realtime API. Each connection is one call, and needs the same key as Chat Completions. `answr serve` and
-`answr-fake` serve it. An agent that is text only answers 400 `no_speech`.
+`answr-fake` serve it. An agent without a recognizer and a voice on this server answers 503 `unavailable`, and a
+recognizer that fails during a call ends it with an `error` with that code.
 
 | Client events | What Answr does |
 | :--- | :--- |
-| `session.update` | Sets the audio formats, and `session.answr.context`. Only before the first audio or `response.create` |
+| `session.update` | Sets the audio formats and `session.answr.context`, only before the first audio or `response.create`. `instructions`, `tools` and `tool_choice` can change at any time |
 | `input_audio_buffer.append` | Gives the audio to the recognizer at once |
 | `input_audio_buffer.commit` | Asks the recognizer for the words of what it has |
-| `conversation.item.create` | Takes what the caller typed, which the next `response.create` answers, or the outcome of a tool |
+| `conversation.item.create` | Takes what the caller typed, which the next `response.create` answers, the result of a tool, or a `system` message |
 | `conversation.item.truncate` | Learns how much of a reply the client really played |
 | `response.create` | The first one makes the agent greet. Later ones answer what was typed. To what was spoken, the agent answers by itself |
 | `response.cancel` | Stops a reply |
@@ -531,7 +536,7 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
 | `response.created`, `response.output_item.added`, `response.content_part.added` | A reply begins |
 | `response.output_audio_transcript.delta`, `response.output_audio.delta` | Each sentence, then its sound, faster than it plays |
 | `response.output_audio.done`, `response.output_audio_transcript.done`, `response.content_part.done`, `response.output_item.done`, `response.done` | All the sound was sent, or the caller spoke over it, or the voice failed: then `status` is `cancelled`, and the transcript has what had played |
-| `response.function_call_arguments.done` | A tool with no `http`, for the client to run |
+| `response.function_call_arguments.done` | A tool for the client to run |
 | `conversation.item.truncated` | After a `truncate` |
 | `answr.turn` | Ours, before `response.done`: the `intents` and how sure they are, whether the reply was `recorded`, and the `status` of the call, as in `answr.status` |
 | `error` | Something was refused or failed. The call goes on, unless the connection closes too |
@@ -560,25 +565,55 @@ subset of OpenAI's Realtime API. Each connection is one call, and needs the same
   warning too.
 - **While a tool runs again, the caller already hears "One moment, please."** The rest of the reply comes in the same response.
 - **A recording wins over the live voice**, by [its name](../spec/answr.md#speech-index).
-- **A tool of the client** has 30 seconds to return `{"outcome": "taken", "fields": {}}` as the `output` of a `function_call_output`.
-  Then its outcome is `error`.
+- **A tool** has 30 seconds to give its `function_call_output`. Then its outcome is `error`.
 - **A connection that drops ends the call.** A booking that was sent still gets its answer. There is no way back into a call.
-- Unsupported fields, such as `instructions`, return an error. They are never ignored in silence. So does
-  `input_audio_buffer.clear`: the recognizer has the audio already, and there is nothing to clear.
-- A field that asks for what Answr does anyway is fine: the agent's name as `session.model`, `tools: []`, and
-  `output_modalities: ["audio"]`.
+- **A setting that means nothing to Answr is ignored**, and logged once by name, as in Chat Completions: the voice, the turn detection,
+  the temperature. So an app for OpenAI connects as it is. What would leave it waiting is an error: another `model`,
+  `output_modalities` with text, a format we don't have, a `response.create` with an `input` or a `conversation` of its own, and
+  `input_audio_buffer.clear`, since the recognizer has the audio already.
 - A call lasts at most 1 hour, a message has at most 1 MiB, a turn 2,000 characters, and 1,000 calls can be open.
 - WebRTC and SIP are out. Roomr is the media edge.
 
 ### Tools
 
-A tool with `http` is called by the engine. In the speech interface, one without it goes to the client as a function call, and
-the client returns the outcome. In the LLM interface its outcome is `error` for now. [`spec/agent.md`](../spec/agent.md#a-tool-over-http) says what is sent and how the answer is read.
+**Answr never runs a tool. The client does**, with the tools that it already has, as with any LLM. The agent file declares what each tool
+takes and [what it can answer](../spec/agent.md#the-result-of-a-tool), and the client offers those that it can run, by name:
 
-**Each call opens its own connection, over HTTP/1.1**, which costs one or two round trips. Don't turn reuse or HTTP/2 on to save
-them. On a connection that it keeps, Go's HTTP client sends a call again by itself when the connection drops. Over HTTP/2 it
-also does when the server says that it did nothing with the call, and a proxy can be wrong about that. A visit could be booked twice.
-It also prints to the log what a service sends after the end of its answer.
+```json
+{ "model": "front-desk",
+  "messages": [{ "role": "user", "content": "I want a checkup on Friday at nine" }],
+  "tools": [{ "type": "function", "function": { "name": "check_availability" } }] }
+```
+
+The answer asks for the call, with `finish_reason` `tool_calls`:
+
+```json
+{ "role": "assistant", "content": null,
+  "tool_calls": [{ "id": "call_x7k2_c1", "type": "function",
+    "function": { "name": "check_availability", "arguments": "{\"day\":\"friday\",\"time\":\"09:00\"}" } }] }
+```
+
+The client runs it and sends the conversation again, with that message and the result:
+
+```json
+{ "role": "tool", "tool_call_id": "call_x7k2_c1", "content": "{\"outcome\": \"open\"}" }
+```
+
+- **Only the names count.** The parameters are those of the agent file.
+- **One call at a time.** `content` has what the agent says before it, such as "One moment, please.".
+- **A tool that isn't offered fails at once**, as when `tools` is missing or `tool_choice` is `none`. The agent says its error line, and the
+  log has the reason. Tools of the client that the agent file doesn't have are never called.
+- **The same id is the same work.** When a tool fails, the agent can ask for it again with the same id, and a client that sends a request
+  again gets the same id. **A client must not run an id twice.** Or it books twice.
+- **Over audio** it is the same, with the events of Realtime: `session.tools`, `response.function_call_arguments.done` and
+  `function_call_output`.
+
+### Knowledge
+
+**Answr has no knowledge base.** What the agent must always know is in its prompt, and the compiler makes recorded answers from it. What a
+client looks up during the call, as in RAG, goes in a `system` message, or in `instructions` over audio. Answr gives that text to the live
+LLM as it is, after the prompt of the agent, for the turns that the graph has no answer for. Each request replaces the text of the
+one before. A prepared answer still comes first, so a fact that changes belongs in a tool, and not in both places. An agent without a live LLM can't use the text, and the log says so.
 
 ### Which speech and models to use
 

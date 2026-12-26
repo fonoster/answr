@@ -1,0 +1,19 @@
+{
+  "id": "ENG-064",
+  "title": "Without its session, a conversation that nobody knows starts over, and a yes in it books nothing",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {
+    "i want a checkup on friday at nine": {"intent": "book_visit", "confidence": 0.99},
+    "yes": {"intent": "affirm", "confidence": 0.99},
+    "ana perez": {"intent": "inform", "confidence": 0.99},
+    "bob lee": {"intent": "inform", "confidence": 0.99},
+    "i want a cleaning on monday at ten": {"intent": "book_visit", "confidence": 0.99},
+    "wait": {"intent": "off_map", "confidence": 0.99}
+  },
+  "tools": [],
+  "steps": [
+    {"body": {"model": "agent", "messages": [{"role": "user", "content": "I want a checkup on Friday at nine"}, {"role": "assistant", "content": "Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?"}, {"role": "user", "content": "yes"}, {"role": "assistant", "content": "What's your first and last name?"}, {"role": "user", "content": "Ana Perez"}, {"role": "assistant", "content": "So that's a checkup on Friday at ten thirty. Shall I book it?"}, {"role": "user", "content": "yes"}], "tools": [{"type": "function", "function": {"name": "check_availability"}}, {"type": "function", "function": {"name": "book_visit"}}]}, "status": 200, "content": "How can I help you?", "answr": {"status": "open"}}
+  ]
+}

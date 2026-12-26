@@ -39,7 +39,7 @@ const (
 type Agent struct {
 	Name  string
 	Agent *session.Agent
-	// Speech is for GET /v1/realtime. nil refuses calls over audio.
+	// Speech is for GET /v1/realtime. Without it, that is unavailable.
 	Speech *Speech
 	Bundle *spec.Bundle // what the agent was made from. Only for Options.Record
 }
@@ -49,9 +49,9 @@ type Options struct {
 	Now  func() time.Time // the day of each call and `created`. nil is time.Now
 	Seed int64            // of every session. 0 gives each its own, so that calls differ
 	Log  *slog.Logger     // nil logs nothing
-	// CallID gives the id that a new session sends to its tools, from the key of its session. nil uses the key itself.
-	CallID func(key string) string
-	Key    secret.Value // what clients must send. The zero Value asks for none
+	Key  secret.Value     // what clients must send. The zero Value asks for none
+	// NoChat makes POST /v1/chat/completions unavailable.
+	NoChat bool
 	// Record gets the record of each call when it is over, and of one that nobody came back to when it is forgotten. It must
 	// not wait. nil keeps no records.
 	Record func(record.VCon)
@@ -75,15 +75,18 @@ type Engine struct {
 
 // answer is what a turn gave, and what it was for.
 type answer struct {
-	id       string
-	created  int64
-	model    string
-	says     []string
-	proof    string // the words that show it was heard
-	status   session.Status
-	request  [sha256.Size]byte // the digest of its messages
-	sentence string
-	said     bool // there was a sentence
+	id      string
+	created int64
+	model   string
+	says    []string
+	call    *toolCall // for the client to run, or nil
+	proof   string    // the words that show it was heard
+	status  session.Status
+	request digest   // of its messages
+	talk    digest   // of its talk
+	spoken  string   // since the last sentence
+	to      *message // the last one, or nil
+	said    *message // the last sentence in it, or nil
 }
 
 // New serves the agents. Two with one name, or one with none, is an error.
@@ -108,7 +111,7 @@ func New(agents []Agent, o Options) (*Engine, error) {
 	}
 	e := &Engine{
 		Options: o, agents: slices.Clone(agents), started: o.Now(), mux: http.NewServeMux(),
-		calls: calls{byID: map[string]*call{}}, ignored: map[string]map[string]bool{}, realtimes: map[*realtime]bool{},
+		calls: newCalls(), ignored: map[string]map[string]bool{}, realtimes: map[*realtime]bool{},
 	}
 	e.calls.forgets = e.keep
 	e.mux.HandleFunc("POST /v1/chat/completions", e.chat)
@@ -210,6 +213,10 @@ func (e *Engine) models(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (e *Engine) chat(w http.ResponseWriter, r *http.Request) {
+	if e.NoChat {
+		writeFailure(w, unavailable("", "this server has no Chat Completions"))
+		return
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {
 		writeFailure(w, badRequest("the body can't be read, or has more than 1 MiB"))
@@ -230,7 +237,10 @@ func (e *Engine) chat(w http.ResponseWriter, r *http.Request) {
 		writeFailure(w, &failure{http.StatusNotFound, "model_not_found", "model", "no agent has that name. " + there})
 		return
 	}
-	e.logIgnored(req)
+	if req.context != "" && !e.agents[i].Agent.HasLive() {
+		req.ignored = append(req.ignored, noLive)
+	}
+	e.logIgnored(req.model, req.ignored)
 	// A client that leaves must not stop a sentence halfway. It will ask again, and gets this answer.
 	a, failed := e.answer(context.WithoutCancel(r.Context()), e.agents[i], req)
 	switch {
@@ -243,15 +253,18 @@ func (e *Engine) chat(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (e *Engine) logIgnored(req *request) {
+// noLive is what is logged for an agent that only says its own lines.
+const noLive = "messages of the system, since no live LLM reads them"
+
+func (e *Engine) logIgnored(agent string, fields []string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	logged := e.ignored[req.model]
+	logged := e.ignored[agent]
 	if logged == nil {
 		logged = map[string]bool{}
-		e.ignored[req.model] = logged
+		e.ignored[agent] = logged
 	}
-	for _, field := range req.ignored {
+	for _, field := range fields {
 		if utf8.RuneCountInString(field) > maxIgnoredName {
 			field = string([]rune(field)[:maxIgnoredName])
 		}
@@ -261,18 +274,18 @@ func (e *Engine) logIgnored(req *request) {
 		case logged[field]:
 			continue
 		case len(logged) == maxIgnored:
-			e.Log.Info("ignoring more fields that mean nothing to Answr. Their names are not logged", "agent", req.model)
+			e.Log.Info("ignoring more fields that mean nothing to Answr. Their names are not logged", "agent", agent)
 		default:
-			e.Log.Info("ignoring a field that means nothing to Answr", "agent", req.model, "field", field)
+			e.Log.Info("ignoring a field that means nothing to Answr", "agent", agent, "field", field)
 		}
 		logged[field] = true
 	}
 }
 
-func (e *Engine) enter(id string) *call {
+func (e *Engine) enter(r *request) *call {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.calls.enter(id, e.Now())
+	return e.calls.enter(r, e.Now())
 }
 
 func (e *Engine) leave(c *call) {
@@ -281,11 +294,11 @@ func (e *Engine) leave(c *call) {
 	e.calls.leave(c, e.Now())
 }
 
-// answer runs a turn, or gives the last answer again when the caller said nothing new.
+// answer runs a turn, or goes on with one that waited for a tool. It gives the last answer again when there is nothing new.
 func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *failure) {
 	e.turns.RLock()
 	defer e.turns.RUnlock()
-	c := e.enter(req.session)
+	c := e.enter(req)
 	if c == nil {
 		return nil, &failure{http.StatusServiceUnavailable, "too_many_sessions", "", "there are too many open calls to start another one"}
 	}
@@ -294,17 +307,23 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 	defer func() { <-c.turn }()
 
 	sentence, said := req.sentence()
-	digest := req.digest()
+	request := req.digestOf(req.messages)
 	if c.session != nil {
 		switch {
 		case c.agent != a.Name:
 			return nil, invalid("other_model", "model", "this session started with another agent")
-		case c.last != nil && c.last.request == digest:
-			e.Log.Info("the same messages again: nothing was heard, and the last answer was sent again", "session", req.session)
-			return c.last, nil
-		case c.last != nil && !said:
+		case c.last != nil && (c.last.request == request || c.began == request):
+			e.Log.Info("the same messages again: nothing was heard, and the last answer was sent again", "session", c.id)
 			return c.last, nil
 		}
+	}
+	waiting, output, answered := c.waiting(req)
+	if req.answersTool() && !answered && (c.session == nil || !c.knows(req.messages[len(req.messages)-1].ids)) {
+		return nil, invalid("unknown_tool_call", "messages", "the last message answers a tool call that this server didn't ask for. "+
+			"It may have started again since then: start a new conversation")
+	}
+	if c.last != nil && !said && !answered {
+		return c.last, nil
 	}
 
 	unheard := said && e.isUnheard(c, req)
@@ -314,94 +333,220 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 		}
 		return nil, invalid("session_ended", "", "the call of this session is over")
 	}
+	if said && c.held != "" {
+		sentence = c.held + " " + sentence
+	}
 	if said && utf8.RuneCountInString(sentence) > maxSentence {
 		return nil, badField("messages", fmt.Sprintf("must end with a sentence of at most %d characters", maxSentence))
 	}
 
-	s, rec := c.session, c.record
-	var reply session.Reply
-	if s == nil {
-		id := req.session
-		if e.CallID != nil {
-			id = e.CallID(id)
+	t := &turn{engine: e, call: c, agent: a, request: req}
+	if c.session == nil {
+		if err := t.start(ctx, said); err != nil {
+			return nil, e.failed(a.Name, c.id, err)
 		}
-		now := e.Now()
-		date, err := a.Agent.Today(now)
-		if err == nil {
-			rec = e.newRecord(a, id)
-			s, reply, err = a.Agent.Start(ctx, session.Options{ID: id, Date: date, Seed: e.seed(), Watch: watch(rec)})
-		}
-		if err != nil {
-			return nil, e.failed(req, err)
-		}
+	} else {
+		t.session, t.record = c.session, c.record
+		t.session.SetContext(req.context)
 	}
-	if greeting := reply.Text(); said && greeting != "" && !slices.Contains(req.messages, message{assistant, greeting}) {
-		// This answer has the reply to the caller and not the greeting, so nobody ever hears it.
-		s.Interrupted("")
-		if rec != nil {
-			rec.Interrupted("")
+	var err error
+	switch {
+	case waiting != nil:
+		if said { // the caller hasn't heard what the tool gives, so a yes in it isn't for that
+			c.held = sentence
 		}
+		result, why := session.NoResult(*waiting, errNoResult)
+		if answered {
+			result, why = a.Agent.ReadResult(*waiting, output)
+		}
+		err = t.answer(ctx, result, why)
+	case said || c.session != nil: // a session that failed says why again
+		err = t.hear(ctx, notes.Words{Text: sentence, Final: true, Unheard: unheard})
 	}
-	if said || c.session != nil {
-		var err error
-		reply, err = s.Hear(ctx, notes.Words{Text: sentence, Final: true, Unheard: unheard})
-		e.logFailures(req.model, req.session, reply.Steps)
-		if err != nil {
-			// A new call that heard nothing never started. One that failed may have sent a booking, so it stays.
-			if s.Status() == session.Failed {
-				c.agent, c.session, c.record = a.Name, s, rec
-				e.keep(c)
-			}
-			return nil, e.failed(req, err)
+	if err == nil {
+		err = t.finish(ctx)
+	}
+	if err != nil {
+		// A new call that heard nothing never started. One that failed may have sent a booking, so it stays.
+		if t.session.Status() == session.Failed {
+			c.agent, c.session, c.record = a.Name, t.session, t.record
+			e.keep(c)
 		}
+		return nil, e.failed(a.Name, c.id, err)
 	}
 	if c.session == nil && req.sentences() > 1 {
-		e.Log.Warn("a new session with an earlier conversation: it starts from the beginning", "agent", a.Name, "session", req.session)
+		e.Log.Warn("a new session with an earlier conversation: it starts from the beginning", "agent", a.Name, "session", c.id)
 	}
-	c.agent, c.session, c.record = a.Name, s, rec
+	c.agent, c.session, c.record = a.Name, t.session, t.record
 	if c.isOver() {
 		e.keep(c)
 	}
+	spoken := t.reply.Text()
+	if c.last != nil && !said {
+		spoken = strings.TrimSpace(c.last.spoken + " " + spoken)
+	}
 	c.count++
 	c.last = &answer{
-		id: fmt.Sprintf("chatcmpl-%s-%d", req.session, c.count), created: e.Now().Unix(), model: a.Name,
-		says: says(reply.Steps), proof: proof(reply), status: s.Status(),
-		request: digest, sentence: sentence, said: said,
+		id: fmt.Sprintf("chatcmpl-%s-%d", c.id, c.count), created: e.Now().Unix(), model: a.Name,
+		says: says(t.reply.Steps), proof: proof(t.reply), status: t.session.Status(), request: request,
+		talk: req.digestOf(req.talk()), spoken: spoken,
+	}
+	if len(req.messages) > 0 {
+		c.last.to = &req.messages[len(req.messages)-1]
+	}
+	for i := range req.messages {
+		if req.messages[i].role == user {
+			c.last.said = &req.messages[i]
+		}
+	}
+	if waiting == nil {
+		c.began = request
+	}
+	if call, ok := t.session.Waiting(); ok {
+		arguments, err := argumentsOf(call)
+		if err != nil {
+			return nil, e.failed(a.Name, c.id, err)
+		}
+		c.last.call = &toolCall{ID: toolID(c.tag, call), Type: "function", Function: function{call.Tool, arguments}}
 	}
 	return c.last, nil
 }
 
-// isUnheard says that the caller spoke again before the last answer reached them. The request then has the sentence that was
-// answered and, after it, none of the words of the answer.
+// waiting is the tool call that a call waits for, or nil, and what the request has for it.
+func (c *call) waiting(req *request) (call *spec.Call, output string, answered bool) {
+	if c.session == nil {
+		return nil, "", false
+	}
+	waits, ok := c.session.Waiting()
+	if !ok {
+		return nil, "", false
+	}
+	output, answered = req.result(toolID(c.tag, waits))
+	return &waits, output, answered
+}
+
+// knows says that a tool call was from this call.
+func (c *call) knows(id string) bool { return tagOf(id) == c.tag }
+
+// turn is what one request does to a call.
+type turn struct {
+	engine  *Engine
+	call    *call
+	agent   Agent
+	request *request
+	session *session.Session
+	record  *record.Call
+	reply   session.Reply
+}
+
+// start begins the call. said is that the caller spoke first.
+func (t *turn) start(ctx context.Context, said bool) error {
+	e := t.engine
+	date, err := t.agent.Agent.Today(e.Now())
+	if err != nil {
+		return err
+	}
+	t.record = e.newRecord(t.agent, t.call.id)
+	t.session, t.reply, err = t.agent.Agent.Start(ctx, session.Options{Date: date, Seed: e.seed(), Watch: watch(t.record)})
+	if err != nil {
+		return err
+	}
+	t.session.SetContext(t.request.context)
+	if !said {
+		return nil
+	}
+	greeting := t.reply.Text()
+	t.reply = session.Reply{}
+	if greeting != "" && !slices.ContainsFunc(t.request.messages, func(m message) bool { return m.role == assistant && m.text == greeting }) {
+		// This answer has the reply to the caller and not the greeting, so nobody ever hears it.
+		t.session.Interrupted("")
+		if t.record != nil {
+			t.record.Interrupted("")
+		}
+	}
+	return nil
+}
+
+func (t *turn) hear(ctx context.Context, w notes.Words) error {
+	r, err := t.session.Hear(ctx, w)
+	return t.took(r, err)
+}
+
+func (t *turn) answer(ctx context.Context, result spec.ToolResult, why error) error {
+	r, err := t.session.Answer(ctx, result, why)
+	return t.took(r, err)
+}
+
+func (t *turn) took(r session.Reply, err error) error {
+	t.engine.logFailures(t.agent.Name, t.call.id, r.Steps)
+	t.reply.Steps = append(t.reply.Steps, r.Steps...)
+	return err
+}
+
+// finish goes on until the client has to do something: run a tool that it offers, or give the next sentence.
+func (t *turn) finish(ctx context.Context) error {
+	for {
+		waits, ok := t.session.Waiting()
+		switch {
+		case ok && t.request.tools[waits.Tool]:
+			return nil
+		case ok:
+			result, why := session.NoResult(waits, errNotOffered)
+			if err := t.answer(ctx, result, why); err != nil {
+				return err
+			}
+		case t.call.held != "" && t.session.Status() == session.Open:
+			held := t.call.held
+			t.call.held = ""
+			// They said it before this reply, so the state machine says again what they need of it.
+			t.reply = session.Reply{}
+			if t.record != nil {
+				t.record.Interrupted("")
+			}
+			if err := t.hear(ctx, notes.Words{Text: held, Final: true, Unheard: true}); err != nil {
+				return err
+			}
+		default:
+			t.call.held = ""
+			return nil
+		}
+	}
+}
+
+// isUnheard says that the caller spoke again before the last answer reached them. The request then has what was answered and,
+// after it, none of the words of the answer.
 func (e *Engine) isUnheard(c *call, req *request) bool {
-	if c.last == nil || !c.last.said {
+	if c.last == nil || c.last.to == nil || c.last.to.role == assistant {
 		return false
 	}
 	// The last message is the new sentence, which can have the same words. The history can be cut at the start.
 	earlier := req.messages[:len(req.messages)-1]
-	i := len(earlier) - 1
-	for i >= 0 && earlier[i] != (message{user, c.last.sentence}) {
-		i--
+	i := lastOf(earlier, c.last.to)
+	if i < 0 && c.last.said != nil { // the app leaves the tools out of the history
+		i = lastOf(earlier, c.last.said)
 	}
 	if i < 0 {
 		return false // the app only sends the last sentence
 	}
-	var spoken []string
-	for _, m := range earlier[i:] {
-		if m.role == assistant {
-			spoken = append(spoken, m.text)
-		}
-	}
-	text := strings.Join(spoken, " ")
+	text := spokenIn(earlier[i:])
 	if hasWordsOf(text, c.last.proof) {
 		return false
 	}
 	if len(words(text)) > 0 && !c.warned {
 		c.warned = true
 		e.Log.Warn("the assistant messages have none of the words of the last answer, so it doesn't count as heard: "+
-			"an app has to send back what it said", "session", req.session)
+			"an app has to send back what it said", "session", c.id)
 	}
 	return true
+}
+
+func lastOf(messages []message, m *message) int {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i] == *m {
+			return i
+		}
+	}
+	return -1
 }
 
 // hasWordsOf says that a text has enough of an answer to show that it was said: its first two words in a row, or any three.
@@ -468,8 +613,8 @@ func (e *Engine) logFailures(agent, id string, steps []session.Step) {
 }
 
 // failed logs why a turn failed.
-func (e *Engine) failed(req *request, err error) *failure {
-	e.Log.Error("a turn failed", "agent", req.model, "session", req.session, "reason", reason(err))
+func (e *Engine) failed(agent, id string, err error) *failure {
+	e.Log.Error("a turn failed", "agent", agent, "session", id, "reason", reason(err))
 	return &failure{http.StatusInternalServerError, "engine_error", "", "the turn failed"}
 }
 

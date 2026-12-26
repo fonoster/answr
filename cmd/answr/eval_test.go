@@ -13,41 +13,40 @@ import (
 
 const dentalAgent = "../../examples/dental/agent.yaml"
 
+// changed is the dental agent file with a change.
+func changed(t *testing.T, from, to string) string {
+	t.Helper()
+	data := string(readFile(t, dentalAgent))
+	if strings.Count(data, from) != 1 {
+		t.Fatalf("%q isn't in the agent file once", from)
+	}
+	path := filepath.Join(t.TempDir(), "agent.yaml")
+	write(t, path, []byte(strings.Replace(data, from, to, 1)))
+	return path
+}
+
 func TestEval(t *testing.T) {
 	embedder := nlutest.Embedder(t)
 	open := func() (cli.Model, error) { return testModel{embedder}, nil }
 	unused := func() (cli.Model, error) { return nil, errors.New("the model was opened") }
 	bundle := pack(t, open)
-	// changed is the dental agent file with a change.
-	changed := func(from, to string) string {
-		data, err := os.ReadFile(dentalAgent)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Count(string(data), from) != 1 {
-			t.Fatalf("%q isn't in the agent file once", from)
-		}
-		path := filepath.Join(t.TempDir(), "agent.yaml")
-		write(t, path, []byte(strings.Replace(string(data), from, to, 1)))
-		return path
-	}
 
 	t.Run("all pass", func(t *testing.T) {
-		got := run(t, open, "eval", bundle, dentalAgent, "--tools", dentalRules)
+		got := run(t, open, "eval", bundle, dentalAgent)
 		if got.code != 0 || strings.Contains(got.out, "FAIL") || !strings.HasSuffix(got.out, "\n45 of 45 passed\n") || got.err != "" {
 			t.Errorf("got %+v", got)
 		}
 	})
 	t.Run("one fails, and simulations", func(t *testing.T) {
 		const tuesday = "'ok what about Tuesday'\n      expected:\n        text:\n          type: CONTAINS\n          response: "
-		agent := changed(tuesday+"'nine'", tuesday+"'ten'")
+		agent := changed(t, tuesday+"'nine'", tuesday+"'ten'")
 		data, err := os.ReadFile(agent)
 		if err != nil {
 			t.Fatal(err)
 		}
 		write(t, agent, []byte(strings.TrimRight(string(data), "\n")+
 			"\n  simulations:\n  - {ref: hurried, caller: A student in a hurry, goal: Book a cleaning}\n"))
-		got := run(t, open, "eval", bundle, "--tools", dentalRules, agent)
+		got := run(t, open, "eval", bundle, agent)
 		if want := (result{1, evalOutput, "evals.simulations is not supported yet: 1 weren't run\n"}); got != want {
 			t.Errorf("got %+v\nwant %+v", got, want)
 		}
@@ -58,14 +57,13 @@ func TestEval(t *testing.T) {
 			open func() (cli.Model, error)
 			want string
 		}{
-			{[]string{bundle, dentalAgent}, unused, "this agent has tools. Say what they answer with --tools <file>\n"},
-			{[]string{"nothing.answr", dentalAgent, "--tools", dentalRules}, unused, "nothing.answr"},
-			{[]string{bundle, "nothing.yaml", "--tools", dentalRules}, unused, "nothing.yaml"},
-			{[]string{bundle, dentalRules, "--tools", dentalRules}, unused, "fake-tools.json: "},
-			{[]string{bundle, changed("name: Bright Smile Dental", "name: Another Clinic"), "--tools", dentalRules}, unused,
+			{[]string{"nothing.answr", dentalAgent}, unused, "nothing.answr"},
+			{[]string{bundle, "nothing.yaml"}, unused, "nothing.yaml"},
+			{[]string{bundle, filepath.Join(repo, "examples/dental/graph.json")}, unused, "graph.json: "},
+			{[]string{bundle, changed(t, "name: Bright Smile Dental", "name: Another Clinic")}, unused,
 				`agent.yaml is for the agent "Another Clinic", and the bundle has "Bright Smile Dental"` + "\n"},
-			{[]string{bundle, changed("  scenarios:\n", "  toolResults: {book_visit: {outcome: booked}}\n  scenarios:\n"), "--tools", dentalRules},
-				open, "evals.toolResults is not supported yet\n"},
+			{[]string{bundle, changed(t, `"book_visit", "result"`, `"book_visits", "result"`)}, unused,
+				`evals.toolResults, number 16: the agent has no tool "book_visits"` + "\n"},
 		} {
 			wantFailure(t, run(t, c.open, append([]string{"eval"}, c.args...)...), c.want)
 		}
@@ -144,7 +142,7 @@ func TestModelDental(t *testing.T) {
 		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
 	}
 	path := modelBundle(t, "dental")
-	got := run(t, cli.OpenModel, "eval", path, dentalAgent, "--tools", dentalRules)
+	got := run(t, cli.OpenModel, "eval", path, dentalAgent)
 	if got.code != 0 || !strings.HasSuffix(got.out, "\n45 of 45 passed\n") {
 		t.Errorf("got %+v", got)
 	}

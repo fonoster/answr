@@ -3,14 +3,12 @@ package main
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
-	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -19,16 +17,13 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
-	"strings"
 	"syscall"
 	"time"
 
 	"github.com/fonoster/answr/engine"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/providers"
-	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/providers/secret"
-	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/record"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
@@ -42,14 +37,13 @@ const (
 const serveUsage = `Usage: answr serve [--config <file>]
        answr serve <bundle>
 
-Serves agents over HTTP, as OpenAI's Chat Completions, and over audio at GET /v1/realtime. See docs/SERVE.md.
+Serves agents as OpenAI does: Chat Completions, and Realtime for speech to speech. It says which of the two each agent has.
+Your app runs the tools of the agent. See docs/SERVE.md.
 
 With no arguments, it reads answr.yaml in the current directory: the agents, where to listen, and the key that clients
 need. With a bundle it needs no file: it serves that agent on 127.0.0.1:26797, to this machine only and without a key. The
 keys of its models then come from OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, DEEPGRAM_API_KEY and ELEVENLABS_API_KEY.
 A bundle is a .answr file, or a directory with its files. The name of its agent is the last part of its path, without .answr.
-When there is an agent-tools.json next to agent.answr, the tools are fake and answer what it says, as in docs/FAKES.md. A tool
-with an http of its own is never faked: then it doesn't start. The ready-made agents have such a file.
 
 Ctrl-C or SIGTERM stops it once the turns that are running end. A second Ctrl-C stops it at once.
 
@@ -62,8 +56,8 @@ type serving struct {
 	file   string // "" for a bundle without a file
 	listen string
 	key    secret.Value
-	names  secret.Names
 	agents []served
+	noChat bool
 
 	providers map[string]spec.Provider
 	keys      map[string]secret.Value // of providers
@@ -76,13 +70,10 @@ type serving struct {
 type served struct {
 	name, path string
 	bundle     *spec.Bundle
-	tools      *tools.Runner
-	rules      string          // what its fake tools answer from, or "" for the real ones
-	fakes      *fake.Providers // nil for the real ones
-	llm        providers.LLM   // nil for backup lines only
-	missing    string          // what to do to get the live LLM that the bundle asks for
-	speech     *engine.Speech  // nil for text only
-	mute       string          // what to do to get the speech that the bundle asks for
+	llm        providers.LLM  // nil for backup lines only
+	missing    string         // what to do to get the live LLM that the bundle asks for
+	speech     *engine.Speech // nil for text only
+	mute       string         // what to do to get the speech that the bundle asks for
 }
 
 func (c command) serve(ctx context.Context, args []string) error {
@@ -117,17 +108,16 @@ func (c command) serve(ctx context.Context, args []string) error {
 		return err
 	}
 	for i := range s.agents {
-		a := &s.agents[i]
-		if err := s.prepare(a, log); err != nil {
+		if err := s.prepare(&s.agents[i]); err != nil {
 			return err
-		}
-		if a.fakes != nil {
-			defer a.fakes.Close()
 		}
 	}
 	s.addresses = c.addresses
 	if err := s.connect(); err != nil {
 		return err
+	}
+	if s.noChat && !slices.ContainsFunc(s.agents, func(a served) bool { return a.speech != nil }) {
+		return fmt.Errorf("%s: /llm: nothing would be available. Chat Completions are off, and no agent has a recognizer and a voice", s.file)
 	}
 	// The port is only tried here. It opens when the server is ready, so whoever waits for it can send a request.
 	listener, err := c.listenOn(network, address)
@@ -163,7 +153,7 @@ func (c command) serve(ctx context.Context, args []string) error {
 	}
 	server := &http.Server{
 		Handler: handler,
-		// There is no limit for the answer, since a tool can be slow.
+		// There is no limit for the answer, since the live LLM can be slow.
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute,
 		ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
@@ -172,7 +162,7 @@ func (c command) serve(ctx context.Context, args []string) error {
 	start := s.started(listener.Addr().String())
 	if sender != nil {
 		where, _ := url.Parse(s.records.URL) // the spec read it
-		start += fmt.Sprintf("records: sent to %s\n", where.Host)
+		start += fmt.Sprintf("\nRecords of calls are sent to %s\n", where.Host)
 	}
 	io.WriteString(c.out, start)
 	if sender != nil {
@@ -228,12 +218,7 @@ func withoutFile(path string) (*serving, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := served{name: name, path: path}
-	rules := strings.TrimSuffix(filepath.Clean(path), ".answr") + "-tools.json"
-	if _, err := os.Stat(rules); err == nil {
-		a.rules = rules
-	}
-	return &serving{listen: localAddress, agents: []served{a}}, nil
+	return &serving{listen: localAddress, agents: []served{{name: name, path: path}}}, nil
 }
 
 // readServing reads the file and its secrets. "" is answr.yaml in the current directory.
@@ -245,24 +230,16 @@ func readServing(config string) (*serving, error) {
 		return nil, err
 	}
 
-	s := &serving{file: path, listen: file.Listen, names: file.Secrets, providers: file.Providers}
+	s := &serving{file: path, listen: file.Listen, providers: file.Providers, noChat: !*file.LLM.Enabled}
 	if file.APIKey != "" {
 		if s.key, err = resolveKey(file.APIKey); err != nil {
 			return nil, fmt.Errorf("%s: /apiKey: %w", path, err)
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(file.Secrets)) {
-		if _, err := secret.Resolve(file.Secrets[name]); err != nil {
-			return nil, fmt.Errorf("%s: /secrets/%s: %w", path, name, err)
 		}
 	}
 	if s.records = file.Records; s.records != nil && s.records.Key != "" {
 		if s.recordKey, err = resolveKey(s.records.Key); err != nil {
 			return nil, fmt.Errorf("%s: /records/key: %w", path, err)
 		}
-	}
-	if !file.LLM.Enabled {
-		return nil, fmt.Errorf("%s: /llm: no mode is on. Set llm.enabled to true", path)
 	}
 	for _, a := range file.Agents {
 		bundle := a.Value
@@ -341,8 +318,8 @@ func (c command) listenOn(network, address string) (net.Listener, error) {
 	return l, nil
 }
 
-// prepare reads the bundle of an agent and checks it, and logs the tools that can't be called.
-func (s *serving) prepare(a *served, log *slog.Logger) error {
+// prepare reads the bundle of an agent and checks it.
+func (s *serving) prepare(a *served) error {
 	fail := func(err error) error { return fmt.Errorf("agent %q: %w", a.name, err) }
 	if _, err := os.Stat(a.path); err != nil && s.file != "" {
 		// The path isn't shown: when apiKey is under agents by mistake, it is the key.
@@ -352,37 +329,8 @@ func (s *serving) prepare(a *served, log *slog.Logger) error {
 	if a.bundle, err = cli.OpenBundle(a.path); err != nil {
 		return fail(err)
 	}
-	graph := a.bundle.Graph
-	if a.rules != "" {
-		for _, name := range slices.Sorted(maps.Keys(graph.Tools)) {
-			if graph.Tools[name].HTTP != nil { // or it would say that it booked, and book nothing
-				return fail(fmt.Errorf("the tool %q has its own http, and %s would answer for it. Take the file away to call the real service, or the http out to pretend",
-					name, a.rules))
-			}
-		}
-		rules, err := readRules(a.rules, graph)
-		if err != nil {
-			return fail(err)
-		}
-		if a.fakes, err = fake.Start(); err != nil {
-			return fail(err)
-		}
-		a.fakes.Tools.Set(fake.Behavior[fake.Rule]{Script: rules})
-		graph = cli.OnFakes(graph, a.fakes.Tools)
-	}
-	if a.tools, err = tools.New(graph, s.names); err == nil {
-		err = cli.Check(a.bundle, a.tools)
-	}
-	if err != nil {
+	if err := cli.Check(a.bundle); err != nil {
 		return fail(fmt.Errorf("%s: %w", a.path, err))
-	}
-	uncallable := a.tools.Uncallable()
-	for _, name := range slices.Sorted(maps.Keys(uncallable)) {
-		reason := fmt.Errorf("tool %q: %w", name, uncallable[name])
-		if s.file != "" && !errors.Is(reason, tools.ErrNoHTTP) {
-			return fail(reason)
-		}
-		log.Warn("a tool can't be called", "agent", a.name, "reason", reason)
 	}
 	return nil
 }
@@ -390,7 +338,7 @@ func (s *serving) prepare(a *served, log *slog.Logger) error {
 func (s *serving) engine(m cli.Model, log *slog.Logger, sender *record.Sender) (*engine.Engine, error) {
 	var agents []engine.Agent
 	for _, a := range s.agents {
-		agent, err := session.Load(a.bundle, m, a.tools, a.llm)
+		agent, err := session.Load(a.bundle, m, a.llm)
 		if err != nil {
 			return nil, fmt.Errorf("agent %q: %s: %w", a.name, a.path, err)
 		}
@@ -400,23 +348,5 @@ func (s *serving) engine(m cli.Model, log *slog.Logger, sender *record.Sender) (
 	if sender != nil {
 		send = sender.Send
 	}
-	return engine.New(agents, engine.Options{
-		Record: send,
-		Log:    log, Key: s.key,
-		// Calls are forgotten in a restart, and a client can use their keys again. Without this, a service would take a new
-		// booking for one that it already did.
-		CallID: func(key string) string {
-			id := make([]byte, 4)
-			rand.Read(id) // never fails
-			return fmt.Sprintf("%s-%x", key, id)
-		},
-	})
-}
-
-func (s *serving) agentNames() []string {
-	var names []string
-	for _, a := range s.agents {
-		names = append(names, a.name)
-	}
-	return names
+	return engine.New(agents, engine.Options{Record: send, Log: log, Key: s.key, NoChat: s.noChat})
 }

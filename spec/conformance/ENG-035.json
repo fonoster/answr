@@ -23,16 +23,11 @@
     "thanks": {"intent": "thanks", "confidence": 0.99}
   },
   "tools": [
-    {"tool": "book_visit", "arguments": {"name": "Bob Lee"}, "status": 500, "body": {}},
-    {
-      "tool": "check_availability",
-      "arguments": {"day": "friday", "time": "09:00"},
-      "outcome": "taken",
-      "fields": {"offer_day": "friday", "offer_time": "10:30"}
-    },
-    {"tool": "check_availability", "outcome": "open"},
-    {"tool": "book_visit", "outcome": "booked"},
-    {"tool": "find_visit", "outcome": "not_found"}
+    {"tool": "book_visit", "parameters": {"name": "Bob Lee"}, "result": {"outcome": "error"}},
+    {"tool": "check_availability", "parameters": {"day": "friday", "time": "09:00"}, "result": {"outcome": "taken", "fields": {"offer_day": "friday", "offer_time": "10:30"}}},
+    {"tool": "check_availability", "result": {"outcome": "open"}},
+    {"tool": "book_visit", "result": {"outcome": "booked"}},
+    {"tool": "find_visit", "result": {"outcome": "not_found"}}
   ],
   "steps": [
     {

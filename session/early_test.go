@@ -33,9 +33,9 @@ func TestAskedEarly(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			llm := make(asked, 10)
-			agent := session.New(graph(t, "../examples/dental/graph.json"), &offMap{}, toolsFunc(nil)).
+			agent := session.New(graph(t, "../examples/dental/graph.json"), &offMap{}).
 				WithLive(llm, spec.Live{LLM: "fake/fake", SystemPrompt: "You are a clinic."})
-			s, _ := start(t, agent, session.Options{ID: "s1", Date: "2026-12-21"})
+			s, _ := start(t, agent, session.Options{Date: "2026-12-21"})
 			got := []string{}
 			for i, text := range c.heard {
 				at := int64(1000 + 100*i)
@@ -94,9 +94,9 @@ func (l hangs) Complete(ctx context.Context, _ providers.Request) (providers.Com
 // TestEarlyStops has a caller who goes on, with words that aren't a sentence yet, and then hangs up while the LLM thinks.
 func TestEarlyStops(t *testing.T) {
 	llm := make(hangs, 10)
-	agent := session.New(graph(t, "../examples/dental/graph.json"), &halfRead{}, toolsFunc(nil)).
+	agent := session.New(graph(t, "../examples/dental/graph.json"), &halfRead{}).
 		WithLive(llm, spec.Live{LLM: "fake/fake", SystemPrompt: "You are a clinic."})
-	s, _ := start(t, agent, session.Options{ID: "s1", Date: "2026-12-21"})
+	s, _ := start(t, agent, session.Options{Date: "2026-12-21"})
 	ctx, hangUp := context.WithCancel(t.Context())
 	defer hangUp()
 	say := func(text string, start, at int64) {
@@ -144,9 +144,9 @@ func TestLiveTooLate(t *testing.T) {
 	for name, early := range map[string]bool{"asked early": true, "asked at the end": false} {
 		t.Run(name, func(t *testing.T) {
 			llm := make(hangs, 10)
-			agent := session.New(graph(t, "../examples/dental/graph.json"), &offMap{}, toolsFunc(nil)).
+			agent := session.New(graph(t, "../examples/dental/graph.json"), &offMap{}).
 				WithLive(llm, spec.Live{LLM: "fake/fake", SystemPrompt: "You are a clinic."})
-			s, _ := start(t, agent, session.Options{ID: "s1", Date: "2026-12-21"})
+			s, _ := start(t, agent, session.Options{Date: "2026-12-21"})
 			s.LimitLive(func(ctx context.Context) (context.Context, context.CancelFunc) {
 				return context.WithTimeout(ctx, 10*time.Millisecond)
 			})

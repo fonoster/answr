@@ -1,0 +1,21 @@
+{
+  "id": "ENG-065",
+  "title": "A tool that the client doesn't offer is an error at once",
+  "format": "chat",
+  "graph": "../../examples/dental/graph.json",
+  "date": "2026-12-21",
+  "matches": {
+    "i want a checkup on friday at nine": {"intent": "book_visit", "confidence": 0.99},
+    "yes": {"intent": "affirm", "confidence": 0.99},
+    "ana perez": {"intent": "inform", "confidence": 0.99},
+    "bob lee": {"intent": "inform", "confidence": 0.99},
+    "i want a cleaning on monday at ten": {"intent": "book_visit", "confidence": 0.99},
+    "wait": {"intent": "off_map", "confidence": 0.99}
+  },
+  "tools": [],
+  "steps": [
+    {"session": "s1", "body": {"model": "agent", "messages": [{"role": "user", "content": "I want a checkup on Friday at nine"}]}, "status": 200, "content": "One moment, please. Sorry, I can't reach our system right now. Is there anything else I can help you with?", "answr": {"status": "open"}},
+    {"session": "s2", "body": {"model": "agent", "messages": [{"role": "user", "content": "I want a checkup on Friday at nine"}], "tools": [{"type": "function", "function": {"name": "end_call"}}]}, "status": 200, "content": "One moment, please. Sorry, I can't reach our system right now. Is there anything else I can help you with?", "answr": {"status": "open"}},
+    {"session": "s3", "body": {"model": "agent", "messages": [{"role": "user", "content": "I want a checkup on Friday at nine"}], "tools": [{"type": "function", "function": {"name": "check_availability"}}, {"type": "function", "function": {"name": "book_visit"}}], "tool_choice": "none"}, "status": 200, "content": "One moment, please. Sorry, I can't reach our system right now. Is there anything else I can help you with?", "answr": {"status": "open"}}
+  ]
+}

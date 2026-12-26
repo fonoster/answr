@@ -1,4 +1,4 @@
-package tools
+package session
 
 import (
 	"encoding/json/jsontext"
@@ -13,32 +13,43 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// read turns an answer into an outcome and its fields. Its errors never quote the answer.
-func read(outcomes spec.Ordered[spec.Outcome], status int, data []byte) (string, map[string]any, error) {
-	var body any // stays nil when it isn't JSON, so nothing is found in it
-	notJSON := json.Unmarshal(data, &body, json.WithUnmarshalers(json.UnmarshalFromFunc(readNumber))) != nil
-	if notJSON {
-		body = nil
+// ReadResult turns what the client says that a tool answered into the event for the state machine. The outcome is "error" when
+// it isn't what the agent declares, and err says why, without quoting it.
+func ReadResult(g *spec.Graph, c spec.Call, output string) (spec.ToolResult, error) {
+	outcome, fields, err := read(g.Tools[c.Tool].Outcomes, []byte(output))
+	if err != nil {
+		return NoResult(c, err)
+	}
+	return spec.ToolResult{Call: c.Call, Outcome: outcome, Fields: fields}, nil
+}
+
+// NoResult is the event for a call that has no result.
+func NoResult(c spec.Call, why error) (spec.ToolResult, error) {
+	return spec.ToolResult{Call: c.Call, Outcome: spec.OutcomeError}, fmt.Errorf("tool %q: %w", c.Tool, why)
+}
+
+func read(outcomes spec.Ordered[spec.Outcome], data []byte) (string, map[string]any, error) {
+	var body any
+	if json.Unmarshal(data, &body, json.WithUnmarshalers(json.UnmarshalFromFunc(readNumber))) != nil {
+		return "", nil, errors.New("the result isn't JSON")
 	}
 	members, _ := body.(map[string]any)
-
 	for _, o := range outcomes {
-		if o.Value.When != nil && fits(*o.Value.When, status, body) {
+		if o.Value.When != nil && fits(*o.Value.When, body) {
 			fields, err := pick(members, o.Value.Fields)
 			return named(o.Name, fields, err)
 		}
 	}
-	if name, ok := members["outcome"].(string); ok && status >= 200 && status <= 299 {
-		if o, ok := outcomes.Get(name); ok {
-			from, _ := members["fields"].(map[string]any)
-			fields, err := pick(from, o.Fields)
-			return named(name, fields, err)
-		}
+	name, _ := members["outcome"].(string)
+	if name == spec.OutcomeError {
+		return "", nil, errors.New("the client says that it failed")
 	}
-	if notJSON {
-		return "", nil, errors.New("no outcome fits, and the answer isn't JSON")
+	if o, ok := outcomes.Get(name); ok {
+		from, _ := members["fields"].(map[string]any)
+		fields, err := pick(from, o.Fields)
+		return named(name, fields, err)
 	}
-	return "", nil, errors.New("no outcome fits")
+	return "", nil, errors.New("no outcome fits the result")
 }
 
 // maxExact is the largest whole number that a float64 can't mix up with its neighbor.
@@ -69,10 +80,7 @@ func named(outcome string, fields map[string]any, err error) (string, map[string
 	return outcome, fields, nil
 }
 
-func fits(w spec.When, status int, body any) bool {
-	if w.Status == nil && len(w.Match) == 0 || w.Status != nil && !slices.Contains(w.Status, status) {
-		return false
-	}
+func fits(w spec.When, body any) bool {
 	for pointer, want := range w.Match {
 		if got, ok := find(body, jsontext.Pointer(pointer)); !ok || !reflect.DeepEqual(got, want) {
 			return false

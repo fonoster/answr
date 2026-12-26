@@ -27,7 +27,7 @@ import (
 const (
 	maxRealtimes = 1000 // calls over audio at once
 	maxRealtime  = time.Hour
-	clientTool   = 30 * time.Second // for the client to return an outcome
+	clientTool   = 30 * time.Second // for the client to give a result
 	writeLimit   = 10 * time.Second // for the client to take an event
 	pingEvery    = 20 * time.Second
 	defaultRate  = 24000
@@ -44,7 +44,8 @@ type Speech struct {
 type realtime struct {
 	engine *Engine
 	agent  Agent
-	id     string // for the client and the tools
+	id     string // for the client
+	tag    string // of its tool calls
 	conn   *websocket.Conn
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -58,12 +59,15 @@ type realtime struct {
 	session *session.Session
 	record  *record.Call // nil when none is kept
 	typed   []string     // what waits for a response.create
+	told    string       // session.instructions
+	systems []string     // the messages of the system
 
 	mu       sync.Mutex // for what follows
 	events   int
 	items    int
 	lastItem string
-	outputs  map[string]chan spec.ToolResult // of the tools that the client runs, by call
+	outputs  map[string]chan string // of the tools that run, by the id that the client got
+	tools    map[string]bool        // that the client can run
 
 	// These are only for the loop of the call.
 	userItem string
@@ -87,17 +91,15 @@ func (e *Engine) realtime(w http.ResponseWriter, r *http.Request) {
 		writeFailure(w, &failure{http.StatusNotFound, "model_not_found", "model", "write the name of an agent as ?model="})
 		return
 	case e.agents[i].Speech == nil:
-		writeFailure(w, invalid("no_speech", "model", "this agent has no recognizer and no voice"))
+		writeFailure(w, unavailable("model", "this agent has no speech to speech on this server: it needs a recognizer and a voice"))
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), maxRealtime)
 	defer cancel()
+	tag := strings.ToLower(rand.Text())
 	c := &realtime{
-		engine: e, agent: e.agents[i], id: "rt-" + rand.Text(), ctx: ctx, cancel: cancel, done: make(chan struct{}),
-		in: audioFormat{formatPCM, defaultRate}, out: audioFormat{formatPCM, defaultRate}, outputs: map[string]chan spec.ToolResult{},
-	}
-	if e.CallID != nil {
-		c.id = e.CallID(c.id)
+		engine: e, agent: e.agents[i], id: "rt-" + tag, tag: tag, ctx: ctx, cancel: cancel, done: make(chan struct{}),
+		in: audioFormat{formatPCM, defaultRate}, out: audioFormat{formatPCM, defaultRate}, outputs: map[string]chan string{},
 	}
 	defer close(c.done)
 	if !e.add(c) {
@@ -242,11 +244,13 @@ type sessionUpdate struct {
 	Type    string `json:"type"`
 	EventID string `json:"event_id"`
 	Session struct {
-		Type       string           `json:"type"`
-		Model      string           `json:"model"`
-		Modalities []string         `json:"output_modalities"`
-		Tools      []jsontext.Value `json:"tools"`
-		Audio      struct {
+		Type         string         `json:"type"`
+		Model        string         `json:"model"`
+		Modalities   []string       `json:"output_modalities"`
+		Instructions *string        `json:"instructions"`
+		Tools        jsontext.Value `json:"tools"`
+		ToolChoice   jsontext.Value `json:"tool_choice"`
+		Audio        struct {
 			Input  audioSide `json:"input"`
 			Output audioSide `json:"output"`
 		} `json:"audio"`
@@ -264,7 +268,9 @@ type responseCreate struct {
 	Type     string `json:"type"`
 	EventID  string `json:"event_id"`
 	Response struct {
-		Modalities []string `json:"output_modalities"`
+		Modalities   []string       `json:"output_modalities"`
+		Conversation jsontext.Value `json:"conversation"`
+		Input        jsontext.Value `json:"input"`
 	} `json:"response"`
 }
 
@@ -303,7 +309,10 @@ func (c *realtime) handle(kind string, data []byte) *failure {
 	var plain clientEvent
 	switch kind {
 	case "session.update":
-		return read(data, c.update)
+		if f := c.ignore(data, "session", settings); f != nil {
+			return f
+		}
+		return readLoosely(data, c.update)
 	case "input_audio_buffer.append":
 		return read(data, c.append)
 	case "conversation.item.create":
@@ -311,7 +320,10 @@ func (c *realtime) handle(kind string, data []byte) *failure {
 	case "conversation.item.truncate":
 		return read(data, c.truncate)
 	case "response.create":
-		return read(data, c.respond)
+		if f := c.ignore(data, "response", []string{"response.output_modalities", "response.conversation", "response.input"}); f != nil {
+			return f
+		}
+		return readLoosely(data, c.respond)
 	case "input_audio_buffer.commit", "response.cancel":
 		if f := decodeEvent(data, &plain); f != nil {
 			return f
@@ -339,6 +351,9 @@ func (c *realtime) respond(e responseCreate) *failure {
 	if f := onlyAudio("response", e.Response.Modalities); f != nil {
 		return f
 	}
+	if r := e.Response; len(r.Input) > 0 || string(r.Conversation) == `"none"` {
+		return invalid("unsupported_parameter", "response", "a response is always the next one of this call, without an input of its own")
+	}
 	if !c.start() {
 		return nil
 	}
@@ -359,6 +374,47 @@ func onlyAudio(where string, modalities []string) *failure {
 	return nil
 }
 
+// settings are what session.update can set. A client can send any other of OpenAI's, which means nothing here: the agent already
+// has its voice, its recognizer and its way to take turns.
+var settings = []string{
+	"session.type", "session.model", "session.output_modalities", "session.instructions", "session.tools", "session.tool_choice",
+	"session.audio.input.format", "session.audio.output.format", "session.answr.context",
+}
+
+// ignore logs the settings of an event that aren't known.
+func (c *realtime) ignore(data []byte, name string, known []string) *failure {
+	var e map[string]any
+	if json.Unmarshal(data, &e) != nil {
+		return badRequest("the event isn't valid JSON")
+	}
+	var ignored []string
+	var walk func(string, any)
+	walk = func(at string, v any) {
+		inside, isObject := v.(map[string]any)
+		switch {
+		case v == nil || slices.Contains(known, at):
+		case isObject && slices.ContainsFunc(known, func(k string) bool { return strings.HasPrefix(k, at+".") }):
+			for name, v := range inside {
+				walk(at+"."+name, v)
+			}
+		default:
+			ignored = append(ignored, at)
+		}
+	}
+	walk(name, e[name])
+	slices.Sort(ignored)
+	c.engine.logIgnored(c.agent.Name, ignored)
+	return nil
+}
+
+func readLoosely[E any](data []byte, do func(E) *failure) *failure {
+	var e E
+	if f := decode(data, &e); f != nil {
+		return f
+	}
+	return do(e)
+}
+
 func read[E any](data []byte, do func(E) *failure) *failure {
 	var e E
 	if f := decodeEvent(data, &e); f != nil {
@@ -369,7 +425,11 @@ func read[E any](data []byte, do func(E) *failure) *failure {
 
 // decodeEvent refuses the fields that Answr doesn't know. Its errors never repeat a value.
 func decodeEvent(data []byte, into any) *failure {
-	err := json.Unmarshal(data, into, json.RejectUnknownMembers(true))
+	return decode(data, into, json.RejectUnknownMembers(true))
+}
+
+func decode(data []byte, into any, o ...json.Options) *failure {
+	err := json.Unmarshal(data, into, o...)
 	if err == nil {
 		return nil
 	}
@@ -392,8 +452,12 @@ func (c *realtime) update(e sessionUpdate) *failure {
 	if s.Model != "" && s.Model != c.agent.Name {
 		return invalid("unsupported_parameter", "session.model", "it must be the agent in ?model=, which can't change")
 	}
-	if len(s.Tools) > 0 {
-		return invalid("unsupported_parameter", "session.tools", "it must be empty: the agent brings its own tools")
+	tools, ok := offered(s.Tools)
+	if !ok {
+		return badField("session.tools", "must be a list of tools")
+	}
+	if choice := string(s.ToolChoice); !slices.Contains([]string{"", "null", `"auto"`, `"none"`}, choice) {
+		return invalid("unsupported_parameter", "session.tool_choice", "the agent decides when it needs a tool, so none can be required")
 	}
 	if f := onlyAudio("session", s.Modalities); f != nil {
 		return f
@@ -426,14 +490,37 @@ func (c *realtime) update(e sessionUpdate) *failure {
 	if s.Answr.Context != nil {
 		c.context = s.Answr.Context
 	}
+	c.mu.Lock()
+	if string(s.ToolChoice) == `"none"` {
+		c.tools = nil
+	} else if len(s.Tools) > 0 {
+		c.tools = tools
+	}
+	c.mu.Unlock()
+	if s.Instructions != nil {
+		c.told = *s.Instructions
+		c.tell()
+	}
 	c.send("session.updated", event{"session": c.describe()})
 	return nil
+}
+
+// tell gives the live LLM the instructions and the messages of the system.
+func (c *realtime) tell() {
+	text := strings.TrimSpace(strings.Join(append([]string{c.told}, c.systems...), "\n\n"))
+	if text != "" && !c.agent.Agent.HasLive() {
+		c.engine.logIgnored(c.agent.Name, []string{noLive})
+	}
+	if c.session != nil {
+		c.session.SetContext(text)
+	}
 }
 
 func (c *realtime) describe() event {
 	return event{
 		"id": c.id, "object": "realtime.session", "type": "realtime", "model": c.agent.Name, "output_modalities": []string{"audio"},
-		"audio": event{"input": event{"format": c.in}, "output": event{"format": c.out}},
+		"instructions": c.told,
+		"audio":        event{"input": event{"format": c.in}, "output": event{"format": c.out}},
 	}
 }
 
@@ -458,11 +545,14 @@ func (c *realtime) truncate(e itemTruncate) *failure {
 	return nil
 }
 
-// create takes what the client typed, or the outcome of a tool that it ran.
+// create takes what the client typed, what the live LLM should know, or the result of a tool.
 func (c *realtime) create(e itemCreate) *failure {
 	item := e.Item
 	switch item.Type {
 	case "message":
+		if item.Role == "system" {
+			return c.system(e)
+		}
 		if !c.asked { // a client that brings an earlier conversation does it now, and a yes in it isn't for this call
 			return invalid("history_not_supported", "item", "the call begins with the agent's greeting, and not with a message or an "+
 				"earlier conversation: start with an empty one, and send response.create")
@@ -486,25 +576,34 @@ func (c *realtime) create(e itemCreate) *failure {
 		c.item(item.ID, event{"type": "message", "role": user, "content": []event{{"type": "input_text", "text": said}}})
 		return nil
 	case "function_call_output":
-		var output struct {
-			Outcome string         `json:"outcome"`
-			Fields  map[string]any `json:"fields"`
-		}
-		if json.Unmarshal([]byte(item.Output), &output, json.RejectUnknownMembers(true)) != nil || output.Outcome == "" {
-			return badField("item.output", `must be JSON in a text, with an outcome of the tool and its fields: {"outcome": "taken", "fields": {}}`)
-		}
 		c.mu.Lock()
 		waiting := c.outputs[item.CallID]
 		delete(c.outputs, item.CallID)
 		c.mu.Unlock()
 		if waiting == nil {
-			return badField("item.call_id", "names no call that waits for an outcome")
+			return badField("item.call_id", "names no tool call that waits for a result")
 		}
 		c.item(item.ID, event{"type": "function_call_output", "call_id": item.CallID, "output": item.Output})
-		waiting <- spec.ToolResult{Call: item.CallID, Outcome: output.Outcome, Fields: output.Fields}
+		waiting <- item.Output
 		return nil
 	}
 	return badField("item.type", "must be message or function_call_output")
+}
+
+// system adds a text to what the live LLM knows.
+func (c *realtime) system(e itemCreate) *failure {
+	var parts []string
+	for _, part := range e.Item.Content {
+		if part.Type != "input_text" {
+			return badField("item.content", "must have parts of the type input_text")
+		}
+		parts = append(parts, part.Text)
+	}
+	text := strings.Join(parts, " ")
+	c.systems = append(c.systems, text)
+	c.tell()
+	c.item(e.Item.ID, event{"type": "message", "role": "system", "content": []event{{"type": "input_text", "text": text}}})
+	return nil
 }
 
 // start begins the call, if it hasn't yet. It says no when the call can't begin, and has told the client.
@@ -515,13 +614,21 @@ func (c *realtime) start() bool {
 	call, err := c.begin()
 	if err != nil {
 		c.log("a call over audio didn't start", err)
-		c.fail(&failure{http.StatusInternalServerError, "engine_error", "", "the call can't start"}, "")
+		c.fail(brokenBy(err, "the call can't start"), "")
 		c.cancel()
 		return false
 	}
 	c.call = call
 	go c.end()
 	return true
+}
+
+// brokenBy is what ended a call: a provider that isn't there, or something else.
+func brokenBy(err error, message string) *failure {
+	if _, ok := errors.AsType[*providers.Error](err); ok {
+		return unavailable("", message+": the recognizer or the voice isn't available")
+	}
+	return &failure{http.StatusInternalServerError, "engine_error", "", message}
 }
 
 func (c *realtime) begin() (*speech.Call, error) {
@@ -531,12 +638,13 @@ func (c *realtime) begin() (*speech.Call, error) {
 	}
 	c.record = c.engine.newRecord(c.agent, c.id)
 	s, greeting, err := c.agent.Agent.Start(c.ctx, session.Options{
-		ID: c.id, Date: date, Seed: c.engine.seed(), Context: c.context, Client: c.askClient, Watch: watch(c.record),
+		Date: date, Seed: c.engine.seed(), Context: c.context, Tools: c.askClient, Watch: watch(c.record),
 	})
 	if err != nil {
 		return nil, err
 	}
 	c.session = s
+	c.tell()
 	voice := c.agent.Speech.Voice
 	voice.Rate, voice.Language = c.out.Rate, c.agent.Agent.Language()
 	return speech.Start(c.ctx, speech.Options{
@@ -554,7 +662,7 @@ func (c *realtime) end() {
 		c.conn.Close(websocket.StatusNormalClosure, "the call is over")
 	case c.ctx.Err() == nil:
 		c.log("a call over audio failed", err)
-		c.fail(&failure{http.StatusInternalServerError, "engine_error", "", "the call failed"}, "")
+		c.fail(brokenBy(err, "the call failed"), "")
 		c.conn.Close(websocket.StatusInternalError, "the call failed")
 	}
 	c.cancel()
@@ -592,25 +700,30 @@ func (c *realtime) added(id string, item event) {
 	c.send("conversation.item.added", event{"previous_item_id": previous, "item": item})
 }
 
-// askClient gives a tool with no http to the client.
+// askClient has the client run a tool.
 func (c *realtime) askClient(_ context.Context, call spec.Call) (spec.ToolResult, error) {
-	failed := spec.ToolResult{Call: call.Call, Outcome: "error"}
-	arguments, err := json.Marshal(call.Arguments, json.Deterministic(true))
+	arguments, err := argumentsOf(call)
 	if err != nil {
-		return failed, err
+		return session.NoResult(call, err)
 	}
-	output := make(chan spec.ToolResult, 1)
+	output, callID := make(chan string, 1), toolID(c.tag, call)
 	c.mu.Lock()
-	c.outputs[call.Call] = output
+	can := c.tools[call.Tool]
+	if can {
+		c.outputs[callID] = output
+	}
 	c.mu.Unlock()
+	if !can {
+		return session.NoResult(call, errNotOffered)
+	}
 	id := c.newItem()
 	response := event{"id": "resp_" + id, "object": "realtime.response", "status": "in_progress", "output": []event{}}
-	item := event{"id": id, "object": "realtime.item", "type": "function_call", "status": "completed", "call_id": call.Call,
-		"name": call.Tool, "arguments": string(arguments)}
+	item := event{"id": id, "object": "realtime.item", "type": "function_call", "status": "completed", "call_id": callID,
+		"name": call.Tool, "arguments": arguments}
 	c.send("response.created", event{"response": response})
 	c.added(id, item)
 	c.send("response.function_call_arguments.done", event{"response_id": response["id"], "item_id": id, "output_index": 0,
-		"call_id": call.Call, "name": call.Tool, "arguments": string(arguments)})
+		"call_id": callID, "name": call.Tool, "arguments": arguments})
 	c.send("conversation.item.done", event{"item": item})
 	response["status"], response["output"] = "completed", []event{item}
 	c.send("response.done", event{"response": response})
@@ -618,16 +731,16 @@ func (c *realtime) askClient(_ context.Context, call spec.Call) (spec.ToolResult
 	var why error
 	select {
 	case result := <-output:
-		return result, nil
+		return c.agent.Agent.ReadResult(call, result)
 	case <-time.After(clientTool):
-		why = errors.New("the client gave no outcome in time")
+		why = errors.New("the client gave no result in time")
 	case <-c.ctx.Done():
 		why = errors.New("the client left")
 	}
 	c.mu.Lock()
-	delete(c.outputs, call.Call)
+	delete(c.outputs, callID)
 	c.mu.Unlock()
-	return failed, fmt.Errorf("tool %q: %w", call.Tool, why)
+	return session.NoResult(call, why)
 }
 
 const (

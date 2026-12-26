@@ -14,7 +14,7 @@ import (
 	"github.com/fonoster/answr/internal/limit"
 )
 
-// Scheme starts a reference to a secret by its name, as an agent file has it.
+// Scheme starts a reference to a secret.
 const Scheme = envref.Scheme
 
 const hidden = "[secret]"
@@ -98,27 +98,4 @@ func readFile(path string) ([]byte, error) {
 	}
 	defer f.Close()
 	return limit.Read(f, "the file", maxFile)
-}
-
-// ErrNoName is why a secret://name can't be read.
-var ErrNoName = errors.New("no secret has this name")
-
-// Names is what each secret://name points to, such as {"clinic": "Bearer ${CLINIC_TOKEN}"}.
-type Names map[string]string
-
-// Resolve reads the secret of a secret://name reference.
-func (n Names) Resolve(ref string) (Value, error) {
-	name, ok := strings.CutPrefix(ref, Scheme)
-	if !ok || name == "" {
-		return Value{}, errors.New("use " + Scheme + "name")
-	}
-	target, ok := n[name]
-	if !ok {
-		return Value{}, fmt.Errorf("secret %q: %w", name, ErrNoName)
-	}
-	v, err := Resolve(target)
-	if err != nil {
-		return Value{}, fmt.Errorf("secret %q: %w", name, err)
-	}
-	return v, nil
 }

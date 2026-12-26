@@ -1,4 +1,4 @@
-// Package fake has an LLM, tools, a voice and a recognizer that answer what a test scripts, can be slow and can fail.
+// Package fake has an LLM, a voice and a recognizer that answer what a test scripts, can be slow and can fail.
 // They prove mechanics, never quality. See docs/FAKES.md.
 package fake
 
@@ -14,24 +14,20 @@ import (
 
 // Providers are one of each fake. Two of them share nothing.
 type Providers struct {
-	LLM   *LLM
-	Tools *Tools
-	TTS   *TTS
-	STT   *STT
+	LLM *LLM
+	TTS *TTS
+	STT *STT
 
 	servers []*http.Server
 	stop    context.CancelCauseFunc
 }
 
-// Start runs the fakes. The LLM and the tools are servers on 127.0.0.1, each on a free port.
+// Start runs the fakes. The LLM is a server on 127.0.0.1, on a free port.
 func Start() (*Providers, error) {
 	running, stop := context.WithCancelCause(context.Background())
-	p := &Providers{LLM: &LLM{}, Tools: &Tools{}, TTS: &TTS{running: running}, STT: &STT{running: running}, stop: stop}
+	p := &Providers{LLM: &LLM{}, TTS: &TTS{running: running}, STT: &STT{running: running}, stop: stop}
 	var err error
-	if p.LLM.url, err = p.serve(p.LLM); err == nil {
-		p.Tools.url, err = p.serve(p.Tools)
-	}
-	if err != nil {
+	if p.LLM.url, err = p.serve(p.LLM); err != nil {
 		p.Close()
 		return nil, fmt.Errorf("start the fake providers: %w", err)
 	}
@@ -52,7 +48,6 @@ func (p *Providers) serve(h http.Handler) (url string, err error) {
 // Reset gives every fake its default behavior and empties every request list.
 func (p *Providers) Reset() {
 	p.LLM.reset()
-	p.Tools.reset()
 	p.TTS.reset()
 	p.STT.reset()
 }

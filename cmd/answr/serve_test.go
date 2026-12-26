@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -13,7 +12,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -22,80 +20,62 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/evals"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/providers/fake"
+	"github.com/fonoster/answr/spec"
 )
 
 const (
 	serverKey  = "not-a-real-key"
-	clinicKey  = "Bearer not-a-real-token"
 	checkup    = "I want a checkup on Friday at nine"
 	tenThirty  = "The closest I have is Friday at ten thirty."
 	toolFailed = "Sorry, I can't reach our system right now."
 	modeOn     = "llm: { enabled: true }\n"
+	chatOff    = "llm: { enabled: false }\n"
 	anyPort    = "listen: 127.0.0.1:0\n"
 )
 
 func TestServe(t *testing.T) {
 	open, bundle := dentalBundle(t)
 	t.Setenv("ANSWR_TEST_KEY", serverKey)
-	t.Setenv("ANSWR_TEST_CLINIC", clinicKey)
 
 	t.Run("with a file", func(t *testing.T) {
-		clinic, other := clinicTools(t), clinicTools(t)
-		other.Tools.Set(fake.Behavior[fake.Rule]{Script: []fake.Rule{{Tool: "check_availability", Outcome: "full"}}})
-		header := map[string]string{"Authorization": "secret://clinic"}
-		config := writeConfig(t, anyPort+modeOn+`
+		clinic := clinicTools(t)
+		full := clinicTools(t, spec.EvalTool{Tool: "check_availability", Result: &spec.EvalResult{Outcome: "full"}})
+		agent := unpack(t, bundle)
+		s := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+`
 apiKey: "${ANSWR_TEST_KEY}"
-agents:
-  front-desk: `+unpack(t, bundle, on(clinic, header)...)+`
-  billing: `+unpack(t, bundle, on(other, nil)...)+`
-secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
-`)
-		s := startServe(t, serveCommand(open), "--config", config)
-		if want := []string{
-			"Answr is running on " + s.url + ", clients need the key",
-			"agents: front-desk, billing",
-			"Chat Completions: POST /v1/chat/completions",
-			"off the map: backup lines only",
-			"speech: text only",
-		}; !slices.Equal(s.lines, want) {
-			t.Errorf("got %q\nwant %q", s.lines, want)
-		}
+agents: { front-desk: `+agent+`, billing: `+agent+` }
+`))
 		if got := s.send(t, request{messages: hello}); got.status != http.StatusUnauthorized {
 			t.Errorf("without the key: got %+v", got)
 		}
 
-		call := &conversation{server: s, model: "front-desk", key: serverKey}
+		call := &conversation{server: s, model: "front-desk", key: serverKey, tools: clinic}
 		call.says(t, checkup, tenThirty)
 		call.says(t, "yes please", "What's your first and last name?")
 		call.says(t, "Ana Perez", "Shall I book it?")
 		call.says(t, "yes", "Friday at ten thirty.")
-		requests := clinic.Tools.Requests()
-		if last := requests[len(requests)-1]; last.Path != "/tools/book_visit" {
-			t.Errorf("the last request is to %s", last.Path)
+		if want := []string{`{"day":"friday","name":"Ana Perez","service":"checkup","time":"10:30"}`}; !slices.Equal(clinic.got("book_visit"), want) {
+			t.Errorf("booked %q", clinic.got("book_visit"))
 		}
-		id := regexp.MustCompile(`^"call-1-[0-9a-f]{8}/c\d+"$`)
-		for _, r := range requests {
-			if r.Headers.Get("Authorization") != clinicKey || !id.MatchString(r.Headers.Get("Idempotency-Key")) {
-				t.Errorf("%s: got the headers %v", r.Path, r.Headers)
-			}
-		}
-		if n := len(other.Tools.Requests()); n != 0 {
-			t.Errorf("the tools of the other agent got %d requests", n)
-		}
-		second := &conversation{server: s, model: "billing", key: serverKey, session: "call-2"}
+		second := &conversation{server: s, model: "billing", key: serverKey, session: "call-2", tools: full}
 		second.says(t, checkup, "fully booked")
-		if n := len(other.Tools.Requests()); n != 1 {
-			t.Errorf("the tools of the other agent got %d requests", n)
-		}
+		third := &conversation{server: s, model: "billing", key: serverKey, session: "call-3"}
+		third.says(t, checkup, toolFailed) // the app offers no tool
 
-		if code := s.stop(); code != 0 || !strings.Contains(s.log.String(), `msg="stopped with 2 open calls"`) {
+		if code := s.stop(); code != 0 || !strings.Contains(s.log.String(), `msg="stopped with 3 open calls"`) {
 			t.Errorf("exit code %d: %s", code, s.log)
 		}
-		for _, hidden := range []string{serverKey, clinicKey, "checkup", "Ana"} {
+		failed := `msg="a tool failed" agent=billing session=call-3 call=c1 reason="tool \"check_availability\": the client doesn't offer it in tools"`
+		if log := s.log.String(); strings.Count(log, "a tool failed") != 2 || strings.Count(log, failed) != 2 { // the agent tries twice
+			t.Errorf("got the log %s", log)
+		}
+		for _, hidden := range []string{serverKey, "checkup", "Ana"} {
 			if strings.Contains(s.log.String(), hidden) {
 				t.Errorf("the log has %q: %s", hidden, s.log)
 			}
@@ -104,7 +84,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 
 	t.Run("without a file", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "front-desk")
-		if err := os.Rename(unpack(t, bundle, on(clinicTools(t), nil)...), path); err != nil {
+		if err := os.Rename(unpack(t, bundle), path); err != nil {
 			t.Fatal(err)
 		}
 		t.Chdir(filepath.Dir(writeConfig(t, "not: a server"))) // which isn't read
@@ -115,57 +95,12 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 			return net.Listen(network, "127.0.0.1:0")
 		}
 		s := startServe(t, c, path)
-		if want := []string{
-			"Answr is running on " + s.url + ", for this machine only",
-			"agents: front-desk",
-			"Chat Completions: POST /v1/chat/completions",
-			"off the map: backup lines only",
-			"speech: text only",
-		}; !slices.Equal(s.lines, want) || !slices.Equal(asked, []string{localAddress, localAddress}) {
-			t.Errorf("got %q, on %q", s.lines, asked)
+		if !slices.Equal(asked, []string{localAddress, localAddress}) {
+			t.Errorf("it listens on %q", asked)
 		}
-		(&conversation{server: s, model: "front-desk"}).says(t, checkup, tenThirty)
+		(&conversation{server: s, model: "front-desk", tools: clinicTools(t)}).says(t, checkup, tenThirty)
 	})
 
-	t.Run("with fake tools next to the bundle", func(t *testing.T) {
-		dir := t.TempDir()
-		path, rules := filepath.Join(dir, "front-desk.answr"), filepath.Join(dir, "front-desk-tools.json")
-		if err := os.CopyFS(path, os.DirFS(unpack(t, bundle, offline()...))); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(rules, []byte(`[{"tool": "nope", "outcome": "full"}]`), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if got := run(t, open, "serve", path); got.code != 1 || !strings.Contains(got.err, `front-desk-tools.json: the agent has no tool "nope"`) {
-			t.Errorf("with a wrong rule: got %+v", got)
-		}
-		data, err := os.ReadFile(filepath.Join(repo, "examples/dental/fake-tools.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(rules, data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		c := serveCommand(open)
-		c.listen = func(network, _ string) (net.Listener, error) { return net.Listen(network, "127.0.0.1:0") }
-		s := startServe(t, c, path)
-		if want := "tools: fake, they answer from " + rules; s.lines[len(s.lines)-1] != want {
-			t.Errorf("got %q, want %q", s.lines, want)
-		}
-		(&conversation{server: s, model: "front-desk"}).says(t, checkup, tenThirty)
-
-		// One tool with a real service is enough to refuse.
-		real := filepath.Join(dir, "real.answr")
-		if err := os.CopyFS(real, os.DirFS(unpack(t, bundle, offline()[1:]...))); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "real-tools.json"), data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if got := run(t, unopened, "serve", real); got.code != 1 || !strings.Contains(got.err, `the tool "check_availability" has its own http, and `) {
-			t.Errorf("with a real service: got %+v", got)
-		}
-	})
 }
 
 func TestServeMistakes(t *testing.T) {
@@ -179,11 +114,9 @@ func TestServeMistakes(t *testing.T) {
 	defer taken.Close()
 	busy := taken.Addr().String()
 	_, busyPort, _ := net.SplitHostPort(busy)
-	bank := unpack(t, bundle, patch("add", "/tools/find_visit/http/headers", map[string]string{"Authorization": "secret://bank"}))
-	relative := unpack(t, bundle, patch("replace", "/tools/find_visit/http/url", "/find_visit"))
-	zone := unpack(t, bundle, patch("replace", "/agent/timezone", "America/Old_York"))
-	notBundle := filepath.Join(repo, "examples/dental/fake-tools.json")
-	billing := func(path string) string { return modeOn + "agents: { billing: " + path + " }\n" }
+	zone := unpack(t, bundle, jsonpatch.Patch{Op: "replace", Path: "/agent/timezone", Value: "America/Old_York"})
+	notBundle := filepath.Join(repo, "examples/dental/agent.yaml")
+	billing := func(path string) string { return "agents: { billing: " + path + " }\n" }
 	good := billing(bundle)
 	unset := func(place string) string {
 		return "answr.yaml: " + place + ": the environment variable ANSWR_TEST_UNSET is unset or empty. " +
@@ -200,19 +133,14 @@ func TestServeMistakes(t *testing.T) {
 			"answr.yaml: /records/key: ${ANSWR_TEST_UNSET}: unset or empty\n"},
 		{"records to another machine without TLS", good + "records: { url: \"http://example.com/?not-a-real-key\" }\n",
 			"answr.yaml: /records/url: write an https address"},
-		{"an unset secret", good + "secrets: { bank: \"${ANSWR_TEST_UNSET}\" }\n", "answr.yaml: /secrets/bank: ${ANSWR_TEST_UNSET}: unset or empty\n"},
-		{"no mode", "agents: { billing: " + bundle + " }\n", "answr.yaml: /llm: no mode is on. Set llm.enabled to true\n"},
+		{"nothing to serve", good + chatOff, "answr.yaml: /llm: nothing would be available. Chat Completions are off, and no agent has a recognizer and a voice\n"},
 		{"no key", good + "listen: 0.0.0.0:8080\n",
 			"answr.yaml: /listen: other machines can reach 0.0.0.0:8080, so clients need a key. Add apiKey, or listen on 127.0.0.1:8080\n"},
-		{"the key among the secrets", good + "listen: 0.0.0.0:8080\nsecrets: { apiKey: \"${ANSWR_TEST_KEY}\" }\n", "so clients need a key"},
 		{"not a bundle", billing(notBundle), `agent "billing": ` + notBundle + ": "},
 		{"the time zone of a bundle", billing(zone), `agent "billing": ` + zone + ": the time zone of the agent: "},
-		{"a url of a bundle", billing(relative), `agent "billing": ` + relative + `: tool "find_visit": the url must be`},
 		{"no bundle", billing("nothing.answr"), `agent "billing": there is no bundle at the path that answr.yaml gives it` + "\n"},
-		{"the key among the agents", modeOn + "agents: { billing: " + bundle + ", apiKey: \"${ANSWR_TEST_KEY}\" }\n",
+		{"the key among the agents", "agents: { billing: " + bundle + ", apiKey: \"${ANSWR_TEST_KEY}\" }\n",
 			`agent "apiKey": there is no bundle at the path that answr.yaml gives it` + "\n"},
-		{"a secret that isn't there", billing(bank),
-			`agent "billing": tool "find_visit": the header Authorization: secret "bank": no secret has this name` + "\n"},
 		{"a taken address", good + "listen: " + busy + "\n", "listening on " + busy + ": another program uses port " + busyPort + ". Stop it first\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -272,7 +200,7 @@ func TestServeAddress(t *testing.T) {
 			}
 			var out, errOut bytes.Buffer
 			cmd.out, cmd.err = &out, &errOut
-			config := writeConfig(t, "listen: "+c.listen+"\n"+key+modeOn+"agents: { a: "+bundle+" }\n")
+			config := writeConfig(t, "listen: "+c.listen+"\n"+key+"agents: { a: "+bundle+" }\n")
 			if code := cmd.run(t.Context(), []string{"serve", "--config", config}); code != 1 || !strings.Contains(errOut.String(), want) {
 				t.Errorf("%s, %q: exit code %d, %s\nwant %s", c.listen, key, code, errOut.String(), want)
 			}
@@ -283,11 +211,11 @@ func TestServeAddress(t *testing.T) {
 func TestServeWebPage(t *testing.T) {
 	open, bundle := dentalBundle(t)
 	t.Setenv("ANSWR_TEST_KEY", serverKey)
-	clinic := clinicTools(t)
-	agents := "agents: { front-desk: " + unpack(t, bundle, on(clinic, nil)...) + " }\n"
-	local := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+modeOn+agents))
-	keyed := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+modeOn+agents+"apiKey: \"${ANSWR_TEST_KEY}\"\n"))
+	agents := "agents: { front-desk: " + unpack(t, bundle) + " }\n"
+	local := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+agents))
+	keyed := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+agents+"apiKey: \"${ANSWR_TEST_KEY}\"\n"))
 	port := local.url[strings.LastIndex(local.url, ":"):]
+	reached := 0
 	for i, c := range []struct {
 		name, host string
 		headers    map[string]string
@@ -304,64 +232,22 @@ func TestServeWebPage(t *testing.T) {
 		{"no port", "127.0.0.1", nil, 200},
 		{"an app", "", nil, 200},
 	} {
-		before := len(clinic.Tools.Requests())
 		r := request{messages: hello, session: fmt.Sprint("call-", i), host: c.host, headers: c.headers}
 		got := local.send(t, r)
 		if got.status != c.status || c.status == 403 && got.Error.Code != "forbidden_origin" {
 			t.Errorf("%s: got %+v", c.name, got)
 		}
-		if reached := len(clinic.Tools.Requests()) > before; reached != (c.status == 200) {
-			t.Errorf("%s: it reached a tool: %v", c.name, reached)
+		if c.status == 200 {
+			reached++
 		}
 		r.key = serverKey
 		if got := keyed.send(t, r); got.status != 200 {
 			t.Errorf("%s, with a key: got %+v", c.name, got)
 		}
 	}
-}
-
-func TestServeNoHTTP(t *testing.T) {
-	open, bundle := dentalBundle(t)
-	clinic := clinicTools(t)
-	for _, c := range []struct {
-		name   string
-		file   bool
-		change jsonpatch.Patch
-		reason string
-	}{
-		{"with a file", true, patch("remove", "/tools/check_availability/http", nil), "it has no http"},
-		{"without a file", false, patch("add", "/tools/check_availability/http/headers", map[string]string{"Authorization": "secret://clinic"}),
-			`the header Authorization: secret "clinic": no secret has this name`},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			path := unpack(t, bundle, append(on(clinic, nil), c.change)...)
-			args, model := []string{path}, filepath.Base(path)
-			if c.file {
-				args, model = []string{"--config", writeConfig(t, anyPort+modeOn+"agents: { front-desk: "+path+" }\n")}, "front-desk"
-			}
-			cmd := serveCommand(open)
-			cmd.listen = func(network, _ string) (net.Listener, error) { return net.Listen(network, "127.0.0.1:0") }
-			before := len(clinic.Tools.Requests())
-			s := startServe(t, cmd, args...)
-			call := &conversation{server: s, model: model}
-			call.says(t, checkup, toolFailed)
-			call.says(t, "bye", "Have a great day!")
-			if n := len(clinic.Tools.Requests()) - before; n != 0 {
-				t.Errorf("the tools got %d requests", n)
-			}
-			if code := s.stop(); code != 0 {
-				t.Errorf("exit code %d", code)
-			}
-			log := s.log.String()
-			reason := fmt.Sprintf("reason=%q\n", `tool "check_availability": `+c.reason)
-			if want := fmt.Sprintf(`level=WARN msg="a tool can't be called" agent=%s %s`, model, reason); !strings.Contains(log, want) ||
-				strings.Count(log, "can't be called") != 1 {
-				t.Errorf("got the log %s\nwant one %s", log, want)
-			}
-			if failed := regexp.MustCompile(`msg="a tool failed" .*` + regexp.QuoteMeta(reason)); !failed.MatchString(log) {
-				t.Errorf("got the log %s", log)
-			}
-		})
+	local.stop()
+	if want := fmt.Sprintf("stopped with %d open calls", reached); !strings.Contains(local.log.String(), want) {
+		t.Errorf("want %s: %s", want, local.log)
 	}
 }
 
@@ -381,27 +267,21 @@ func TestServeStop(t *testing.T) {
 		{"it stops waiting", 4000, 50 * time.Millisecond, 1, "\"stopped with 1 open call\"\nanswr: cut 1 turn that didn't end in 50ms\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			clinic := clinicTools(t)
+			fakes := startFakes(t)
 			cmd := serveCommand(open)
 			cmd.patience = c.patience
-			s := startServe(t, cmd, "--config",
-				writeConfig(t, anyPort+modeOn+"agents: { front-desk: "+unpack(t, bundle, on(clinic, nil)...)+" }\n"))
+			s := startServe(t, cmd, "--config", writeConfig(t, anyPort+ownLLM(fakes)+"agents: { front-desk: "+unpackLive(t, bundle, ownModel)+" }\n"))
+			fakes.LLM.Set(fake.Behavior[fake.Reply]{DelayMs: c.delayMs, Script: []fake.Reply{{Content: "Sure."}}})
 			call := &conversation{server: s, model: "front-desk"}
-			call.says(t, checkup, tenThirty)
-			call.says(t, "yes please", "What's your first and last name?")
-			call.says(t, "Ana Perez", "Shall I book it?")
-
-			clinic.Tools.Set(fake.Behavior[fake.Rule]{DelayMs: c.delayMs, Script: clinicRules(t)})
-			before := len(clinic.Tools.Requests())
 			ctx, leave := context.WithCancel(t.Context())
 			left := make(chan struct{})
 			go func() {
 				defer close(left)
-				if resp, err := http.DefaultClient.Do(call.next("yes").http(ctx, s.url)); err == nil {
+				if resp, err := http.DefaultClient.Do(call.next("can I bring my parrot?").http(ctx, s.url)); err == nil {
 					resp.Body.Close()
 				}
 			}()
-			for len(clinic.Tools.Requests()) == before {
+			for len(fakes.LLM.Requests()) == 0 {
 				time.Sleep(time.Millisecond)
 			}
 			leave()
@@ -411,7 +291,7 @@ func TestServeStop(t *testing.T) {
 			}
 			code := <-s.done
 			s.done <- code // for stop, in the cleanup
-			if log := s.log.String(); code != c.code || !strings.HasSuffix(log, c.end) || strings.Contains(log, "a tool failed") {
+			if log := s.log.String(); code != c.code || !strings.HasSuffix(log, c.end) || strings.Contains(log, "failed") {
 				t.Errorf("exit code %d: %s", code, log)
 			}
 			if resp, err := http.Get(s.url + "/v1/models"); err == nil {
@@ -429,20 +309,14 @@ func TestModelServe(t *testing.T) {
 	bundle := modelBundle(t, "dental")
 	clinic := clinicTools(t)
 	s := startServe(t, serveCommand(cli.OpenModel), "--config",
-		writeConfig(t, anyPort+modeOn+"agents: { front-desk: "+unpack(t, bundle, on(clinic, nil)...)+" }\n"))
-	call := &conversation{server: s, model: "front-desk"}
+		writeConfig(t, anyPort+"agents: { front-desk: "+unpack(t, bundle)+" }\n"))
+	call := &conversation{server: s, model: "front-desk", tools: clinic}
 	call.says(t, "Hi, I'd like to book a cleaning", "What day works for you?")
 	call.says(t, "Tuesday at ten", "first and last name?")
 	call.says(t, "Ana Perez", "Shall I book it?")
 	call.says(t, "yes please", "Tuesday at ten.")
-	booked := 0
-	for _, r := range clinic.Tools.Requests() {
-		if r.Path == "/tools/book_visit" {
-			booked++
-		}
-	}
-	if code := s.stop(); code != 0 || booked != 1 {
-		t.Errorf("exit code %d, and %d bookings", code, booked)
+	if code := s.stop(); code != 0 || len(clinic.got("book_visit")) != 1 {
+		t.Errorf("exit code %d, and the bookings %q", code, clinic.got("book_visit"))
 	}
 }
 
@@ -457,56 +331,71 @@ func dentalBundle(t *testing.T) (func() (cli.Model, error), string) {
 	return open, pack(t, open)
 }
 
-func clinicRules(t *testing.T) []fake.Rule {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(repo, "examples/dental/fake-tools.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules, err := fake.LoadRules(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rules
+var dentalTools = []string{"check_availability", "first_opening", "book_visit", "find_visit", "move_visit", "cancel_visit"}
+
+// toolbox is what an app does with the tools of the dental agent.
+type toolbox struct {
+	pretend evals.Tools
+
+	mu    sync.Mutex
+	calls []spec.Call
 }
 
-func clinicTools(t *testing.T) *fake.Providers {
+// clinicTools answer as the agent file says, after some other results.
+func clinicTools(t *testing.T, first ...spec.EvalTool) *toolbox {
+	t.Helper()
+	agent, err := spec.ParseAgent(readFile(t, filepath.Join(repo, "examples/dental/agent.yaml")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pretend, err := evals.Pretend(compiler.ToolsOf(agent), append(first, agent.Evals.ToolResults...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &toolbox{pretend: pretend}
+}
+
+func (b *toolbox) run(name, arguments string) (output string) {
+	call := spec.Call{Tool: name}
+	if err := json.Unmarshal([]byte(arguments), &call.Arguments); err != nil {
+		return err.Error()
+	}
+	b.mu.Lock()
+	b.calls = append(b.calls, call)
+	b.mu.Unlock()
+	result, _ := b.pretend(context.Background(), call)
+	data, _ := json.Marshal(map[string]any{"outcome": result.Outcome, "fields": result.Fields})
+	return string(data)
+}
+
+// got is the arguments of each call of a tool.
+func (b *toolbox) got(name string) (arguments []string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, c := range b.calls {
+		if c.Tool == name {
+			data, _ := json.Marshal(c.Arguments, json.Deterministic(true))
+			arguments = append(arguments, string(data))
+		}
+	}
+	return arguments
+}
+
+func startFakes(t *testing.T) *fake.Providers {
 	t.Helper()
 	p, err := fake.Start()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { p.Close() })
-	p.Tools.Set(fake.Behavior[fake.Rule]{Script: clinicRules(t)})
 	return p
 }
 
-func patch(op string, path jsontext.Pointer, value any) jsonpatch.Patch {
-	return jsonpatch.Patch{Op: op, Path: path, Value: value}
-}
+const ownModel = "our-llama/llama-3.3"
 
-var dentalTools = []string{"check_availability", "first_opening", "book_visit", "find_visit", "move_visit", "cancel_visit"}
-
-// offline takes the service of every tool of the dental agent away.
-func offline() []jsonpatch.Patch {
-	var out []jsonpatch.Patch
-	for _, tool := range dentalTools {
-		out = append(out, jsonpatch.Patch{Op: "remove", Path: jsontext.Pointer("/tools/" + tool + "/http")})
-	}
-	return out
-}
-
-// on points every tool of the dental agent to a service.
-func on(p *fake.Providers, headers map[string]string) []jsonpatch.Patch {
-	var out []jsonpatch.Patch
-	for _, tool := range dentalTools {
-		h := map[string]any{"method": "POST", "url": p.Tools.HTTP(tool).URL}
-		if headers != nil {
-			h["headers"] = headers
-		}
-		out = append(out, patch("replace", jsontext.Pointer("/tools/"+tool+"/http"), h))
-	}
-	return out
+// ownLLM is the provider of ownModel, without a key.
+func ownLLM(p *fake.Providers) string {
+	return "providers: { our-llama: { type: openai, baseUrl: \"" + p.LLM.URL() + "/v1\" } }\n"
 }
 
 func writeConfig(t *testing.T, text string) string {
@@ -586,21 +475,52 @@ func startServe(t *testing.T, c command, args ...string) *server {
 	return s
 }
 
+// line is what the start says of something, for the first agent.
+func (s *server) line(what string) string {
+	for _, l := range s.lines {
+		if is, ok := strings.CutPrefix(strings.TrimSpace(l), what+"  "); ok {
+			return strings.TrimSpace(is)
+		}
+	}
+	return ""
+}
+
 type said struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
+
+	ToolCalls []toolCall `json:"tool_calls,omitzero"`
+	AnswersTo string     `json:"tool_call_id,omitzero"`
 }
 
-var hello = []said{{"user", checkup}}
+type toolCall struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
+
+var hello = []said{{Role: "user", Content: checkup}}
 
 type request struct {
 	messages                  []said
-	model, session, key, host string // each has a default
+	model, session, key, host string // each can be ""
+	tools                     bool   // it offers those of the dental agent
 	headers                   map[string]string
 }
 
 func (r request) http(ctx context.Context, url string) *http.Request {
-	body, err := json.Marshal(map[string]any{"model": cmp.Or(r.model, "front-desk"), "messages": r.messages})
+	fields := map[string]any{"model": cmp.Or(r.model, "front-desk"), "messages": r.messages}
+	if r.tools {
+		var tools []any
+		for _, name := range dentalTools {
+			tools = append(tools, map[string]any{"type": "function", "function": map[string]any{"name": name}})
+		}
+		fields["tools"] = tools
+	}
+	body, err := json.Marshal(fields)
 	if err != nil {
 		panic(err)
 	}
@@ -609,7 +529,9 @@ func (r request) http(ctx context.Context, url string) *http.Request {
 		panic(err)
 	}
 	out.Host = r.host // "" is the one of the url
-	out.Header.Set("Answr-Session", cmp.Or(r.session, "call-1"))
+	if r.session != "" {
+		out.Header.Set("Answr-Session", r.session)
+	}
 	if r.key != "" {
 		out.Header.Set("Authorization", "Bearer "+r.key)
 	}
@@ -622,7 +544,8 @@ func (r request) http(ctx context.Context, url string) *http.Request {
 type answer struct {
 	status  int
 	Choices []struct {
-		Message said `json:"message"`
+		Message      said   `json:"message"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Error struct {
 		Code string `json:"code"`
@@ -643,24 +566,43 @@ func (s *server) send(t *testing.T, r request) answer {
 	return a
 }
 
-// conversation is a call, which an app sends whole each time.
+// conversation is a call, which an app sends whole each time. It runs the tools, or offers none.
 type conversation struct {
 	*server
 	model, session, key string
+	tools               *toolbox
 	messages            []said
 }
 
 func (c *conversation) next(text string) request {
-	return request{messages: append(slices.Clone(c.messages), said{"user", text}), model: c.model, session: c.session, key: c.key}
+	return request{messages: append(slices.Clone(c.messages), said{Role: "user", Content: text}),
+		model: c.model, session: c.session, key: c.key, tools: c.tools != nil}
 }
 
 // says sends what the caller says next, and checks a part of the answer.
 func (c *conversation) says(t *testing.T, text, want string) {
 	t.Helper()
 	r := c.next(text)
-	got := c.send(t, r)
-	if got.status != 200 || len(got.Choices) != 1 || !strings.Contains(got.Choices[0].Message.Content, want) {
-		t.Fatalf("%q: got %+v, want %s\n%s", text, got, want, c.log)
+	heard := ""
+	for {
+		got := c.send(t, r)
+		if got.status != 200 || len(got.Choices) != 1 {
+			t.Fatalf("%q: got %+v, want %s\n%s", text, got, want, c.log)
+		}
+		m := got.Choices[0].Message
+		heard += m.Content
+		r.messages = append(r.messages, m)
+		if len(m.ToolCalls) == 0 {
+			break
+		}
+		if got.Choices[0].FinishReason != "tool_calls" || len(m.ToolCalls) != 1 || !r.tools {
+			t.Fatalf("%q: got %+v", text, got)
+		}
+		tool := m.ToolCalls[0]
+		r.messages = append(r.messages, said{Role: "tool", AnswersTo: tool.ID, Content: c.tools.run(tool.Function.Name, tool.Function.Arguments)})
 	}
-	c.messages = append(r.messages, got.Choices[0].Message)
+	if !strings.Contains(heard, want) {
+		t.Fatalf("%q: heard %q, want %s\n%s", text, heard, want, c.log)
+	}
+	c.messages = r.messages
 }

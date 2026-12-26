@@ -41,9 +41,9 @@ func (o *offMap) Read(_ context.Context, c notes.Call, _ spec.Turn) (spec.Readin
 func TestLiveTalk(t *testing.T) {
 	begin := func(t *testing.T) (*session.Session, *recorder) {
 		llm := &recorder{}
-		agent := session.New(graph(t, "../examples/dental/graph.json"), &offMap{}, toolsFunc(nil)).
+		agent := session.New(graph(t, "../examples/dental/graph.json"), &offMap{}).
 			WithLive(llm, spec.Live{LLM: "fake/fake", SystemPrompt: "You are a clinic."})
-		s, _ := start(t, agent, session.Options{ID: "s1", Date: "2026-12-21"})
+		s, _ := start(t, agent, session.Options{Date: "2026-12-21"})
 		return s, llm
 	}
 	count := func(talk []string, text string) (n int) {
@@ -108,7 +108,7 @@ func TestLiveSpoken(t *testing.T) {
 	}
 
 	hold := func(t *testing.T, say func(s *session.Session, i int, text string) session.Reply) (asked []string) {
-		fakes, runner := dentalTools(t, b, 0)
+		tools, fakes := dentalTools(t, b), startFakes(t)
 		fakes.LLM.Set(fake.Behavior[fake.Reply]{Script: []fake.Reply{
 			{Content: "Sure, parrots are welcome."}, {Content: "Done, I booked it for you."},
 		}})
@@ -116,20 +116,20 @@ func TestLiveSpoken(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		agent, err := session.Load(b, embedder, runner, llm)
+		agent, err := session.Load(b, embedder, llm)
 		if err != nil {
 			t.Fatal(err)
 		}
-		s, _ := start(t, agent, options)
+		s, _ := start(t, agent, tools.options())
 		for i, text := range sentences {
-			if n := requests(fakes, "book_visit"); n != 0 {
+			if n := tools.count("book_visit"); n != 0 {
 				t.Fatalf("booked %d times before %q", n, text)
 			}
 			if got := say(s, i, text).Text(); got != want[i] {
 				t.Errorf("%q: the caller heard %q\nwant %q", text, got, want[i])
 			}
 		}
-		if n := requests(fakes, "book_visit"); n != 1 {
+		if n := tools.count("book_visit"); n != 1 {
 			t.Errorf("booked %d times", n)
 		}
 		for _, r := range fakes.LLM.Requests() {

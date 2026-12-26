@@ -108,25 +108,3 @@ func (s *serving) voice(a *served, name string) (_ speech.Voice, missing string,
 	}
 	return speech.Voice{Name: name, TTS: tts, Speaker: speaker}, "", nil
 }
-
-// overAudio says which agents take calls over audio.
-func (s *serving) overAudio() string {
-	var has []string
-	var missing strings.Builder
-	on := false
-	for _, a := range s.agents {
-		if a.speech == nil {
-			has = append(has, a.name+" is text only")
-		} else {
-			on = true
-			has = append(has, a.name+" hears with "+a.bundle.Speech.STT+" and speaks with "+a.bundle.Speech.Voice)
-		}
-		if a.mute != "" {
-			fmt.Fprintf(&missing, ". %s wants %s and %s: %s", a.name, a.bundle.Speech.STT, a.bundle.Speech.Voice, a.mute)
-		}
-	}
-	if !on {
-		return "text only" + missing.String()
-	}
-	return "on, GET /v1/realtime. " + strings.Join(has, ", ") + missing.String()
-}

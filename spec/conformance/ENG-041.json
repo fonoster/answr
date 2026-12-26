@@ -5,7 +5,10 @@
   "graph": "../../examples/dental/graph.json",
   "date": "2026-12-21",
   "matches": {"i'd like to book a cleaning": {"intent": "book_visit", "confidence": 0.99}, "can i bring my parrot": {"intent": "off_map", "confidence": 0.99}, "friday at nine": {"intent": "inform", "confidence": 0.99}, "ana perez": {"intent": "inform", "confidence": 0.99}},
-  "tools": [{"tool": "check_availability", "outcome": "open"}, {"tool": "book_visit", "outcome": "booked"}],
+  "tools": [
+    {"tool": "check_availability", "result": {"outcome": "open"}},
+    {"tool": "book_visit", "result": {"outcome": "booked"}}
+  ],
   "llm": {"script": [{"content": " Sure, parrots are welcome.\n"}, {"content": "I booked it for you."}]},
   "steps": [
     {"session": "s1", "body": {"model": "agent", "messages": [{"role": "user", "content": "I'd like to book a cleaning"}]}, "status": 200, "content": "What day works for you?", "answr": {"status": "open"}, "calls": 0},

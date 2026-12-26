@@ -35,15 +35,9 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "default": false
+          "default": true,
+          "description": "Chat Completions"
         }
-      }
-    },
-    "secrets": {
-      "description": "What each secret://name of an agent file is",
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/secret"
       }
     },
     "providers": {

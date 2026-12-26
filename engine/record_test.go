@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json/v2"
 	"fmt"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/record"
+	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -84,7 +84,7 @@ func TestREC012_ATypedCallGivesOneRecordWhenItIsOverOrForgotten(t *testing.T) {
 	said := []string{"ended", greeting, "bye", goodbye}
 	records.want(t, ended, idle, said)
 
-	c := confirming(t, e)
+	c := confirming(t, client{e, fakes.tools})
 	e.Close()
 	if got := records.calls(); len(got) != 4 || got[3][0] != "open" {
 		t.Errorf("got %q", got)
@@ -97,14 +97,13 @@ func TestREC012_ATypedCallGivesOneRecordWhenItIsOverOrForgotten(t *testing.T) {
 	}
 
 	// A turn that still runs has the session, so Close can't look at it.
-	c = confirming(t, e)
-	slow(t, fakes, 300)
-	before, done := bookings(fakes), make(chan struct{})
+	c = &caller{h: e, id: "running"}
+	reading, finish, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	e.agents[0].Agent = session.New(readGraph(t, dental+"graph.json"), slowly{impatient{}, func() { close(reading); <-finish }})
 	go func() { defer close(done); c.say(t, "yes") }()
-	for bookings(fakes) == before {
-		runtime.Gosched()
-	}
+	<-reading
 	e.Close()
+	close(finish)
 	if !strings.Contains(log.String(), `a call has no record: its turn didn't end in time" session=`+c.id) {
 		t.Errorf("logged %q", log)
 	}
@@ -141,7 +140,7 @@ func TestREC013_ACallOverAudioHasWhatWasHeard(t *testing.T) {
 				records := new(kept)
 				e := serveSpeech(t, agent, fakes, nil, &log)
 				e.agents[0].Bundle, e.Record = bundle, records.add
-				p := connect(t, e).call(t, formatPCM)
+				p := connect(t, e, fakes.tools).call(t, formatPCM)
 				if c.drop > 0 {
 					time.Sleep(c.drop)
 					p.conn.CloseNow()
@@ -182,7 +181,7 @@ func TestREC014_AGreetingThatWasNeverSaidIsNotInTheRecord(t *testing.T) {
 				records := new(kept)
 				e := serveSpeech(t, agent, fakes, nil, nil)
 				e.agents[0].Bundle, e.Record = bundle, records.add
-				p := connect(t, e).dial(t)
+				p := connect(t, e, fakes.tools).dial(t)
 				p.silence(t)
 				time.Sleep(11 * time.Second)
 				p.conn.CloseNow()
@@ -202,7 +201,7 @@ func TestREC015_AReplyWhoseVoiceFailedWasNotHeard(t *testing.T) {
 		records := new(kept)
 		e := serveSpeech(t, agent, fakes, nil, nil)
 		e.agents[0].Bundle, e.Record = bundle, records.add
-		p := connect(t, e).call(t, formatPCM)
+		p := connect(t, e, fakes.tools).call(t, formatPCM)
 		time.Sleep(12 * time.Second)
 		p.conn.CloseNow()
 		time.Sleep(time.Minute)

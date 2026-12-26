@@ -39,8 +39,23 @@ type completionChoice struct {
 
 type completionMessage struct {
 	Role    string  `json:"role"`
-	Content string  `json:"content"`
+	Content *string `json:"content"` // null when there is only a tool call
 	Refusal *string `json:"refusal"` // always null
+
+	ToolCalls []toolCall `json:"tool_calls,omitzero"`
+}
+
+// toolCall is a tool for the client to run. Index is only in a stream.
+type toolCall struct {
+	Index    *int     `json:"index,omitzero"`
+	ID       string   `json:"id"`
+	Type     string   `json:"type"`
+	Function function `json:"function"`
+}
+
+type function struct {
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
 }
 
 // usage is all zeros: no LLM ran.
@@ -74,6 +89,8 @@ type chunkChoice struct {
 type delta struct {
 	Role    string  `json:"role,omitzero"`
 	Content *string `json:"content,omitzero"`
+
+	ToolCalls []toolCall `json:"tool_calls,omitzero"`
 }
 
 func completionOf(a *answer) completion {
@@ -81,11 +98,25 @@ func completionOf(a *answer) completion {
 	for i := range a.says {
 		content += a.piece(i)
 	}
+	m := completionMessage{Role: assistant, Content: &content}
+	if a.call != nil {
+		m.ToolCalls = []toolCall{*a.call}
+		if content == "" {
+			m.Content = nil
+		}
+	}
 	return completion{
 		ID: a.id, Object: "chat.completion", Created: a.created, Model: a.model,
-		Choices: []completionChoice{{Message: completionMessage{Role: assistant, Content: content}, FinishReason: "stop"}},
+		Choices: []completionChoice{{Message: m, FinishReason: a.finish()}},
 		Answr:   callStatus{a.status},
 	}
+}
+
+func (a *answer) finish() string {
+	if a.call != nil {
+		return "tool_calls"
+	}
+	return "stop"
 }
 
 // piece is what a stream sends for the say i. Together they are the whole text.
@@ -115,8 +146,13 @@ func writeStream(w http.ResponseWriter, a *answer, includeUsage bool) {
 		piece := a.piece(i)
 		send(chunk{Choices: []chunkChoice{{Delta: delta{Content: &piece}}}})
 	}
-	stop := "stop"
-	send(chunk{Choices: []chunkChoice{{FinishReason: &stop}}, Answr: &callStatus{a.status}})
+	if a.call != nil {
+		call, first := *a.call, 0
+		call.Index = &first
+		send(chunk{Choices: []chunkChoice{{Delta: delta{ToolCalls: []toolCall{call}}}}})
+	}
+	finish := a.finish()
+	send(chunk{Choices: []chunkChoice{{FinishReason: &finish}}, Answr: &callStatus{a.status}})
 	if includeUsage {
 		send(chunk{Usage: jsontext.Value(`{"prompt_tokens":0,"completion_tokens":0,"total_tokens":0}`)})
 	}
@@ -131,6 +167,11 @@ type failure struct {
 
 func invalid(code, param, message string) *failure {
 	return &failure{http.StatusBadRequest, code, param, message}
+}
+
+// unavailable is for a way to talk that this server doesn't have now.
+func unavailable(param, message string) *failure {
+	return &failure{http.StatusServiceUnavailable, "unavailable", param, message}
 }
 
 func badRequest(message string) *failure { return invalid("bad_request", "", message) }
