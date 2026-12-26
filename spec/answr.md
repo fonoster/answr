@@ -265,6 +265,7 @@ More follow from the open question:
   - Next to other intents or to a value, `left` takes the place of `off_map`.
   - `remark` says that `left` only tells something: it asks nothing and has no limit, as in "Tuesday at ten, my son drives me". The
     live model hears it all the same. When it can't answer, nothing is said about it.
+    A part of the day next to a day is one too, "Friday afternoon", since the time is asked next. "Not in the afternoon" is a limit.
 - **A value is only what the caller settled on.** A limit, a choice and a day they turn down are in `left`, with no value:
   "after two", "three thirty or later", "Monday or Thursday", "any day but Friday". "Monday, no, Tuesday" is Tuesday.
 - **Naming a service isn't a request.** "Whitening", "I'm interested in whitening" and "I have some questions about whitening first"

@@ -55,6 +55,9 @@ type Language interface {
 	Spelling(text string) bool
 	// FirstNameOnly says that the caller gives only a first name: "First name, Marco."
 	FirstNameOnly(text string) bool
+	// OnlyPart says that the only words about when in a text, besides the day, are a part of the day that they want: "Friday
+	// afternoon", and not "Friday, but not in the afternoon".
+	OnlyPart(text string) bool
 	// Asks says that a text has a question, also without its mark: "it's fine but how long does it take".
 	Asks(text string) bool
 	// Adds says what a word adds to what was heard, given the word before it. Small: nothing, like "please", "at" next to a time,

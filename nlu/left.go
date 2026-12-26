@@ -118,6 +118,9 @@ func (r *Reader) left(text string, intents []spec.IntentReading, values []spec.V
 	if has(intents, goodbye) && !asks {
 		return "", false // a remark on the way out: "that's all, my ride is here, bye"
 	}
+	if about.Day && !about.Time && r.lang.OnlyPart(text) { // the time is what we ask next
+		limits = false
+	}
 	return out, !asks && !limits
 }
 

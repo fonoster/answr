@@ -859,6 +859,19 @@ func (l language) FirstNameOnly(text string) bool {
 	return w.Find(0, len(w.Sentence), l.grammar.Talk().FirstName) >= 0
 }
 
+func (l language) OnlyPart(text string) bool {
+	t, w := l.grammar.Talk(), l.written(text)
+	part := false
+	for i := range w.Sentence {
+		word := w.Text(i)
+		if t.Limits[word] || t.Nots[word] || t.at(w, i, t.No) > i {
+			return false
+		}
+		part = part || t.Parts[word]
+	}
+	return part && !l.finds(w, 0, t.Doubts) && !l.finds(w, 0, t.Conditions)
+}
+
 func (l language) Asks(text string) bool {
 	t, w := l.grammar.Talk(), l.written(text)
 	for i := range w.Sentence {
