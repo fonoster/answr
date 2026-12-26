@@ -33,7 +33,8 @@ DEEPGRAM_API_KEY=... uv run demos/swarm/demo.py
 
 The response time is measured as Pipecat does, with its own meter: from the last sound of the caller until the agent starts to speak,
 on the server. The wait to be sure that the caller finished is in it. The network and the browser aren't, so the caller hears a bit
-more silence than that. The page shows the middle one and the slowest one of each kind of answer:
+more silence than that. For each kind of answer, the page shows the p50, which half of them
+beat, and the slowest one:
 
 - **Ready answers**: Answr had the reply within 250 ms.
 - **Slower answers**: Answr needed more, mostly because it asked the LLM or a tool. A recording can still play in the end.
