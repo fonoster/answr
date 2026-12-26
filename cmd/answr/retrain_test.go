@@ -16,7 +16,7 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-type testModel struct{ nlu.Embedder }
+type testModel struct{ *nlu.Memory }
 
 func (testModel) Close() error { return nil }
 

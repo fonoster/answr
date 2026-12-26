@@ -3,6 +3,7 @@ package nlu
 import (
 	"bytes"
 	"fmt"
+	"reflect"
 	"runtime"
 	"slices"
 	"testing"
@@ -87,5 +88,33 @@ func TestLearnSetsTheThresholdsByCrossValidation(t *testing.T) {
 	one := Examples{"yes": {Train: []string{"y1"}}, spec.OffMap: {Train: []string{"n1"}}}
 	if h, results, err = Learn(t.Context(), e, one); err != nil || len(results) != 0 || h.minConfidence != 0.45 || h.minSimilarity != 0.5 {
 		t.Errorf("got %v, %v and %v", results, h, err)
+	}
+}
+
+// What remembers trains once on the same phrasings, and again on others. It gives what the training without it gives.
+func TestRememberTraining(t *testing.T) {
+	x := Examples{
+		"book":      {Train: []string{"book a visit", "i need a visit"}},
+		spec.OffMap: {Train: []string{"tell me a joke", "do you sell shoes"}},
+	}
+	e := newFake()
+	m := Remember(e)
+	want, wantResults, err := Learn(t.Context(), e, x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, results, err := Learn(t.Context(), m, x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(first, want) || !reflect.DeepEqual(results, wantResults) {
+		t.Error("it isn't the same classifier")
+	}
+	if again, _, err := Learn(t.Context(), Remember(m), x); err != nil || again != first {
+		t.Errorf("it trained again on the same phrasings: %v", err)
+	}
+	x["book"] = Phrasings{Train: []string{"book a visit", "i need a visit", "can i come in"}}
+	if other, _, err := Learn(t.Context(), m, x); err != nil || other == first {
+		t.Errorf("it didn't train on a new phrasing: %v", err)
 	}
 }

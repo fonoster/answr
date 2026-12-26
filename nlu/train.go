@@ -34,6 +34,9 @@ func Learn(ctx context.Context, e Embedder, x Examples) (*Head, []Result, error)
 	if err := x.validate(); err != nil {
 		return nil, nil, err
 	}
+	if m, ok := e.(rememberer); ok {
+		return m.memory().learn(ctx, x)
+	}
 	return learn(ctx, e, x, wordFeatures)
 }
 

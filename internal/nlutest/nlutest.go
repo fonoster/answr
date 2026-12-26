@@ -25,8 +25,24 @@ import (
 const phrasings = 5
 
 // Embedder knows the phrasings of Examples and the sentences recorded in nlu/testdata/dental-turns.json. Any other
-// sentence is an error, so a test can't depend on a guess.
-func Embedder(t testing.TB) nlu.Embedder {
+// sentence is an error, so a test can't depend on a guess. All the tests of a package share it, and with it the classifiers
+// that it trained.
+func Embedder(t testing.TB) *nlu.Memory {
+	t.Helper()
+	shared.Lock()
+	defer shared.Unlock()
+	if shared.embedder == nil {
+		shared.embedder = nlu.Remember(newEmbedder(t))
+	}
+	return shared.embedder
+}
+
+var shared struct {
+	sync.Mutex
+	embedder *nlu.Memory
+}
+
+func newEmbedder(t testing.TB) embedder {
 	t.Helper()
 	g := dentalGraph(t)
 	e := embedder{intents: intents(g), known: map[string]string{}}
@@ -69,31 +85,18 @@ func Examples(t testing.TB) []byte {
 	return data
 }
 
-var trained struct {
-	sync.Mutex
-	examples string
-	head     *nlu.Head
-}
-
-// Head is the classifier of Examples. It is trained once for all the tests of a package, since the same phrasings give the
-// same one.
+// Head is the classifier of Examples.
 func Head(t testing.TB) *nlu.Head {
 	t.Helper()
-	data := Examples(t)
-	trained.Lock()
-	defer trained.Unlock()
-	if trained.head == nil || trained.examples != string(data) {
-		x, err := nlu.ReadExamples(data)
-		if err != nil {
-			t.Fatal(err)
-		}
-		head, err := nlu.Train(t.Context(), Embedder(t), x)
-		if err != nil {
-			t.Fatal(err)
-		}
-		trained.examples, trained.head = string(data), head
+	x, err := nlu.ReadExamples(Examples(t))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return trained.head
+	head, err := nlu.Train(t.Context(), Embedder(t), x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return head
 }
 
 func examples(intents []string) nlu.Examples {
