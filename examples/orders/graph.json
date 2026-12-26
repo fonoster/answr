@@ -84,6 +84,7 @@
   "slots": {
     "name": {
       "entity": "full_name",
+      "keep": "call",
       "filledBy": "caller",
       "sensitive": true
     },
