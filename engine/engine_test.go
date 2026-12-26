@@ -44,8 +44,8 @@ func TestDental(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(file.Evals.Scenarios) != 44 {
-		t.Fatalf("%d scenarios, not 44", len(file.Evals.Scenarios))
+	if len(file.Evals.Scenarios) != 45 {
+		t.Fatalf("%d scenarios, not 45", len(file.Evals.Scenarios))
 	}
 	agent, _ := dentalAgent(t)
 	e := serve(t, monday, agent)

@@ -77,8 +77,8 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 
 	voice = new(sound)
 	changed := bytes.ReplaceAll(graph, []byte(greeting), []byte("Dental. What can I do for you?"))
-	live("a new greeting", changed, 1599)
-	if v, _, err := record(thalia, changed, voice); err != nil || v.Recorded != 1600 || len(voice.texts) != 1 || !strings.Contains(voice.texts[0], "What can I do") {
+	live("a new greeting", changed, 1603)
+	if v, _, err := record(thalia, changed, voice); err != nil || v.Recorded != 1604 || len(voice.texts) != 1 || !strings.Contains(voice.texts[0], "What can I do") {
 		t.Errorf("a new greeting: recorded %q, %v", voice.texts, err)
 	}
 
@@ -91,7 +91,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 	if err := os.WriteFile(clip, data[:len(data)/2], 0o644); err != nil {
 		t.Fatal(err)
 	}
-	live("a broken file", graph, 1599)
+	live("a broken file", graph, 1603)
 	voice = new(sound)
 	if _, s, err := record(thalia, graph, voice); err != nil || len(voice.texts) != 1 || !maps.EqualFunc(first.Files, s.Files, bytes.Equal) {
 		t.Errorf("a broken file: recorded %q, %v", voice.texts, err)
@@ -113,7 +113,7 @@ func TestCMP013_RecordsOnlyWhatChanged(t *testing.T) {
 		}
 	}
 	voice = new(sound)
-	if v, _, err := record("deepgram/aura-2-luna-en", graph, voice); err != nil || v.Asked != 1600 {
+	if v, _, err := record("deepgram/aura-2-luna-en", graph, voice); err != nil || v.Asked != 1604 {
 		t.Errorf("another voice, after those errors: got %+v, %v", v, err)
 	}
 }
