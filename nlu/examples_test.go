@@ -53,7 +53,7 @@ func TestDentalExamples(t *testing.T) {
 		phrasings += len(p.Train) + len(p.Check)
 		check += len(p.Check)
 	}
-	if len(x) != 34 || phrasings != 2331 || check != 460 {
+	if len(x) != 34 || phrasings != 2334 || check != 460 {
 		t.Errorf("got %d intents and %d phrasings, %d of them to check", len(x), phrasings, check)
 	}
 }

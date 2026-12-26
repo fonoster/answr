@@ -293,7 +293,7 @@ func TestModelRetrain(t *testing.T) {
 	var first []byte
 	for range 2 {
 		got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", out)
-		if got.code != 0 || !strings.Contains(got.out, " 33 intents, from 1,607 phrases\n") || !strings.Contains(got.out, " 460 other phrases: ") {
+		if got.code != 0 || !strings.Contains(got.out, " 33 intents, from 1,623 phrases\n") || !strings.Contains(got.out, " 460 other phrases: ") {
 			t.Fatalf("got %+v", got)
 		}
 		data, b := readBundle(t, out)

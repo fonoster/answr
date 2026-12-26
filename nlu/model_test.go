@@ -58,6 +58,9 @@ var addedSince = []string{
 	"my mom has a visit tomorrow and she needs to cancel",
 	"my mom has a checkup on monday and needs a different day",
 	"my dad needs his cleaning moved to thursday",
+	"cancel that",
+	"no cancel that",
+	"actually cancel that",
 }
 
 func referenceExamples(t *testing.T) Examples {
