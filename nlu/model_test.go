@@ -194,7 +194,7 @@ func TestModelConcurrent(t *testing.T) {
 
 // Four of the 76 sentences were recorded with another classifier, and are read in another way now. Their calls still go well:
 // TestModelCompile plays them.
-func TestModelDental(t *testing.T) { checkDental(t, dentalMatcher(t), 4) }
+func TestModelDental(t *testing.T) { checkDental(t, dentalMatcher(t), 2) }
 
 // A name that is heard only because it was asked for needs the matcher. This measures how many names that loses, and how
 // many other replies still pass for names.

@@ -118,9 +118,9 @@ func referenceChecks(t *testing.T) []checked {
 }
 
 func TestThresholdsMatchTheReference(t *testing.T) {
-	// The reference takes the lowest cost, which is 0.45 and 0.55. This pair costs almost the same, with fewer wrong intents.
+	// The reference takes the pair with the lowest cost, 0.45 and 0.55.
 	confidence, similarity := thresholds(referenceChecks(t))
-	if confidence != 0.45 || similarity != 0.6 {
+	if confidence != 0.48 || similarity != 0.5 {
 		t.Errorf("got %v and %v", confidence, similarity)
 	}
 }

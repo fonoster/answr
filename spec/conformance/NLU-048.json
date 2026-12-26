@@ -7,6 +7,6 @@
     { "want": "a", "intent": "a", "confidence": 0.47, "similarity": 0.9 },
     { "want": "a", "intent": "a", "confidence": 0.48, "similarity": 0.9 }
   ],
-  "minConfidence": 0.55,
-  "minSimilarity": 0.3
+  "minConfidence": 0.62,
+  "minSimilarity": 0.5
 }

@@ -1,7 +1,6 @@
 package nlu
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -145,19 +144,16 @@ type checked struct {
 	best best
 }
 
-// nearTie is how much more than the lowest cost a more careful pair of thresholds may have, in percent. A few phrasings
-// more or less move the lowest cost to another pair, and should not make the agent less careful.
-const nearTie = 1
+// closeCost is how fast a pair of thresholds counts less, as a share of the lowest cost.
+const closeCost = 0.04
 
-// thresholds finds the pair with the lowest cost, where a wrong intent costs as much as three misses. Of the pairs that cost
-// almost the same, it takes the one with the fewest wrong intents.
+// thresholds is the mean of all pairs, where one counts less the more it costs above the lowest. A wrong intent costs as much
+// as three misses. The best pair alone won't do: processors round differently, and that is enough to make another one the
+// best, which moves a threshold by 0.05 and loses sentences that are right at it.
 func thresholds(rows []checked) (minConfidence, minSimilarity float64) {
-	type pair struct {
-		confidence, similarity float64
-		cost, wrong            int
-	}
+	type pair struct{ confidence, similarity, cost float64 }
 	var all []pair
-	lowest := math.MaxInt
+	lowest := math.Inf(1)
 	for c := 20; c <= 70; c += 5 {
 		for s := 30; s <= 70; s += 5 {
 			p := pair{confidence: float64(c) / 100, similarity: float64(s) / 100}
@@ -168,19 +164,20 @@ func thresholds(rows []checked) (minConfidence, minSimilarity float64) {
 					p.cost++
 				default:
 					p.cost += 3
-					p.wrong++
 				}
 			}
 			lowest = min(lowest, p.cost)
 			all = append(all, p)
 		}
 	}
-	all = slices.DeleteFunc(all, func(p pair) bool { return 100*p.cost > (100+nearTie)*lowest })
-	// The first of equals is the lowest pair.
-	best := slices.MinFunc(all, func(a, b pair) int {
-		return cmp.Or(cmp.Compare(a.wrong, b.wrong), cmp.Compare(a.cost, b.cost))
-	})
-	return best.confidence, best.similarity
+	sum := 0.0
+	for _, p := range all {
+		counts := math.Exp((lowest - p.cost) / (closeCost * max(lowest, 1)))
+		sum += counts
+		minConfidence += counts * p.confidence
+		minSimilarity += counts * p.similarity
+	}
+	return math.Round(100*minConfidence/sum) / 100, math.Round(100*minSimilarity/sum) / 100
 }
 
 // fit finds the weights of a logistic regression where every intent counts the same, however many phrasings it has. It

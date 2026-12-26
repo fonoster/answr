@@ -85,7 +85,7 @@ func TestLearnSetsTheThresholdsByCrossValidation(t *testing.T) {
 
 	// An intent with one phrasing can't be left out of the training.
 	one := Examples{"yes": {Train: []string{"y1"}}, spec.OffMap: {Train: []string{"n1"}}}
-	if h, results, err = Learn(t.Context(), e, one); err != nil || len(results) != 0 || h.minConfidence != 0.2 || h.minSimilarity != 0.3 {
+	if h, results, err = Learn(t.Context(), e, one); err != nil || len(results) != 0 || h.minConfidence != 0.45 || h.minSimilarity != 0.5 {
 		t.Errorf("got %v, %v and %v", results, h, err)
 	}
 }
