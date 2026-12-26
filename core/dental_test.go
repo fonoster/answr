@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -64,9 +65,9 @@ func TestDentalOffMap(t *testing.T) {
 func TestDentalComplaint(t *testing.T) {
 	runDental(t, []dentalTurn{
 		{spec.Start{Date: "2026-12-21"}, []string{"greeting"}},
-		{sentence([]string{"price_checkup"}, spec.ValueReading{Entity: "service", Value: "checkup"}), []string{"answer.price_checkup", "common.anything_else"}},
+		{sentence([]string{"price_checkup"}, spec.ValueReading{Entity: "service", Value: "checkup"}), []string{"answer.price_checkup"}},
 		{sentence([]string{"off_map"}), []string{"ask_live"}},
-		{liveFailed(), []string{"common.not_understood", "common.anything_else"}},
+		{liveFailed(), []string{"common.not_understood"}},
 	})
 }
 
@@ -120,7 +121,7 @@ type dentalTurn struct {
 // runDental gives the effects of the last turn.
 func runDental(t *testing.T, turns []dentalTurn) []spec.Effect {
 	t.Helper()
-	g := loadGraph(t, dentalGraph)
+	g := loadGraph(t, dentalGraph, jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0}) // one wording for each line
 	var s spec.State
 	var last []spec.Effect
 	for i, turn := range turns {

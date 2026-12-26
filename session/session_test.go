@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/fonoster/answr/internal/cli"
+	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/notes"
@@ -449,6 +450,9 @@ func rewritten(t *testing.T, b *spec.Bundle, m spec.MatchModel) *spec.Bundle {
 	t.Helper()
 	g, err := os.ReadFile("../examples/dental/graph.json")
 	if err != nil {
+		t.Fatal(err)
+	}
+	if g, err = jsonpatch.Apply(g, jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0}); err != nil {
 		t.Fatal(err)
 	}
 	data, err := spec.WriteBundle(map[string][]byte{

@@ -1,6 +1,7 @@
 // Command livecheck asks the live LLM of the dental agent the sentences of script.json, to see what it hands over and what it
-// says. It costs money, at most $0.03 on GROQ_API_KEY. Without --paid it only says what it could cost.
-// go run ./internal/livecheck --paid --max-cost 0.05
+// says. It costs money. Without --paid it only says what it could cost.
+// go run ./internal/livecheck --paid --max-cost 0.05                                       with GROQ_API_KEY
+// go run ./internal/livecheck --paid --max-cost 0.05 --llm gemini/gemini-3.1-flash-lite   with GEMINI_API_KEY
 package main
 
 import (
@@ -45,19 +46,23 @@ type sentence struct {
 func main() {
 	paid := flag.Bool("paid", false, "ask the real model")
 	most := flag.Float64("max-cost", 0, "the most to spend, in dollars")
+	llm := flag.String("llm", "", "the model, as gemini/gemini-3.1-flash-lite. Without it, the one of the agent")
 	flag.Parse()
-	if err := check(context.Background(), *paid, *most); err != nil {
+	if err := check(context.Background(), *llm, *paid, *most); err != nil {
 		fmt.Fprintln(os.Stderr, "livecheck:", err)
 		os.Exit(1)
 	}
 }
 
-func check(ctx context.Context, paid bool, most float64) error {
+func check(ctx context.Context, llm string, paid bool, most float64) error {
 	g, with, err := agent("examples/dental")
 	if err != nil {
 		return err
 	}
-	price, err := compiler.PriceOf(with.LLM)
+	if llm != "" {
+		with.LLM = llm
+	}
+	price, err := priceOf(with.LLM)
 	if err != nil {
 		return err
 	}
@@ -73,7 +78,11 @@ func check(ctx context.Context, paid bool, most float64) error {
 		return errors.New("--paid needs --max-cost")
 	}
 	provider, model, _ := strings.Cut(with.LLM, "/")
-	key, err := secret.Resolve("${GROQ_API_KEY}")
+	name, ok := map[string]string{"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY"}[provider]
+	if !ok {
+		return fmt.Errorf("no key is known for %s", provider)
+	}
+	key, err := secret.Resolve("${" + name + "}")
 	if err != nil {
 		return err
 	}
@@ -86,6 +95,15 @@ func check(ctx context.Context, paid bool, most float64) error {
 		err = errors.New("the LLM did something else than expected")
 	}
 	return err
+}
+
+// priceOf also has the one model that only answers calls, and never compiles.
+func priceOf(model string) (compiler.Price, error) {
+	if model == "gemini/gemini-3.1-flash-lite" {
+		// Read on 2026-12-25 at https://aistudio.google.com/docs/pricing. Thinking counts as output.
+		return compiler.Price{Input: 0.25, Output: 1.50}, nil
+	}
+	return compiler.PriceOf(model)
 }
 
 func agent(dir string) (*spec.Graph, *spec.Live, error) {

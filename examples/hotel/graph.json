@@ -172,6 +172,7 @@
     },
     "name": {
       "entity": "full_name",
+      "keep": "call",
       "filledBy": "caller",
       "sensitive": true
     },
@@ -855,6 +856,12 @@
   },
   "completed": {
     "say": "common.anything_else",
+    "after": {
+      "answer": 0,
+      "task": 50,
+      "silence": 100
+    },
+    "times": 1,
     "on": {
       "deny": {
         "then": "end",
@@ -867,6 +874,20 @@
       "affirm": {
         "then": "stay",
         "say": "common.how_help"
+      }
+    },
+    "unasked": {
+      "deny": {
+        "then": "live",
+        "say": "common.all_right"
+      },
+      "thanks": {
+        "then": "stay",
+        "say": "common.welcome"
+      },
+      "affirm": {
+        "then": "live",
+        "say": "common.all_right"
       }
     }
   },
@@ -941,7 +962,17 @@
       "text": "Sí, tenemos wifi y es gratis para los huéspedes."
     },
     "book_room.book.booked": {
-      "text": "Listo, su {room} quedó reservada para el {day}. ¡Aquí le esperamos!"
+      "text": "Listo, su {room} quedó reservada para el {day}. ¡Aquí le esperamos!",
+      "closing": [
+        {
+          "text": "Listo, su {room} quedó reservada para el {day}. ¡Aquí le esperamos!",
+          "weight": 40
+        },
+        {
+          "text": "Ya quedó: su {room} está reservada para el {day}. ¡Que tenga buen viaje!",
+          "weight": 35
+        }
+      ]
     },
     "book_room.check.available": {
       "text": "Sí, tenemos una {room} libre para el {day}."
@@ -1004,7 +1035,17 @@
       "text": "Tenemos habitación sencilla, doble y suite. ¿Cuál prefiere?"
     },
     "cancel_reservation.cancel.canceled": {
-      "text": "Listo, la reservación para el {booked_day} quedó cancelada."
+      "text": "Listo, la reservación para el {booked_day} quedó cancelada.",
+      "closing": [
+        {
+          "text": "Listo, la reservación para el {booked_day} quedó cancelada.",
+          "weight": 40
+        },
+        {
+          "text": "Ya está cancelada la reservación para el {booked_day}.",
+          "weight": 35
+        }
+      ]
     },
     "cancel_reservation.confirm.again": {
       "text": "¿Cancelo la reservación de la {booked_room} para el {booked_day}?"
@@ -1034,7 +1075,21 @@
       "text": "Gracias. ¿Y cuál es el apellido?"
     },
     "common.anything_else": {
-      "text": "¿Le puedo ayudar en algo más?"
+      "text": "¿Le puedo ayudar en algo más?",
+      "ways": [
+        {
+          "text": "¿Le puedo ayudar en algo más?",
+          "weight": 60
+        },
+        {
+          "text": "¿Hay algo más en lo que le pueda ayudar?",
+          "weight": 40
+        },
+        {
+          "text": "¿Necesita algo más?",
+          "weight": 30
+        }
+      ]
     },
     "common.give_up": {
       "text": "Lo siento, no puedo ayudarle con eso en esta llamada. Gracias por llamar, que tenga un buen día."
@@ -1043,7 +1098,17 @@
       "text": "Claro, ¿en qué más le puedo ayudar?"
     },
     "common.not_understood": {
-      "text": "Disculpe, no le entendí bien."
+      "text": "Disculpe, no le entendí bien.",
+      "ways": [
+        {
+          "text": "Disculpe, no le entendí bien.",
+          "weight": 60
+        },
+        {
+          "text": "Perdón, no le escuché bien.",
+          "weight": 40
+        }
+      ]
     },
     "common.one_moment": {
       "text": "Un momento, por favor."
@@ -1052,13 +1117,33 @@
       "text": "¿Sigue en la línea?"
     },
     "common.stopped": {
-      "text": "Está bien, no hay problema. Lo dejamos así."
+      "text": "Está bien, no hay problema. Lo dejamos así.",
+      "closing": [
+        {
+          "text": "Está bien, no hay problema. Lo dejamos así.",
+          "weight": 50
+        },
+        {
+          "text": "Claro, lo dejamos así.",
+          "weight": 40
+        }
+      ]
     },
     "common.tool_error": {
       "text": "Lo siento, en este momento no puedo entrar al sistema."
     },
     "common.welcome": {
-      "text": "Con mucho gusto."
+      "text": "Con mucho gusto.",
+      "ways": [
+        {
+          "text": "Con mucho gusto.",
+          "weight": 60
+        },
+        {
+          "text": "De nada, para servirle.",
+          "weight": 40
+        }
+      ]
     },
     "common.what_change": {
       "text": "De acuerdo. ¿Qué le gustaría cambiar?"
@@ -1100,7 +1185,17 @@
       "text": "Gracias. ¿Y cuál es el apellido?"
     },
     "schedule_wake_up.schedule.scheduled": {
-      "text": "Listo, la llamada quedó anotada para el {wake_day} a las {time}."
+      "text": "Listo, la llamada quedó anotada para el {wake_day} a las {time}.",
+      "closing": [
+        {
+          "text": "Listo, la llamada quedó anotada para el {wake_day} a las {time}.",
+          "weight": 40
+        },
+        {
+          "text": "Muy bien, le llamamos el {wake_day} a las {time}. ¡Que descanse!",
+          "weight": 35
+        }
+      ]
     },
     "schedule_wake_up.time.again": {
       "text": "¿A qué hora quiere que le llamemos?"
@@ -1110,6 +1205,19 @@
     },
     "schedule_wake_up.time.invalid": {
       "text": "Podemos llamarle de cinco a diez de la mañana, a la hora en punto o a la media. ¿A qué hora le gustaría?"
+    },
+    "common.all_right": {
+      "text": "De acuerdo. Si necesita algo más, aquí estoy.",
+      "ways": [
+        {
+          "text": "Muy bien. Dígame si necesita algo más.",
+          "weight": 50
+        },
+        {
+          "text": "Claro. Aquí estoy para lo que necesite.",
+          "weight": 40
+        }
+      ]
     }
   },
   "policy": {

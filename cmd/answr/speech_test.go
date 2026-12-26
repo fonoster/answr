@@ -23,6 +23,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/providers"
 )
 
@@ -418,7 +419,7 @@ func TestServeOnlyRecordings(t *testing.T) {
 	source.Files[compiler.SpeechPath] = []byte(`{"stt": "deepgram/flux-general-en-v1.5", "voice": "` + voice + `"}`)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "front-desk")
-	if err := os.Rename(unpackWith(t, bundle, source.Files, offline()...), path); err != nil {
+	if err := os.Rename(unpackWith(t, bundle, source.Files, append(offline(), jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0.7})...), path); err != nil {
 		t.Fatal(err)
 	}
 

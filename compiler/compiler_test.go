@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/spec"
 )
@@ -304,5 +305,38 @@ func TestObjectIn(t *testing.T) {
 		if got := string(objectIn(text)); got != want {
 			t.Errorf("%q: got %q", text, got)
 		}
+	}
+}
+
+// The recorded draft is from before common.all_right. This test adds the line itself.
+func TestCMP029_HowOftenMoreHelpIsOffered(t *testing.T) {
+	a := readAgent(t, "../examples/dental")
+	r, err := readRecord("../examples/dental/recorded/draft.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed := func(answer []byte) spec.Completed {
+		t.Helper()
+		graph, err := assemble(a, answer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := spec.ParseGraph(graph)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g.Completed
+	}
+	if c := completed(r.Answer); c.After != nil || c.Unasked != nil {
+		t.Errorf("a draft without the line: got %+v", c)
+	}
+	answer, err := jsonpatch.Apply(r.Answer, jsonpatch.Patch{Op: "add", Path: "/lines/common.all_right", Value: map[string]any{
+		"text": "Okay.", "ways": []map[string]any{{"text": "All right.", "weight": 1}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := completed(answer); c.After == nil || *c.After != (spec.After{Task: 50, Silence: 100}) || c.Times != 1 || c.Unasked["deny"].Then != spec.ThenLive {
+		t.Errorf("got %+v", c)
 	}
 }

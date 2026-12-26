@@ -1,0 +1,66 @@
+{
+  "id": "COR-209",
+  "title": "When no offer was made, a yes or a no can go to the live model, which knows what they are about. Without its answer, the backup line is said",
+  "graph": "graphs/visits.json",
+  "change": [
+    {"op":"add","path":"/lines/common.all_right","value":{"text":"Okay. I'm here if you need more."}},
+    {"op":"add","path":"/completed/after","value":{"answer":0,"silence":100,"task":100}},
+    {"op":"add","path":"/completed/times","value":1},
+    {"op":"add","path":"/completed/unasked","value":{"affirm":{"say":"common.all_right","then":"live"},"deny":{"say":"common.all_right","then":"live"},"thanks":{"say":"common.welcome","then":"stay"}}}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "I'm scared of needles", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"ask_live","text":"I'm scared of needles"}
+      ] },
+    { "event": {"type": "live_done", "text": "Many people are. Shall I tell you how we help?"},
+      "effects": [
+        {"type":"say","text":"Many people are. Shall I tell you how we help?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"ask_live","text":"yes"}
+      ] },
+    { "event": {"type": "live_done", "text": "We go slowly."},
+      "effects": [
+        {"type":"say","text":"We go slowly."}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type":"say","line":"common.still_there","text":"Are you still there?"}
+      ] },
+    { "event": {"type": "heard", "text": "when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"We open at nine."}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"ask_live","text":"no"}
+      ] },
+    { "event": {"type": "live_done", "failed": true},
+      "effects": [
+        {"type":"say","line":"common.all_right","text":"Okay. I'm here if you need more."}
+      ] },
+    { "event": {"type": "heard", "text": "okay", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"ask_live","text":"okay"}
+      ] },
+    { "event": {"type": "live_done", "intent": "affirm"},
+      "effects": [
+        {"type":"say","line":"common.all_right","text":"Okay. I'm here if you need more."}
+      ] },
+    { "event": {"type": "heard", "text": "perfect", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"ask_live","text":"perfect"}
+      ] },
+    { "event": {"type": "live_done", "intent": "goodbye"},
+      "effects": [
+        {"type":"say","line":"goodbye","text":"Goodbye."},
+        {"type":"end"}
+      ] }
+  ]
+}

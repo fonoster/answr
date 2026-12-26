@@ -116,7 +116,7 @@ func TestServeRecords(t *testing.T) {
 		c.says(t, checkup, tenThirty)
 		c.says(t, "yes please", "What's your first and last name?")
 		c.says(t, "Ana Perez", "Shall I book it?")
-		c.says(t, "yes", "You're all set for Friday at ten thirty.")
+		c.says(t, "yes", "Friday at ten thirty.")
 		c.says(t, "bye", "Have a great day!")
 	}
 	silent := func(t *testing.T, s *server) {

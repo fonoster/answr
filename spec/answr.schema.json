@@ -196,6 +196,13 @@
           ],
           "default": "caller"
         },
+        "keep": {
+          "description": "How long a value is kept: for the call, or for one task. Without it, an open entity is kept for the call and a closed one for the task. Not for a slot filled by context",
+          "enum": [
+            "call",
+            "task"
+          ]
+        },
         "sensitive": {
           "description": "Named in call records, so a redactor knows what to hide. Answr hides nothing itself",
           "type": "boolean",
@@ -681,7 +688,7 @@
           }
         },
         "closing": {
-          "description": "Ways that also offer more help, for when nothing else is pending",
+          "description": "Ways to say the line at the end of a reply, when nothing else is open and no offer of more help follows",
           "$ref": "#/$defs/line/properties/ways"
         }
       }
@@ -711,6 +718,56 @@
         "say": {
           "$ref": "#/$defs/lineId"
         },
+        "after": {
+          "description": "How often the offer in say is made, in percent. Without it, each time, and never on a silence",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "answer",
+            "task",
+            "silence"
+          ],
+          "properties": {
+            "answer": {
+              "description": "After an answer or a lookup",
+              "$ref": "#/$defs/percent"
+            },
+            "task": {
+              "description": "After any other flow is over",
+              "$ref": "#/$defs/percent"
+            },
+            "silence": {
+              "description": "When the caller says nothing after a reply without the offer, and no flow is open",
+              "$ref": "#/$defs/percent"
+            }
+          }
+        },
+        "times": {
+          "description": "The most offers in a call. Without it, any number",
+          "type": "integer",
+          "minimum": 1
+        },
+        "unasked": {
+          "description": "As on, for a reply when no offer was made. Without it, on is for both",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deny",
+            "thanks",
+            "affirm"
+          ],
+          "properties": {
+            "deny": {
+              "$ref": "#/$defs/unaskedBranch"
+            },
+            "thanks": {
+              "$ref": "#/$defs/unaskedBranch"
+            },
+            "affirm": {
+              "$ref": "#/$defs/unaskedBranch"
+            }
+          }
+        },
         "on": {
           "description": "What a reply that is only a no, a thank-you or a yes does",
           "type": "object",
@@ -733,6 +790,33 @@
           }
         }
       }
+    },
+    "percent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "unaskedBranch": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/branch"
+        },
+        {
+          "required": [
+            "say"
+          ],
+          "properties": {
+            "then": {
+              "enum": [
+                "stay",
+                "live",
+                "end",
+                "handoff"
+              ]
+            }
+          }
+        }
+      ]
     },
     "completedBranch": {
       "allOf": [

@@ -9,7 +9,7 @@ nothing else.
   "fields":    { tool: { outcome: { field: slot } } },
   "intents":   { id: intent },
   "flows":     { id: { "steps": [step] } },
-  "lines":     { id: { "text": "..." } },
+  "lines":     { id: { "text": "...", "ways": [wording], "closing": [wording] } },
   "handlers":  { ... },
   "completed": { ... }
 }
@@ -27,7 +27,7 @@ parts: `book_visit.day.invalid`. Any key that isn't described here is an error.
 - A caller can ask a question in the middle of a task. The program answers and comes back to the open question with its
   `again` line. A task whose tools are all `read` and that has no `confirm` is a lookup: it can interrupt another task, and
   then that one goes on.
-- When a task ends, the program asks by itself if there is anything else. Never write that question in another line.
+- After an answer or a task, the program decides by itself if it offers more help. Never write that offer in another line.
 - "Yes", "no", "thank you", "goodbye", "repeat that", "never mind" and "hello" are the program's own intents: `affirm`, `deny`,
   `thanks`, `goodbye`, `repeat`, `stop_task`, `greet` and `inform`. Don't write them. `off_map` is taken too.
 
@@ -98,6 +98,7 @@ The program uses these by name. All of them are required, without values:
 | `common.anything_else` | Asks if there is anything else |
 | `common.how_help` | Asks how you can help, in the middle of a call |
 | `common.welcome` | Answers a thank you, very short |
+| `common.all_right` | Answers an "okay" or a "no" when nobody asked anything: fine, and you are there if they need more. No question |
 | `common.stopped` | The caller dropped the task: says that it's fine |
 | `common.what_change` | The caller said no to a summary: asks what to change |
 | `common.not_understood` | Says that you didn't get that. No question |
@@ -122,13 +123,20 @@ The program uses these by name. All of them are required, without values:
 
 Write only the entries that change. A step can have its own `handlers`, for itself.
 
-**Completed**: only when the prompt says how to close a task or a call. The standard is:
+**Completed**: only when the prompt says how to close a task or a call, or how often to offer more help. The standard is:
 
 ```
 { "say": "common.anything_else",
+  "after": { "answer": 0, "task": 50, "silence": 100 },
+  "times": 1,
   "on": { "deny": { "then": "end", "say": "goodbye" }, "thanks": { "then": "end", "say": "goodbye" },
-          "affirm": { "then": "stay", "say": "common.how_help" } } }
+          "affirm": { "then": "stay", "say": "common.how_help" } },
+  "unasked": { "deny": { "then": "live", "say": "common.all_right" }, "thanks": { "then": "stay", "say": "common.welcome" },
+               "affirm": { "then": "live", "say": "common.all_right" } } }
 ```
+
+`after` is how often the offer in `say` is made, in percent: after an answer, after a task, and when the caller then says nothing.
+`times` is the most offers in a call. `on` is what a no, a thank you or a yes does after the offer, and `unasked` when there was none.
 
 # A good conversation
 
@@ -161,3 +169,12 @@ Follow the prompt: its order, its rules, its style. Where it says nothing, do wh
 - Write numbers, times and prices as they are said: "ninety dollars". No digits, symbols, lists or dashes.
 - Values are said as in `say`. A sentence has to sound right with every one of them.
 - Use few values in a line. Each combination is recorded.
+- **An answer just answers.** No "is there anything else?" after it, and no question that nobody needs.
+- **No two replies in a row begin or end the same way.** Not every question begins with "Sure" or "Great". Don't repeat what the
+  caller has just heard.
+- A wording is `{ "text": "...", "weight": 40 }`, and a higher weight is more usual. It says the same as the `text` of its line, with
+  the same values, in the style of the prompt.
+  - `ways`: two or three other wordings for a line that can come up more than once in a call: most of the `common` ones.
+  - `closing`: two or three wordings for each line that answers a question or says that a task is done. They are for the end of a
+    reply, when nothing is open. One may be warmer or shorter, and none offers more help. A line for a task says in each
+    that it is done.

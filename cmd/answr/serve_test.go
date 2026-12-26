@@ -72,7 +72,7 @@ secrets: { clinic: "${ANSWR_TEST_CLINIC}" }
 		call.says(t, checkup, tenThirty)
 		call.says(t, "yes please", "What's your first and last name?")
 		call.says(t, "Ana Perez", "Shall I book it?")
-		call.says(t, "yes", "You're all set for Friday at ten thirty.")
+		call.says(t, "yes", "Friday at ten thirty.")
 		requests := clinic.Tools.Requests()
 		if last := requests[len(requests)-1]; last.Path != "/tools/book_visit" {
 			t.Errorf("the last request is to %s", last.Path)
@@ -437,7 +437,7 @@ func TestModelServe(t *testing.T) {
 	call.says(t, "Hi, I'd like to book a cleaning", "What day works for you?")
 	call.says(t, "Tuesday at ten", "first and last name?")
 	call.says(t, "Ana Perez", "Shall I book it?")
-	call.says(t, "yes please", "You're all set for Tuesday at ten.")
+	call.says(t, "yes please", "Tuesday at ten.")
 	booked := 0
 	for _, r := range clinic.Tools.Requests() {
 		if r.Path == "/tools/book_visit" {

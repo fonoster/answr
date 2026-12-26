@@ -1,0 +1,25 @@
+{
+  "id": "COR-227",
+  "title": "A name with a day and no request is a sentence nobody planned",
+  "graph": "graphs/visits.json",
+  "change": [{"op": "add", "path": "/slots/name/keep", "value": "call"}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "one for Mia Baker on Friday", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Baker"}, {"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"ask_live","text":"one for Mia Baker on Friday"}
+      ] },
+    { "event": {"type": "live_done", "failed": true},
+      "effects": [
+        {"type":"say","line":"common.not_understood","text":"Sorry, I didn't catch that."},
+        {"type":"say","line":"common.how_help","text":"How can I help?"}
+      ] },
+    { "event": {"type": "heard", "text": "cancel my visit", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"cancel.confirm","values":{"name":"Mia Baker"},"text":"Cancel the visit of Mia Baker?"}
+      ] }
+  ]
+}

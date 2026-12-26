@@ -19,6 +19,10 @@ type Graph struct {
 	Completed Completed         `json:"completed"`
 	Lines     map[string]Line   `json:"lines"`
 	Policy    Policy            `json:"policy"`
+
+	// Recorded says if a text has a recording. It isn't part of the file: a host sets it for a voice that starts later without
+	// one. nil makes all wordings alike.
+	Recorded func(text string) bool `json:"-"`
 }
 
 // GraphAgent says whose graph it is.
@@ -51,12 +55,19 @@ const (
 	FilledByContext = "context"
 )
 
+// How long the value of a slot is kept. Without one of these, an open entity is kept for the call and a closed one for the task.
+const (
+	KeepCall = "call"
+	KeepTask = "task"
+)
+
 // Slot is a named place for a value.
 type Slot struct {
 	Entity      string   `json:"entity"`
 	Description string   `json:"description,omitzero"`
 	Cues        []string `json:"cues,omitzero"`
 	FilledBy    string   `json:"filledBy"`
+	Keep        string   `json:"keep,omitzero"`
 	Sensitive   bool     `json:"sensitive"`
 }
 
@@ -192,8 +203,18 @@ type Handlers struct {
 
 // Completed is what happens when a task is over and nothing else is open.
 type Completed struct {
-	Say string            `json:"say"`
-	On  map[string]Branch `json:"on"` // by the control intent of the reply: deny, thanks and affirm
+	Say     string            `json:"say"`              // the offer of more help
+	After   *After            `json:"after,omitzero"`   // nil makes the offer each time
+	Times   int               `json:"times,omitzero"`   // the most offers in a call. 0 is any number
+	On      map[string]Branch `json:"on"`               // by the control intent of the reply: deny, thanks and affirm
+	Unasked map[string]Branch `json:"unasked,omitzero"` // the same, for a reply when no offer was made. nil is On
+}
+
+// After is how often the offer is made, in percent.
+type After struct {
+	Answer  int `json:"answer"` // after an answer or a lookup
+	Task    int `json:"task"`   // after any other flow is over
+	Silence int `json:"silence"`
 }
 
 // Line is something the agent says. {slot} inserts a value.

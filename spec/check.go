@@ -90,6 +90,9 @@ func (c *checker) walk() {
 		}
 		if slot.FilledBy == FilledByContext {
 			atStart[id] = true
+			if slot.Keep != "" {
+				c.add(CodeSchema, pointer("slots", id, "keep"), id, "%q is filled by context, so it is always kept for the whole call", id)
+			}
 		}
 	}
 	for id, line := range sorted(g.Lines) {
@@ -127,6 +130,9 @@ func (c *checker) walk() {
 	c.line("/completed/say", g.Completed.Say, atStart)
 	for reply, branch := range sorted(g.Completed.On) {
 		c.listless(pointer("completed", "on", reply), branch, atStart, inAnyFlow)
+	}
+	for reply, branch := range sorted(g.Completed.Unasked) {
+		c.listless(pointer("completed", "unasked", reply), branch, atStart, inAnyFlow)
 	}
 	for id, flow := range sorted(g.Flows) {
 		if g.Intents[id].Kind != KindFlow {

@@ -321,6 +321,40 @@ no key says so: "yes, and how much is a whitening?" has no `service`. In doubt a
   Without a cue, the value goes to the slot that was just asked, then to the first empty one. Otherwise it is ignored. Of
   two values for one slot, the last wins.
 
+### How long a value is kept
+
+Some things are said once and hold for the whole call, such as the caller's name. Others are about one task, such as a day.
+`keep` says which, for each slot that the caller fills:
+
+```json
+"name": { "entity": "person_name", "keep": "call" },
+"day":  { "entity": "weekday", "keep": "task" }
+```
+
+| `keep` | The value lives until |
+| :--- | :--- |
+| `call` | The call ends. Every task starts with it |
+| `task` | The task ends, or another one replaces it |
+| none | The end of the call for an open entity, and of the task for a closed one, as [here](#leaving-a-flow). It is only taken in a flow that collects it |
+
+- **It is taken whenever the caller says it**, also before any task or next to a question: "hi, this is Mia Baker", and then
+  "I want to book a cleaning", doesn't ask for the name. A sentence with only such a value goes back to the open question.
+  With two such slots of one entity and no cue, nobody knows whose value it is, so it is left out.
+- **The newest one counts**, for this task and the next ones. "No, it's Mia Barker" corrects it for the whole call.
+- **`clear` is about one task.** After "I can't find that name", this task asks for another one. The next one starts with the
+  last name that the caller gave.
+- **What is for somebody else stays in its task.** After "one for my husband", that task asks for a name and keeps it for
+  itself. The next one has the caller's own again. It is the same for a request that waited with another name.
+- **A flow set aside** keeps what it had, and a lookup can only fill what is empty there, as for any value.
+- **It doesn't change what is confirmed.** A step is done with the values it was done with, so a `confirm` is asked for each
+  task. It only reads back a value that its line has.
+- `context` slots always hold for the whole call, so they have no `keep`. What waits for one answer, such as an offer or the
+  first half of a name, isn't a slot: it goes with its question.
+
+In Dialogflow CX every parameter goes to the session and fills the forms of all pages, unless its scope is the flow. In Rasa a
+slot is reset when its flow ends, unless the flow lists it in `persisted_slots`. Here it is one word on the slot, so all flows
+agree on it.
+
 ### Handlers
 
 A conversation stays smooth when it recovers well. Every graph has one table of handlers for the whole agent, and a step
@@ -381,7 +415,8 @@ but `inform`, `thanks` or `greet`:
 - **When the live model fails, the caller hears the line of the answer**, and no other. So they do when the handler has no
   `live`, with `unheard`, and while a call or the live model is pending.
 
-**`silence`** does the same as `off_map` for a sentence with no rest, and never asks the live model. It can't come while a tool or
+**`silence`** does the same as `off_map` for a sentence with no rest, and never asks the live model. `completed` can
+[offer more help](#when-a-task-is-over) first. It can't come while a tool or
 the live model is asked: that is an error.
 
 **`tool_error`** uses the list of the step that called, else the graph's. It covers a timeout or a failed request (`error`), an
@@ -399,14 +434,14 @@ isn't known never goes out, and is an error too. So is an `offer` when a value o
 - **When `retry` can't be**, the next entry that isn't `retry` is used, or `finish` with no line. That is when the call never
   went out, when the list is used up, and for a `write` when the caller said `deny`, `stop_task` or another value for this
   flow while it was pending. A value that went to a request that waits is no objection.
-- **A failed finish** ends the flow and goes back to the one set aside, or says `completed.say`. It only passes on values of
+- **A failed finish** ends the flow and goes back to the one set aside, or ends as in `completed`. It only passes on values of
   open entities, such as a name. A lookup that failed gives nothing to the flow it interrupted.
 
 This is how Dialogflow CX event handlers and Rasa's conversation repair work, reduced to one table.
 
 ### When a task is over
 
-When a task is over and nothing else is open, the agent says the line in `say`. `on` has what a reply that is only a no, a
+When a task is over and nothing else is open, the agent offers more help with the line in `say`. `on` has what a reply that is only a no, a
 thank-you or a yes does then:
 
 ```json
@@ -429,6 +464,37 @@ thank-you or a yes does then:
 - **The agent's author decides, in the prompt.** The compiler fills the table in from there, and with the values above where
   the prompt says nothing. The runtime only follows it, and ends a call by itself only on a `goodbye`.
 - As in the agent's `handlers`, its lines can only use `context` slots.
+
+An agent that offers more help after every reply sounds as if it wants to hang up. Three optional keys say how often the offer
+in `say` is made, and what a reply does when it wasn't:
+
+```json
+"completed": {
+  "say": "common.anything_else",
+  "after": { "answer": 0, "task": 50, "silence": 100 },
+  "times": 1,
+  "on": { ... },
+  "unasked": {
+    "deny":   { "then": "live", "say": "common.all_right" },
+    "thanks": { "then": "stay", "say": "common.welcome" },
+    "affirm": { "then": "live", "say": "common.all_right" }
+  }
+}
+```
+
+- **`after`** is how often, in percent: after an `answer` or a lookup, after any other flow is over, and when the caller then says
+  nothing. The seed decides, so calls differ. With a `policy.variety` of 0 nothing is drawn: the offer is made from 50 up.
+  Without `after`, it is made each time, and never on a silence.
+- **`times`** is the most offers in a call. Without it, any number.
+- **Without the offer, the last line of the reply is said in one of its [`closing` wordings](#wordings)**, if it has any. When
+  the reply would have no words at all, a flow that is over makes the offer anyway, and anything else says the line of
+  `unasked.affirm`.
+- **On a silence**, the offer takes the place of the `silence` handler, once something was answered or done and with no flow open.
+  It isn't made after words of the live model, which may have asked something, nor when the last reply had it. Then the handler
+  runs as always.
+- **`unasked`** is `on` for a reply that had no offer and no `common.how_help`, which asks the same. Its `then` can also be `live`: the live model knows what the "yes" or the "no"
+  was about, and `say`, which is required, is the line when it can't answer. This doesn't count as a time for the `off_map` handler.
+  "No, thanks" is always in `on`: it ends the matter, asked or not. Without `unasked`, `on` is for both.
 
 ### Offering choices
 
@@ -454,13 +520,19 @@ position ("the first one") or with any value that fits a single option ("Friday"
 
 A line has a `text`, and can have other `ways` to say it, each with a `weight`: how usual it is.
 
-- **A line is first said as its `text`.** When that would be the same words again in this call, it is said in the wording
-  that was said the fewest times, and among those the one with the highest `weight`. With other values the words aren't the same.
+- **Which wording is said**: of the `text` and the `ways`, those that were said the fewest times in this call, and among those one
+  that is drawn with the seed, by `weight`. So two calls don't sound the same, and one call doesn't repeat itself. The `text`
+  has the weight of the way with the same words, else the highest one of its line.
+- **A wording with a recording goes first.** A host can tell the runtime which texts are recorded. When any of those that could be
+  drawn is, the others are left out, since a voice would start them later. With no such host, all are alike.
 - `repeat` says the last reply word for word, and so does a reply that is said again because it was `unheard`.
 - **A wording that uses other slots than the `text` is never said**, or a yes could agree to a value that nobody heard.
 - With a `policy.variety` of 0, a line is always said as its `text`. Any other value does the above.
-- The seed isn't used: the same events always give the same words.
-- `closing` isn't used yet.
+- **`closing` has the wordings for the end of a reply**, when nothing is open and [no offer follows](#when-a-task-is-over). They
+  take the place of `text` and `ways` there. They are drawn in the same way. When none of them is recorded and the line as it was
+  drawn is, it stays. They make no offer of more help: only `completed` does.
+- **How the seed draws**, from 0 up to `n`: the 32 bit FNV-1a of `<seed>/<number of the sentence>/<what>`, modulo `n`. For an offer,
+  `what` is `offer` and `n` is 100. For a wording, they are the id of the line and the sum of the weights.
 
 ### Lines the runtime uses by name
 
@@ -593,12 +665,12 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | 6 | `affirm`, waiting on a `confirm` or `offer` | The confirm is done, or the offer's `set` is applied. Walk |
 | 7 | `deny`, waiting on a `confirm`, an `offer` or a change, or with a `write` held | The `no` handler. With a `write` held, nothing now: the walk runs the handler in place of the `write` |
 | 8 | `goodbye` | `goodbye`, then `end` |
-| 9 | `deny`, `thanks` or `affirm`, waiting on `completed`, with no `answer` intent | The branch in `completed.on` |
+| 9 | `deny`, `thanks` or `affirm`, waiting on `completed` or right after words of the live model with no flow, with no `answer` intent | The branch in `completed.on`, or in `completed.unasked` when no offer was made |
 | 10 | An `answer` intent | Back to the open question |
 | 11 | `repeat` | The last reply again, word for word |
 | 12 | `thanks` | `common.welcome`, then back to the open question |
 | 13 | `greet` or `affirm`, without the active flow's own intent after "what would you like to change?" | With a flow, back to the open question; after "what would you like to change?", walk, so the confirm is asked again. With no flow, `common.how_help` |
-| 14 | The active flow's own intent, or only values we already have | Back to the open question. After "what would you like to change?", the flow's own intent walks as in row 13, and with no `confirm` it sends the `write` |
+| 14 | The active flow's own intent, or only values that we already have, or only values for the whole call | Back to the open question. After "what would you like to change?", the flow's own intent walks as in row 13, and with no `confirm` it sends the `write` |
 | 15 | Anything else | The `off_map` handler |
 
 - **Answers come first.** In rows 3 to 10, the lines of `answer` intents are said before anything else, in the order of the
@@ -623,7 +695,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   offered, as in "ten thirty", is a yes too.
 - **A no with values.** With `deny`, values that only repeat the offer are ignored: "no, not ten thirty" is a no.
 - **Back to the open question** says the `again` line of what we wait for (the branch's own, if a branch asked), or its first
-  line when it has no `again`. With no flow active it is `completed.say`, or `common.how_help` when nothing has been answered
+  line when it has no `again`. With no flow active it is the end of an answer, as in [`completed`](#when-a-task-is-over), or `common.how_help` when nothing has been answered
   or done yet, this turn included.
 - **The last reply** is everything said since the last sentence we heard. What was said before a sentence that waited still
   belongs to it when both are in the same reply.
@@ -647,6 +719,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   is the one set aside.
 - A new flow keeps the values of slots with an **open** entity, such as a name, and from a lookup it was given values by.
   Other slots start empty. Dropping or finishing a flow also keeps the open ones. `context` slots are always kept.
+  [`keep`](#how-long-a-value-is-kept) says it for one slot, whatever its entity.
 - A value that the lookup can't use and the flow set aside can, such as a name, is for that flow. It is taken when the lookup
   is over, even if the sentence also has a value for the lookup.
 - **A visit for somebody else needs their name.** "One for my husband" and "my wife needs one too" give a `partial` name

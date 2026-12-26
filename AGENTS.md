@@ -112,4 +112,6 @@ control API of `answr-fake`.
 - 2026-12-25: A bundle names its live LLM in `live.json`, and its recognizer and voice in `speech.json`. Never a key.
 - 2026-12-25: `--paid` needs `--max-cost`, in dollars.
 - 2026-12-25: What is known of a call are notes, written by separate components. Only the caller's words can agree to something.
+- 2026-12-25: A slot says how long its value is kept: `keep: call` or `keep: task`. The compiler sets it from the prompt, and the newest
+  value wins. Without it, an open value lasts for the call and a closed one for the task.
 - 2026-12-25: The default port is 26797, ANSWR on a phone keypad, for `answr serve` and `answr-fake`.

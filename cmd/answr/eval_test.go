@@ -100,7 +100,7 @@ ok    closed-day
 FAIL  openings
       heard     ok what about Tuesday
       expected  text contains "ten"
-      got       The first open time on Tuesday is nine. Is there anything else I can help you with?
+      got       The first open time on Tuesday is nine.
 ok    off-map
 ok    decline-the-offer
 ok    switch-at-confirm

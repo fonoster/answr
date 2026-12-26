@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"slices"
 	"strings"
@@ -46,7 +47,7 @@ type Agent struct {
 // Options are the same for every agent.
 type Options struct {
 	Now  func() time.Time // the day of each call and `created`. nil is time.Now
-	Seed int64            // of every session
+	Seed int64            // of every session. 0 gives each its own, so that calls differ
 	Log  *slog.Logger     // nil logs nothing
 	// CallID gives the id that a new session sends to its tools, from the key of its session. nil uses the key itself.
 	CallID func(key string) string
@@ -328,7 +329,7 @@ func (e *Engine) answer(ctx context.Context, a Agent, req *request) (*answer, *f
 		date, err := a.Agent.Today(now)
 		if err == nil {
 			rec = e.newRecord(a, id)
-			s, reply, err = a.Agent.Start(ctx, session.Options{ID: id, Date: date, Seed: e.Seed, Watch: watch(rec)})
+			s, reply, err = a.Agent.Start(ctx, session.Options{ID: id, Date: date, Seed: e.seed(), Watch: watch(rec)})
 		}
 		if err != nil {
 			return nil, e.failed(req, err)
@@ -470,6 +471,13 @@ func (e *Engine) logFailures(agent, id string, steps []session.Step) {
 func (e *Engine) failed(req *request, err error) *failure {
 	e.Log.Error("a turn failed", "agent", req.model, "session", req.session, "reason", reason(err))
 	return &failure{http.StatusInternalServerError, "engine_error", "", "the turn failed"}
+}
+
+func (e *Engine) seed() int64 {
+	if e.Seed != 0 {
+		return e.Seed
+	}
+	return rand.Int64()
 }
 
 // reason is an error without what the caller said: one of nlu or of a provider can quote it, so only its kind is left.

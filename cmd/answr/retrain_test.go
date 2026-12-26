@@ -49,6 +49,7 @@ func source(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	graph = bytes.Replace(graph, []byte(`"variety": 0.7`), []byte(`"variety": 0`), 1) // as oneWording, and it keeps the line breaks
 	write(t, filepath.Join(dir, compiler.GraphPath), graph)
 	write(t, filepath.Join(dir, compiler.ExamplesPath), nlutest.Examples(t))
 	return dir
@@ -94,7 +95,7 @@ func TestRetrain(t *testing.T) {
   Understands   33 intents, from 165 phrases
                 5 more for what it should not act on
   Does          4 tasks, with 6 tools
-  Says          94 lines, in 555 wordings
+  Says          95 lines, in 546 wordings
 `
 	if want := path + summary; seconds.ReplaceAllString(got.out, ", * s)") != want {
 		t.Errorf("got %q, want %q", got.out, want)

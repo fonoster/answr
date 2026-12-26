@@ -1,0 +1,15 @@
+{
+  "id": "SPC-085",
+  "title": "How often more help is offered, and what a reply does when it wasn't",
+  "format": "graph",
+  "base": "graphs/visits.json",
+  "rows": [
+    { "change": [{ "op": "add", "path": "/completed/after", "value": { "answer": 0, "task": 50, "silence": 100 } }, { "op": "add", "path": "/completed/times", "value": 1 }], "problems": [] },
+    { "change": [{ "op": "add", "path": "/completed/after", "value": { "answer": 0, "task": 101, "silence": 100 } }], "problems": [{ "code": "schema", "path": "/completed/after/task" }] },
+    { "change": [{ "op": "add", "path": "/completed/times", "value": 0 }], "problems": [{ "code": "schema", "path": "/completed/times" }] },
+    { "change": [{ "op": "add", "path": "/completed/unasked", "value": { "deny": { "then": "live", "say": "common.what_else" }, "thanks": { "then": "stay", "say": "common.welcome" }, "affirm": { "then": "stay", "say": "common.how_help" } } }],
+      "problems": [{ "code": "unknown_ref", "path": "/completed/unasked/deny/say" }] },
+    { "change": [{ "op": "add", "path": "/completed/unasked", "value": { "deny": { "then": "live" }, "thanks": { "then": "stay", "say": "common.welcome" }, "affirm": { "then": "stay", "say": "common.how_help" } } }],
+      "problems": [{ "code": "schema", "path": "/completed/unasked/deny" }] }
+  ]
+}
