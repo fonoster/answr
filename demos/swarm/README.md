@@ -22,6 +22,13 @@ The page lists the agents that Answr serves.
 In the second way, a sentence without a recording, such as what [a live LLM](../../docs/SERVE.md#a-live-llm) says, is spoken by
 Kokoro on this machine. The demo asks before it downloads that voice, 354 MB. Without it, such a sentence is only shown.
 
+To hear the caller with Flux, Deepgram's recognizer, and keep the recordings and Kokoro, set the key for the demo only, and not for
+`answr serve`. It costs money, and the audio of the caller goes to Deepgram:
+
+```bash
+DEEPGRAM_API_KEY=... uv run demos/swarm/demo.py
+```
+
 ## The numbers
 
 The response time is measured as Pipecat does, with its own meter: from the last sound of the caller until the agent starts to speak,
@@ -33,4 +40,4 @@ more silence than that. The page shows the middle one and the slowest one of eac
 
 When a reply has several lines, the time is that of the first one.
 
-With a Deepgram key, Answr hears by itself and that meter sees nothing. The page then measures what it hears, and says so.
+When Answr hears by itself, that meter sees nothing. The page then measures what it hears, and says so.
