@@ -238,14 +238,20 @@ func TestModelNames(t *testing.T) {
 	t.Logf("%d other replies, Hear finds a name in %d, and %d still count: %q", len(file.Replies), found, len(taken), taken)
 }
 
+// dentalHead is the classifier of the dental agent with the real model. Training it takes most of a minute on a slow machine, so
+// the tests share it.
+var dentalHead *Head
+
 func dentalMatcher(t *testing.T) *Matcher {
 	t.Helper()
 	e := openModel(t)
-	h, err := Train(t.Context(), e, dentalExamples(t))
-	if err != nil {
-		t.Fatal(err)
+	if dentalHead == nil {
+		var err error
+		if dentalHead, err = Train(t.Context(), e, dentalExamples(t)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	m, err := NewMatcher(h, e)
+	m, err := NewMatcher(dentalHead, e)
 	if err != nil {
 		t.Fatal(err)
 	}

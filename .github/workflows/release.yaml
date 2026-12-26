@@ -2,6 +2,7 @@ name: Release
 
 # A tag v* publishes. By hand, or on a pull request that changes how a release is made, it does all but that. On main it only
 # records the dental agent, because a tag can read the cache of main and not that of a pull request.
+# The tests of a pull request are in ci.yaml. Here they run for a tag and by hand, on all four platforms.
 on:
   push:
     tags: ["v*"]
@@ -140,6 +141,7 @@ jobs:
           curl.exe -f 127.0.0.1:26797/v1/chat/completions -H "Content-Type: application/json" -H "Answr-Session: hello" -d '@hello.json'
           if ($LASTEXITCODE) { exit 1 }
       - name: Tests, with the real matching model
+        if: github.event_name != 'pull_request'
         env:
           ANSWR_MODEL_TESTS: 1
         run: go test -timeout 20m ./... # the model is slow on some of these machines

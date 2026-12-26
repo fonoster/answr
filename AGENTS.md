@@ -34,15 +34,11 @@ Examples: none yet. Add 2 or 3 files when milestone 1 lands.
 ## Commands
 ```bash
 go build ./...
-gofmt -l .            # must print nothing
-go vet ./...
-go test -race ./...
 go test -race -run 'TestConformance/SPC-011' ./spec/...   # one case
 
-# The tests of the real matching model. The first line downloads up to 349 MB, once, to ~/.cache/answr or to $ANSWR_CACHE.
-go run ./cmd/answr setup
-ANSWR_MODEL_TESTS=1 go test -v -run TestModel ./nlu/... ./cmd/...
-ANSWR_MODEL_TESTS=1 go test -race -v -run TestModelConcurrent ./nlu/
+# Before every push: what CI runs on a pull request, except Windows. `check.sh go` and `check.sh model` run one half of it.
+# The half with the real matching model downloads up to 349 MB, once, to ~/.cache/answr or to $ANSWR_CACHE.
+.scripts/check.sh
 
 # The bundle of the dental agent, with the same model. No LLM and no network.
 go run ./cmd/answr retrain examples/dental -o dental.answr
@@ -73,7 +69,9 @@ go run ./cmd/answr serve dental.answr
 go build -o answr ./cmd/answr && .scripts/make-agents.sh ./answr
 .scripts/release.sh v0.0.0 macos-arm64
 ```
-A tag `v*` makes a release. Its file names never change, because the README downloads `releases/latest/download/<name>`.
+A tag `v*` makes a release. Before it, run the Release workflow by hand on `main`: only then and for a tag do
+all the tests run on macOS and on Linux arm64.
+Its file names never change, because the README downloads `releases/latest/download/<name>`.
 It has a card to share, drawn from the titles of its pull requests, so write them for people who use Answr.
 Building needs cgo and a C compiler, because of `nlu/onnx`.
 
