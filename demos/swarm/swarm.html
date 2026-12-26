@@ -37,12 +37,11 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .last .who{color:#7f868f!important;transform:scale(1.94)}
 .last .words,.last .words span{color:#8b929b}.last .how{opacity:0}
 .unknown .who,.unheard .who{color:#c9cdd3}.caller .who{color:#a99bff}.recorded .who{color:#39e19e}.live .who{color:#ffa45c}
-#totals{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);display:flex;text-align:center;font-size:13px;color:#7f868f}
+#totals{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);width:max-content;display:flex;text-align:center;font-size:13px;color:#7f868f}
 #totals{line-height:1.35}
-#totals div{width:150px;padding:0 8px}#totals b{display:block;height:42px;font-size:20px;line-height:48px;color:#c9cdd3}
-#totals .main{width:210px;color:#c9cdd3}#totals .main b{font-size:32px;line-height:42px;color:#fff}
+#totals{flex-direction:column;gap:6px}#kinds{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 36px}#kinds div{white-space:nowrap}#totals b{margin-right:10px;font-size:26px;color:#fff}#how{color:#6d747d}
 [hidden]{display:none!important}
-@media(max-width:800px){header{padding:20px}.words{font-size:32px}.words.long{font-size:26px}.words.longer{font-size:21px}.how{font-size:15px}#pick{bottom:max(48px,6vh)}#by{right:0;left:0;bottom:16px;text-align:center}#totals{bottom:44px;width:94vw;font-size:11px}#totals div{width:auto;flex:1;padding:0 5px}#totals .main{width:auto;flex:1.5}#totals .main b{font-size:26px}}
+@media(max-width:800px){header{padding:20px}.words{font-size:32px}.words.long{font-size:26px}.words.longer{font-size:21px}.how{font-size:15px}#pick{bottom:max(48px,6vh)}#by{right:0;left:0;bottom:16px;text-align:center}#totals{bottom:44px;width:92vw;font-size:12px}#totals b{font-size:22px}#kinds div{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.turn,.who,.words{transition:opacity .3s}}
 </style></head><body>
 <canvas id="gl"></canvas>
@@ -53,9 +52,9 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 <main id="turns" aria-live="polite"></main>
 <div id="pick"><div id="msg" role="status"></div><div id="list"></div></div>
 <div id="totals" hidden>
-<div class="main" title="From the last sound of your voice to the first sound of the agent, as this page hears both. The middle one of all replies."><b id="silence">–</b>Typical silence before a reply</div>
-<div title="From your words, once they are recognized, to the words of the reply. The middle one of all replies." hidden><b id="own">–</b>Answr's own part of it</div>
-<div><b id="rec">0</b>Recorded answers</div><div><b id="live">0</b>Live answers</div></div>
+<div id="kinds"><div title="Answr had the reply within 250 ms."><b id="ready">–</b><span id="readyof"></span></div>
+<div title="Answr needed more than 250 ms, mostly because it asked the live LLM or a tool. A recording can still play then." hidden><b id="asked">–</b><span id="askedof"></span></div></div>
+<div id="how"></div></div>
 <div id="by">by Fonoster</div>
 <script>
 const $=q=>document.querySelector(q),now=()=>performance.now();
@@ -110,28 +109,35 @@ const mic=new Ear(.012),agent=new Ear(.004);
 
 // ---- The call as it happens. demo.py sends each event.
 let call=null;
-const fresh=()=>({at:now(),turn:0,open:false,playing:null,due:null,silences:[],own:[],rec:0,live:0});
+const fresh=()=>({at:now(),turn:0,open:false,playing:null,due:null,ready:[],asked:[],server:false});
 function state(){const t=now();if(!call?.pc)return'idle';if(call.playing&&t-agent.heard<900&&call.playing.kind!='unheard')return call.playing.kind;
  if(call.due!=null)return'think';if(t-mic.heard<180)return'caller';return(call.open||mic.heard>agent.heard)&&t-mic.heard<2600?'think':'idle'}
 const show={
  Heard(m){if(!m.text||m.kind=='end')return;call.open=true;call.playing=null;if(!(item?.who=='caller'&&!item.done))begin('caller','Caller is talking');write(item,m.text)},
  Turn(m){call.turn=m.id;call.open=false;call.due=m.id;call.playing=null;if(!(item?.who=='caller'&&!item.done))begin('caller','Caller is talking');write(item,m.text);finish()},
  Playing(m){if(m.turn<call.turn)return;const first=!(item?.who=='agent'&&item.turn==m.turn);
-  if(first){begin('agent','');item.turn=m.turn;if(m.turn&&m.took!=null)call.own.push(m.took)}
-  const was=item.kind;item.kind=was=='live'?'live':m.kind=='unheard'?was??m.kind:m.kind;if(m.turn&&was!=item.kind){count(was,-1);count(item.kind,1);totals()}  // a reply with any live sentence is a live one
+  if(first){begin('agent','');item.turn=m.turn}
+  const was=item.kind;item.kind=was=='live'?'live':m.kind=='unheard'?was??m.kind:m.kind;  // a reply with any live sentence is a live one
   call.playing=m;(item.kinds??=new Set).add(m.kind);if(m.took!=null)item.took=m.took;
   item.el.classList.remove('live','recorded','unknown','unheard');item.el.classList.add(m.kind);
   item.label.textContent={live:'Speaking live',recorded:'Playing a recording',unknown:'Agent is talking',unheard:'Not recorded, so you can\'t hear it'}[m.kind];write(item,m.text,m.secs??m.text.length/15)},
+ // The meter of demo.py measures it on the server. Without it, as with a Deepgram key, the page measures what it hears.
+ Latency(m){if(m.turn!=call.turn||item?.who!='agent')return;if(!call.server){call.server=true;call.ready=[];call.asked=[]}measured(m.ms,m.took)},
 };
-const count=(kind,n)=>{if(kind=='recorded')call.rec+=n;if(kind=='live')call.live+=n};
-const secs=ms=>`${(ms/1000).toFixed(1)} s`,millis=ms=>`${Math.round(ms).toLocaleString('en-US')} ms`,middle=l=>{const s=[...l].sort((a,b)=>a-b);return(s[(s.length-1)>>1]+s[s.length>>1])/2};
-const say=ms=>`${secs(ms)} of silence, then ${{live:'a live answer',recorded:'a recording',unknown:'the answer'}[call.playing.kind]}.`+(item.took==null?'':` Answr took ${millis(item.took)} of it.`);
+// Recorded or live is how a reply sounds, not how long it took. Answr doesn't say whether it asked an LLM or a tool, so neither does the page.
+const READY=250;
+const millis=ms=>`${Math.round(ms).toLocaleString('en-US')} ms`,middle=l=>{const s=[...l].sort((a,b)=>a-b);return(s[(s.length-1)>>1]+s[s.length>>1])/2};
+function measured(ms,took){const asked=took>=READY;(asked?call.asked:call.ready).push(ms);totals();
+ item.how.textContent=millis(ms)+(took==null?'':`, of which Answr took ${millis(took)}`);item.how.classList.add('on')}
 // The silence that the caller hears: from the last sound of their voice to the first one of the agent.
 function meter(){const t=now();mic.listen(t);const before=agent.heard;agent.listen(t);
  if(call?.due!=null&&call.playing&&call.playing.turn==call.due&&agent.heard>before){const silence=t-mic.heard;call.due=null;
-  if(silence<30000){call.silences.push(silence);totals();item.how.textContent=say(silence);item.how.classList.add('on')}}
+  if(silence<30000&&!call.server)measured(silence,item.took)}
  if(call)$('#clock').textContent=(s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`)((t-call.at)/1000|0)}
-function totals(){$('#rec').textContent=call.rec;$('#live').textContent=call.live;$('#silence').textContent=call.silences.length?secs(middle(call.silences)):'–';$('#own').parentNode.hidden=!call.own.length;$('#own').textContent=call.own.length?millis(middle(call.own)):'–'}
+function totals(){const n=call.asked.length;for(const id of['ready','asked']){const l=call[id];$('#'+id).textContent=l.length?millis(middle(l)):'–';
+  $(`#${id}of`).textContent=`${l.length} ${id=='asked'?'slower ':call.server?'ready ':''}answer${l.length==1?'':'s'}${id=='asked'?', as with the LLM or a tool':''}${l.length>1?`, up to ${millis(Math.max(...l))}`:''}`}
+ $('#asked').parentNode.hidden=!n;
+ $('#how').textContent=call.server?'Typical response time: from your last sound until the agent starts to speak, on the server.':'Typical response time, from your last sound to the first one of the agent, as this page hears them.'}
 
 // ---- The turns: one large in the center, the one before it small above.
 let item=null,prev=null;

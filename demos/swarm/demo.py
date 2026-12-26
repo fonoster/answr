@@ -38,7 +38,14 @@ import numpy as np
 import playground  # examples/playground.py
 from fastapi.responses import HTMLResponse
 from kokoro_onnx import Kokoro
-from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame, OutputTransportMessageFrame, TTSAudioRawFrame
+from pipecat.frames.frames import (
+    EndWorkerFrame,
+    LLMRunFrame,
+    OutputTransportMessageFrame,
+    OutputTransportMessageUrgentFrame,
+    TTSAudioRawFrame,
+)
+from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -132,15 +139,16 @@ def message(stage, **more):
 class Turns:
     """Counts the caller's turns, and how long Answr takes from the caller's words to its own."""
 
-    turn, asked = 0, None
+    turn, asked, took = 0, None, None
 
     def heard(self, text):
-        self.turn, self.asked = self.turn + 1, time.monotonic()
+        self.turn, self.asked, self.took = self.turn + 1, time.monotonic(), None
         return message("Turn", id=self.turn, text=text)
 
     def playing(self, text, bundle, speaks=True):
         """Without a recording, the line is live if Answr speaks. If not, nobody can hear it."""
         took, self.asked = self.asked and round((time.monotonic() - self.asked) * 1000), None
+        self.took = took if took is not None else self.took
         length = recording(text, bundle) if bundle else None
         kind = "unknown" if not bundle else "recorded" if length else "live" if speaks else "unheard"
         return message("Playing", turn=self.turn, text=text, kind=kind, secs=length, took=took)
@@ -297,11 +305,20 @@ async def bot(runner_args):  # one call
     ears, answr, voice, params = way(agent, turns)
     transport = await create_transport(runner_args)
     user, assistant = LLMContextAggregatorPair(LLMContext())
+    meter = UserBotLatencyObserver()  # from the last sound of the caller until the agent starts to speak, on this side
     worker = PipelineWorker(
         Pipeline([transport.input(), *ears, user, answr, *voice, transport.output(), assistant]),
         params=params,
+        observers=[meter],
         enable_rtvi=False,  # the messages of Pipecat's own page
     )
+
+    @meter.event_handler("on_latency_measured")
+    async def measured(_, secs):
+        frame = OutputTransportMessageUrgentFrame(  # it doesn't wait for the sound
+            {"stage": "Latency", "turn": turns.turn, "ms": round(secs * 1000), "took": turns.took}
+        )
+        await worker.queue_frame(frame)
 
     @transport.event_handler("on_client_connected")
     async def greet(transport, client):
