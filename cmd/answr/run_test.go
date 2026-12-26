@@ -143,15 +143,14 @@ func TestModelRun(t *testing.T) {
 	}
 	got := runTyping(t, strings.Join([]string{
 		"Hi, I'd like to book a cleaning", "Tuesday at ten", "Ana Perez", "yes please", "no that's all, thanks",
-	}, "\n"), cli.OpenModel, "run", path, "--tools", dentalRules)
+	}, "\n"), cli.OpenModel, "run", unpack(t, path), "--tools", dentalRules)
 	want := "Agent: Thanks for calling Bright Smile Dental. How can I help you?\n" +
 		"You: Agent: What day works for you?\n" +
 		"You: Agent: Good news, ten is open. What's your first and last name?\n" +
 		"You: Agent: So that's a cleaning on Tuesday at ten. Shall I book it?\n" +
-		"You: Agent: (booked)\n" +
+		"You: Agent: You're all set for Tuesday at ten. If you're new here, please come ten minutes early to fill in a form. " +
+		"Is there anything else I can help you with?\n" +
 		"You: Agent: Thanks for calling. Have a great day!\n"
-	// How a task ends differs from call to call.
-	got.out = regexp.MustCompile(`Agent: .*Tuesday at ten\. If .*`).ReplaceAllString(got.out, "Agent: (booked)")
 	if got.code != 0 || got.out != want {
 		t.Errorf("got %+v\nwant %s", got, want)
 	}
@@ -170,7 +169,7 @@ func pack(t *testing.T, open func() (cli.Model, error)) string {
 	return path
 }
 
-// unpack is a directory with the files of a bundle, whose graph has some changes.
+// unpack is a directory with the files of a bundle, whose graph has one wording for each line, and some changes.
 func unpack(t *testing.T, path string, changes ...jsonpatch.Patch) string {
 	t.Helper()
 	return unpackWith(t, path, nil, changes...)
