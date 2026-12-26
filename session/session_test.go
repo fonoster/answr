@@ -430,15 +430,7 @@ func graph(t *testing.T, path string) *spec.Graph {
 // bundle is the dental agent with the phrasings of nlutest.
 func bundle(t *testing.T, e nlu.Embedder) *spec.Bundle {
 	t.Helper()
-	x, err := nlu.ReadExamples(nlutest.Examples(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := nlu.Train(t.Context(), e, x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	head, err := h.Bytes()
+	head, err := nlutest.Head(t).Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}

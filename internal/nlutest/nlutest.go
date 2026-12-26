@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/fonoster/answr/nlu"
@@ -29,6 +30,9 @@ func Embedder(t testing.TB) nlu.Embedder {
 	t.Helper()
 	g := dentalGraph(t)
 	e := embedder{intents: intents(g), known: map[string]string{}}
+	for key, v := range g.Entities["service"].Values {
+		e.things = append(e.things, nlu.Clean(key), nlu.Clean(v.Say))
+	}
 	for intent, p := range examples(e.intents) {
 		for _, text := range p.Train {
 			e.known[nlu.Clean(text)] = intent
@@ -65,6 +69,33 @@ func Examples(t testing.TB) []byte {
 	return data
 }
 
+var trained struct {
+	sync.Mutex
+	examples string
+	head     *nlu.Head
+}
+
+// Head is the classifier of Examples. It is trained once for all the tests of a package, since the same phrasings give the
+// same one.
+func Head(t testing.TB) *nlu.Head {
+	t.Helper()
+	data := Examples(t)
+	trained.Lock()
+	defer trained.Unlock()
+	if trained.head == nil || trained.examples != string(data) {
+		x, err := nlu.ReadExamples(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		head, err := nlu.Train(t.Context(), Embedder(t), x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		trained.examples, trained.head = string(data), head
+	}
+	return trained.head
+}
+
 func examples(intents []string) nlu.Examples {
 	x := nlu.Examples{}
 	for _, intent := range intents {
@@ -86,6 +117,7 @@ func intents(g *spec.Graph) []string {
 type embedder struct {
 	intents []string          // one dimension for each
 	known   map[string]string // the intent of each clean sentence
+	things  []string          // the services. The reader asks for "how much is it" again as "how much is it cleaning"
 }
 
 func (e embedder) Model() spec.MatchModel {
@@ -102,6 +134,11 @@ func (e embedder) Model() spec.MatchModel {
 
 func (e embedder) Embed(_ context.Context, clean string) ([]float32, error) {
 	intent, ok := e.known[clean]
+	for _, thing := range e.things {
+		if rest, cut := strings.CutSuffix(clean, " "+thing); cut && !ok {
+			intent, ok = e.known[rest]
+		}
+	}
 	if !ok {
 		return nil, fmt.Errorf("nlutest doesn't know the sentence %q", clean)
 	}

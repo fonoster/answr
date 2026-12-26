@@ -477,16 +477,7 @@ func dentalParts(t *testing.T, hears nlu.Embedder) (graphReader, *tools.Runner, 
 		t.Fatal(err)
 	}
 	fakes, runner := fakeTools(t, g, rules)
-	x, err := nlu.ReadExamples(nlutest.Examples(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	embedder := nlutest.Embedder(t)
-	head, err := nlu.Train(t.Context(), embedder, x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	matcher, err := nlu.NewMatcher(head, hears)
+	matcher, err := nlu.NewMatcher(nlutest.Head(t), hears)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -253,15 +253,7 @@ func dentalFiles(t *testing.T, embedder nlu.Embedder) map[string][]byte {
 		t.Fatal(err)
 	}
 	examples := nlutest.Examples(t)
-	x, err := nlu.ReadExamples(examples)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := nlu.Train(t.Context(), embedder, x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	head, err := h.Bytes()
+	head, err := nlutest.Head(t).Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}

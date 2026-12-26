@@ -124,12 +124,45 @@ func learn(ctx context.Context, e Embedder, x Examples, words int) (*Head, []Res
 
 // fit finds the weights of a head that has its vectors.
 func (h *Head) fit(ctx context.Context, spelled [][]feature) error {
-	coef, bias, err := fit(ctx, newObjective(h.vectors, spelled, h.words, h.owner, len(h.intents)))
+	used, spelled := onlyUsed(spelled)
+	coef, bias, err := fit(ctx, newObjective(h.vectors, spelled, len(used), h.owner, len(h.intents)))
 	if err != nil {
 		return fmt.Errorf("training the classifier: %w", err)
 	}
-	h.coef, h.bias = toFloat32(coef), toFloat32(bias)
+	h.coef, h.bias = make([]float32, len(h.intents)*(h.model.Dimensions+h.words)), toFloat32(bias)
+	for i := range h.intents {
+		from, to := coef[i*(h.model.Dimensions+len(used)):], h.coef[i*(h.model.Dimensions+h.words):]
+		for j := range h.model.Dimensions {
+			to[j] = float32(from[j])
+		}
+		for j, at := range used {
+			to[h.model.Dimensions+at] = float32(from[h.model.Dimensions+j])
+		}
+	}
 	return nil
+}
+
+// onlyUsed numbers again the features that some phrasing has, and says which they were. The weight of any other stays 0, so
+// training without it gives the same weights, bit for bit, in a fraction of the time.
+func onlyUsed(spelled [][]feature) (used []int, out [][]feature) {
+	at := map[int]int{}
+	for _, features := range spelled {
+		for _, f := range features {
+			at[f.at] = 0
+		}
+	}
+	used = slices.Sorted(maps.Keys(at))
+	for i, feature := range used {
+		at[feature] = i
+	}
+	for _, features := range spelled {
+		renamed := slices.Clone(features)
+		for i, f := range renamed {
+			renamed[i].at = at[f.at]
+		}
+		out = append(out, renamed)
+	}
+	return used, out
 }
 
 func toFloat32(values []float64) []float32 {
