@@ -156,6 +156,22 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        continue-on-error: true
+        with:
+          node-version: 22
+      - name: Draw the release card # a release without one is better than no release
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          npm ci --ignore-scripts --prefix .scripts/release-card
+          node .scripts/release-card/release-card.mjs "$TAG" "release-card-$TAG.png"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
@@ -167,4 +183,6 @@ jobs:
         run: |
           cd dist
           sha256sum -- * > ../checksums.txt
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$TAG" -- * ../checksums.txt
+          card=()
+          if [ -s "../release-card-$TAG.png" ]; then card=("../release-card-$TAG.png"); fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$TAG" -- * ../checksums.txt "${card[@]}"

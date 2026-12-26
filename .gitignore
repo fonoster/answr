@@ -11,3 +11,4 @@ recorded/clips/
 /.kokoro/
 /answr
 __pycache__/
+release-card-*.png
