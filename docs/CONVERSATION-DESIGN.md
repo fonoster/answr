@@ -138,7 +138,8 @@ Studio, Microsoft's chat pack for bots, and Botpress 12. It is "at least", since
 | Is upset, or complains | 3 | always | One sentence that fits any cause, then what can be done here. Never a promise |
 | What do you mean? Why do you need that? | 1 | always | What the question is for |
 | What a person would drop everything for: pain, locked out | 0 | always **[J]** | That it was heard, then the fastest help that the prompt gives |
-| Chats, jokes, asks how you are | 6 | if callers of the place do | A short reply in kind. One intent for all of it |
+| Asks how you are | 6, as small talk | if callers of the place do | A short reply in kind |
+| Chats and jokes | 6 | never | It has no topic, so the model can't learn it: 10% of the kept-out sentences were understood. Repair has to fit it |
 | Can't decide | 0 | if there is a choice to make | A fact from the prompt that helps to choose |
 | Has the wrong number | 0 | if it happens there | Says whose number it is |
 | Asks what the prompt says nothing about | 0 | four at most | That it isn't known here, and the nearest thing that is |
@@ -169,17 +170,53 @@ kept out of training, for the intents that it had before. The matching model was
 - With the thresholds held, one more intent alone never cost anything (4 to 9 more were right), and leaving one of the 21 out changed 3 at
   most. Much of the loss came with the thresholds that training chooses when there are more intents.
 - With all 21, 3 of the 44 scripted calls failed. Without four that overlapped with a task or with a no, all 44 passed.
+- **Near twins fail most.** What another reply already says, or almost, is taken for it: "other treatments" was understood 38% of the time,
+  and mostly taken for the draft's "medical advice". So twins are one intent with one reply.
+- So the prompt has a limit of ten, and says what to group.
 - This is one agent, and the sentences to check come from the same writer as those to train on.
 
 **What the designer takes from the agent's prompt, and what is a default.** From the prompt: every fact, limit, style and order, what to do
 with an emergency or an angry caller, whom to hand over to, and what not to talk about. When it says nothing, the default is the table
 above, four steps of repair, one offer of more help after a task, and to say that it is automated when asked. **[J]**
 
+**A vague request gets a question that stays open.** An answer that asks something is forgotten with the caller's next sentence: "Do you
+want to move it, or cancel it?", "I don't know, my husband made it", "What can I do for you?". So the designer writes it as a flow with one
+question. In a test it kept the subject through that sentence, through a "yes" and through a question about parking.
+
 **How often the others let a caller fail**: Copilot Studio asks to rephrase
 [at most twice](https://learn.microsoft.com/en-us/microsoft-copilot-studio/authoring-system-fallback-topic) and then hands over, IBM
 [three times](https://github.com/ibm-cloud-docs/watson-assistant/blob/HEAD/handle-errors.md), and Dialogflow CX has
 [six events in a row](https://docs.cloud.google.com/dialogflow/cx/docs/concept/handler), for each page or parameter. We say something
 else three times and end at the fourth, as most of our agents have nobody to hand over to.
+
+## Does the prompt need examples?
+
+We gave three versions of the prompt to an LLM, for the dental agent in English and the first and last for the hotel in Spanish. The examples were from an animal clinic. One run
+each, so this is a hint and no proof.
+
+| Version | Dental agent | Hotel, in Spanish |
+| :--- | :--- | :--- |
+| Rules, with a few words quoted | "Do you want to" 20 times in 319 wordings, taken from a rule | Nothing copied |
+| And six pairs, "a form says" and "a person says" | One of the sentences copied word for word | Not tried |
+| And one whole call | None of its sentences copied. "Do you want to" 6 times in 302 | Nothing copied. About as good as without |
+
+So the prompt has one whole call, from a field that no example agent is in, and says not to take its sentences. **What is quoted in a rule is
+copied too**, so a rule gets as few words in quotes as it can. That is what others found: examples close to the case are
+[copied](https://arxiv.org/html/2402.09954), while without any, texts were [less varied still](https://arxiv.org/html/2407.12813v2).
+OpenAI's guide for voice agents warns that a model
+[overuses sample phrases](https://developers.openai.com/cookbook/examples/realtime_prompting_guide).
+
+## What the code still decides
+
+A rule about behavior belongs to the prompt. These are in Go today, each as a default that a draft or the designer can replace, or can't:
+
+| Where | What | To move it |
+| :--- | :--- | :--- |
+| `compiler/draft.go`, `standardHandlers` | Two times `common.not_understood`, then goodbye. What a tool error, a no and silence do | The designer already writes `off_map` and `silence`. Then the standard is only for a designer that leaves them out, so it could be refused instead |
+| `compiler/draft.go`, `standardCompleted` | When more help is offered, how often, and what a no or a thank-you does then | Let the designer write `completed`. Its rules would move from `answr.md` to `design.md` |
+| `compiler/draft.go`, `controls` | The eight intents that steer a call, with their descriptions | They have to stay: the state machine acts on them. No words of the agent are in them |
+| `nlu/lang` | "Hold on" is taken as an aside, so nothing is said | A `control` intent with a line, which changes the format |
+| `providers/live/live.go` | How the live LLM talks: one or two sentences, and when to ask | The designer's `who` could go into `live.json`, so that both speak as one person |
 
 Telling callers that they talk to a machine may also be the law. An analysis of Article 50 of the EU AI Act says that people must be told
 [no later than the first message](https://closebot.com/blog/ai-chatbot-disclosure-requirements/). That is up to the

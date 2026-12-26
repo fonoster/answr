@@ -68,6 +68,7 @@ Write every line of the graph again, `greeting` and `goodbye` excepted. Keep the
 - **Never only a no.** What it can't do goes with what it can, in the same breath.
 - **Go on instead of commenting.** The next question shows that you heard. No "Great choice", no "I'd be happy to assist", no thanks
   for each detail, and no apology when nothing went wrong.
+- **A booking can be for somebody else**, so it is "the visit" and "the order", and not "your visit", in every line that can speak of one.
 - Say back a value only where a mistake would matter, or where it is news.
 - What a yes costs the caller, such as a fee, is said before they are asked for it.
 - A task that is done ends with what is true now, and with what the caller should know next, if the prompt has it.
@@ -110,7 +111,7 @@ Write four entries. The first three have lines of your own, and take the place o
    person, `handoff` instead.
 
 - The first three are `{ "then": "live", "say": line }`. `live` lets an LLM take that turn if there is one, and the line is for when there isn't.
-- Their `text` is a statement, since a question comes after it. Their `closing` has the question in it, for when none does.
+- They also have to fit a remark that asks for nothing. Their `text` is a statement, since a question comes after it. Their `closing` has the question in it, for when none does.
 - They are different help each time, and not the same regret in other words. At most one of them apologizes.
 - **A step whose question people find hard to answer gets its own `off_map` in `steps`**, also four entries, the last as above. Its lines are
   about that question only: what the choices are, what is allowed, why you ask, that they may say it roughly. A plain question for a day needs less
@@ -126,8 +127,10 @@ A small model decides which intent a sentence is, and **every intent that you ad
 add one, ask: would somebody who wants one of the tasks say this too? Then it isn't an intent of yours: leave the sentence to the task.
 "When is my appointment?" is that, where the agent can look up or move one, and so is "I'm running late".
 
-**Ten in all, questions included, and fewer is better.** With each one more, the model hears the tasks a little worse. Group what gets the
-same reply, and leave out what few callers of this place say: repair takes care of them.
+**Ten in all, questions included, and fewer is better.** With each one more, the model hears the tasks a little worse. **Near twins are one
+intent**, with a reply that fits both: what a plan covers and what it costs, a treatment you don't have and advice about one. When the
+draft already has one of the two, the other isn't an intent of yours. And leave out what has no topic of its own, such as chatter about the
+weather or the traffic, and what few callers of this place say: repair takes care of them.
 
 **Every agent has these**, unless the draft has it already or the prompt forbids it:
 
@@ -147,7 +150,7 @@ same reply, and leave out what few callers of this place say: repair takes care 
 **These only when the people who call this place do it**, as your `who` says:
 
 - Can't decide, or asks what you'd recommend: what the prompt says that helps to choose
-- How are you, a joke, a remark about the weather: one intent for all of it. A short reply in kind, and it goes on
+- "How are you?", and only that. A short reply in kind, and it goes on
 - Wrong number, or looks for somebody else: whose number this is
 - Wants something that such a place often has and this one doesn't, by the prompt: what it does have
 - **What callers of a place like this ask all day, and the prompt says nothing about**, one or two groups. The reply is honest that you
