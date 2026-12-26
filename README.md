@@ -111,6 +111,10 @@ app.
 
 Not yet: simulated callers, and a judge that compares meaning.
 
+## Give a Star! ⭐
+
+Please give it a star if you like this project or plan to use it. Thanks 🙏
+
 ## How it works
 
 - **The compiler** runs once, before the call. It turns your prompt and tools into one `.answr` file: what callers may want,
@@ -142,9 +146,17 @@ flowchart LR
 
 ## Learn more
 
-[Install](docs/INSTALL.md) · [Your own agent](docs/YOUR-AGENT.md) · [Architecture](docs/ARCHITECTURE.md) · [The agent file](spec/agent.md) ·
-[The `.answr` format](spec/answr.md) · [An example](examples/dental) · [The prototype, the family and thanks](docs/ABOUT.md)
+- **[Install](docs/INSTALL.md)**: Mac, Linux and Windows.
+- **[Your own agent](docs/YOUR-AGENT.md)**: from a prompt to a call.
+- **[An example](examples/dental)**: the dental clinic of the quick start.
+- **[The agent file](spec/agent.md)** and **[the `.answr` format](spec/answr.md)**: every key, explained.
+- **[Architecture](docs/ARCHITECTURE.md)**: how it works, and why.
+- **[About](docs/ABOUT.md)**: the prototype, the family and thanks.
+
+## Community
 
 Questions and ideas are welcome in [issues](https://github.com/fonoster/answr/issues) and on [Discord](https://discord.gg/4QWgSz4hTC).
+
+## License
 
 [MIT](LICENSE), by [Fonoster Inc](https://fonoster.com).
