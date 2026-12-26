@@ -126,10 +126,13 @@ func (t *turn) note(r reading) {
 		if !ok || id == offMap {
 			continue
 		}
-		_, before := t.state.Past[id]
 		put(&t.state.Past, id, t.state.Heard)
-		if !before {
+		if len(i.Clears) > 0 && !t.state.Task.Cleared[id] {
 			t.clear(id, i.Clears)
+			put(&t.state.Task.Cleared, id, true)
+			if t.state.Aside != nil {
+				put(&t.state.Aside.Cleared, id, true)
+			}
 		}
 		if i.Drops != nil && t.state.Dropped != id {
 			t.state.Dropped, t.state.Requests = id, nil
@@ -341,6 +344,12 @@ func (t *turn) ranOut() {
 	default: // they said no to that already, so it waits
 		t.sayReply(t.state.Task.Hold)
 	}
+}
+
+// resume goes on with a task on hold.
+func (t *turn) resume() {
+	t.state.Task.Hold, t.word = "", spec.NextAsk
+	t.backToQuestion()
 }
 
 // offeredBack says that a task on hold was already offered.

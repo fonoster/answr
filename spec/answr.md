@@ -294,8 +294,9 @@ More follow from the open question:
 - A question about openings with a time the lookup can't use, "are you free Tuesday at two?", is about that time: an `inform`
   for the active flow, or else a request for the flow that asks for it soonest.
 - **A lookup that is a part of the open task isn't started.** When that task collects all its slots and makes all its calls, with the
-  same `with`, the runtime reads the request as an `inform`, and without a value as one for the task. "Actually, is three open?" at
-  "shall I book it?" checks three and reads it back.
+  same `with`, the runtime reads the request as an `inform`. "Actually, is three open?" at "shall I book it?" checks three and reads it
+  back. Without a value it is a question, and runs as any lookup does: "and when is mine?" at "shall I cancel it?" gets its answer, and
+  then the open question again. It says nothing about a no before it.
 - "Make it ten thirty" is no `deny` when ten thirty is what was offered, or what the flow already has. It only gives the
   value. At an `offer`, so does "make it Thursday".
 
@@ -374,7 +375,7 @@ Some things are said once and hold for the whole call, such as the caller's name
 - **A flow set aside** keeps what it had, and a lookup can only fill what is empty there, as for any value.
 - **It doesn't change what is confirmed.** A step is done with the values it was done with, so a `confirm` is asked for each
   task. It only reads back a value that its line has.
-- `context` slots always hold for the whole call, so they have no `keep`. What waits for one answer, such as an offer or the
+- `context` slots always hold for the whole call, so they have no `keep`. Nothing the caller says changes one. What waits for one answer, such as an offer or the
   first half of a name, isn't a slot: it goes with its question.
 
 In Dialogflow CX every parameter goes to the session and fills the forms of all pages, unless its scope is the flow. In Rasa a
@@ -421,9 +422,9 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
 - **After `room`, the question comes back** when the caller says something for the task, only an "okay" or a "thanks", or nothing at all. A yes to a
   `confirm` or an `offer` counts only right after its own question, so a later "okay" asks it again and writes nothing.
 - **After `hold`**, an "okay" or a silence gets the `back` line of the flow, once in the call: "Would you like me to find you a time now?". A yes to
-  it goes on with the task. A no is read as the intent in its `no`, such as `stop_task`. Without `no` the task stays on hold: the reply
-  that put it there is said again, for the no and for each "okay" after it. Without a `back`,
-  the open question comes back. A value for the task, or a yes, ends the hold.
+  it goes on with the task. A no is read as the intent in its `no`, such as `stop_task`. Without `no` the task stays on hold, and the reply
+  that put it there is said again, for the no and for each "thanks" after it. A yes or an "okay" after that no asks the open question, and
+  so does "book it". Without a `back`, the open question comes back at once. A value for the task, or a yes, ends the hold.
 - `offer` has a value that fits this caller. The next question for that slot is then about it, when a case of its line names this
   intent: "Would you like to book a checkup?". A yes takes the value, and a no asks the question as usual. It holds for the call.
   With an `asks` in the same reply, a yes that starts a flow takes the value along.
@@ -451,8 +452,9 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
 
 **An intent can also change what is known:**
 
-- `clears` empties slots, the first time it is heard: after "it's for my son", the name of the caller isn't the one of the visit.
-  What the same sentence gives stays.
+- `clears` empties slots, the first time it is heard in a task, or before one: after "it's for my son", the name of the caller isn't the one of the visit.
+  What the same sentence gives stays. "It's for my son" once more in the same task keeps the son's name, and in the next task it
+  asks who it is for.
 - `from`, on a slot, takes the value of another slot when nobody gave it one: the `name` of a visit from the `caller`. An intent
   that clears the slot ends that, for the call. A name that could be for either of the two, before any task, is the other slot's.
 - `drops` is for danger. The open task and those that wait are over, and nothing is asked. Until one of the intents in `until` is
@@ -797,7 +799,8 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   offer's `set` or the call's `with`. At a `confirm`, unless it has a different value for a slot the line uses. Then row 5
   applies. Any other value is kept, after the yes: "yes, it's for Ana Diaz" accepts and gives the name. Naming what was
   offered, as in "ten thirty", is a yes too.
-- **A no with values.** With `deny`, values that only repeat the offer are ignored: "no, not ten thirty" is a no.
+- **A no with values.** With `deny`, values that only repeat the offer are ignored: "no, not ten thirty" is a no, and "no, Monday, not
+  Tuesday" is Monday, also with a yes in it.
 - **Back to the open question** says the `again` line of what we wait for (the branch's own, if a branch asked), or its first
   line when it has no `again`. With no flow active it is the end of an answer, as in [`completed`](#when-a-task-is-over), or `common.how_help` when nothing has been answered
   or done yet, this turn included.
@@ -827,7 +830,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 - A value that the lookup can't use and the flow set aside can, such as a name, is for that flow. It is taken when the lookup
   is over, even if the sentence also has a value for the lookup.
 - **A visit for somebody else needs their name.** "One for my husband" and "my wife needs one too" give a `partial` name
-  without a value, when we have another name. That empties the slot, also of a name that is kept, so the flow asks. After the
+  without a value, when we have another name, or the call still knows one that didn't work here. That empties the slot, also of a name that is kept, so the flow asks. After the
   flow has agreed on a name, only a no gives it: "no, it's for my husband".
 - **Whose visit it is counts in any wording**: "the visit of Maria Lopez", "the order that Maria Lopez made". One word, "Maria's visit",
   is a `partial` name with that value. A name that is said and can't be read is a `partial` one without a value, like somebody else

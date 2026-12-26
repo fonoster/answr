@@ -938,7 +938,7 @@ func (r *Reader) hear(e entity, text string, t spec.Turn, expected, whole bool) 
 	hint := lang.Hint{
 		Expected: expected, Date: t.Date, Things: r.things,
 		Alone: whole && t.Waiting == spec.WaitingConfirm && len(r.collected(t, spec.ValueReading{Entity: e.id})) > 0,
-		Known: other && slices.ContainsFunc(e.slots, func(slot string) bool { return t.Slots[slot] != nil }),
+		Known: other && slices.ContainsFunc(e.slots, func(slot string) bool { return t.Slots[slot] != nil || t.Known[slot] != nil }),
 	}
 	var out []heardValue
 	for _, p := range e.pieces(text) {

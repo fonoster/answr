@@ -100,7 +100,7 @@ A `COR` case is a graph, the events that go in and the effects that must come ou
 | `steps` | The events of one session, in order. The first one meets a session that hasn't started |
 | `effects` | What the event must give, exactly and in order |
 | `error` | `true` instead of `effects`, when the event can't happen then. The state stays as it was. Messages are not compared |
-| `turn` | What a matcher may know after the event: `date`, `flow`, `waiting`, `slot`, `slots`, `partial`, `asked`, `rejected` and `answered`. A key left out is empty |
+| `turn` | What a matcher may know after the event: `date`, `flow`, `waiting`, `slot`, `slots`, `known`, `partial`, `asked`, `rejected` and `answered`. A key left out is empty |
 
 A runner saves and loads the state between every two steps and runs each step twice. A case fails if the state loses
 something or the two runs differ. The keys of the state are private to each runtime.
