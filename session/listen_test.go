@@ -25,7 +25,8 @@ const rate = 8000
 func TestListen(t *testing.T) {
 	embedder := halves{nlutest.Embedder(t)}
 	b := bundle(t, embedder)
-	fakes, runner := dentalTools(t, b, 0)
+	tools := dentalTools(t, b)
+	fakes := startFakes(t)
 	guess := new(false)
 	heard := []fake.Heard{
 		{AtMs: 500, Text: "I want a check", Final: guess},
@@ -43,7 +44,7 @@ func TestListen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stream.Close()
-	s, _ := start(t, load(t, b, embedder, runner), options)
+	s, _ := start(t, load(t, b, embedder), tools.options())
 
 	var said []string
 	var turns []spec.Event
@@ -83,7 +84,7 @@ func TestListen(t *testing.T) {
 	if !slices.Equal(said, want) {
 		t.Errorf("got\n%s", strings.Join(said, "\n"))
 	}
-	if booked := requests(fakes, "book_visit"); booked != 1 {
+	if booked := tools.count("book_visit"); booked != 1 {
 		t.Errorf("booked %d times", booked)
 	}
 
@@ -135,9 +136,8 @@ func (h halves) Embed(ctx context.Context, clean string) ([]float32, error) {
 func TestListenFailed(t *testing.T) {
 	embedder := nlutest.Embedder(t)
 	b := bundle(t, embedder)
-	_, runner := dentalTools(t, b, 0)
 	flaky := &flakyEmbedder{Embedder: embedder}
-	s, _ := start(t, load(t, b, flaky, runner), options)
+	s, _ := start(t, load(t, b, flaky), dentalTools(t, b).options())
 	flaky.fails.Store(true)
 	if err := s.Listen(t.Context(), notes.Words{Text: scenario[0]}, 1000); !errors.Is(err, session.ErrReading) || len(s.Notes()) != 1 {
 		t.Fatalf("got %v and the notes %+v", err, s.Notes())

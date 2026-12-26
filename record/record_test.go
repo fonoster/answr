@@ -47,10 +47,6 @@ func (reader) Read(_ context.Context, c notes.Call, _ spec.Turn) (r spec.Reading
 
 type toolsFunc func(spec.Call) (spec.ToolResult, error)
 
-func (f toolsFunc) Run(_ context.Context, _ string, c spec.Call) (spec.ToolResult, error) {
-	return f(c)
-}
-
 // clinic has Friday at half past ten, and at eleven.
 func clinic(c spec.Call) (spec.ToolResult, error) {
 	switch {
@@ -93,11 +89,14 @@ func begin(t *testing.T, tools toolsFunc, llm providers.LLM, change func(*spec.G
 		Session: "s1", Agent: "front-desk", Bundle: &spec.Bundle{Graph: g, Digest: "sha256:abc"},
 		Now: func() time.Time { now = now.Add(time.Second); return now },
 	})
-	a := session.New(g, reader{}, tools)
+	a := session.New(g, reader{})
 	if llm != nil {
 		a = a.WithLive(llm, spec.Live{LLM: "fake/fake", SystemPrompt: "You are a clinic."})
 	}
-	s, _, err := a.Start(t.Context(), session.Options{ID: "s1", Date: "2026-12-21", Watch: r.Watch})
+	s, _, err := a.Start(t.Context(), session.Options{
+		Date: "2026-12-21", Watch: r.Watch,
+		Tools: func(_ context.Context, c spec.Call) (spec.ToolResult, error) { return tools(c) },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,5 @@
-// Package session runs calls: it gives the events of each one to the state machine, in order, and runs the tools that it
-// asks for. Every host shares this loop.
+// Package session runs calls: it gives the events of each one to the state machine, in order, and hands the tools that it
+// asks for to the host. Every host shares this loop.
 package session
 
 import (
@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/fonoster/answr/core"
@@ -15,7 +16,6 @@ import (
 	"github.com/fonoster/answr/notes"
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/live"
-	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/spec"
 )
 
@@ -32,25 +32,22 @@ var ErrOver = errors.New("the call is over")
 // ErrReading says that a sentence could not be read. What it wraps can quote the sentence, so it isn't for a log.
 var ErrReading = errors.New("the sentence could not be read")
 
-// Tools runs the tools of an agent. *tools.Runner is one.
-type Tools interface {
-	Run(ctx context.Context, session string, c spec.Call) (spec.ToolResult, error)
-}
+// ErrWaiting says that a tool has to answer first.
+var ErrWaiting = errors.New("the call waits for the result of a tool")
 
 // Agent is a bundle, ready for calls. Many sessions can run at once.
 type Agent struct {
 	graph *spec.Graph
 	nlu   nlu.Understander
-	tools Tools
 
 	llm      providers.LLM // nil for backup lines only
 	liveWith spec.Live
 }
 
 // Load prepares a bundle. The error is nlu.ErrOtherModel when the classifier or the manifest names another model than e.
-// t can be nil for an agent without tools. llm answers the turns off the map, as the live.json of the bundle says. Without
-// one of the two, those get their backup lines.
-func Load(b *spec.Bundle, e nlu.Embedder, t Tools, llm providers.LLM) (*Agent, error) {
+// llm answers the turns off the map, as the live.json of the bundle says. Without one of the two, those get their backup
+// lines.
+func Load(b *spec.Bundle, e nlu.Embedder, llm providers.LLM) (*Agent, error) {
 	if named, given := b.Manifest.NLU.Model, e.Model(); named != given {
 		return nil, fmt.Errorf("%w: the manifest names %+v, and this is %+v", nlu.ErrOtherModel, named, given)
 	}
@@ -66,7 +63,7 @@ func Load(b *spec.Bundle, e nlu.Embedder, t Tools, llm providers.LLM) (*Agent, e
 	if err != nil {
 		return nil, err
 	}
-	a := New(b.Graph, r, t)
+	a := New(b.Graph, r)
 	if b.Live != nil && llm != nil {
 		a = a.WithLive(llm, *b.Live)
 	}
@@ -74,8 +71,8 @@ func Load(b *spec.Bundle, e nlu.Embedder, t Tools, llm providers.LLM) (*Agent, e
 }
 
 // New makes an agent from its parts, with backup lines only. It keeps g, which must not change.
-func New(g *spec.Graph, u nlu.Understander, t Tools) *Agent {
-	return &Agent{graph: g, nlu: u, tools: t}
+func New(g *spec.Graph, u nlu.Understander) *Agent {
+	return &Agent{graph: g, nlu: u}
 }
 
 // WithLive gives an agent whose turns off the map go to an LLM.
@@ -83,6 +80,14 @@ func (a *Agent) WithLive(llm providers.LLM, l spec.Live) *Agent {
 	out := *a
 	out.llm, out.liveWith = llm, l
 	return &out
+}
+
+// HasLive says that a live LLM answers the turns off the map.
+func (a *Agent) HasLive() bool { return a.llm != nil }
+
+// ReadResult is ReadResult for the tools of this agent.
+func (a *Agent) ReadResult(c spec.Call, output string) (spec.ToolResult, error) {
+	return ReadResult(a.graph, c, output)
 }
 
 // Today is the date in the agent's time zone, or in UTC when it has none.
@@ -112,13 +117,13 @@ func (a *Agent) Language() string { return a.graph.Agent.Language }
 
 // Options are what a session starts with.
 type Options struct {
-	ID      string // goes into the Idempotency-Key of every call. See tools.ValidSession
 	Date    string // required, a real day as 2026-12-21
 	Seed    int64
 	Context spec.Values
-	// Client runs a tool that has no http, where the client of the engine can. nil leaves its outcome at "error".
-	Client func(context.Context, spec.Call) (spec.ToolResult, error)
-	Watch  func(Step) // gets each step as soon as it is done, before its tool runs. May be nil
+	// Tools runs a tool, and err says why its outcome is "error". Without it, a turn that needs a tool stops: Waiting has the
+	// call, and Answer goes on.
+	Tools func(context.Context, spec.Call) (spec.ToolResult, error)
+	Watch func(Step) // gets each step as soon as it is done, before its tool runs. May be nil
 }
 
 // Status says whether a call goes on.
@@ -135,8 +140,7 @@ const (
 // Session is one call.
 type Session struct {
 	agent  *Agent
-	id     string
-	client func(context.Context, spec.Call) (spec.ToolResult, error)
+	tools  func(context.Context, spec.Call) (spec.ToolResult, error)
 	watch  func(Step)
 	before func(Reply)                                                 // see BeforeWait
 	limit  func(context.Context) (context.Context, context.CancelFunc) // see LimitLive
@@ -147,6 +151,13 @@ type Session struct {
 	talk   []live.Said // what the live LLM gets of the call. The replies aren't notes
 	cut    bool        // talk has only what was heard of the last reply
 	early  early
+	added  atomic.Pointer[string] // see SetContext
+
+	// These are for the turn that runs, or that waits for a tool.
+	asked   []spec.Effect // what waits for an answer, in order
+	results int           // how many answers there were
+	heard   string        // what the caller said, "" for a turn of the agent's own
+	steps   []Step
 }
 
 // Reply is everything that followed one sentence, in order.
@@ -184,26 +195,23 @@ func (s Step) IsRetry() bool {
 
 // Start begins a call. The reply has the greeting.
 func (a *Agent) Start(ctx context.Context, o Options) (*Session, Reply, error) {
-	if !tools.ValidSession(o.ID) {
-		return nil, Reply{}, errors.New("the session id must be printable ASCII without quotes or backslashes, and not empty")
-	}
 	if _, err := time.Parse(time.DateOnly, o.Date); err != nil {
 		return nil, Reply{}, fmt.Errorf("the date of the call must be a real day as 2026-12-21, not %q", o.Date)
 	}
-	if a.tools == nil && len(a.graph.Tools) > 0 {
-		return nil, Reply{}, errors.New("the agent has tools, and nothing to run them")
-	}
-	s := &Session{agent: a, id: o.ID, client: o.Client, watch: o.Watch, status: Open}
+	s := &Session{agent: a, tools: o.Tools, watch: o.Watch, status: Open}
 	r, err := s.run(ctx, spec.Start{Context: o.Context, Date: o.Date, Seed: o.Seed})
 	if err != nil {
 		return nil, r, err
 	}
-	s.talk = said(s.talk, r)
 	return s, r, nil
 }
 
 // Status says whether the call goes on.
 func (s *Session) Status() Status { return s.status }
+
+// SetContext gives the live LLM what the client wants it to know, such as what it found in a knowledge base. It replaces what was
+// there, and is safe to call during a turn.
+func (s *Session) SetContext(text string) { s.added.Store(&text) }
 
 // BeforeWait gives do what a turn has said so far, each time before a tool or the live LLM is asked. A host that speaks can say
 // it at once.
@@ -232,6 +240,8 @@ func (s *Session) Hear(ctx context.Context, w notes.Words) (Reply, error) {
 		return Reply{}, s.failed
 	case s.status != Open:
 		return Reply{}, ErrOver
+	case len(s.asked) > 0:
+		return Reply{}, ErrWaiting
 	}
 	at := s.notes.Last()
 	call, err := s.read(ctx, s.notes.With(notes.Note{By: notes.Typed, At: at, Words: &w}), at)
@@ -281,6 +291,8 @@ func (s *Session) Next(ctx context.Context, now int64) (r Reply, again int64, er
 		return Reply{}, 0, s.failed
 	case s.status != Open:
 		return Reply{}, 0, ErrOver
+	case len(s.asked) > 0:
+		return Reply{}, 0, ErrWaiting
 	}
 	if s.notes, err = s.read(ctx, s.notes, now); err != nil {
 		return Reply{}, 0, err
@@ -302,14 +314,12 @@ func (s *Session) Silence(ctx context.Context) (Reply, error) {
 		return Reply{}, s.failed
 	case s.status != Open:
 		return Reply{}, ErrOver
+	case len(s.asked) > 0:
+		return Reply{}, ErrWaiting
 	case s.Words().Text != "":
 		return Reply{}, nil
 	}
-	r, err := s.run(ctx, spec.Silence{})
-	if len(r.Steps) > 0 {
-		s.talk, s.cut = said(s.talk, r), false
-	}
-	return r, err
+	return s.run(ctx, spec.Silence{})
 }
 
 // read adds what the words of the open turn mean, unless a reading is about them already. After an error the call is c.
@@ -331,13 +341,12 @@ func (s *Session) turn(ctx context.Context, heard spec.Heard) (Reply, error) {
 		s.early = early{}
 	}()
 	before := s.talk
-	s.talk = s.talkBefore(heard)
+	s.talk, s.heard = s.talkBefore(heard), heard.Text
 	r, err := s.run(ctx, heard)
 	if len(r.Steps) == 0 { // the state machine refused the sentence
-		s.talk = before
+		s.talk, s.heard = before, ""
 		return r, err
 	}
-	s.talk, s.cut = said(append(slices.Clip(s.talk), live.Said{Text: heard.Text}), r), false
 	return r, err
 }
 
@@ -377,22 +386,70 @@ func (s *Session) run(ctx context.Context, first spec.Event) (Reply, error) {
 	if err != nil {
 		return r, err
 	}
+	s.asked, s.results, s.steps = asked, 0, nil
+	return s.goOn(ctx, r)
+}
+
+// goOn answers what was asked, until nothing is left or the host has to run a tool.
+func (s *Session) goOn(ctx context.Context, r Reply) (Reply, error) {
 	// A booking that went out must reach the state. Each tool has its own time limit.
 	ctx = context.WithoutCancel(ctx)
-	for results := 0; len(asked) > 0; results++ {
-		if results == maxResults {
-			return r, s.fail(fmt.Errorf("more than %d events after one sentence", maxResults))
+	for len(s.asked) > 0 {
+		if _, waits := s.Waiting(); waits {
+			break
 		}
 		if s.before != nil {
 			s.before(r)
 		}
-		more, err := s.step(&r, s.answer(ctx, asked[0]))
-		if err != nil {
-			return r, s.fail(err)
+		if err := s.answered(&r, s.answer(ctx, s.asked[0])); err != nil {
+			return r, err
 		}
-		asked = append(asked[1:], more...)
+	}
+	s.steps = append(s.steps, r.Steps...)
+	if len(s.asked) == 0 {
+		talk := s.talk
+		if s.heard != "" {
+			talk = append(slices.Clip(talk), live.Said{Text: s.heard})
+		}
+		s.talk, s.cut = said(talk, Reply{s.steps}), false
+		s.heard, s.steps = "", nil
 	}
 	return r, nil
+}
+
+// answered gives the state machine the answer to the first effect that waits for one.
+func (s *Session) answered(r *Reply, step Step) error {
+	s.results++
+	more, err := s.step(r, step)
+	if err != nil {
+		return s.fail(err)
+	}
+	if s.asked = append(s.asked[1:], more...); len(s.asked) > 0 && s.results == maxResults {
+		return s.fail(fmt.Errorf("more than %d events after one sentence", maxResults))
+	}
+	return nil
+}
+
+// Waiting is the call that the host has to run before the turn goes on, with Answer.
+func (s *Session) Waiting() (spec.Call, bool) {
+	if s.tools != nil || s.status == Failed || len(s.asked) == 0 {
+		return spec.Call{}, false
+	}
+	call, ok := s.asked[0].(spec.Call)
+	return call, ok
+}
+
+// Answer goes on with the turn after the call of Waiting. result and why are from ReadResult or NoResult. The reply has what
+// followed.
+func (s *Session) Answer(ctx context.Context, result spec.ToolResult, why error) (Reply, error) {
+	if call, ok := s.Waiting(); !ok || call.Call != result.Call {
+		return Reply{}, errors.New("the call doesn't wait for this result")
+	}
+	var r Reply
+	if err := s.answered(&r, Step{Event: result, Err: why}); err != nil {
+		return r, err
+	}
+	return s.goOn(ctx, r)
 }
 
 // answer runs a tool, or asks the live LLM.
@@ -401,10 +458,7 @@ func (s *Session) answer(ctx context.Context, asked spec.Effect) Step {
 	if !ok {
 		return s.askLive(ctx, asked.(spec.AskLive))
 	}
-	result, err := s.agent.tools.Run(ctx, s.id, call)
-	if errors.Is(err, tools.ErrNoHTTP) && s.client != nil {
-		result, err = s.client(ctx, call)
-	}
+	result, err := s.tools(ctx, call)
 	return Step{Event: result, Err: err}
 }
 
@@ -419,7 +473,7 @@ func (s *Session) askLive(ctx context.Context, asked spec.AskLive) Step {
 		ctx, cancel = s.limit(ctx)
 		defer cancel()
 	}
-	turn := liveTurn(asked, s.state, s.talk)
+	turn := s.liveTurn(asked, s.state, s.talk)
 	var step Step
 	if s.early.isAbout(turn) {
 		select {
@@ -440,9 +494,13 @@ func (s *Session) askLive(ctx context.Context, asked spec.AskLive) Step {
 	return step
 }
 
-func liveTurn(asked spec.AskLive, state spec.State, talk []live.Said) live.Turn {
+func (s *Session) liveTurn(asked spec.AskLive, state spec.State, talk []live.Said) live.Turn {
 	now := state.Turn()
-	return live.Turn{Ask: asked, Date: now.Date, Known: now.Slots, Talk: talk}
+	t := live.Turn{Ask: asked, Date: now.Date, Known: now.Slots, Talk: talk}
+	if added := s.added.Load(); added != nil {
+		t.Context = *added
+	}
+	return t
 }
 
 func (a *Agent) ask(ctx context.Context, turn live.Turn) Step {

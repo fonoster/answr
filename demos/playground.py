@@ -1,11 +1,12 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0", "faster-whisper==1.2.1"]
+# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0", "faster-whisper==1.2.1", "ruamel.yaml==0.19.1"]
 # ///
 """Talk to the dental agent of Answr in your browser. English only.
 
 Pipecat brings the page and the microphone. Whisper hears you, on this computer. Answr decides what to say, and its recordings
-play. Run it with `uv run playground.py`, while `./answr serve agents/dental.answr` runs in another terminal."""
+play. The bookings are pretend. Run it with `uv run playground.py`, while `./answr serve agents/dental.answr` runs in another
+terminal."""
 
 import asyncio
 import contextlib
@@ -26,7 +27,7 @@ import zipfile
 
 ANSWR = "http://127.0.0.1:26797/v1"
 PAGE = "http://localhost:7860"
-AGENT = pathlib.Path("agents/dental.answr")  # in the current folder
+AGENT = pathlib.Path("agents/dental.answr")  # in the current folder, with its agent file, dental.yaml
 SERVE = "    ./answr serve agents/dental.answr"
 
 
@@ -42,8 +43,9 @@ def check_port():
 
 
 def check_answr():
-    if not AGENT.exists():
-        sys.exit("This needs agents/dental.answr, which isn't in this folder. Run it in the folder of the Answr download.")
+    for path in AGENT, AGENT.with_suffix(".yaml"):
+        if not path.exists():
+            sys.exit(f"This needs {path.as_posix()}, which isn't in this folder. Run it in the folder of the Answr download.")
     try:
         agents = [agent["id"] for agent in json.load(urllib.request.urlopen(f"{ANSWR}/models"))["data"]]
     except (OSError, ValueError):
@@ -65,6 +67,7 @@ import numpy as np
 from faster_whisper import WhisperModel
 from huggingface_hub import try_to_load_from_cache
 from loguru import logger
+from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame, TranscriptionFrame, TTSAudioRawFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineWorker
@@ -79,6 +82,7 @@ from pipecat.utils.text.base_text_aggregator import Aggregation, TextType
 from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
 from pipecat.utils.time import time_now_iso8601
 from pipecat.workers.runner import WorkerRunner
+from ruamel.yaml import YAML
 
 WHISPER = pathlib.Path(os.environ.get("ANSWR_CACHE") or "~/.cache/answr").expanduser() / "whisper"
 RATE = 24000  # samples per second of the recordings
@@ -235,6 +239,23 @@ class Answr(OpenAILLMService):
         return chunks(await super().get_chat_completions(context))
 
 
+def pretend_tools(path):
+    """The tools of an agent file. Answr asks for them and never runs them: this does, as your own app would. These only pretend:
+    they answer what evals.toolResults in that file says. A real one must not do the work of the same params.tool_call_id twice."""
+    agent = YAML(typ="safe").load(path)
+    results = agent.get("evals", {}).get("toolResults", [])
+
+    async def answer(params):
+        name, given = params.function_name, params.arguments
+        fits = (r["result"] for r in results if r["tool"] == name and r.get("parameters", {}).items() <= given.items())
+        result = next(fits, {"outcome": "error"})
+        tell(f"Tool:  {name} {json.dumps(given)} -> {json.dumps(result)}")
+        await params.result_callback(result)
+
+    # Answr looks only at the names. It knows the parameters.
+    return [FunctionSchema(t["name"], t["description"], {}, [], answer) for t in agent.get("tools", [])]
+
+
 # ---- Speak: the recordings in the .answr file
 
 
@@ -285,7 +306,7 @@ async def bot(runner_args):
         default_headers={"Answr-Session": str(uuid.uuid4())},  # a new one for each call
         settings=Answr.Settings(model=AGENT.stem),
     )
-    user, assistant = LLMContextAggregatorPair(LLMContext())
+    user, assistant = LLMContextAggregatorPair(LLMContext(tools=pretend_tools(AGENT.with_suffix(".yaml"))))
     worker = PipelineWorker(
         Pipeline([transport.input(), Whisper(), user, answr, Recordings(), transport.output(), assistant])
     )

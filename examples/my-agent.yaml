@@ -26,3 +26,6 @@ tools:
     outcomes:
       booked: { description: The visit is booked. }
       full: { description: Nothing is open that day. }
+evals:
+  toolResults: # what the tools pretend to answer
+    - { tool: book_visit, result: { outcome: booked } }

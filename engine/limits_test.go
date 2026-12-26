@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"github.com/fonoster/answr/nlu"
-	"github.com/fonoster/answr/providers"
-	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -36,7 +34,7 @@ func TestForget(t *testing.T) {
 		return readCompletion(t, c.send(t, nil))
 	}
 	greeter := func(t *testing.T) *session.Agent {
-		return session.New(readGraph(t, dental+"graph.json"), impatient{}, toolsFunc(nil))
+		return session.New(readGraph(t, dental+"graph.json"), impatient{})
 	}
 
 	t.Run("an open call", func(t *testing.T) {
@@ -58,9 +56,9 @@ func TestForget(t *testing.T) {
 	})
 
 	t.Run("a call that is over", func(t *testing.T) {
-		agent, _ := dentalAgent(t)
+		agent, fakes := dentalAgent(t)
 		now := monday.Now()
-		e := serve(t, logTo(new(bytes.Buffer), &now), agent)
+		e := client{serve(t, logTo(new(bytes.Buffer), &now), agent), fakes.tools}
 		c := caller{h: e, id: "call-1"}
 		for _, text := range append(booking[:len(booking):len(booking)], "yes") {
 			c.say(t, text)
@@ -92,11 +90,10 @@ func TestForget(t *testing.T) {
 		}
 		running, finish := make(chan struct{}), make(chan struct{})
 		now := monday.Now()
-		e := serve(t, logTo(new(bytes.Buffer), &now), session.New(g, reader, toolsFunc(func() (spec.ToolResult, error) {
+		e := serve(t, logTo(new(bytes.Buffer), &now), session.New(g, slowly{reader, func() {
 			close(running)
 			<-finish
-			return spec.ToolResult{Call: "c1", Outcome: "open"}, nil
-		})))
+		}}))
 		c := caller{h: e, id: "call-1", messages: []any{said("user", booking[0])}}
 		start(t, e, c.id)
 		var wg sync.WaitGroup
@@ -135,9 +132,9 @@ func TestForget(t *testing.T) {
 	})
 
 	t.Run("a call that is over makes room", func(t *testing.T) {
-		agent, _ := dentalAgent(t)
+		agent, fakes := dentalAgent(t)
 		now := monday.Now()
-		e := serve(t, logTo(new(bytes.Buffer), &now), agent)
+		e := client{serve(t, logTo(new(bytes.Buffer), &now), agent), fakes.tools}
 		c := caller{h: e, id: "over"}
 		for _, text := range append(booking[:len(booking):len(booking)], "yes", "no that's all, thanks") {
 			c.say(t, text)
@@ -159,80 +156,42 @@ func TestForget(t *testing.T) {
 }
 
 func TestToolLog(t *testing.T) {
-	var log bytes.Buffer
-	now := monday.Now()
-	agent, fakes := dentalAgent(t)
-	c := confirming(t, serve(t, logTo(&log, &now), agent))
 	const body = "the diary is on fire"
-	fakes.Tools.Set(fake.Behavior[fake.Rule]{Script: []fake.Rule{{Tool: "book_visit", Status: 503, Text: body}}})
-	c.send(t, nil)
-	const want = `level=WARN msg="a tool failed" agent=front-desk session=call-1 call=c2 ` +
-		`reason="tool \"book_visit\": HTTP 503: no outcome fits, and the answer isn't JSON"`
-	if got := log.String(); strings.Count(got, want) != 2 || strings.Count(got, "a tool failed") != 2 {
-		t.Errorf("want two of\n%s\ngot\n%s", want, got)
-	}
-	for _, hidden := range []string{"friday", "Friday", "Ana", "Perez", body} {
-		if strings.Contains(log.String(), hidden) {
-			t.Errorf("the log has %q:\n%s", hidden, log.String())
-		}
-	}
-}
-
-// A tool of the client answers without an error, and only the state machine sees that it can't use the answer.
-func TestToolLogOfBrokenAnswer(t *testing.T) {
-	for reason, answer := range map[string]spec.ToolResult{
-		"its outcome or its fields aren't what the agent declares": {Call: "c1", Outcome: "blursday"},
-		"it says so": {Call: "c1", Outcome: "error"},
+	for name, c := range map[string]struct {
+		result spec.EvalResult
+		offers []string
+		reason string
+	}{
+		"an outcome that isn't declared": {spec.EvalResult{Outcome: body}, []string{"book_visit"}, "no outcome fits the result"},
+		"an error":                       {spec.EvalResult{Outcome: "error"}, []string{"book_visit"}, "the client says that it failed"},
+		"a tool that isn't offered":      {spec.EvalResult{Outcome: "booked"}, nil, "the client doesn't offer it in tools"},
 	} {
-		var log bytes.Buffer
-		now := monday.Now()
-		g := readGraph(t, dental+"graph.json")
-		reader, err := nlu.NewReader(g, matches{"i want a checkup on friday at nine": {"book_visit", 1}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		e := serve(t, logTo(&log, &now), session.New(g, reader, toolsFunc(func() (spec.ToolResult, error) { return answer, nil })))
-		c := caller{h: e, id: "call-1", messages: []any{said("user", booking[0])}}
-		if w := c.send(t, nil); w.Code != http.StatusOK {
-			t.Fatalf("got %d: %s", w.Code, w.Body)
-		}
-		// Once for the call, and once for its retry.
-		want := `msg="a tool failed" agent=front-desk session=call-1 call=c1 reason="` + reason + `"`
-		if got := log.String(); strings.Count(got, want) != 2 || strings.Contains(got, "blursday") {
-			t.Errorf("logged %s", got)
-		}
-	}
-}
-
-// A turn can fail after one of its tools did.
-func TestToolLogOfFailedTurn(t *testing.T) {
-	var log bytes.Buffer
-	now := monday.Now()
-	g := readGraph(t, dental+"graph.json")
-	reader, err := nlu.NewReader(g, matches{"i want a checkup on friday at nine": {"book_visit", 1}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	calls := 0
-	e := serve(t, logTo(&log, &now), session.New(g, reader, toolsFunc(func() (spec.ToolResult, error) {
-		if calls++; calls == 1 {
-			return spec.ToolResult{Call: "c1", Outcome: "error"}, fmt.Errorf("no answer in time")
-		}
-		return spec.ToolResult{Call: "c99", Outcome: "open"}, nil
-	})))
-	c := caller{h: e, id: "call-1", messages: []any{said("user", booking[0])}}
-	if w := c.send(t, nil); w.Code != http.StatusInternalServerError {
-		t.Fatalf("got %d: %s", w.Code, w.Body)
-	}
-	if got := log.String(); strings.Count(got, `msg="a tool failed" agent=front-desk session=call-1 call=c1 reason="no answer in time"`) != 1 {
-		t.Errorf("got the log\n%s", got)
+		t.Run(name, func(t *testing.T) {
+			var log bytes.Buffer
+			now := monday.Now()
+			agent, fakes := dentalAgent(t)
+			call := confirming(t, client{serve(t, logTo(&log, &now), agent), fakes.tools})
+			fakes.tools.names = c.offers
+			fakes.tools.set([]spec.EvalTool{{Tool: "book_visit", Result: &c.result}}, 0, false)
+			call.send(t, nil)
+			// Once for the call, and once for its retry.
+			want := `level=WARN msg="a tool failed" agent=front-desk session=call-1 call=c2 reason="tool \"book_visit\": ` + c.reason + `"`
+			if got := log.String(); strings.Count(got, want) != 2 || strings.Count(got, "a tool failed") != 2 {
+				t.Errorf("want two of\n%s\ngot\n%s", want, got)
+			}
+			for _, hidden := range []string{"friday", "Friday", "Ana", "Perez", body} {
+				if strings.Contains(log.String(), hidden) {
+					t.Errorf("the log has %q:\n%s", hidden, log.String())
+				}
+			}
+		})
 	}
 }
 
 func TestIgnoredFields(t *testing.T) {
 	var log bytes.Buffer
 	now := monday.Now()
-	agent := session.New(readGraph(t, dental+"graph.json"), impatient{}, toolsFunc(nil))
+	agent := session.New(readGraph(t, dental+"graph.json"), impatient{})
 	e, err := New([]Agent{{Name: "front-desk", Agent: agent}, {Name: "billing", Agent: agent}}, logTo(&log, &now))
 	if err != nil {
 		t.Fatal(err)
@@ -263,7 +222,7 @@ func TestIgnoredFields(t *testing.T) {
 func TestUnknownCall(t *testing.T) {
 	var log bytes.Buffer
 	now := monday.Now()
-	e := serve(t, logTo(&log, &now), session.New(readGraph(t, dental+"graph.json"), impatient{}, toolsFunc(nil)))
+	e := serve(t, logTo(&log, &now), session.New(readGraph(t, dental+"graph.json"), impatient{}))
 	const warning = `level=WARN msg="a new session with an earlier conversation: it starts from the beginning" agent=front-desk session=call-2`
 	greeted := caller{h: e, id: "call-1", messages: []any{said("assistant", "Hello?"), said("user", "hello")}}
 	greeted.send(t, nil)
@@ -276,60 +235,4 @@ func TestUnknownCall(t *testing.T) {
 	if got := log.String(); strings.Count(got, warning) != 1 || strings.Count(got, "earlier conversation") != 1 {
 		t.Errorf("got the log %s", got)
 	}
-}
-
-func TestCallID(t *testing.T) {
-	// keys are the Idempotency-Keys of a call that asks about a day, twice because the first try fails.
-	keys := func(t *testing.T, e *Engine, fakes *fake.Providers) []string {
-		t.Helper()
-		slow(t, fakes, 0)
-		rules := fakes.Tools
-		before := len(rules.Requests())
-		fakes.Tools.Set(fake.Behavior[fake.Rule]{FailNext: providers.KindUnavailable, Script: []fake.Rule{{Tool: "check_availability", Outcome: "open"}}})
-		c := caller{h: e, id: "call-1"}
-		c.say(t, booking[0])
-		var out []string
-		for _, r := range rules.Requests()[before:] {
-			out = append(out, r.Headers.Get("Idempotency-Key"))
-		}
-		if len(out) != 2 || out[0] != out[1] {
-			t.Fatalf("a check and its retry have the keys %q", out)
-		}
-		return out[:1]
-	}
-	agent, fakes := dentalAgent(t)
-
-	t.Run("a new id for each start", func(t *testing.T) {
-		var log bytes.Buffer
-		now := monday.Now()
-		o, n := logTo(&log, &now), 0
-		o.CallID = func(key string) string { n++; return fmt.Sprintf("%s-%d", key, n) }
-		e := serve(t, o, agent)
-		first := keys(t, e, fakes)
-		now = now.Add(time.Hour)
-		second := keys(t, e, fakes)
-		if first[0] != `"call-1-1/c1"` || second[0] != `"call-1-2/c1"` {
-			t.Errorf("got %q and %q", first, second)
-		}
-		if got := log.String(); !strings.Contains(got, "session=call-1 ") || strings.Contains(got, "call-1-1") {
-			t.Errorf("the log has another key than the client's: %s", got)
-		}
-	})
-
-	t.Run("the key itself", func(t *testing.T) {
-		if got := keys(t, serve(t, monday, agent), fakes); got[0] != `"call-1/c1"` {
-			t.Errorf("got %q", got)
-		}
-	})
-
-	t.Run("an id that can't be sent", func(t *testing.T) {
-		o := monday
-		o.CallID = func(string) string { return `"` }
-		c := caller{h: serve(t, o, agent), id: "call-1"}
-		w := c.send(t, nil)
-		if w.Code != http.StatusInternalServerError {
-			t.Fatalf("got %d", w.Code)
-		}
-		wantFailure(t, w, caseError{Code: "engine_error"})
-	})
 }

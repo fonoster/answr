@@ -19,7 +19,7 @@ func TestModelByHand(t *testing.T) {
 	path := modelBundle(t, byHand)
 	call := func(t *testing.T, says ...string) (out, log string) {
 		t.Helper()
-		got := runTyping(t, strings.Join(says, "\n"), cli.OpenModel, "run", path, "--tools", dentalRules)
+		got := runTyping(t, strings.Join(says, "\n"), cli.OpenModel, "run", path, dentalAgent)
 		if got.code != 0 {
 			t.Fatalf("got %+v", got)
 		}
@@ -27,7 +27,7 @@ func TestModelByHand(t *testing.T) {
 	}
 
 	t.Run("the scripted calls", func(t *testing.T) {
-		if got := run(t, cli.OpenModel, "eval", path, dentalAgent, "--tools", dentalRules); got.code != 0 {
+		if got := run(t, cli.OpenModel, "eval", path, dentalAgent); got.code != 0 {
 			t.Errorf("got %+v", got)
 		}
 	})

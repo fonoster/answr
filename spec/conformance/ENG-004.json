@@ -1,18 +1,16 @@
 {
   "id": "ENG-004",
-  "title": "An answer that isn't JSON names no outcome",
-  "format": "tool_http",
+  "title": "A result that isn't JSON names no outcome",
+  "format": "tool_result",
   "tool": {
     "description": "Check a time.",
     "effect": "read",
-    "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
+    "parameters": {"type": "object", "properties": {"day": {"type": "string"}}},
     "outcomes": {
       "open": {}
-    },
-    "http": { "method": "POST", "url": "/tools/check" }
+    }
   },
-  "session": "s1",
-  "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
-  "answer": { "status": 200, "text": "open" },
-  "result": { "call": "c1", "outcome": "error" }
+  "call": {"call": "c1", "tool": "check", "arguments": {"day": "friday"}},
+  "output": "open",
+  "result": {"call": "c1", "outcome": "error"}
 }

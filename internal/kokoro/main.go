@@ -56,7 +56,6 @@ func copyAgent(from, to, clips string) error {
 		}
 		s.Files[path] = data
 	}
-	// The ready-made agent has no service to call. With an http, its tools couldn't be fake.
 	graph, err := spec.ParseGraph(s.Files[compiler.GraphPath])
 	if err != nil {
 		return err
@@ -69,11 +68,6 @@ func copyAgent(from, to, clips string) error {
 		return fmt.Errorf("these lines can't be recorded, and a caller would hear nothing: %s", strings.Join(lines, ", "))
 	}
 	var changes []jsonpatch.Patch
-	for name, tool := range graph.Tools {
-		if tool.HTTP != nil {
-			changes = append(changes, jsonpatch.Patch{Op: "remove", Path: jsontext.Pointer("/tools").AppendToken(name).AppendToken("http")})
-		}
-	}
 	for id, line := range graph.Lines {
 		if !strings.Contains(line.Text, "{") || slices.Contains(varied, id) {
 			continue

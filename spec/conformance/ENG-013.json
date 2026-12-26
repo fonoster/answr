@@ -1,18 +1,16 @@
 {
   "id": "ENG-013",
   "title": "A field that isn't declared is dropped",
-  "format": "tool_http",
+  "format": "tool_result",
   "tool": {
     "description": "Check a time.",
     "effect": "read",
-    "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
+    "parameters": {"type": "object", "properties": {"day": {"type": "string"}}},
     "outcomes": {
-      "taken": { "fields": { "offer_time": "offer_time" }, "when": { "match": { "/status": "taken" } } }
-    },
-    "http": { "method": "POST", "url": "/tools/check" }
+      "taken": {"fields": {"offer_time": "offer_time"}, "when": {"match": {"/status": "taken"}}}
+    }
   },
-  "session": "s1",
-  "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
-  "answer": { "status": 200, "body": { "status": "taken", "offer_time": "10:30", "offer_day": "friday" } },
-  "result": { "call": "c1", "outcome": "taken", "fields": { "offer_time": "10:30" } }
+  "call": {"call": "c1", "tool": "check", "arguments": {"day": "friday"}},
+  "output": "{\"status\": \"taken\", \"offer_time\": \"10:30\", \"offer_day\": \"friday\"}",
+  "result": {"call": "c1", "outcome": "taken", "fields": {"offer_time": "10:30"}}
 }

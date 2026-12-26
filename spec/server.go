@@ -21,11 +21,10 @@ import (
 
 // Server is an answr.yaml, the configuration of `answr serve`. See server.md.
 type Server struct {
-	Listen  string            `json:"listen"`           // host:port
-	APIKey  string            `json:"apiKey,omitzero"`  // as it is written, for secret.Resolve. "" when there is none
-	Agents  Ordered[string]   `json:"agents"`           // the path of each bundle. A relative one starts at the directory of the file
-	LLM     ServerLLM         `json:"llm"`              // Chat Completions
-	Secrets map[string]string `json:"secrets,omitzero"` // as they are written, for secret.Names
+	Listen string          `json:"listen"`          // host:port
+	APIKey string          `json:"apiKey,omitzero"` // as it is written, for secret.Resolve. "" when there is none
+	Agents Ordered[string] `json:"agents"`          // the path of each bundle. A relative one starts at the directory of the file
+	LLM    ServerLLM       `json:"llm"`             // Chat Completions
 
 	Providers map[string]Provider `json:"providers,omitzero"` // by the name that call.llm of an agent starts with
 	Records   *ServerRecords      `json:"records,omitzero"`   // nil keeps none
@@ -46,7 +45,7 @@ type Provider struct {
 
 // ServerLLM is the mode that speaks Chat Completions.
 type ServerLLM struct {
-	Enabled bool `json:"enabled"`
+	Enabled *bool `json:"enabled"` // never nil after ParseServer
 }
 
 const defaultListen = "127.0.0.1:26797"
@@ -84,6 +83,9 @@ func ParseServer(data []byte, lookup func(string) (string, bool)) (*Server, erro
 		return nil, err
 	}
 	s.Listen = cmp.Or(s.Listen, defaultListen)
+	if s.LLM.Enabled == nil {
+		s.LLM.Enabled = new(true)
+	}
 	problems = s.checkSecrets()
 	if s.Records != nil && !canGetRecords(s.Records.URL) {
 		problems = append(problems, Problem{CodeSchema, "/records/url", urlAdvice})
@@ -134,7 +136,7 @@ func isSecret(place jsontext.Pointer) bool {
 	if parts := strings.Split(string(place), "/"); len(parts) >= 4 && parts[1] == "providers" && parts[3] == "apiKey" {
 		return true
 	}
-	return strings.HasPrefix(string(place)+"/", "/apiKey/") || strings.HasPrefix(string(place)+"/", "/records/key/") || strings.HasPrefix(string(place), "/secrets/")
+	return strings.HasPrefix(string(place)+"/", "/apiKey/") || strings.HasPrefix(string(place)+"/", "/records/key/")
 }
 
 func (s *Server) checkSecrets() Problems {
@@ -150,9 +152,6 @@ func (s *Server) checkSecrets() Problems {
 	}
 	if s.APIKey != "" {
 		check("/apiKey", s.APIKey)
-	}
-	for _, name := range sortedKeys(s.Secrets) {
-		check(pointer("secrets", name), s.Secrets[name])
 	}
 	for _, name := range sortedKeys(s.Providers) {
 		if key := s.Providers[name].APIKey; key != "" {

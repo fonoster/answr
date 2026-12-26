@@ -11,14 +11,9 @@
     "bye": {"intent": "goodbye", "confidence": 0.99}
   },
   "tools": [
-    {
-      "tool": "check_availability",
-      "arguments": {"day": "friday", "time": "09:00"},
-      "outcome": "taken",
-      "fields": {"offer_day": "friday", "offer_time": "10:30"}
-    },
-    {"tool": "check_availability", "outcome": "open"},
-    {"tool": "book_visit", "outcome": "booked"}
+    {"tool": "check_availability", "parameters": {"day": "friday", "time": "09:00"}, "result": {"outcome": "taken", "fields": {"offer_day": "friday", "offer_time": "10:30"}}},
+    {"tool": "check_availability", "result": {"outcome": "open"}},
+    {"tool": "book_visit", "result": {"outcome": "booked"}}
   ],
   "steps": [
     {

@@ -90,8 +90,7 @@ These three keys, all required:
   `id` has the exact revision, `digest` is of the ONNX file, and `tokenizer` is the digest of its tokenizer. The cleaning
   `words-1` turns `’` into `'` and capitals into lower case. Every character that is not a Unicode letter, mark or number,
   `_`, `'` or `:` becomes a space, and runs of spaces become one.
-- No secrets. HTTP headers hold `secret://name` references, and the engine resolves them. A header is one whole secret or
-  has none.
+- No secrets, and nothing about how a tool is run: that is up to the client.
 
 ### The live LLM
 
@@ -117,7 +116,7 @@ These three keys, all required:
 { "stt": "deepgram/flux-general-en-v1.5", "voice": "elevenlabs/eleven_flash_v2_5/<voice id>" }
 ```
 
-- Both keys are required. They are `call.stt` and `call.voice` of the [agent file](agent.md).
+- Both keys are required. They are `call.stt` and `call.voice` of the [agent file](agent.md). Each can be of Deepgram or ElevenLabs, also one of each.
 - **It never has a key or an address**, as `live.json`.
 - A bundle without the file is text only.
 
@@ -533,7 +532,7 @@ but `inform`, `thanks` or `greet`:
 [offer more help](#when-a-task-is-over) first. It can't come while a tool or
 the live model is asked: that is an error.
 
-**`tool_error`** uses the list of the step that called, else the graph's. It covers a timeout or a failed request (`error`), an
+**`tool_error`** uses the list of the step that called, else the graph's. It covers a tool that failed or that the client doesn't offer (`error`), an
 outcome the tool doesn't declare, and a declared field that is missing, `null`, of the wrong type or outside its `enum`. A `call` whose value
 isn't known never goes out, and is an error too. So is an `offer` when a value of its `set` isn't known.
 
@@ -933,8 +932,8 @@ Only mechanics, the same for every agent:
    only on the last two. An `offer` or a `choose` that sends a `write` call again doesn't go on: the branches of the new
    call do. A `clear` only names slots that a `collect` fills again, and the `again` of that branch can't
    use them. A compiler refuses a graph that breaks this, because it would fail in the middle of a call.
-2. **A retry is not a second call.** It carries the same idempotency key: the session id and the call id. See
-   [a tool over HTTP](agent.md#a-tool-over-http). A `write` that ended in an error may have been done, so when the same tool
+2. **A retry is not a second call.** It has the same call id, so the client gets the same id too. See
+   [the result of a tool](agent.md#the-result-of-a-tool). A `write` that ended in an error may have been done, so when the same tool
    goes out again with the same arguments, also from a later flow, it has the first id. That ends once the id gets an outcome
    of its own. Only a `retry` goes out without a new yes.
 3. **The state is honest.** `interrupted` records what was really played, so the graph and the live model can know it.
@@ -970,7 +969,7 @@ The body of the `answr_trace`:
 
 | Key | What |
 | :--- | :--- |
-| `session` | The id that the tools got in their `Idempotency-Key` |
+| `session` | The id of the call: what the client sent as `Answr-Session`, or one that Answr made |
 | `status` | `ended` or `handoff` when the agent closed the call, and `failed` after an error it couldn't survive. **`open` when it didn't end:** the caller hung up, the app never came back, or the record was taken during the call |
 | `sensitive` | The slots marked `sensitive` |
 | `events` | Every event of the state machine, in order, with `at` (the time), `event` and `effects` as in [How it runs](#how-it-runs). `dialog` has the places in the vCon's `dialog` of what was said in it, and `error` why a tool or the live LLM failed. A `say` without a `line` came from the live LLM |

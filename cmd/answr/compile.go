@@ -20,14 +20,11 @@ import (
 	"github.com/fonoster/answr/internal/files"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/providers"
-	"github.com/fonoster/answr/providers/fake"
-	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
 
-const compileUsage = `Usage: answr compile <agent file> -o <file> [--tools <file>] [--llm <provider/model>]
-       answr compile <agent file> -o <file> --paid --max-cost <dollars> [--tools <file>] [--llm <provider/model>]
-                     [--config <file>]
+const compileUsage = `Usage: answr compile <agent file> -o <file> [--llm <provider/model>]
+       answr compile <agent file> -o <file> --paid --max-cost <dollars> [--llm <provider/model>] [--config <file>]
 
 Makes a bundle from an agent file. An LLM writes the conversation, and how callers say each thing. Its answers are kept in
 the directory recorded/ next to the agent file. While nothing they depend on changes, compiling again asks for nothing.
@@ -41,7 +38,7 @@ One phrase in five is kept for a test, which nothing else reads. The rest are al
 it. While fewer than 90% of those are understood right, or more than 2% wrong, the LLM writes more phrases for the weak
 intents, and stops when a round doesn't help. Missing that target is only a warning.
 
-With --tools it also plays the scripted calls in the evals.scenarios of the agent file, as answr eval does. The LLM gets those
+When the agent file has evals.scenarios, it also plays those scripted calls, as answr eval does. The LLM gets those
 that fail, and mends the agent, at most twice. A change is only kept when more calls pass with it. In the end it says which
 calls still fail. Without --paid, that takes what is recorded.
 
@@ -51,7 +48,6 @@ aren't there, with the key of the voice: the same file, or DEEPGRAM_API_KEY or E
 Flags:
   -o <file>                The .answr file to write. One that is already there is replaced
   --llm <provider/model>   The LLM to ask, instead of build.llm in the agent file
-  --tools <file>           What the tools answer in the scripted calls, as in docs/FAKES.md. Without it, none is played
   --paid                   Ask for the answers and the recordings that aren't there. It costs money, and needs --max-cost
   --max-cost <dollars>     The most that this run may spend, such as 5. It stops before a request that could go over it
   --config <file>          The file with the providers, instead of answr.yaml in the current directory
@@ -80,7 +76,6 @@ func (c command) compile(ctx context.Context, args []string) error {
 	flags.SetOutput(io.Discard) // run shows the error and the usage
 	out := flags.String("o", "", "")
 	model := flags.String("llm", "", "")
-	rulesPath := flags.String("tools", "", "")
 	paid := flags.Bool("paid", false, "")
 	maxCost := flags.Float64("max-cost", 0, "")
 	config := flags.String("config", "", "")
@@ -106,13 +101,13 @@ func (c command) compile(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", filepath.Base(paths[0]), err)
 	}
-	var rules []fake.Rule
-	if *rulesPath != "" {
-		if err := evals.Check(agent.Evals); err != nil {
-			return fmt.Errorf("%s: %w", filepath.Base(paths[0]), err)
+	plays := len(agent.Evals.Scenarios) > 0
+	if plays {
+		if err = evals.Check(agent.Evals); err == nil {
+			_, err = evals.Pretend(compiler.ToolsOf(agent), agent.Evals.ToolResults)
 		}
-		if rules, err = readRules(*rulesPath, compiler.ToolsOf(agent)); err != nil {
-			return err
+		if err != nil {
+			return fmt.Errorf("%s: %w", filepath.Base(paths[0]), err)
 		}
 	}
 	llm := compiler.LLM{Model: agent.Build.LLM, Dir: filepath.Join(filepath.Dir(paths[0]), "recorded")}
@@ -163,8 +158,8 @@ func (c command) compile(ctx context.Context, args []string) error {
 			}
 		}
 	}
-	if err == nil && *rulesPath != "" {
-		if mended, err = mend(asking, agent, &llm, source, rules, matching); err == nil {
+	if err == nil && plays {
+		if mended, err = mend(asking, agent, &llm, source, matching); err == nil {
 			source = mended.Source
 		}
 	}
@@ -209,7 +204,7 @@ func (c command) stopped(can string, why error, paid bool) {
 // tomorrow, and what the LLM answered to it would be asked again. It is a Monday.
 const callsOn = "2026-01-05"
 
-func mend(ctx context.Context, a *spec.Agent, l *compiler.LLM, s *compiler.Source, rules []fake.Rule, m nlu.Embedder) (*compiler.Mended, error) {
+func mend(ctx context.Context, a *spec.Agent, l *compiler.LLM, s *compiler.Source, m nlu.Embedder) (*compiler.Mended, error) {
 	return compiler.Mend(ctx, a, l, s, func(ctx context.Context, s *compiler.Source) (results []evals.Result, err error) {
 		data, err := s.Pack(ctx, m)
 		if err != nil {
@@ -219,11 +214,7 @@ func mend(ctx context.Context, a *spec.Agent, l *compiler.LLM, s *compiler.Sourc
 		if err != nil {
 			return nil, err
 		}
-		err = onFakes(b.Graph, rules, func(t session.Tools) error {
-			results, err = evals.Scenarios(ctx, b, m, t, a.Evals, callsOn)
-			return err
-		})
-		return results, err
+		return evals.Scenarios(ctx, b, m, a.Evals, callsOn)
 	})
 }
 

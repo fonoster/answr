@@ -45,7 +45,6 @@ type AgentTool struct {
 	Effect      string                `json:"effect"`
 	Parameters  Schema                `json:"parameters"`
 	Outcomes    Ordered[AgentOutcome] `json:"outcomes"`
-	HTTP        *HTTP                 `json:"http,omitzero"` // nil when the client runs the tool
 }
 
 // AgentOutcome is one answer of a tool, with a JSON Schema for each field.
@@ -57,9 +56,10 @@ type AgentOutcome struct {
 
 // Evals are the scripted and simulated calls that prove the agent.
 type Evals struct {
-	ToolResults map[string]EvalResult `json:"toolResults,omitzero"`
-	Scenarios   []Scenario            `json:"scenarios,omitzero"`
-	Simulations []Simulation          `json:"simulations,omitzero"`
+	// ToolResults are what the tools pretend to answer. The first one whose Parameters the call has, answers. Each has a Result.
+	ToolResults []EvalTool   `json:"toolResults,omitzero"`
+	Scenarios   []Scenario   `json:"scenarios,omitzero"`
+	Simulations []Simulation `json:"simulations,omitzero"`
 }
 
 // EvalResult is what a tool answers in an eval.

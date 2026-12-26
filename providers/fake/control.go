@@ -21,7 +21,7 @@ func (p *Providers) Control() http.Handler {
 	fakes := map[string]interface {
 		put(data []byte) error
 		Requests() []Request
-	}{"llm": p.LLM, "tools": p.Tools, "tts": p.TTS, "stt": p.STT}
+	}{"llm": p.LLM, "tts": p.TTS, "stt": p.STT}
 
 	unknown := func(w http.ResponseWriter, name string) {
 		writeJSON(w, http.StatusNotFound, errorBody(codeNotFound, fmt.Sprintf("unknown provider %q", name)))
@@ -72,7 +72,7 @@ type controlRequest struct {
 	Body    jsontext.Value    `json:"body,omitzero"`
 }
 
-// hideKeys shows the values of a few headers that never hold a key. Any other may, since a tool can use any name for it.
+// hideKeys shows the values of a few headers that never hold a key.
 func hideKeys(headers http.Header) map[string]string {
 	if headers == nil {
 		return nil
@@ -80,7 +80,7 @@ func hideKeys(headers http.Header) map[string]string {
 	out := map[string]string{}
 	for name, values := range headers {
 		switch name {
-		case "Accept", "Accept-Encoding", "Anthropic-Version", "Content-Length", "Content-Type", "Idempotency-Key", "User-Agent":
+		case "Accept", "Accept-Encoding", "Anthropic-Version", "Content-Length", "Content-Type", "User-Agent":
 			out[name] = strings.Join(values, ", ")
 		default:
 			out[name] = "[redacted]"

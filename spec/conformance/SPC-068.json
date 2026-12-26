@@ -3,9 +3,6 @@
   "title": "Speech to speech has no section: an agent with a recognizer and a voice takes audio",
   "format": "server",
   "rows": [
-    {
-      "text": "agents: { a: a.answr }\nspeechToSpeech: { enabled: true }\n",
-      "problems": [{"code": "schema", "path": "/speechToSpeech"}]
-    }
+    {"text": "agents: { a: a.answr }\nspeechToSpeech: { enabled: true }\n", "problems": [{"code": "schema", "path": "/speechToSpeech"}]}
   ]
 }

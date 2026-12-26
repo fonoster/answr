@@ -1,10 +1,8 @@
 package main
 
 import (
-	"encoding/json/v2"
-	"os"
 	"path/filepath"
-	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,20 +16,20 @@ func TestServeLive(t *testing.T) {
 	open, bundle := dentalBundle(t)
 	const (
 		gpt    = "groq/openai/gpt-oss-20b"
-		llama  = "our-llama/llama-3.3"
+		llama  = ownModel
 		parrot = "can I bring my parrot?"
 	)
 	for _, name := range []string{"OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "ANSWR_TEST_UNSET"} {
 		t.Setenv(name, "")
 	}
 	t.Setenv("ANSWR_TEST_KEY", serverKey)
-	clinic := clinicTools(t)
-	asks := func(llm string) string { return unpackLive(t, bundle, llm, on(clinic, nil)...) }
+	fakes := startFakes(t)
+	asks := func(llm string) string { return unpackLive(t, bundle, llm) }
 	groq := asks(gpt)
-	agents := modeOn + "agents: { front-desk: " + groq + " }\n"
+	agents := "agents: { front-desk: " + groq + " }\n"
 
 	t.Run("mistakes", func(t *testing.T) {
-		own := modeOn + "agents: { front-desk: " + asks(llama) + " }\n"
+		own := "agents: { front-desk: " + asks(llama) + " }\n"
 		const ownNeeds = "answr.yaml: /providers/our-llama: a provider of your own needs type: openai and a baseUrl"
 		for _, c := range []struct{ config, want string }{
 			{agents, `agent "front-desk" asks ` + gpt + `, and answr.yaml has no provider "groq". Add providers.groq with its apiKey`},
@@ -53,25 +51,20 @@ func TestServeLive(t *testing.T) {
 		}
 	})
 
-	offTheMap := func(s *server) string { return s.lines[3] }
-
 	t.Run("with a file", func(t *testing.T) {
-		clinic.LLM.Set(fake.Behavior[fake.Reply]{Script: []fake.Reply{{Content: "Sure, parrots are welcome."}}})
-		s := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+modeOn+
-			"agents:\n  front-desk: "+asks(llama)+"\n  billing: "+unpack(t, bundle, on(clinic, nil)...)+
-			"\nproviders: { our-llama: { type: openai, baseUrl: \""+clinic.LLM.URL()+"/v1\", apiKey: \"${ANSWR_TEST_KEY}\" } }\n"))
-		if got, want := offTheMap(s), "off the map: front-desk asks "+llama+", billing has backup lines only"; got != want {
-			t.Errorf("got %q, want %q", got, want)
-		}
+		fakes.LLM.Set(fake.Behavior[fake.Reply]{Script: []fake.Reply{{Content: "Sure, parrots are welcome."}}})
+		s := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+
+			"agents:\n  front-desk: "+asks(llama)+"\n  billing: "+unpack(t, bundle)+
+			"\nproviders: { our-llama: { type: openai, baseUrl: \""+fakes.LLM.URL()+"/v1\", apiKey: \"${ANSWR_TEST_KEY}\" } }\n"))
 		(&conversation{server: s, model: "billing", session: "call-1"}).says(t, parrot, "Sorry, I didn't")
 		call := &conversation{server: s, model: "front-desk", session: "call-2"}
 		call.says(t, parrot, "Sure, parrots are welcome.")
-		requests := clinic.LLM.Requests()
+		requests := fakes.LLM.Requests()
 		if len(requests) != 1 || requests[0].Headers.Get("Authorization") != "Bearer "+serverKey ||
 			!strings.Contains(string(requests[0].Body), `"llama-3.3"`) {
 			t.Errorf("got the requests %v", requests)
 		}
-		clinic.LLM.Set(fake.Behavior[fake.Reply]{RejectKey: true}) // its error repeats the key
+		fakes.LLM.Set(fake.Behavior[fake.Reply]{RejectKey: true}) // its error repeats the key
 		call.says(t, parrot, "Sorry, I didn't")
 		s.stop()
 		if log := s.log.String(); !strings.Contains(log, "provider=our-llama kind=auth status=401") ||
@@ -83,29 +76,10 @@ func TestServeLive(t *testing.T) {
 	t.Run("anthropic only compiles", func(t *testing.T) {
 		s := startServe(t, onAnyPort(serveCommand(open)), "--config",
 			writeConfig(t, agents+`providers: { groq: { apiKey: "${ANSWR_TEST_KEY}" }, anthropic: { apiKey: "${ANSWR_TEST_UNSET}" } }`))
-		if got := offTheMap(s); got != "off the map: front-desk asks "+gpt {
+		if got := s.line("Live LLM"); got != gpt+", key not checked" {
 			t.Errorf("with its key unset: got %q", got)
 		}
 		s.stop()
-	})
-
-	t.Run("without a file", func(t *testing.T) {
-		for _, c := range []struct{ llm, key, want string }{
-			{gpt, serverKey, "front-desk asks " + gpt},
-			{gpt, "", "backup lines only. front-desk wants " + gpt + ": set GROQ_API_KEY to use it"},
-			{llama, "", "backup lines only. front-desk wants " + llama + ": write answr.yaml with providers.our-llama to use it"},
-		} {
-			t.Setenv("GROQ_API_KEY", c.key)
-			path := filepath.Join(t.TempDir(), "front-desk")
-			if err := os.Rename(asks(c.llm), path); err != nil {
-				t.Fatal(err)
-			}
-			s := startServe(t, onAnyPort(serveCommand(open)), path)
-			if got := offTheMap(s); got != "off the map: "+c.want {
-				t.Errorf("got %q, want %q", got, c.want)
-			}
-			s.stop()
-		}
 	})
 }
 
@@ -115,11 +89,11 @@ func TestServeLiveCalls(t *testing.T) {
 	open, bundle := dentalBundle(t)
 	t.Setenv("ANSWR_TEST_KEY", serverKey)
 	t.Setenv("ANSWR_TEST_LLM", llmKey)
-	clinic := clinicTools(t)
-	s := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+modeOn+`
+	clinic, fakes := clinicTools(t), startFakes(t)
+	s := startServe(t, serveCommand(open), "--config", writeConfig(t, anyPort+`
 apiKey: "${ANSWR_TEST_KEY}"
-agents: { front-desk: `+unpackLive(t, bundle, "our-llama/llama-3.3", on(clinic, nil)...)+` }
-providers: { our-llama: { type: openai, baseUrl: "`+clinic.LLM.URL()+`/v1", apiKey: "${ANSWR_TEST_LLM}" } }
+agents: { front-desk: `+unpackLive(t, bundle, ownModel)+` }
+providers: { our-llama: { type: openai, baseUrl: "`+fakes.LLM.URL()+`/v1", apiKey: "${ANSWR_TEST_LLM}" } }
 `))
 	type llm = fake.Behavior[fake.Reply]
 	says := func(text string) llm { return llm{Script: []fake.Reply{{Content: text}}} }
@@ -132,18 +106,7 @@ providers: { our-llama: { type: openai, baseUrl: "`+clinic.LLM.URL()+`/v1", apiK
 		claim   = "Done, I booked it for you."
 		backup  = "Sorry, I didn't"
 	)
-	booked := func() (bodies []map[string]any) {
-		for _, r := range clinic.Tools.Requests() {
-			if r.Path == "/tools/book_visit" {
-				var body map[string]any
-				if err := json.Unmarshal(r.Body, &body); err != nil {
-					t.Fatal(err)
-				}
-				bodies = append(bodies, body)
-			}
-		}
-		return bodies
-	}
+	booked := func() []string { return clinic.got("book_visit") }
 
 	for _, c := range []struct {
 		name          string
@@ -168,10 +131,10 @@ providers: { our-llama: { type: openai, baseUrl: "`+clinic.LLM.URL()+`/v1", apiK
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			before, logged := len(booked()), len(s.log.String())
-			call := &conversation{server: s, model: "front-desk", key: serverKey, session: strings.ReplaceAll(c.name, " ", "-")}
+			call := &conversation{server: s, model: "front-desk", key: serverKey, session: strings.ReplaceAll(c.name, " ", "-"), tools: clinic}
 			offMap := func(b llm, starts, asks string) {
 				t.Helper()
-				clinic.LLM.Set(b)
+				fakes.LLM.Set(b)
 				call.says(t, parrot, starts)
 				if heard := call.messages[len(call.messages)-1].Content; !strings.HasPrefix(heard, starts) || !strings.HasSuffix(heard, asks) {
 					t.Errorf("the caller heard %q, want %q and then %q", heard, starts, asks)
@@ -190,12 +153,12 @@ providers: { our-llama: { type: openai, baseUrl: "`+clinic.LLM.URL()+`/v1", apiK
 			} else {
 				call.says(t, "yes", "Friday at ten thirty.")
 			}
-			var want []map[string]any
+			var want []string
 			if !c.leaves {
-				want = []map[string]any{{"service": "checkup", "day": "friday", "time": "10:30", "name": "Ana Perez"}}
+				want = []string{`{"day":"friday","name":"Ana Perez","service":"checkup","time":"10:30"}`}
 			}
-			if got := booked()[before:]; len(got) != len(want) || len(want) > 0 && !reflect.DeepEqual(got, want) {
-				t.Errorf("booked %v, want %v", got, want)
+			if got := booked()[before:]; !slices.Equal(got, want) {
+				t.Errorf("booked %q, want %q", got, want)
 			}
 			log := s.log.String()[logged:]
 			if n := strings.Count(log, "the live LLM failed"); n != c.failures || strings.Count(log, "kind="+c.kind+" ") != n {
@@ -211,8 +174,8 @@ providers: { our-llama: { type: openai, baseUrl: "`+clinic.LLM.URL()+`/v1", apiK
 
 	t.Run("it hands back what the caller wants", func(t *testing.T) {
 		before := len(booked())
-		call := &conversation{server: s, model: "front-desk", key: serverKey, session: "handed-back"}
-		clinic.LLM.Set(calls("hand_back", map[string]any{
+		call := &conversation{server: s, model: "front-desk", key: serverKey, session: "handed-back", tools: clinic}
+		fakes.LLM.Set(calls("hand_back", map[string]any{
 			"intent": "book_visit", "values": map[string]any{"service": "checkup", "day": "friday", "time": "09:00"}}))
 		call.says(t, parrot, tenThirty) // as if they had asked for it
 		call.says(t, "yes please", "What's your first and last name?")

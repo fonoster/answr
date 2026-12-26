@@ -1,19 +1,17 @@
 {
   "id": "ENG-009",
   "title": "The number 1 fits 1.0, and the text \"1\" doesn't",
-  "format": "tool_http",
+  "format": "tool_result",
   "tool": {
     "description": "Check a time.",
     "effect": "read",
-    "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
+    "parameters": {"type": "object", "properties": {"day": {"type": "string"}}},
     "outcomes": {
-      "text": { "when": { "match": { "/left": "1" } } },
-      "number": { "when": { "match": { "/left": 1 } } }
-    },
-    "http": { "method": "POST", "url": "/tools/check" }
+      "text": {"when": {"match": {"/left": "1"}}},
+      "number": {"when": {"match": {"/left": 1}}}
+    }
   },
-  "session": "s1",
-  "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
-  "answer": { "status": 200, "body": { "left": 1.0 } },
-  "result": { "call": "c1", "outcome": "number" }
+  "call": {"call": "c1", "tool": "check", "arguments": {"day": "friday"}},
+  "output": "{\"left\": 1.0}",
+  "result": {"call": "c1", "outcome": "number"}
 }

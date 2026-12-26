@@ -11,6 +11,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,15 +33,15 @@ const (
 	deepgramKey   = "not-a-real-deepgram-key"
 	elevenLabsKey = "not-a-real-elevenlabs-key"
 	flux          = "deepgram/flux-general-en-v1.5"
+	scribe        = "elevenlabs/scribe_v3_live"
 	flash         = "elevenlabs/eleven_flash_v2_5/abc123"
 )
 
 func TestServeSpeechStarts(t *testing.T) {
 	open, bundle := dentalBundle(t)
-	clinic := clinicTools(t)
 	agent := func(stt, voice string) string {
 		speech := fmt.Appendf(nil, `{"stt": %q, "voice": %q}`, stt, voice)
-		return unpackWith(t, bundle, map[string][]byte{compiler.SpeechPath: speech}, on(clinic, nil)...)
+		return unpackWith(t, bundle, map[string][]byte{compiler.SpeechPath: speech})
 	}
 	for _, name := range []string{"DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "ANSWR_TEST_UNSET"} {
 		t.Setenv(name, "")
@@ -49,7 +51,7 @@ func TestServeSpeechStarts(t *testing.T) {
 
 	t.Run("mistakes", func(t *testing.T) {
 		config := func(bundle, providers string) string {
-			return modeOn + "agents: { front-desk: " + bundle + " }\nproviders: { " + providers + " }"
+			return "agents: { front-desk: " + bundle + " }\nproviders: { " + providers + " }"
 		}
 		const ears, mouth = `deepgram: { apiKey: "${ANSWR_TEST_KEY}" }`, `elevenlabs: { apiKey: "${ANSWR_TEST_KEY}" }`
 		for _, c := range []struct{ config, want string }{
@@ -58,6 +60,9 @@ func TestServeSpeechStarts(t *testing.T) {
 			{config(both, ears+`, elevenlabs: { apiKey: "${ANSWR_TEST_UNSET}" }`),
 				`/providers/elevenlabs/apiKey: ${ANSWR_TEST_UNSET}: unset or empty. The agent "front-desk" needs it`},
 			{config(agent("groq/whisper", flash), mouth), "Answr can't hear with groq/whisper"},
+			{config(agent("deepgram/nova-3", flash), mouth), "Answr can't hear with deepgram/nova-3, only with a Flux model of Deepgram, such as "},
+			{config(agent("elevenlabs/scribe_v2", flash), mouth), "or a realtime model of ElevenLabs, such as elevenlabs/scribe_v3_live"},
+			{config(agent(scribe, flash), ears), `agent "front-desk" asks ` + scribe + `, and answr.yaml has no provider "elevenlabs"`},
 			{config(agent(flux, "openai/alloy"), ears), "Answr can't speak with openai/alloy"},
 		} {
 			t.Chdir(filepath.Dir(writeConfig(t, c.config)))
@@ -68,20 +73,23 @@ func TestServeSpeechStarts(t *testing.T) {
 	})
 
 	t.Run("without a file", func(t *testing.T) {
-		for _, c := range []struct{ voice, deepgram, elevenLabs, want string }{
-			{flash, "", "", "text only. front-desk wants " + flux + " and " + flash + ": set DEEPGRAM_API_KEY and ELEVENLABS_API_KEY to use them"},
-			{flash, deepgramKey, "", "text only. front-desk wants " + flux + " and " + flash + ": set ELEVENLABS_API_KEY to use it"},
-			{"deepgram/aura-2-thalia-en", "", "", "text only. front-desk wants " + flux + " and deepgram/aura-2-thalia-en: set DEEPGRAM_API_KEY to use it"},
-			{flash, deepgramKey, elevenLabsKey, "on, GET /v1/realtime. front-desk hears with " + flux + " and speaks with " + flash},
+		for _, c := range []struct{ stt, voice, deepgram, elevenLabs, want string }{
+			{flux, flash, "", "", "off. It wants " + flux + " and " + flash + ": set DEEPGRAM_API_KEY and ELEVENLABS_API_KEY to use them"},
+			{flux, flash, deepgramKey, "", "off. It wants " + flux + " and " + flash + ": set ELEVENLABS_API_KEY to use it"},
+			{flux, "deepgram/aura-2-thalia-en", "", "", "off. It wants " + flux + " and deepgram/aura-2-thalia-en: set DEEPGRAM_API_KEY to use it"},
+			{flux, flash, deepgramKey, elevenLabsKey, "on, GET /v1/realtime"},
+			{scribe, "deepgram/aura-2-thalia-en", "", elevenLabsKey, "off. It wants " + scribe + " and deepgram/aura-2-thalia-en: set DEEPGRAM_API_KEY to use it"},
+			{scribe, flash, deepgramKey, "", "off. It wants " + scribe + " and " + flash + ": set ELEVENLABS_API_KEY to use it"},
+			{scribe, flash, "", elevenLabsKey, "on, GET /v1/realtime"},
 		} {
 			t.Setenv("DEEPGRAM_API_KEY", c.deepgram)
 			t.Setenv("ELEVENLABS_API_KEY", c.elevenLabs)
 			path := filepath.Join(t.TempDir(), "front-desk")
-			if err := os.Rename(agent(flux, c.voice), path); err != nil {
+			if err := os.Rename(agent(c.stt, c.voice), path); err != nil {
 				t.Fatal(err)
 			}
 			s := startServe(t, onAnyPort(serveCommand(open)), path)
-			if got := s.lines[4]; got != "speech: "+c.want {
+			if got := s.line("Speech to speech"); got != c.want {
 				t.Errorf("got %q, want %q", got, c.want)
 			}
 			s.stop()
@@ -91,9 +99,20 @@ func TestServeSpeechStarts(t *testing.T) {
 
 // fakeDeepgram hears what a test puts in says, whatever the audio is.
 func fakeDeepgram(t *testing.T, says <-chan string) string {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v2/listen" || r.URL.Query().Get("model") != "flux-general-en-v1.5" || r.Header.Get("Authorization") != "Token "+deepgramKey {
-			t.Errorf("Deepgram got %s", r.URL)
+	server := httptest.NewServer(fakeEars(t, says))
+	t.Cleanup(server.Close)
+	return server.URL
+}
+
+const deepgramHears, elevenLabsHears = "/v2/listen", "/v1/speech-to-text/realtime"
+
+// fakeEars are Deepgram and ElevenLabs.
+func fakeEars(t *testing.T, says <-chan string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		eleven := r.URL.Path == elevenLabsHears && q.Get("model_id") == "scribe_v3_live" && r.Header.Get("xi-api-key") == elevenLabsKey
+		if !eleven && (r.URL.Path != deepgramHears || q.Get("model") != "flux-general-en-v1.5" || r.Header.Get("Authorization") != "Token "+deepgramKey) {
+			t.Errorf("the recognizer got %s", r.URL)
 		}
 		conn, err := websocket.Accept(w, r, nil)
 		if err != nil {
@@ -111,7 +130,15 @@ func fakeDeepgram(t *testing.T, says <-chan string) string {
 				if err != nil {
 					return
 				}
-				if kind == websocket.MessageBinary {
+				if eleven {
+					var chunk struct {
+						Audio []byte `json:"audio_base_64"`
+					}
+					if err := json.Unmarshal(data, &chunk); err != nil {
+						t.Error(err)
+					}
+					heard.Add(int64(len(chunk.Audio)))
+				} else if kind == websocket.MessageBinary {
 					heard.Add(int64(len(data)))
 				}
 			}
@@ -121,18 +148,85 @@ func fakeDeepgram(t *testing.T, says <-chan string) string {
 			case <-ctx.Done():
 				return
 			case text := <-says:
-				for _, kind := range []string{"Update", "EndOfTurn"} {
-					now := float64(heard.Load()) / 48000
-					message := fmt.Sprintf(`{"type":"TurnInfo","event":%q,"audio_window_start":%f,"audio_window_end":%f,"transcript":%q}`, kind, now, now, text)
+				now := float64(heard.Load()) / 48000
+				messages := []string{
+					fmt.Sprintf(`{"type":"TurnInfo","event":"Update","audio_window_start":%f,"audio_window_end":%f,"transcript":%q}`, now, now, text),
+					fmt.Sprintf(`{"type":"TurnInfo","event":"EndOfTurn","audio_window_start":%f,"audio_window_end":%f,"transcript":%q}`, now, now, text),
+				}
+				if eleven {
+					for later := heard.Load() + 48000; heard.Load() < later && ctx.Err() == nil; { // its words come about a second late
+						time.Sleep(5 * time.Millisecond)
+					}
+					messages = []string{
+						fmt.Sprintf(`{"message_type":"partial_transcript","text":%q,"turn_probability":0.95}`, text),
+						fmt.Sprintf(`{"message_type":"committed_transcript","text":%q}`, text),
+					}
+				}
+				for _, message := range messages {
 					if conn.Write(ctx, websocket.MessageText, []byte(message)) != nil {
 						return
 					}
 				}
 			}
 		}
-	}))
-	t.Cleanup(server.Close)
-	return server.URL
+	}
+}
+
+// TestServeMixes has each recognizer with each voice.
+func TestServeMixes(t *testing.T) {
+	open, bundle := dentalBundle(t)
+	clinic := clinicTools(t)
+	t.Setenv("ANSWR_TEST_DEEPGRAM", deepgramKey)
+	t.Setenv("ANSWR_TEST_ELEVENLABS", elevenLabsKey)
+	const thalia = "deepgram/aura-2-thalia-en"
+	const deepgramSpeaks, elevenLabsSpeaks = "/v1/speak", "/v1/text-to-speech/abc123/stream"
+	for _, c := range []struct{ stt, voice, hears, speaks string }{
+		{flux, thalia, deepgramHears, deepgramSpeaks},
+		{flux, flash, deepgramHears, elevenLabsSpeaks},
+		{scribe, thalia, elevenLabsHears, deepgramSpeaks},
+		{scribe, flash, elevenLabsHears, elevenLabsSpeaks},
+	} {
+		t.Run(c.stt+" and "+c.voice, func(t *testing.T) {
+			says := make(chan string)
+			ears, voices := fakeEars(t, says), startVoices(t)
+			at, err := url.Parse(voices.url)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mouth := httputil.NewSingleHostReverseProxy(at)
+			var mu sync.Mutex
+			asked := map[string]bool{}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				asked[r.URL.Path] = true
+				mu.Unlock()
+				if r.URL.Path == deepgramHears || r.URL.Path == elevenLabsHears {
+					ears(w, r)
+				} else {
+					mouth.ServeHTTP(w, r)
+				}
+			}))
+			t.Cleanup(server.Close)
+			speech := fmt.Appendf(nil, `{"stt": %q, "voice": %q}`, c.stt, c.voice)
+			agent := unpackWith(t, bundle, map[string][]byte{compiler.SpeechPath: speech})
+			command := serveCommand(open)
+			command.addresses = map[string]string{"deepgram": server.URL, "elevenlabs": server.URL}
+			s := startServe(t, command, "--config", writeConfig(t, anyPort+"agents: { front-desk: "+agent+` }
+providers:
+  deepgram: { apiKey: "${ANSWR_TEST_DEEPGRAM}" }
+  elevenlabs: { apiKey: "${ANSWR_TEST_ELEVENLABS}" }
+`))
+			said := talk(t, s, says, []string{checkup, "yes please", "Ana Perez", "yes"}, clinic)
+			if len(said) != 5 || !strings.Contains(said[3], "Shall I book it?") || !strings.Contains(said[4], "You're all set") {
+				t.Errorf("the agent said %q: %s", said, s.log)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(asked) != 2 || !asked[c.hears] || !asked[c.speaks] {
+				t.Errorf("it asked %v", asked)
+			}
+		})
+	}
 }
 
 // fakeVoices are Deepgram and ElevenLabs. They say everything in 40 ms.
@@ -191,10 +285,7 @@ func (f *fakeVoices) asked() []string {
 // enough, serve, and call. Only the one sentence with the caller's name asks the voice.
 func TestCMP016_CompiledCall(t *testing.T) {
 	clinic := clinicTools(t)
-	source := strings.NewReplacer("http://127.0.0.1:8099/book_visit", clinic.Tools.HTTP("book_visit").URL,
-		"http://127.0.0.1:8099/check_availability", clinic.Tools.HTTP("check_availability").URL,
-		"voice: deepgram/aura-2-thalia-en", "voice: "+flash).Replace(string(readFile(t, dentalAgent)))
-	agent := compileAgent(t, []byte(source))
+	agent := compileAgent(t, bytes.Replace(withoutEvals(t), []byte("voice: deepgram/aura-2-thalia-en"), []byte("voice: "+flash), 1))
 	const sol, texts = "openai/gpt-6.2-sol", 808
 
 	got := agent.paid(sol, "1")
@@ -234,7 +325,7 @@ func TestCMP016_CompiledCall(t *testing.T) {
 	command := serveCommand(agent.open)
 	command.addresses = map[string]string{"deepgram": fakeDeepgram(t, says), "elevenlabs": agent.voices.url}
 	records := receiveRecords(t)
-	s := startServe(t, command, "--config", writeConfig(t, anyPort+modeOn+records.config()+"agents: { front-desk: "+agent.out+` }
+	s := startServe(t, command, "--config", writeConfig(t, anyPort+records.config()+"agents: { front-desk: "+agent.out+` }
 providers:
   deepgram: { apiKey: "${ANSWR_TEST_DEEPGRAM}" }
   elevenlabs: { apiKey: "${ANSWR_TEST_ELEVENLABS}" }
@@ -242,7 +333,7 @@ providers:
 `))
 
 	caller := []string{checkup, "yes please", "Ana Perez", "yes", "no that's all, thanks"}
-	said := talk(t, s, says, caller)
+	said := talk(t, s, says, caller, clinic)
 	want := []string{"", tenThirty, "first and last name?", "Shall I book it?", "You're all set for Friday at ten thirty.", "Thanks for calling."}
 	if len(said) != len(want) {
 		t.Fatalf("the agent said %q\n%s", said, s.log)
@@ -255,25 +346,16 @@ providers:
 	if live := agent.voices.asked(); !slices.Equal(live, []string{strings.TrimSpace(said[3])}) {
 		t.Errorf("the voice was asked for %q", live)
 	}
-	booked := 0
-	for _, r := range clinic.Tools.Requests() {
-		if r.Path == "/tools/book_visit" {
-			booked++
-			if body := string(r.Body); !strings.Contains(body, `"10:30"`) || !strings.Contains(body, "Ana Perez") {
-				t.Errorf("booked %s", body)
-			}
-		}
-	}
-	if booked != 1 {
-		t.Errorf("booked %d times", booked)
+	if booked := clinic.got("book_visit"); len(booked) != 1 || !strings.Contains(booked[0], `"10:30"`) || !strings.Contains(booked[0], "Ana Perez") {
+		t.Errorf("booked %q", booked)
 	}
 
 	// Without the voice, the recordings still play.
 	agent.voices.broken.Store(true)
-	if got := talk(t, s, says, caller[:2]); !slices.Equal(got, said[:3]) {
+	if got := talk(t, s, says, caller[:2], clinic); !slices.Equal(got, said[:3]) {
 		t.Errorf("without the voice the agent said %q", got)
 	}
-	talk(t, s, says, caller[:3])
+	talk(t, s, says, caller[:3], clinic)
 
 	// A call that is open when the server stops ends with it.
 	conn := dialSpeech(t, s)
@@ -318,7 +400,7 @@ providers:
 
 // Without a price or a key for the voice, nothing is asked. With only half of the speech, there is none.
 func TestCMP015_NoRecordings(t *testing.T) {
-	source := string(readFile(t, dentalAgent))
+	source := string(withoutEvals(t))
 	const sol, voice = "openai/gpt-6.2-sol", "voice: deepgram/aura-2-thalia-en"
 	for _, c := range []struct{ old, new, unset, want string }{
 		{voice, "voice: deepgram/another", "", "there is no price for deepgram/another"},
@@ -348,19 +430,33 @@ func dialSpeech(t *testing.T, s *server) *websocket.Conn {
 	}
 	t.Cleanup(func() { conn.CloseNow() })
 	conn.SetReadLimit(1 << 20)
-	if err := conn.Write(t.Context(), websocket.MessageText, []byte(`{"type":"response.create"}`)); err != nil {
+	var tools []any
+	for _, name := range dentalTools {
+		tools = append(tools, map[string]any{"type": "function", "name": name})
+	}
+	update, err := json.Marshal(map[string]any{"type": "session.update", "session": map[string]any{"type": "realtime", "tools": tools}})
+	if err != nil {
 		t.Fatal(err)
+	}
+	for _, event := range [][]byte{update, []byte(`{"type":"response.create"}`)} {
+		if err := conn.Write(t.Context(), websocket.MessageText, event); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return conn
 }
 
 // talk holds a call: the caller says the next thing once each reply has played, and hangs up after the reply to the last one. It
-// gives the replies.
-func talk(t *testing.T, s *server, says chan<- string, caller []string) []string {
+// gives the replies. The client runs the tools.
+func talk(t *testing.T, s *server, says chan<- string, caller []string, tools *toolbox) []string {
 	t.Helper()
 	conn := dialSpeech(t, s)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
+	send := func(event map[string]any) {
+		data, _ := json.Marshal(event)
+		conn.Write(ctx, websocket.MessageText, data)
+	}
 	go func() { // silence, as a phone sends it
 		event := []byte(`{"type":"input_audio_buffer.append","audio":"` + base64.StdEncoding.EncodeToString(make([]byte, 20*48)) + `"}`)
 		for tick := time.Tick(20 * time.Millisecond); conn.Write(ctx, websocket.MessageText, event) == nil; {
@@ -368,7 +464,7 @@ func talk(t *testing.T, s *server, says chan<- string, caller []string) []string
 		}
 	}()
 	var replies []string
-	reply := ""
+	reply, toolRan := "", false
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
@@ -378,8 +474,11 @@ func talk(t *testing.T, s *server, says chan<- string, caller []string) []string
 			return replies
 		}
 		var e struct {
-			Type  string `json:"type"`
-			Delta string `json:"delta"`
+			Type      string `json:"type"`
+			Delta     string `json:"delta"`
+			CallID    string `json:"call_id"`
+			Name      string `json:"name"`
+			Arguments string `json:"arguments"`
 		}
 		if err := json.Unmarshal(data, &e); err != nil {
 			t.Fatal(err)
@@ -387,14 +486,26 @@ func talk(t *testing.T, s *server, says chan<- string, caller []string) []string
 		switch e.Type {
 		case "response.output_audio_transcript.delta":
 			reply += e.Delta
+		case "response.function_call_arguments.done":
+			toolRan = true
+			send(map[string]any{"type": "conversation.item.create", "item": map[string]any{
+				"type": "function_call_output", "call_id": e.CallID, "output": tools.run(e.Name, e.Arguments)}})
+			send(map[string]any{"type": "response.create"})
 		case "response.done":
+			if toolRan { // that response was only the tool call
+				toolRan = false
+				continue
+			}
 			replies, reply = append(replies, reply), ""
 			time.Sleep(200 * time.Millisecond) // it plays, and a caller who hangs up sooner hears only a part
 			if len(caller) == 0 {
 				conn.Close(websocket.StatusNormalClosure, "")
 				return replies
 			}
-			says <- caller[0]
+			select {
+			case says <- caller[0]:
+			case <-ctx.Done():
+			}
 			caller = caller[1:]
 		}
 	}
@@ -419,7 +530,7 @@ func TestServeOnlyRecordings(t *testing.T) {
 	source.Files[compiler.SpeechPath] = []byte(`{"stt": "deepgram/flux-general-en-v1.5", "voice": "` + voice + `"}`)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "front-desk")
-	if err := os.Rename(unpackWith(t, bundle, source.Files, append(offline(), jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0.7})...), path); err != nil {
+	if err := os.Rename(unpackWith(t, bundle, source.Files, jsonpatch.Patch{Op: "replace", Path: "/policy/variety", Value: 0.7}), path); err != nil {
 		t.Fatal(err)
 	}
 
@@ -432,24 +543,16 @@ func TestServeOnlyRecordings(t *testing.T) {
 		}
 	}
 	t.Chdir(dir)
-	if err := os.WriteFile("front-desk-tools.json", readFile(t, filepath.Join(repo, "examples/dental/fake-tools.json")), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	s := startServe(t, command, path)
-	if want := []string{
-		"Answr is running on " + s.url + ", for this machine only",
-		"Agent: front-desk. Its bookings are pretend.",
-		"No live LLM: it only knows what was planned.",
-	}; !slices.Equal(s.lines, want) {
-		t.Errorf("without a key: got %q", s.lines)
-	}
-	t.Setenv("OPENAI_API_KEY", "not-the-one-it-needs")
-	if s := startServe(t, command, path); !strings.HasSuffix(s.lines[3], "set GROQ_API_KEY to use it") || !strings.HasSuffix(s.lines[4], "set DEEPGRAM_API_KEY to use it") {
-		t.Errorf("with another key: got %q", s.lines)
+	if got, want := s.line("Speech to speech"), "off. It wants "+flux+" and "+voice+": set DEEPGRAM_API_KEY to use it"; got != want {
+		t.Errorf("without a key: got %q, want %q", got, want)
 	}
 	t.Setenv("DEEPGRAM_API_KEY", deepgramKey)
 	s = startServe(t, command, path)
-	said := talk(t, s, says, []string{checkup, "yes please", "Ana Perez", "yes"})
+	if got := []string{s.line("Speech to speech"), s.line("STT"), s.line("TTS")}; !slices.Equal(got, []string{"on, GET /v1/realtime", flux + ", key not checked", "recordings only"}) {
+		t.Errorf("with a key: got %q", got)
+	}
+	said := talk(t, s, says, []string{checkup, "yes please", "Ana Perez", "yes"}, clinicTools(t))
 	if len(said) != 5 || !strings.Contains(said[3], "Shall I book it?") || !strings.Contains(said[4], "You're all set") {
 		t.Errorf("the agent said %q: %s", said, s.log)
 	}

@@ -5,31 +5,25 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/fonoster/answr/compiler"
 	"github.com/fonoster/answr/evals"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/session"
-	"github.com/fonoster/answr/spec"
 )
 
-const evalUsage = `Usage: answr eval <bundle> <agent file> --tools <file>
+const evalUsage = `Usage: answr eval <bundle> <agent file>
 
 Runs the scripted calls in the evals.scenarios of an agent file, and says which ones pass. It uses no LLM and no network.
 The bundle is a .answr file, or a directory with its files. The exit code is 1 when a call fails.
 
-Flags:
-  --tools <file>   What the tools of the agent answer, as in docs/FAKES.md. No real service is called. An agent with
-                   tools needs it
+No tool runs: each answers what evals.toolResults in the agent file says, or the result that a turn of the call gives it.
 `
 
 func (c command) eval(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("eval", flag.ContinueOnError)
 	flags.SetOutput(io.Discard) // run shows the error and the usage
-	rulesPath := flags.String("tools", "", "")
 	paths, err := cli.Parse(flags, args)
 	switch {
 	case err != nil:
@@ -41,27 +35,27 @@ func (c command) eval(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	source, err := os.ReadFile(paths[1])
+	agent, err := agentOf(b, paths[1])
 	if err != nil {
 		return err
 	}
-	agent, err := spec.ParseAgent(source)
-	if err != nil {
-		return fmt.Errorf("%s: %w", filepath.Base(paths[1]), err)
-	}
-	if agent.Name != b.Graph.Agent.Name {
-		return fmt.Errorf("%s is for the agent %q, and the bundle has %q", filepath.Base(paths[1]), agent.Name, b.Graph.Agent.Name)
-	}
-	today, err := session.New(b.Graph, nil, nil).Today(time.Now())
+	today, err := session.New(b.Graph, nil).Today(time.Now())
 	if err != nil {
 		return err
 	}
-
-	var results []evals.Result
-	err = c.withFakes(b, *rulesPath, func(m cli.Model, t session.Tools) error {
-		results, err = evals.Scenarios(ctx, b, m, t, agent.Evals, today)
+	// Everything that can be wrong is found before the model loads, which takes a while.
+	if err := evals.Check(agent.Evals); err != nil {
 		return err
-	})
+	}
+	if _, err := evals.Pretend(b.Graph, agent.Evals.ToolResults); err != nil {
+		return err
+	}
+	m, err := c.open()
+	if err != nil {
+		return err
+	}
+	defer m.Close()
+	results, err := evals.Scenarios(ctx, b, m, agent.Evals, today)
 	if err != nil {
 		return err
 	}

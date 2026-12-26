@@ -22,6 +22,8 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/evals"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/nlutest"
 	"github.com/fonoster/answr/nlu"
@@ -59,30 +61,25 @@ func TestFake(t *testing.T) {
 			t.Errorf("the models: %d %s", status, body)
 		}
 
-		// With no rules, every tool fails.
+		// An app that offers no tools.
 		f.call("call-0").says(t, checkup, backup)
 
-		rules, err := os.ReadFile(dental + "fake-tools.json")
-		if err != nil {
-			t.Fatal(err)
-		}
-		f.want(t, 204, http.MethodPut, "/providers/tools", `{"script": `+string(rules)+`}`)
+		tools := clinicTools(t)
 		call := f.call("call-1")
-		call.says(t, checkup, taken)
-		if got := f.want(t, 200, http.MethodGet, "/providers/tools/requests", ""); !strings.Contains(got, `"\"call-1/c1\""`) {
-			t.Errorf("the requests: %s", got)
+		call.tools = tools
+		call.says(t, checkup, taken) // the second answer. The first asks for the tool
+		if len(tools.calls) != 1 || tools.calls[0].Tool != "check_availability" {
+			t.Errorf("the app ran %v", tools.calls)
 		}
-		if second := call.says(t, "yes please", "What's your first and last name?"); second.ID != "chatcmpl-call-1-2" {
-			t.Errorf("the id of the second answer is %s", second.ID)
+		if next := call.says(t, "yes please", "What's your first and last name?"); next.ID != "chatcmpl-call-1-3" {
+			t.Errorf("the id of the third answer is %s", next.ID)
 		}
 
 		f.want(t, 204, http.MethodPost, "/reset", "")
-		if got := f.want(t, 200, http.MethodGet, "/providers/tools/requests", ""); got != `{"requests":[]}` {
-			t.Errorf("the requests after a reset: %s", got)
-		}
 		if again := f.call("call-1").says(t, checkup, backup); again.ID != "chatcmpl-call-1-1" {
 			t.Errorf("the id after a reset is %s", again.ID)
 		}
+		f.want(t, 404, http.MethodPut, "/providers/tools", `{"script": []}`)
 	})
 
 	t.Run("the directory it is in, and SIGTERM", func(t *testing.T) {
@@ -226,13 +223,9 @@ func TestModelFake(t *testing.T) {
 	if out, err := retrain.CombinedOutput(); err != nil {
 		t.Fatalf("answr retrain: %v\n%s", err, out)
 	}
-	rules, err := os.ReadFile(dental + "fake-tools.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	f := start(t, cli.OpenModel, path, "--listen", "127.0.0.1:0")
-	f.want(t, 204, http.MethodPut, "/providers/tools", `{"script": `+string(rules)+`}`)
 	call := f.call("call-1")
+	call.tools = clinicTools(t)
 	call.says(t, "Hi, I'd like to book a cleaning", "day works for you?") // each call has its own wording
 	call.says(t, "Tuesday at ten", "first and last")
 	call.says(t, "Ana Perez", "Shall I book it?")
@@ -240,8 +233,14 @@ func TestModelFake(t *testing.T) {
 	if got := call.says(t, "no that's all, thanks", "Have a great day!"); got.Answr.Status != "ended" {
 		t.Errorf("the status is %q", got.Answr.Status)
 	}
-	if got := f.want(t, 200, http.MethodGet, "/providers/tools/requests", ""); strings.Count(got, `"/tools/book_visit"`) != 1 {
-		t.Errorf("the requests: %s", got)
+	booked := 0
+	for _, c := range call.tools.calls {
+		if c.Tool == "book_visit" {
+			booked++
+		}
+	}
+	if booked != 1 {
+		t.Errorf("booked %d times: %v", booked, call.tools.calls)
 	}
 }
 
@@ -349,43 +348,114 @@ func (f *running) want(t *testing.T, status int, method, path, body string) stri
 type completion struct {
 	ID      string `json:"id"`
 	Choices []struct {
-		Message struct {
-			Content string `json:"content"`
-		} `json:"message"`
+		Message message `json:"message"`
 	} `json:"choices"`
 	Answr struct {
 		Status string `json:"status"`
 	} `json:"answr"`
 }
 
+// toolbox is what an app does with the tools of the dental agent.
+type toolbox struct {
+	names   []string
+	pretend evals.Tools
+	calls   []spec.Call
+}
+
+func clinicTools(t *testing.T) *toolbox {
+	t.Helper()
+	source, err := os.ReadFile(dental + "agent.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := spec.ParseAgent(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph := compiler.ToolsOf(agent)
+	pretend, err := evals.Pretend(graph, agent.Evals.ToolResults)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &toolbox{names: slices.Sorted(maps.Keys(graph.Tools)), pretend: pretend}
+}
+
+func (b *toolbox) run(t *testing.T, name, arguments string) string {
+	t.Helper()
+	call := spec.Call{Tool: name}
+	if err := json.Unmarshal([]byte(arguments), &call.Arguments); err != nil {
+		t.Fatal(err)
+	}
+	b.calls = append(b.calls, call)
+	result, err := b.pretend(t.Context(), call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(map[string]any{"outcome": result.Outcome, "fields": result.Fields})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
 // call is a conversation, which an app sends whole each time.
 type call struct {
 	*running
 	session  string
+	tools    *toolbox // nil for an app that offers none
 	messages []message
 }
 
 type message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role      string     `json:"role"`
+	Content   string     `json:"content"`
+	ToolCalls []toolCall `json:"tool_calls,omitzero"`
+	AnswersTo string     `json:"tool_call_id,omitzero"`
+}
+
+type toolCall struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
 }
 
 func (f *running) call(session string) *call { return &call{running: f, session: session} }
 
-// says sends what the caller says next, and checks a part of the answer.
+// says sends what the caller says next, runs the tools that it takes, and checks a part of the last answer.
 func (c *call) says(t *testing.T, text, want string) completion {
 	t.Helper()
-	c.messages = append(c.messages, message{"user", text})
-	body, err := json.Marshal(map[string]any{"model": "front-desk", "messages": c.messages})
-	if err != nil {
-		t.Fatal(err)
+	c.messages = append(c.messages, message{Role: "user", Content: text})
+	for {
+		request := map[string]any{"model": "front-desk", "messages": c.messages}
+		if c.tools != nil {
+			var tools []any
+			for _, name := range c.tools.names {
+				tools = append(tools, map[string]any{"type": "function", "function": map[string]any{"name": name}})
+			}
+			request["tools"] = tools
+		}
+		body, err := json.Marshal(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		status, answer := c.send(t, http.MethodPost, "/v1/chat/completions", c.session, string(body))
+		var got completion
+		if err := json.Unmarshal([]byte(answer), &got); err != nil || status != 200 || len(got.Choices) != 1 {
+			t.Fatalf("%q: %d %s, %v", text, status, answer, err)
+		}
+		m := got.Choices[0].Message
+		c.messages = append(c.messages, m)
+		if len(m.ToolCalls) == 0 {
+			if !strings.Contains(m.Content, want) {
+				t.Fatalf("%q: got %s\nwant %s", text, answer, want)
+			}
+			return got
+		}
+		for _, tool := range m.ToolCalls {
+			c.messages = append(c.messages, message{Role: "tool", AnswersTo: tool.ID, Content: c.tools.run(t, tool.Function.Name, tool.Function.Arguments)})
+		}
 	}
-	status, answer := c.send(t, http.MethodPost, "/v1/chat/completions", c.session, string(body))
-	var got completion
-	if err := json.Unmarshal([]byte(answer), &got); err != nil || status != 200 || len(got.Choices) != 1 ||
-		!strings.Contains(got.Choices[0].Message.Content, want) {
-		t.Fatalf("%q: %d %s, %v\nwant %s", text, status, answer, err, want)
-	}
-	c.messages = append(c.messages, message{"assistant", got.Choices[0].Message.Content})
-	return got
 }

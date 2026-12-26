@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../spec/agent.schema.json
-# Order support for an invented online shop. Its tools answer from fake-tools.json.
+# Order support for an invented online shop.
 answr: '0.1'
 name: Pinewick Home
 language: en-US
@@ -135,6 +135,17 @@ call:
 policy:
   variety: 0.7
 evals:
+  # What the tools pretend to answer in answr run, eval and compile. The first one whose parameters the call has, answers.
+  toolResults:
+  - {"tool": "find_order", "parameters": {"name": "Nora Fields"}, "result": {"outcome": "on_the_way", "fields": {"arrival_day": "thursday"}}}
+  - {"tool": "find_order", "parameters": {"name": "Owen Bennett"}, "result": {"outcome": "delivered", "fields": {"delivered_day": "tuesday"}}}
+  - {"tool": "find_order", "parameters": {"name": "Dana Brooks"}, "result": {"outcome": "preparing"}}
+  - {"tool": "find_order", "result": {"outcome": "not_found"}}
+  - {"tool": "check_delivery_day", "parameters": {"day": "wednesday"}, "result": {"outcome": "full", "fields": {"offer_day": "friday"}}}
+  - {"tool": "check_delivery_day", "result": {"outcome": "open"}}
+  - {"tool": "change_delivery", "result": {"outcome": "changed"}}
+  - {"tool": "cancel_order", "result": {"outcome": "canceled"}}
+  - {"tool": "start_return", "result": {"outcome": "started"}}
   scenarios:
   - ref: where-is-it
     conversation:

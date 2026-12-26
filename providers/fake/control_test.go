@@ -26,16 +26,14 @@ func TestControl(t *testing.T) {
 	}
 
 	for name, body := range map[string]string{
-		"llm":   `{"script": [{"content": "scripted"}, {"tool_calls": [{"name": "hand_back", "arguments": {"intent": "hours"}}], "stop": "length"}]}`,
-		"tools": `{"script": [{"tool": "a", "arguments": {"day": "friday"}, "outcome": "scripted", "fields": {"first_time": "10:30"}}]}`,
-		"tts":   `{"delayMs": 1}`,
-		"stt":   `{"script": [{"atMs": 1, "text": "scripted", "final": true, "language": "en-US", "onFinalize": false}]}`,
+		"llm": `{"script": [{"content": "scripted"}, {"tool_calls": [{"name": "hand_back", "arguments": {"intent": "hours"}}], "stop": "length"}]}`,
+		"tts": `{"delayMs": 1}`,
+		"stt": `{"script": [{"atMs": 1, "text": "scripted", "final": true, "language": "en-US", "onFinalize": false}]}`,
 	} {
 		wantStatus(t, put(name, body), http.StatusNoContent)
 	}
 	wantScripted := func() {
 		t.Helper()
-		wantJSON(t, do(t, http.MethodPost, p.Tools.URL()+"/tools/a", `{"day": "friday"}`).body, `{"outcome": "scripted", "fields": {"first_time": "10:30"}}`)
 		if got := len(p.LLM.behavior.Script); got != 2 {
 			t.Errorf("the LLM has %d replies, want 2", got)
 		}
@@ -46,9 +44,8 @@ func TestControl(t *testing.T) {
 		{"llm", `{"dealyMs": 200}`, `unknown key "dealyMs"`},
 		{"llm", `{"script": [{"contents": "x"}]}`, `unknown key "contents" in /script/0`},
 		{"llm", `{"script": [{"content": "x", "stop": "soon"}]}`, `script entry 1: stop can't be "soon"`},
-		{"tools", `{"script": [{"tool": "a", "outcome": "x", "status": 200}]}`, `script entry 1: a rule has either outcome or status`},
-		{"tools", `{"failNext": "auth"}`, `failNext can't be "auth"`},
-		{"tools", `{"delayMs": -1}`, `delayMs can't be -1`},
+		{"tts", `{"failNext": "auth"}`, `failNext can't be "auth"`},
+		{"tts", `{"delayMs": -1}`, `delayMs can't be -1`},
 	} {
 		a := put(c.name, c.body)
 		wantStatus(t, a, http.StatusBadRequest)
@@ -66,38 +63,34 @@ func TestControl(t *testing.T) {
 		wantJSON(t, a.body, `{"error": {"code": "not_found", "message": "unknown provider \"sst\""}}`)
 	}
 
-	p.Tools.reset()
-	do(t, http.MethodPost, p.Tools.URL()+"/tools/book_visit", `{"day": "friday"}`,
-		"Idempotency-Key", `"s1/c1"`, "Authorization", "Bearer "+fakeKey, "X-Api-Key", fakeKey, "X-Clinic-Token", fakeKey)
-	do(t, http.MethodGet, p.Tools.URL()+"/tools/find?day=friday", "")
-	body := requests("tools")
+	said := do(t, http.MethodPost, p.LLM.URL()+"/v1/chat/completions?x=1", `{"model": "m", "messages": [{"role": "user", "content": "Hi"}]}`,
+		"Authorization", "Bearer "+fakeKey, "X-Api-Key", fakeKey)
+	if !strings.Contains(said.body, "scripted") {
+		t.Errorf("the LLM says %s", said.body)
+	}
+	body := requests("llm")
 	if strings.Contains(body, fakeKey) {
 		t.Errorf("the control API shows a key: %s", body)
 	}
 	list := parsed(t, body).(object)["requests"].([]any)
-	if len(list) != 2 {
-		t.Fatalf("got %d requests, want 2", len(list))
+	if len(list) != 1 {
+		t.Fatalf("got %d requests, want 1", len(list))
 	}
-	first, second := list[0].(object), list[1].(object)
+	first := list[0].(object)
 	headers := first["headers"].(object)
-	delete(headers, "Accept-Encoding") // from Go's client, as is the next one
+	delete(headers, "Accept-Encoding") // from Go's client, as are the next two
 	delete(headers, "User-Agent")
-	if want := (object{
-		"Idempotency-Key": `"s1/c1"`, "Content-Length": "17",
-		"Authorization": "[redacted]", "X-Api-Key": "[redacted]", "X-Clinic-Token": "[redacted]",
-	}); !reflect.DeepEqual(headers, want) {
+	delete(headers, "Content-Length")
+	if want := (object{"Authorization": "[redacted]", "X-Api-Key": "[redacted]"}); !reflect.DeepEqual(headers, want) {
 		t.Errorf("got headers %v, want %v", headers, want)
 	}
 	if at, _ := first["at"].(float64); at < 1.7e12 {
 		t.Errorf("at is %v, not unix ms", first["at"])
 	}
-	if first["method"] != "POST" || first["path"] != "/tools/book_visit" || !reflect.DeepEqual(first["body"], object{"day": "friday"}) {
+	if first["method"] != "POST" || first["path"] != "/v1/chat/completions?x=1" || first["body"].(object)["model"] != "m" {
 		t.Errorf("got %v", first)
 	}
-	if second["path"] != "/tools/find?day=friday" {
-		t.Errorf("got %v", second)
-	}
-	if got := p.Tools.Requests()[0].Headers.Get("Authorization"); got != "Bearer "+fakeKey {
+	if got := p.LLM.Requests()[0].Headers.Get("Authorization"); got != "Bearer "+fakeKey {
 		t.Errorf("Requests() has the key %q", got)
 	}
 
@@ -116,16 +109,12 @@ func TestControl(t *testing.T) {
 		wantStatus(t, a, http.StatusOK)
 		return a.body
 	}
-	if got := ask(); !strings.Contains(got, "scripted") {
-		t.Errorf("the LLM says %s", got)
-	}
 	stream, err := p.STT.Listen(t.Context(), providers.Listen{Rate: 8000})
 	if err != nil {
 		t.Fatal(err)
 	}
 	stream.Close()
-	wantStatus(t, put("tools", `{"script": [{"tool": "a", "outcome": "scripted"}]}`), http.StatusNoContent)
-	names := []string{"llm", "tools", "tts", "stt"}
+	names := []string{"llm", "tts", "stt"}
 	for _, name := range names {
 		if len(parsed(t, requests(name)).(object)["requests"].([]any)) == 0 {
 			t.Errorf("%s was not asked before the reset", name)
@@ -141,11 +130,11 @@ func TestControl(t *testing.T) {
 	if p.TTS.behavior.DelayMs != 0 || p.STT.behavior.Script != nil {
 		t.Error("the voice or the recognizer kept its behavior")
 	}
-	wantStatus(t, do(t, http.MethodPost, p.Tools.URL()+"/tools/a", `{"day": "friday"}`), http.StatusNotFound)
 
 	// A missing key takes its default: PUT replaces all.
-	wantStatus(t, put("tools", `{"rejectKey": true}`), http.StatusNoContent)
-	wantStatus(t, do(t, http.MethodPost, p.Tools.URL()+"/tools/a", `{}`), http.StatusUnauthorized)
-	wantStatus(t, put("tools", `{}`), http.StatusNoContent)
-	wantStatus(t, do(t, http.MethodPost, p.Tools.URL()+"/tools/a", `{}`), http.StatusNotFound)
+	const hi = `{"model": "m", "messages": [{"role": "user", "content": "Hi"}]}`
+	wantStatus(t, put("llm", `{"rejectKey": true}`), http.StatusNoContent)
+	wantStatus(t, do(t, http.MethodPost, p.LLM.URL()+"/v1/chat/completions", hi), http.StatusUnauthorized)
+	wantStatus(t, put("llm", `{}`), http.StatusNoContent)
+	ask()
 }

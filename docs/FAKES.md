@@ -1,9 +1,9 @@
 # Fake providers
 
-Package `providers/fake` has an LLM, tools, a voice and a recognizer for tests. They answer what you script, can be slow
+Package `providers/fake` has an LLM, a voice and a recognizer for tests. They answer what you script, can be slow
 and can fail, and remember what they were asked. They use loopback and nothing else, and cost nothing.
 
-**A fake proves mechanics, never quality.** It shows that a timeout is handled or that a tool is called once. How well an
+**A fake proves mechanics, never quality.** It shows that a timeout is handled or that nothing is said twice. How well an
 agent converses is for the benchmark agents and their evals.
 
 ## Run it as a server
@@ -56,44 +56,11 @@ hour after its last request, or 10 minutes after it once it is over.
 
 ### Hold a call
 
-First say what the tools answer, over the [control API](#control-api). It is on the same address, and there is no other way to
-script them. Without rules every tool fails, and the agent says that it can't reach its system. All agents share the rules.
+It takes the same calls as `answr serve`, and **your app runs the tools**, or pretends to. [This one](SERVE.md#book-a-visit) works with both.
+`POST /reset` starts again, with no calls and no scripts.
 
-```bash
-jq '{script: .}' examples/dental/fake-tools.json | curl -X PUT localhost:26797/providers/tools -d @-
-```
-
-An app picks a new `Answr-Session` for each call, and sends **the whole conversation** each time:
-
-```bash
-call='[]'
-say() {
-  call=$(jq -c --arg text "$1" '. + [{role: "user", content: $text}]' <<< "$call")
-  answer=$(jq '{model: "front-desk", messages: .}' <<< "$call" |
-    curl -s localhost:26797/v1/chat/completions -H "Content-Type: application/json" -H "Answr-Session: call-1" -d @-)
-  call=$(jq -c --argjson answer "$answer" '. + [$answer.choices[0].message | {role, content}]' <<< "$call")
-  jq -r '"\(.answr.status): \(.choices[0].message.content)"' <<< "$answer"
-}
-say "I want a checkup on Friday at nine"
-say "yes please"
-say "Ana Perez"
-say "yes"
-say "no that's all, thanks"
-```
-```text
-open: Sorry, that time is taken. The closest I have is Friday at ten thirty. Would that work?
-open: What's your first and last name?
-open: So that's a checkup on Friday at ten thirty. Shall I book it?
-open: You're all set for Friday at ten thirty. If you're new here, please come ten minutes early to fill in a form. Is there anything else I can help you with?
-ended: Thanks for calling. Have a great day!
-```
-
-Send the whole history, with the words that the agent gave, and not only the last messages. It is how Answr knows
-[which answers the caller heard](ARCHITECTURE.md#llm-interface). If your app says something by itself while it waits, keep it
-generic, such as "One moment, please.": a filler with the agent's own words counts as proof that the caller heard the answer.
-
-`curl localhost:26797/providers/tools/requests` then lists what was asked of the tools. The `Idempotency-Key` tells the calls
-apart: `"call-1/c1"` is the first request of `call-1`. `POST /reset` starts again, with no sessions and no rules.
+If your app says something by itself while it waits, keep it generic, such as "One moment, please.": a filler with the agent's own words
+counts as proof that the caller heard the answer.
 
 **A sentence that the agent has no answer for goes to the fake LLM**, when the bundle has a `live.json`. Script what it says, or
 what it hands back to the agent:
@@ -138,7 +105,7 @@ if err != nil {
 defer p.Close()
 ```
 
-`p.LLM` and `p.Tools` are servers, each on a free port of 127.0.0.1. `p.TTS` and `p.STT` are fakes inside the process: a
+`p.LLM` is a server on a free port of 127.0.0.1. `p.TTS` and `p.STT` are fakes inside the process: a
 `providers.TTS` and a `providers.STT`. Two `Start()` share nothing.
 
 Each one has `Set`, which replaces its whole behavior, and `Requests`, which lists what it was asked. `p.Reset()` puts every
@@ -162,35 +129,6 @@ Both wire formats, OpenAI's Chat Completions and Anthropic's Messages, answer fr
 - With `stream: true`, Messages answers with the events of a stream.
 - It refuses with 400 what Answr never means to send: no `messages` or no `model`. In Chat Completions, also `stream: true`. In
   Messages, also no `max_tokens`, no `anthropic-version` header, or any of `temperature`, `top_p` and `top_k`.
-
-### Tools
-
-```go
-data, err := os.ReadFile("examples/dental/fake-tools.json")
-// ...
-rules, err := fake.LoadRules(data)
-// ...
-p.Tools.Set(fake.Behavior[fake.Rule]{Script: rules})
-tool.HTTP = p.Tools.HTTP("first_opening") // for a tool of the graph with no http of its own
-```
-
-The first rule that fits answers. A rule fits when every one of its `arguments` has that value in the request. Other
-arguments don't matter, and a rule with none fits any call. Arguments come from the JSON body, or for `GET` and `DELETE` from
-the query, where they are compared as text.
-
-```jsonc
-[
-  // Answers {"outcome": "found", "fields": {"first_time": "10:30"}}
-  { "tool": "first_opening", "arguments": { "day": "friday" }, "outcome": "found", "fields": { "first_time": "10:30" } },
-  // A service with its own answers: status, with body (any JSON) or text (sent as it is), and headers
-  { "tool": "find_order", "status": 404, "body": { "message": "no such order" }, "headers": { "X-Shard": "2" } }
-]
-```
-
-Nothing is remembered between calls. What was booked is in `p.Tools.Requests()`.
-
-`answr run <bundle> --tools <file>` answers every tool of the agent from a file with the same rules. For a tool whose
-outcomes have `when`, give a rule `status` and `body` as the real service would: `when` is tried before `outcome`.
 
 ### Voice
 
@@ -228,17 +166,16 @@ The same four keys for each fake, in Go and in the control API. Every one is opt
 | `script` of | Entries | When it runs out, or nothing fits |
 | :--- | :--- | :--- |
 | `llm` | In order: `content`, `tool_calls` or both. `"stop": "length"` or `"refusal"` ends it that way | `Echo: <last user message>`. In `answr-fake`, 404 `no_script` |
-| `tools` | Rules, never used up: `tool`, `arguments`, then `outcome` and `fields`, or `status` with `body` or `text`, and `headers` | 404 `no_rule` |
 | `stt` | `atMs`, `text`, `final` (default true), `language` (default the one asked for), `onFinalize` (only on a `Finalize()` after `atMs`), `words` (each with `text`, `confidence`, `startMs` and `endMs`; default none) | Nothing more is heard |
 
-| Failure | LLM and tools | Voice and recognizer |
+| Failure | LLM | Voice and recognizer |
 | :--- | :--- | :--- |
 | `provider_unavailable` | 503 | An `Error` of that kind from `Speak` or `Listen` |
 | `bad_request` | 400 | The same |
 | `provider_timeout` | Held open with no answer until the client leaves | `Speak` waits for its context. `Listen` accepts audio and hears nothing |
 | `rejectKey` | 401, with a message that repeats the key, as careless providers do | An `Error` with `KindAuth` |
 
-A failed request takes nothing from the script, and is in the list of requests like any other. An unknown key or a rule that
+A failed request takes nothing from the script, and is in the list of requests like any other. An unknown key or an entry that
 can't be is an error. From Go, `Set` panics on one.
 
 ## Control API
@@ -247,27 +184,24 @@ can't be is an error. From Go, `Set` panics on one.
 
 | Request | What it does |
 | :--- | :--- |
-| `PUT /providers/{llm,tools,tts,stt}` | Replaces the whole behavior. A missing key takes its default. 204 |
+| `PUT /providers/{llm,tts,stt}` | Replaces the whole behavior. A missing key takes its default. 204 |
 | `GET /providers/{name}/requests` | What it was asked, oldest first |
 | `POST /reset` | The same as `Reset()`. In `answr-fake` it first waits for the turns that are running, and also forgets every session. 204 |
 
 `CONTROL` is `http://localhost:26797` for `answr-fake`.
 
 ```bash
-curl -X PUT "$CONTROL/providers/tools" -d '{
-  "delayMs": 200,
-  "script": [{ "tool": "first_opening", "arguments": { "day": "friday" }, "outcome": "found", "fields": { "first_time": "10:30" } }]
-}'
-curl "$CONTROL/providers/tools/requests"
+curl -X PUT "$CONTROL/providers/llm" -d '{ "delayMs": 200, "script": [{ "content": "Sure, parrots are welcome." }] }'
+curl "$CONTROL/providers/llm/requests"
 ```
 
 ```json
-{"requests": [{"at": 1766600000000, "method": "POST", "path": "/tools/first_opening", "headers": {"Idempotency-Key": "\"s1/c1\""}, "body": {"day": "friday"}}]}
+{"requests": [{"at": 1766600000000, "method": "POST", "path": "/v1/chat/completions", "headers": {"Authorization": "[redacted]"}, "body": {"model": "openai/gpt-oss-20b", "messages": []}}]}
 ```
 
-- `at` is unix ms, and `path` has the query. A body that isn't JSON is shown as a string.
+- `at` is unix ms. A body that isn't JSON is shown as a string.
 - Every header is listed by name, but only `Accept`, `Accept-Encoding`, `Anthropic-Version`, `Content-Length`,
-  `Content-Type`, `Idempotency-Key` and `User-Agent` show their value. Any other may hold a key, so it reads `[redacted]`.
+  `Content-Type` and `User-Agent` show their value. Any other may hold a key, so it reads `[redacted]`.
   `Requests()` in Go has every value.
 - The voice and the recognizer have only `at` and `body`: `text`, `voice`, `language` and `rate`, or `model`, `language` and
   `rate`.

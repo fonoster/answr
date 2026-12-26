@@ -153,7 +153,7 @@ func merged(base, over map[string]jsontext.Value) map[string]jsontext.Value {
 func toolsOf(a *spec.Agent, fields map[string]map[string]map[string]spec.Field) (spec.Ordered[spec.Tool], spec.Problems) {
 	out, declared := spec.Ordered[spec.Tool]{}, map[[3]string]bool{}
 	for _, t := range a.Tools {
-		tool := spec.Tool{Description: t.Description, Effect: t.Effect, Parameters: t.Parameters, HTTP: t.HTTP, Outcomes: spec.Ordered[spec.Outcome]{}}
+		tool := spec.Tool{Description: t.Description, Effect: t.Effect, Parameters: t.Parameters, Outcomes: spec.Ordered[spec.Outcome]{}}
 		for _, o := range t.Outcomes {
 			outcome := spec.Outcome{Description: o.Value.Description, When: o.Value.When}
 			for name, schema := range o.Value.Fields {

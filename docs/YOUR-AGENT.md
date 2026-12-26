@@ -1,10 +1,9 @@
 # Your agent in one file
 
-An agent is one file. Get this example, and the pretend answers of its tool, in the folder of Answr:
+An agent is one file. Get this example, in the folder of Answr:
 
 ```sh
 curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent.yaml
-curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent-tools.json
 ```
 
 ```yaml
@@ -36,6 +35,9 @@ tools:
     outcomes:
       booked: { description: The visit is booked. }
       full: { description: Nothing is open that day. }
+evals:
+  toolResults: # what the tools pretend to answer
+    - { tool: book_visit, result: { outcome: booked } }
 ```
 
 Compile it, which is when the LLM writes the conversation and the voice records it. That costs money, never more than
@@ -60,32 +62,40 @@ An intent is one thing that a caller may want. One phrase in five is kept only f
 wrote those too, and real callers can be harder. When it's unsure, the agent doesn't act: `call.llm` answers. If it understands less
 than 90% right, or gets more than 2% wrong, you get a warning, and the agent is still made.
 
-This agent has no booking service yet, so `my-agent-tools.json` says what its tool [answers](FAKES.md#tools):
-
-```json
-[{ "tool": "book_visit", "outcome": "booked" }]
-```
-
-Talk to it in your terminal, and serve it to your app. `answr serve` takes the same file, because it is next to the bundle:
+Talk to it in your terminal. Nothing is really booked: its tool answers what `evals.toolResults` says.
 
 ```sh
-./answr run my-agent.answr --tools my-agent-tools.json
+./answr run my-agent.answr my-agent.yaml
+```
+
+To talk with your voice, follow the last two steps of the [README](../README.md#full-experience).
+
+## Run real tools
+
+**Answr never runs a tool. Your app does**, as with any LLM. Serve the agent:
+
+```sh
 ./answr serve my-agent.answr
 ```
 
-Your app calls it like any OpenAI-style API:
+Your app calls it like any OpenAI-style API, and says which tools it can run:
 
 ```sh
 curl localhost:26797/v1/chat/completions \
-  -H "Content-Type: application/json" -H "Answr-Session: call-1" \
-  -d '{"model": "my-agent", "messages": [{"role": "user", "content": "Are you open on Friday?"}]}'
+  -H "Content-Type: application/json" \
+  -d '{"model": "my-agent", "messages": [{"role": "user", "content": "Are you open on Friday?"}],
+       "tools": [{"type": "function", "function": {"name": "book_visit"}}]}'
 ```
 
-- **To call a real service**, give the tool an [`http`](../spec/agent.md#a-tool-over-http), compile again, and take
-  `my-agent-tools.json` away. With both, `answr serve` refuses to start, so that no booking is lost.
+When the caller has agreed, the answer has a `tool_calls` for `book_visit`. Your app books the visit, and sends back
+`{"outcome": "booked"}` or `{"outcome": "full"}`. [`SERVE.md`](SERVE.md#book-a-visit) has a whole app that does it, in 40 lines, and
+[`LOCAL-SPEECH.md`](LOCAL-SPEECH.md) one that you talk to. **Run each tool call id only once**, or you book twice.
+
+## More
+
 - **`call.llm` says one short piece** in the middle of a reply. It never books: only the steps that were compiled call a tool.
-- **`answr eval` plays scripted calls**, once the agent file has some, as [the dental agent](../examples/dental/agent.yaml) does. With
-  `--tools`, `answr compile` plays them too, and the LLM mends what fails.
+- **`answr eval` plays scripted calls**, once the agent file has some, as [the dental agent](../examples/dental/agent.yaml) does.
+  `answr compile` plays them too, and the LLM mends what fails.
 - **`answr retrain` makes a bundle again** from a finished graph and its phrasings, without an LLM.
 - **Two things aren't written by `answr compile` yet**, and the ready-made dental agent has them by hand: remembering what a caller says
   [for the whole call](../spec/answr.md#how-long-a-value-is-kept), also before a task, and [replies that depend on the
@@ -98,7 +108,7 @@ curl localhost:26797/v1/chat/completions \
 | :--- | :--- | :--- | :--- |
 | `build.llm` | Writes the conversation | `anthropic/claude-opus-5-6`, or [another with a known price](../compiler/price.go) | `ANTHROPIC_API_KEY`, or that of the other |
 | `call.llm` | Answers what nobody planned | `groq/`, `openai/` or `gemini/` | `GROQ_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` |
-| `call.stt` | Hears | `deepgram/` | `DEEPGRAM_API_KEY` |
+| `call.stt` | Hears | `deepgram/<Flux model>` or `elevenlabs/scribe_v3_live` | `DEEPGRAM_API_KEY` or `ELEVENLABS_API_KEY` |
 | `call.voice` | Speaks | `deepgram/` or `elevenlabs/<model>/<voice id>` | `DEEPGRAM_API_KEY` or `ELEVENLABS_API_KEY` |
 
 Without the key of `call.llm`, the agent says one of its backup lines instead.

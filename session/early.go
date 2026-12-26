@@ -60,7 +60,7 @@ func (s *Session) askEarly(ctx context.Context, ends int64) {
 			s.early.stop()
 			return
 		case spec.AskLive:
-			turn := liveTurn(asked, state, s.talkBefore(*heard))
+			turn := s.liveTurn(asked, state, s.talkBefore(*heard))
 			if s.early.isAbout(turn) || s.early.asked == maxEarly {
 				return
 			}

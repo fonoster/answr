@@ -7,7 +7,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,7 +15,6 @@ import (
 
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/nlu/onnx"
-	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -108,8 +106,8 @@ func AgentName(path string) (string, error) {
 }
 
 // Check finds what is wrong in a bundle before the model loads, all but one thing: that it was made for that model.
-func Check(b *spec.Bundle, t session.Tools) error {
-	agent, err := session.Load(b, claimed(b.Manifest.NLU.Model), t, nil)
+func Check(b *spec.Bundle) error {
+	agent, err := session.Load(b, claimed(b.Manifest.NLU.Model), nil)
 	if err == nil {
 		_, err = agent.Today(time.Now())
 	}
@@ -123,15 +121,4 @@ func (c claimed) Model() spec.MatchModel { return spec.MatchModel(c) }
 
 func (claimed) Embed(context.Context, string) ([]float32, error) {
 	return nil, errors.New("the matching model isn't loaded")
-}
-
-// OnFakes is a copy of a graph where the fakes answer every tool, also one with an http of its own.
-func OnFakes(g *spec.Graph, t *fake.Tools) *spec.Graph {
-	out := *g
-	out.Tools = maps.Clone(g.Tools)
-	for name, tool := range out.Tools {
-		tool.HTTP = t.HTTP(name)
-		out.Tools[name] = tool
-	}
-	return &out
 }

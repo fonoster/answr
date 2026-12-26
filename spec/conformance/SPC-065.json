@@ -3,31 +3,10 @@
   "title": "A variable goes anywhere in a value, and gives it its type",
   "format": "server",
   "rows": [
-    {
-      "env": {"HOST": "0.0.0.0", "LLM": "true", "DIR": "it: # {is", "TWICE": "${HOST}"},
-      "text": "listen: \"${HOST}:${PORT:-9090}\"\nagents:\n  text: \"${DIR}/a.answr\"\n  empty: \"a${NOTHING:-}.answr\"\n  once: \"${TWICE}\"\n  other: \"$HOST ${not-a-name} ${HOST\"\nllm: { enabled: \"${LLM}\" }\n",
-      "value": {"listen": "0.0.0.0:9090", "agents": {"text": "it: # {is/a.answr", "empty": "a.answr", "once": "${HOST}", "other": "$HOST ${not-a-name} ${HOST"}, "llm": {"enabled": true}},
-      "problems": []
-    },
-    {
-      "env": {"LLM": ""},
-      "text": "agents: { a: a.answr }\nllm: { enabled: \"${LLM:-false}\" }\n",
-      "value": {"listen": "127.0.0.1:26797", "agents": {"a": "a.answr"}, "llm": {"enabled": false}},
-      "problems": []
-    },
-    {
-      "text": "agents: { a: \"${NOTHING:-}\" }\n",
-      "problems": [{"code": "schema", "path": "/agents/a"}]
-    },
-    {
-      "env": {"LLM": "often"},
-      "text": "agents: { a: a.answr }\nllm: { enabled: \"${LLM}\" }\n",
-      "problems": [{"code": "schema", "path": "/llm/enabled"}]
-    },
-    {
-      "env": {"AGENT": "front-desk"},
-      "text": "agents: { \"${AGENT}\": a.answr }\n",
-      "problems": [{"code": "schema", "path": "/agents"}]
-    }
+    {"env": {"HOST": "0.0.0.0", "LLM": "true", "DIR": "it: # {is", "TWICE": "${HOST}"}, "text": "listen: \"${HOST}:${PORT:-9090}\"\nagents:\n  text: \"${DIR}/a.answr\"\n  empty: \"a${NOTHING:-}.answr\"\n  once: \"${TWICE}\"\n  other: \"$HOST ${not-a-name} ${HOST\"\nllm: { enabled: \"${LLM}\" }\n", "value": {"listen": "0.0.0.0:9090", "agents": {"text": "it: # {is/a.answr", "empty": "a.answr", "once": "${HOST}", "other": "$HOST ${not-a-name} ${HOST"}, "llm": {"enabled": true}}, "problems": []},
+    {"env": {"LLM": ""}, "text": "agents: { a: a.answr }\nllm: { enabled: \"${LLM:-false}\" }\n", "value": {"listen": "127.0.0.1:26797", "agents": {"a": "a.answr"}, "llm": {"enabled": false}}, "problems": []},
+    {"text": "agents: { a: \"${NOTHING:-}\" }\n", "problems": [{"code": "schema", "path": "/agents/a"}]},
+    {"env": {"LLM": "often"}, "text": "agents: { a: a.answr }\nllm: { enabled: \"${LLM}\" }\n", "problems": [{"code": "schema", "path": "/llm/enabled"}]},
+    {"env": {"AGENT": "front-desk"}, "text": "agents: { \"${AGENT}\": a.answr }\n", "problems": [{"code": "schema", "path": "/agents"}]}
   ]
 }

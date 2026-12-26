@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../spec/agent.schema.json
-# La administración de unos departamentos inventados, que pasa llamadas a una persona. Sus herramientas responden desde fake-tools.json.
+# La administración de unos departamentos inventados, que pasa llamadas a una persona.
 answr: '0.1'
 name: Residencial Los Almendros
 language: es
@@ -165,6 +165,16 @@ call:
 policy:
   variety: 0.7
 evals:
+  # What the tools pretend to answer in answr run, eval and compile. The first one whose parameters the call has, answers.
+  toolResults:
+  - {"tool": "report_repair", "result": {"outcome": "registered"}}
+  - {"tool": "find_repair", "parameters": {"name": "Elena Vargas"}, "result": {"outcome": "scheduled", "fields": {"visit_day": "wednesday", "visit_part": "morning"}}}
+  - {"tool": "find_repair", "parameters": {"name": "Hugo Paredes"}, "result": {"outcome": "waiting_for_part"}}
+  - {"tool": "find_repair", "result": {"outcome": "not_found"}}
+  - {"tool": "check_viewing", "parameters": {"day": "friday", "time": "10:00"}, "result": {"outcome": "taken", "fields": {"offer_time": "12:00"}}}
+  - {"tool": "check_viewing", "result": {"outcome": "open"}}
+  - {"tool": "book_viewing", "result": {"outcome": "booked"}}
+  - {"tool": "call_manager", "result": {"outcome": "answered"}}
   scenarios:
   - ref: reportar
     conversation:

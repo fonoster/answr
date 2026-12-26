@@ -95,7 +95,7 @@ type Say struct {
 	Text   string `json:"text"`
 }
 
-// Call runs a tool. The call id is a part of the idempotency key, with the session id. A retry has the same one.
+// Call asks the host to have a tool run. A retry has the same call id.
 type Call struct {
 	Call      string `json:"call"`
 	Tool      string `json:"tool"`

@@ -55,7 +55,6 @@ export ANTHROPIC_API_KEY=... GROQ_API_KEY=... DEEPGRAM_API_KEY=...
 
 ```sh
 curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent.yaml
-curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent-tools.json
 ```
 
 Edit it as you like. This is its start:
@@ -98,7 +97,8 @@ curl -fLO https://github.com/fonoster/answr/releases/latest/download/playground-
 uv run playground-live.py
 ```
 
-Its bookings are pretend, until you [give it a real service](docs/YOUR-AGENT.md).
+Its bookings are pretend. Answr asks for a tool and your app runs it, so [real ones](docs/YOUR-AGENT.md#run-real-tools) go in your
+app.
 
 ## What you get
 
@@ -136,7 +136,8 @@ flowchart LR
 ## Connect your own app
 
 - **[Pipecat](docs/PIPECAT.md)**: speech to speech, or Answr as its LLM, with any recognizer and voice.
-- **Anything that speaks OpenAI's API**: [Chat Completions and Realtime](docs/SERVE.md), on your own server.
+- **[Free speech on your computer](docs/LOCAL-SPEECH.md)**, with Whisper and Kokoro. No key and no account.
+- **Anything that speaks OpenAI's API**: [Chat Completions and Realtime](docs/SERVE.md), on your own server. Your app runs the tools.
 - **Your tests**: [`answr-fake`](docs/FAKES.md) is the real engine with scripted models, free and fast.
 
 ## Learn more

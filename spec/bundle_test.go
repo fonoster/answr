@@ -503,13 +503,10 @@ func TestHostileBundles(t *testing.T) {
 		{"/handlers/no", `{}`, "/handlers/no/0: missing properties 'from', 'say', 'option', 'set'"},
 		{"/flows/book_visit/steps", `{}`, "/flows/book_visit/steps/0: missing property 'id'"},
 		{"/flows/book_visit/steps", `{"id":1}`, "/flows/book_visit/steps/0/id: got number, want string"},
-		{"/tools/check_availability/outcomes/open/when/status", `0`,
-			"/tools/check_availability/outcomes/open/when/status/0: minimum: got 0, want 100"},
 		{"/slots/day/cues", `0`, "/slots/day/cues/0: got number, want string"},
 	} {
 		t.Run(c.list[1:]+" full of "+c.item, func(t *testing.T) {
 			graph := string(change(t, files["graph.json"],
-				patch{"add", "/tools/check_availability/outcomes/open/when", map[string]any{}},
 				patch{"add", jsontext.Pointer(c.list), "@"}))
 			items := strings.Repeat(","+c.item, (256<<10-len(graph))/(len(c.item)+1))
 			graph = replaceOnce(t, graph, `"@"`, "["+items[1:]+"]")

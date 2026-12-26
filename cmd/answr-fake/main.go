@@ -21,7 +21,6 @@ import (
 	"github.com/fonoster/answr/providers"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/providers/openai"
-	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 	"github.com/fonoster/answr/speech"
@@ -30,7 +29,7 @@ import (
 const usage = `Usage: answr-fake <bundle>... [--listen <address>]
 
 Serves agents over HTTP to test an app against, with the control API of docs/FAKES.md on the same address. It calls no
-real service. A bundle is a .answr file, or a directory with its files. The name of an agent is the last part of its path,
+real service, and your app runs the tools. A bundle is a .answr file, or a directory with its files. The name of an agent is the last part of its path,
 without .answr.
 
 Flags:
@@ -59,7 +58,6 @@ func (c command) run(ctx context.Context, args []string) int {
 type source struct {
 	name   string
 	bundle *spec.Bundle
-	tools  *tools.Runner
 }
 
 func (c command) serve(ctx context.Context, args []string) error {
@@ -84,7 +82,7 @@ func (c command) serve(ctx context.Context, args []string) error {
 	// Everything that can be wrong is found before the model loads, which takes a while.
 	var sources []source
 	for i, path := range paths {
-		s, err := prepare(path, fakes.Tools)
+		s, err := prepare(path)
 		if err != nil {
 			return err
 		}
@@ -108,7 +106,7 @@ func (c command) serve(ctx context.Context, args []string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
-		agent, err := session.Load(s.bundle, m, s.tools, llm)
+		agent, err := session.Load(s.bundle, m, llm)
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
@@ -134,7 +132,7 @@ func (c command) serve(ctx context.Context, args []string) error {
 	case <-ctx.Done():
 	}
 	server.Close()
-	// A turn goes on when its client leaves. It has to end before the model closes, and without its tools it does soon.
+	// A turn goes on when its client leaves. It has to end before the model closes, and without its LLM it does soon.
 	fakes.Close()
 	e.Reset()
 	return err
@@ -160,19 +158,15 @@ func namesOf(paths []string) ([]string, error) {
 }
 
 // prepare reads a bundle and checks it.
-func prepare(path string, t *fake.Tools) (source, error) {
+func prepare(path string) (source, error) {
 	b, err := cli.OpenBundle(path)
 	if err != nil {
 		return source{}, err
 	}
-	runner, err := tools.New(cli.OnFakes(b.Graph, t), nil)
-	if err != nil {
+	if err := cli.Check(b); err != nil {
 		return source{}, fmt.Errorf("%s: %w", path, err)
 	}
-	if err := cli.Check(b, runner); err != nil {
-		return source{}, fmt.Errorf("%s: %w", path, err)
-	}
-	return source{bundle: b, tools: runner}, nil
+	return source{bundle: b}, nil
 }
 
 // liveLLM asks the fake what the bundle would ask its provider. It is nil for a bundle with backup lines only.

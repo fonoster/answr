@@ -62,7 +62,7 @@ function collectNotes(tag) {
   for (const { title, number } of pulls) {
     const match = title.match(/^(\w+)(\([^)]*\))?!?:\s*(.+)$/);
     const section = match && sections.find((s) => s.type === match[1].toLowerCase());
-    if (!section || match[2] === "(demos)") continue; // demos/ isn't part of a release
+    if (!section || match[2] === "(demos)") continue; // a card is for what Answr itself does
     const message = match[3].replace(/`/g, "");
     // Capitalize prose, but leave identifiers like agent.yaml as written.
     const prose = !/[._/-]/.test(message.split(" ")[0]);

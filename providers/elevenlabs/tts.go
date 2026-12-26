@@ -1,4 +1,4 @@
-// Package elevenlabs speaks with the voices of ElevenLabs.
+// Package elevenlabs speaks with the voices of ElevenLabs, and hears with its realtime models.
 package elevenlabs
 
 import (
@@ -28,7 +28,7 @@ var voiceID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // Config is where ElevenLabs is, the key, and the model that speaks. Any voice can speak with any model.
 type Config struct {
-	Model   string // such as eleven_v4_turbo or eleven_flash_v2_5
+	Model   string // of TTS, such as eleven_v4_turbo or eleven_flash_v2_5
 	BaseURL string // "" is ElevenLabs' own address
 	Key     secret.Value
 }

@@ -87,7 +87,6 @@ type Tool struct {
 	Effect      string           `json:"effect"`
 	Parameters  Schema           `json:"parameters"`
 	Outcomes    Ordered[Outcome] `json:"outcomes"`
-	HTTP        *HTTP            `json:"http,omitzero"` // nil when the client runs the tool
 }
 
 // Outcome is one answer of a tool.
@@ -113,18 +112,9 @@ type fieldObject struct {
 // Allows says that a value of an answer is one of Enum. Without an Enum, any is.
 func (f Field) Allows(value any) bool { return f.Enum == nil || slices.Contains(f.Enum, value) }
 
-// When is how an HTTP answer becomes an outcome.
+// When is how the result of a tool becomes an outcome.
 type When struct {
-	Status []int          `json:"status,omitzero"`
-	Match  map[string]any `json:"match,omitzero"` // JSON Pointer to the exact value
-}
-
-// HTTP is a request the engine makes to run a tool.
-type HTTP struct {
-	Method    string            `json:"method"`
-	URL       string            `json:"url"`
-	Headers   map[string]string `json:"headers,omitzero"`
-	TimeoutMs int               `json:"timeoutMs"`
+	Match map[string]any `json:"match"` // JSON Pointer to the exact value
 }
 
 // What an intent is for.
@@ -305,13 +295,6 @@ func (s *Slot) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type plain Slot
 	*s = Slot{FilledBy: FilledByCaller}
 	return json.UnmarshalDecode(dec, (*plain)(s))
-}
-
-// UnmarshalJSONFrom applies the default timeout.
-func (h *HTTP) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	type plain HTTP
-	*h = HTTP{TimeoutMs: 5000}
-	return json.UnmarshalDecode(dec, (*plain)(h))
 }
 
 // UnmarshalJSONFrom applies the default variety.

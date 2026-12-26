@@ -44,9 +44,9 @@
       "additionalProperties": false,
       "properties": {
         "toolResults": {
-          "description": "What each tool answers in evals, unless a step says otherwise. Evals never call real tools",
-          "type": "object",
-          "additionalProperties": { "$ref": "#/$defs/toolResult" }
+          "description": "What the tools pretend to answer in run, eval and compile, unless a turn says otherwise. The first one whose parameters the call has, answers",
+          "type": "array",
+          "items": { "$ref": "#/$defs/expectedTool", "required": ["result"] }
         },
         "scenarios": { "type": "array", "items": { "$ref": "#/$defs/scenario" } },
         "simulations": { "type": "array", "items": { "$ref": "#/$defs/simulation" } }
@@ -102,8 +102,7 @@
               "when": { "$ref": "answr.schema.json#/$defs/when" }
             }
           }
-        },
-        "http": { "$ref": "answr.schema.json#/$defs/http" }
+        }
       }
     },
     "toolResult": {

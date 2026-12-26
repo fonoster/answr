@@ -94,10 +94,10 @@ func (r *receiver) byStatus(t *testing.T) map[string][][]string {
 
 func TestServeRecords(t *testing.T) {
 	open, bundle := dentalBundle(t)
-	var clinic *fake.Providers
+	var fakes *fake.Providers
 	begin := func(t *testing.T, patience time.Duration, answer func(int) int) (*server, *receiver, func(session string) *conversation) {
 		t.Helper()
-		clinic = clinicTools(t)
+		fakes = startFakes(t)
 		r := receiveRecords(t)
 		if answer != nil {
 			r.answer = answer
@@ -105,11 +105,13 @@ func TestServeRecords(t *testing.T) {
 		cmd := serveCommand(open)
 		cmd.patience = patience
 		s := startServe(t, cmd, "--config", writeConfig(t,
-			anyPort+modeOn+r.config()+"agents: { front-desk: "+unpack(t, bundle, on(clinic, nil)...)+" }\n"))
-		if want := "records: sent to " + strings.TrimPrefix(r.url, "http://"); s.lines[5] != want {
-			t.Errorf("got %q, want %q", s.lines[5], want)
+			anyPort+ownLLM(fakes)+r.config()+"agents: { front-desk: "+unpackLive(t, bundle, ownModel)+" }\n"))
+		if want := "Records of calls are sent to " + strings.TrimPrefix(r.url, "http://"); s.lines[len(s.lines)-1] != want {
+			t.Errorf("got %q, want %q", s.lines, want)
 		}
-		return s, r, func(session string) *conversation { return &conversation{server: s, session: session} }
+		return s, r, func(session string) *conversation {
+			return &conversation{server: s, session: session, tools: clinicTools(t)}
+		}
 	}
 	book := func(t *testing.T, c *conversation) {
 		t.Helper()
@@ -121,7 +123,7 @@ func TestServeRecords(t *testing.T) {
 	}
 	silent := func(t *testing.T, s *server) {
 		t.Helper()
-		for _, hidden := range []string{recordsKey, "checkup", "Ana", "Bright Smile"} {
+		for _, hidden := range []string{recordsKey, "checkup", "parrot", "Ana", "Bright Smile"} {
 			if strings.Contains(s.log.String(), hidden) {
 				t.Errorf("the log has %q: %s", hidden, s.log)
 			}
@@ -176,14 +178,13 @@ func TestServeRecords(t *testing.T) {
 	t.Run("a turn that is cut doesn't take the other records with it", func(t *testing.T) {
 		s, r, call := begin(t, 400*time.Millisecond, nil)
 		call("idle").says(t, checkup, tenThirty)
-		clinic.Tools.Set(fake.Behavior[fake.Rule]{DelayMs: 3000, Script: clinicRules(t)})
-		before := len(clinic.Tools.Requests())
+		fakes.LLM.Set(fake.Behavior[fake.Reply]{DelayMs: 3000, Script: []fake.Reply{{Content: "Sure."}}})
 		go func() {
-			if resp, err := http.DefaultClient.Do(call("cut").next(checkup).http(t.Context(), s.url)); err == nil {
+			if resp, err := http.DefaultClient.Do(call("cut").next("can I bring my parrot?").http(t.Context(), s.url)); err == nil {
 				resp.Body.Close()
 			}
 		}()
-		for len(clinic.Tools.Requests()) == before {
+		for len(fakes.LLM.Requests()) == 0 {
 			time.Sleep(time.Millisecond)
 		}
 		if code := s.stop(); code != 1 || !strings.Contains(s.log.String(), `msg="a call has no record: its turn didn't end in time" session=cut`) {

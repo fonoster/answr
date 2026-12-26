@@ -4,14 +4,12 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"math"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -20,8 +18,7 @@ import (
 )
 
 const (
-	chunkMs    = 80 // what Deepgram strongly recommends for each message
-	maxMessage = 1 << 20
+	chunkMs = 80 // what Deepgram strongly recommends for each message
 
 	// seemsDone is how sure Flux must be to tell that the caller may be done. The words then have to look complete too, so it
 	// can be low.
@@ -46,11 +43,14 @@ func NewSTT(c Config) (*STT, error) {
 	return &STT{api: api, pingEvery: 20 * time.Second, pongTimeout: 10 * time.Second}, nil
 }
 
+// CanHear says that a model tells when the caller is done, as the Flux ones do.
+func CanHear(model string) bool { return strings.HasPrefix(model, "flux-") }
+
 // Listen opens a stream with a Flux model, such as flux-general-en-v1.5. Only the multilingual ones are told the language.
 func (s *STT) Listen(ctx context.Context, l providers.Listen) (providers.Stream, error) {
 	rates := []int{8000, 16000, 24000, 44100, 48000}
 	switch {
-	case !strings.HasPrefix(l.Model, "flux-"):
+	case !CanHear(l.Model):
 		return nil, s.api.BadRequest("the model must be a Flux one, such as flux-general-en-v1.5")
 	case l.Rate <= 0:
 		return nil, s.api.BadRequest("the rate is missing")
@@ -62,172 +62,26 @@ func (s *STT) Listen(ctx context.Context, l providers.Listen) (providers.Stream,
 	if l.Language != "" && strings.HasPrefix(l.Model, "flux-general-multi") {
 		query.Set("language_hint", l.Language) // an English model refuses it
 	}
-	st := &stream{
-		stt: s, language: l.Language, chunk: l.Rate * 2 * chunkMs / 1000,
-		wake: make(chan struct{}, 1), dead: make(chan struct{}), transcripts: make(chan providers.Transcript),
-	}
-	st.ctx, st.cancel = context.WithCancel(ctx)
-	var err error
-	st.conn, err = s.api.Dial(st.ctx, speech.Request{
-		Path: "v2/listen", Query: query,
-		KeyHeader: "Authorization", Scheme: "Token ",
-		RequestIDHeader: "dg-request-id", ReadFailure: readFailure,
+	t := &turns{language: l.Language}
+	return s.api.Listen(ctx, speech.Hearing{
+		Request: speech.Request{
+			Path: "v2/listen", Query: query,
+			KeyHeader: "Authorization", Scheme: "Token ",
+			RequestIDHeader: "dg-request-id", ReadFailure: readFailure,
+		},
+		Rate: l.Rate, ChunkMs: chunkMs, PingEvery: s.pingEvery, PongTimeout: s.pongTimeout,
+		Audio:    func(pcm []byte) speech.Message { return speech.Message{Kind: websocket.MessageBinary, Data: pcm} },
+		Finalize: []speech.Message{{Kind: websocket.MessageText, Data: []byte(`{"type":"ForceEndTurn"}`)}},
+		Receive:  t.receive,
 	})
-	if err != nil {
-		st.cancel()
-		return nil, err
-	}
-	st.conn.SetReadLimit(maxMessage)
-	go st.read()
-	go st.deliver()
-	go st.ping()
-	return st, nil
 }
 
-type stream struct {
-	stt         *STT
-	conn        *websocket.Conn
-	ctx         context.Context // the life of the stream
-	cancel      context.CancelFunc
-	language    string
-	chunk       int // bytes in a message of audio
-	wake        chan struct{}
-	dead        chan struct{} // closed when the stream ends
-	transcripts chan providers.Transcript
-
-	writing sync.Mutex
-	audio   []byte // less than a chunk, for the next message
-
-	mu        sync.Mutex
-	requestID string
-	said      string // the last text of this turn
-	start     *int   // when its first words began
-	until     int    // when its last words ended
-	queue     []providers.Transcript
-	ended     bool
-	err       error
-}
-
-var errStreamClosed = errors.New("deepgram: the stream is closed")
-
-// Write sends the audio in messages of 80 ms. What is left waits for more, or for Finalize.
-func (s *stream) Write(pcm []byte) error {
-	s.writing.Lock()
-	defer s.writing.Unlock()
-	if err := s.over(); err != nil {
-		return err
-	}
-	s.audio = append(s.audio, pcm...)
-	sent := 0
-	defer func() { s.audio = append(s.audio[:0], s.audio[sent:]...) }()
-	for ; len(s.audio)-sent >= s.chunk; sent += s.chunk {
-		if err := s.send(websocket.MessageBinary, s.audio[sent:sent+s.chunk]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// Finalize ends the caller's turn. A final transcript comes only if words of the turn were heard already.
-func (s *stream) Finalize() error {
-	s.writing.Lock()
-	defer s.writing.Unlock()
-	if err := s.over(); err != nil {
-		return err
-	}
-	if len(s.audio) > 0 {
-		if err := s.send(websocket.MessageBinary, s.audio); err != nil {
-			return err
-		}
-		s.audio = s.audio[:0]
-	}
-	return s.send(websocket.MessageText, []byte(`{"type":"ForceEndTurn"}`))
-}
-
-func (s *stream) send(kind websocket.MessageType, message []byte) error {
-	if err := s.conn.Write(s.ctx, kind, message); err != nil {
-		return cmp.Or(s.over(), s.unanswered(err))
-	}
-	return nil
-}
-
-// over is why nothing more can be sent, or nil.
-func (s *stream) over() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.ended {
-		return nil
-	}
-	return cmp.Or(s.err, errStreamClosed)
-}
-
-func (s *stream) Transcripts() <-chan providers.Transcript { return s.transcripts }
-
-func (s *stream) Err() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.err
-}
-
-// Close sends no CloseStream, which would only ask for the last transcripts, and nobody receives those.
-func (s *stream) Close() error {
-	s.end(nil)
-	s.cancel()
-	return nil
-}
-
-// end keeps the first reason.
-func (s *stream) end(err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.ended {
-		s.ended, s.err = true, err
-		close(s.dead)
-	}
-}
-
-func (s *stream) read() {
-	defer s.conn.CloseNow()
-	for {
-		_, data, err := s.conn.Read(s.ctx)
-		if err != nil {
-			s.end(s.unanswered(err))
-			return
-		}
-		if err := s.receive(data); err != nil {
-			s.end(err)
-			return
-		}
-	}
-}
-
-func (s *stream) ping() {
-	tick := time.NewTicker(s.stt.pingEvery)
-	defer tick.Stop()
-	for {
-		select {
-		case <-s.dead:
-			return
-		case <-tick.C:
-		}
-		ctx, cancel := context.WithTimeout(s.ctx, s.stt.pongTimeout)
-		err := s.conn.Ping(ctx)
-		cancel()
-		if err != nil {
-			s.end(s.unanswered(err))
-			s.conn.CloseNow() // so that a Write or a Read that hangs returns
-			return
-		}
-	}
-}
-
-func (s *stream) unanswered(err error) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if errors.Is(err, context.DeadlineExceeded) {
-		err = context.DeadlineExceeded // the library's own error for it isn't a timeout to net.Error
-	}
-	return s.stt.api.Unanswered(s.ctx, err, s.requestID)
+// turns is what the caller has said, for the next message.
+type turns struct {
+	language string
+	said     string // the last text of this turn
+	start    *int   // when its first words began
+	until    int    // when its last words ended
 }
 
 type message struct {
@@ -249,25 +103,20 @@ type message struct {
 }
 
 // receive takes a message of Deepgram. A type that it doesn't use, such as a Warning, changes nothing.
-func (s *stream) receive(data []byte) error {
+func (s *turns) receive(data []byte, _ int) (_ *providers.Transcript, id string, _ *providers.Error) {
 	var m message
 	err := json.Unmarshal(data, &m)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.requestID = cmp.Or(s.requestID, s.stt.api.HideKey(m.RequestID))
-	fail := &providers.Error{Provider: name, Kind: providers.KindUnavailable, RequestID: s.requestID}
 	switch {
 	case err != nil:
-		fail.Kind, fail.Message = providers.KindBadAnswer, "a message isn't what the API promises"
-		return fail
+		return nil, m.RequestID, &providers.Error{Kind: providers.KindBadAnswer, Message: "a message isn't what the API promises"}
 	case m.Type == "Error":
+		kind := providers.KindUnavailable
 		if m.Code == "UNPARSABLE_CLIENT_MESSAGE" {
-			fail.Kind = providers.KindBadRequest
+			kind = providers.KindBadRequest
 		}
-		fail.Message = s.stt.api.HideKey(m.Code + ": " + m.Description)
-		return fail
-	case m.Type != "TurnInfo" || s.ended:
-		return nil
+		return nil, m.RequestID, &providers.Error{Kind: kind, Message: m.Code + ": " + m.Description}
+	case m.Type != "TurnInfo":
+		return nil, m.RequestID, nil
 	}
 	t := m.heard(s.language)
 	if t.Text != "" && (s.start == nil || s.said == "" && t.StartMs >= s.until) {
@@ -281,21 +130,12 @@ func (s *stream) receive(data []byte) error {
 		s.until = t.EndMs
 	}
 	if !t.Ended && t.Text == s.said {
-		return nil // Deepgram repeats itself four times a second
+		return nil, m.RequestID, nil // Deepgram repeats itself four times a second
 	}
 	if s.said = t.Text; t.Final {
 		s.said, s.start = "", nil
 	}
-	if last := len(s.queue) - 1; last >= 0 && !s.queue[last].Final {
-		s.queue[last] = t // it corrects one that nobody received yet
-	} else {
-		s.queue = append(s.queue, t)
-	}
-	select {
-	case s.wake <- struct{}{}:
-	default:
-	}
-	return nil
+	return &t, m.RequestID, nil
 }
 
 // heard is the whole turn so far. Each one replaces the one before it, until one is final.
@@ -325,33 +165,3 @@ func (m message) heard(language string) providers.Transcript {
 }
 
 func ms(seconds float64) int { return int(math.Round(seconds * 1000)) }
-
-// deliver sends the transcripts, so that a slow reader never holds up the connection.
-func (s *stream) deliver() {
-	defer s.cancel()
-	defer close(s.transcripts)
-	for {
-		s.mu.Lock()
-		queue, ended := s.queue, s.ended
-		s.queue = nil
-		s.mu.Unlock()
-		for _, t := range queue {
-			select {
-			case s.transcripts <- t:
-			case <-s.ctx.Done():
-				s.end(s.unanswered(s.ctx.Err()))
-				return
-			}
-		}
-		if ended {
-			return
-		}
-		select {
-		case <-s.wake:
-		case <-s.dead:
-		case <-s.ctx.Done():
-			s.end(s.unanswered(s.ctx.Err()))
-			return
-		}
-	}
-}

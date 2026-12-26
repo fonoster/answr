@@ -3,29 +3,9 @@
   "title": "A secret is a reference with no default, and nobody reads it here",
   "format": "server",
   "rows": [
-    {
-      "text": "agents: { a: a.answr }\napiKey: a-key\nsecrets: { b: \"${B:-default}\", c: \"Bearer secret://env/C\", d: \"secret://other/d\", e: \"secret://env/not-a-name\", f: \"secret://file/\" }\n",
-      "problems": [
-        {"code": "bad_secret", "path": "/apiKey"},
-        {"code": "bad_secret", "path": "/secrets/b"},
-        {"code": "bad_secret", "path": "/secrets/c"},
-        {"code": "bad_secret", "path": "/secrets/d"},
-        {"code": "bad_secret", "path": "/secrets/e"},
-        {"code": "bad_secret", "path": "/secrets/f"}
-      ]
-    },
-    {
-      "text": "agents: { a: a.answr }\napiKey: \"\"\n",
-      "problems": [{"code": "bad_secret", "path": "/apiKey"}]
-    },
-    {
-      "text": "agents: { a: a.answr }\napiKey: 12345\n",
-      "problems": [{"code": "bad_secret", "path": "/apiKey"}]
-    },
-    {
-      "text": "agents: { a: a.answr }\napiKey: \"${UNSET}\"\nsecrets: { b: \"secret://env/UNSET\", c: \"secret://file/run/secrets/c\", d: \"secret://file/run/${UNSET}/d\" }\n",
-      "value": {"listen": "127.0.0.1:26797", "apiKey": "${UNSET}", "agents": {"a": "a.answr"}, "llm": {"enabled": false}, "secrets": {"b": "secret://env/UNSET", "c": "secret://file/run/secrets/c", "d": "secret://file/run/${UNSET}/d"}},
-      "problems": []
-    }
+    {"text": "agents: { a: a.answr }\napiKey: a-key\nproviders: { b: { type: openai, baseUrl: x, apiKey: \"${B:-default}\" }, c: { type: openai, baseUrl: x, apiKey: \"Bearer secret://env/C\" }, d: { type: openai, baseUrl: x, apiKey: \"secret://other/d\" }, e: { type: openai, baseUrl: x, apiKey: \"secret://env/not-a-name\" }, f: { type: openai, baseUrl: x, apiKey: \"secret://file/\" } }\n", "problems": [{"code": "bad_secret", "path": "/apiKey"}, {"code": "bad_secret", "path": "/providers/b/apiKey"}, {"code": "bad_secret", "path": "/providers/c/apiKey"}, {"code": "bad_secret", "path": "/providers/d/apiKey"}, {"code": "bad_secret", "path": "/providers/e/apiKey"}, {"code": "bad_secret", "path": "/providers/f/apiKey"}]},
+    {"text": "agents: { a: a.answr }\napiKey: \"\"\n", "problems": [{"code": "bad_secret", "path": "/apiKey"}]},
+    {"text": "agents: { a: a.answr }\napiKey: 12345\n", "problems": [{"code": "bad_secret", "path": "/apiKey"}]},
+    {"text": "agents: { a: a.answr }\napiKey: \"${UNSET}\"\nproviders: { b: { type: openai, baseUrl: x, apiKey: \"secret://env/UNSET\" }, c: { type: openai, baseUrl: x, apiKey: \"secret://file/run/secrets/c\" }, d: { type: openai, baseUrl: x, apiKey: \"secret://file/run/${UNSET}/d\" } }\n", "value": {"listen": "127.0.0.1:26797", "apiKey": "${UNSET}", "agents": {"a": "a.answr"}, "llm": {"enabled": true}, "providers": {"b": {"type": "openai", "baseUrl": "x", "apiKey": "secret://env/UNSET"}, "c": {"type": "openai", "baseUrl": "x", "apiKey": "secret://file/run/secrets/c"}, "d": {"type": "openai", "baseUrl": "x", "apiKey": "secret://file/run/${UNSET}/d"}}}, "problems": []}
   ]
 }

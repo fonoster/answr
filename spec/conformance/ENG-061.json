@@ -1,0 +1,17 @@
+{
+  "id": "ENG-061",
+  "title": "The first outcome that fits wins, also over the one that the result names",
+  "format": "tool_result",
+  "tool": {
+    "description": "Check a time.",
+    "effect": "read",
+    "parameters": {"type": "object", "properties": {"day": {"type": "string"}}},
+    "outcomes": {
+      "open": {"when": {"match": {"/ok": true}}},
+      "taken": {}
+    }
+  },
+  "call": {"call": "c1", "tool": "check", "arguments": {"day": "friday"}},
+  "output": "{\"ok\": true, \"outcome\": \"taken\"}",
+  "result": {"call": "c1", "outcome": "open"}
+}

@@ -11,18 +11,17 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/internal/jsonpatch"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/providers/fake"
 	"github.com/fonoster/answr/providers/openai"
 	"github.com/fonoster/answr/providers/secret"
-	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
@@ -38,7 +37,7 @@ type conformanceCase struct {
 	Date    string            `json:"date"`
 	Key     string            `json:"key"`
 	Matches matches           `json:"matches"`
-	Tools   jsontext.Value    `json:"tools"`
+	Tools   []spec.EvalTool   `json:"tools"`
 
 	LLM *fake.Behavior[fake.Reply] `json:"llm"`
 
@@ -55,7 +54,14 @@ type caseStep struct {
 	Answr   *callStatus    `json:"answr"`
 	Models  []string       `json:"models"`
 	Error   *caseError     `json:"error"`
-	Calls   *int           `json:"calls"` // requests to the tools in this step
+	Calls   *int           `json:"calls"` // of the tools in this step
+	Call    *caseCall      `json:"tool_call"`
+}
+
+// caseCall is a tool call that the client gets. In the bodies of the later steps, "$call" is its id.
+type caseCall struct {
+	Tool      string         `json:"tool"`
+	Arguments map[string]any `json:"arguments"`
 }
 
 type caseError struct {
@@ -97,7 +103,7 @@ func TestConformance(t *testing.T) {
 		}
 		id := strings.TrimSuffix(filepath.Base(file), ".json")
 		switch header.Format {
-		case "tool_http": // for providers/tools
+		case "tool_result": // for session
 			continue
 		case "realtime":
 			t.Run(id, func(t *testing.T) { runRealtimeCase(t, id, data) })
@@ -130,12 +136,12 @@ func runCase(t *testing.T, id string, data []byte) {
 	}
 	g := readGraph(t, filepath.Join(cases, c.Graph), c.Change...)
 	g.Policy.Variety = 0
-	fakes, runner := fakeTools(t, g, c.Tools)
+	fakes := newFakes(t, g, c.Tools)
 	reader, err := nlu.NewReader(g, c.Matches)
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent := session.New(g, reader, runner)
+	agent := session.New(g, reader)
 	other := agent
 	if c.LLM != nil {
 		fakes.LLM.Set(*c.LLM)
@@ -157,12 +163,13 @@ func runCase(t *testing.T, id string, data []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	id = ""
 	for i, step := range c.Steps {
-		t.Run(fmt.Sprint(i), func(t *testing.T) { step.run(t, e, fakes) })
+		t.Run(fmt.Sprint(i), func(t *testing.T) { step.run(t, e, fakes, &id) })
 	}
 }
 
-func (s caseStep) run(t *testing.T, e *Engine, fakes *fake.Providers) {
+func (s caseStep) run(t *testing.T, e *Engine, fakes fakes, id *string) {
 	if (s.Error == nil) != (s.Content != nil && s.Answr != nil || s.Models != nil) {
 		t.Fatal("a step has either content and answr, or models, or error")
 	}
@@ -174,7 +181,12 @@ func (s caseStep) run(t *testing.T, e *Engine, fakes *fake.Providers) {
 		}
 		body = []byte(text)
 	}
-	before := len(fakes.Tools.Requests())
+	body = bytes.ReplaceAll(body, []byte("$call"), []byte(*id))
+	var h http.Handler = e
+	if s.Session != nil && *s.Session != "" && !bytes.Contains(body, []byte(`"tools"`)) {
+		h = client{e, fakes.tools}
+	}
+	before := len(fakes.tools.got())
 	method, path, _ := strings.Cut(cmp.Or(s.Request, "POST /v1/chat/completions"), " ")
 	r := httptest.NewRequestWithContext(t.Context(), method, path, bytes.NewReader(body))
 	if s.Session != nil {
@@ -184,7 +196,7 @@ func (s caseStep) run(t *testing.T, e *Engine, fakes *fake.Providers) {
 		r.Header.Set("Authorization", *s.Key)
 	}
 	w := httptest.NewRecorder()
-	e.ServeHTTP(w, r)
+	h.ServeHTTP(w, r)
 	if w.Code != s.Status {
 		t.Fatalf("got the status %d, want %d: %s", w.Code, s.Status, w.Body)
 	}
@@ -221,9 +233,22 @@ func (s caseStep) run(t *testing.T, e *Engine, fakes *fake.Providers) {
 		if got.content != *s.Content || got.status != s.Answr.Status {
 			t.Errorf("got %q and %s\nwant %q and %s", got.content, got.status, *s.Content, s.Answr.Status)
 		}
+		if (got.call != nil) != (s.Call != nil) {
+			t.Fatalf("got the tool call %+v, want %+v", got.call, s.Call)
+		}
+		if s.Call != nil {
+			var arguments map[string]any
+			if err := json.Unmarshal([]byte(got.call.Function.Arguments), &arguments); err != nil {
+				t.Fatal(err)
+			}
+			if got.call.Function.Name != s.Call.Tool || !reflect.DeepEqual(arguments, s.Call.Arguments) {
+				t.Errorf("got the tool call %+v, want %+v", got.call.Function, *s.Call)
+			}
+			*id = got.call.ID
+		}
 	}
-	if calls := len(fakes.Tools.Requests()) - before; s.Calls != nil && calls != *s.Calls {
-		t.Errorf("the tools got %d requests, want %d", calls, *s.Calls)
+	if calls := len(fakes.tools.got()) - before; s.Calls != nil && calls != *s.Calls {
+		t.Errorf("%d tools ran, want %d", calls, *s.Calls)
 	}
 }
 
@@ -281,6 +306,7 @@ func wantFailure(t *testing.T, w *httptest.ResponseRecorder, want caseError) {
 type answered struct {
 	id, content string
 	status      session.Status
+	call        *toolCall
 }
 
 func readCompletion(t *testing.T, w *httptest.ResponseRecorder) answered {
@@ -289,10 +315,17 @@ func readCompletion(t *testing.T, w *httptest.ResponseRecorder) answered {
 	if err := json.Unmarshal(w.Body.Bytes(), &c, json.RejectUnknownMembers(true)); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Choices) != 1 || c.Object != "chat.completion" || c.Choices[0].FinishReason != "stop" {
+	if len(c.Choices) != 1 || c.Object != "chat.completion" || (c.Choices[0].FinishReason == "tool_calls") != (len(c.Choices[0].Message.ToolCalls) == 1) {
 		t.Fatalf("got %s", w.Body)
 	}
-	return answered{c.ID, c.Choices[0].Message.Content, c.Answr.Status}
+	m, got := c.Choices[0].Message, answered{id: c.ID, status: c.Answr.Status}
+	if m.Content != nil {
+		got.content = *m.Content
+	}
+	if len(m.ToolCalls) > 0 {
+		got.call = &m.ToolCalls[0]
+	}
+	return got
 }
 
 // readStream joins the chunks as a client does, and fails when the stream isn't as the contract says.
@@ -333,20 +366,33 @@ func readStream(t *testing.T, w *httptest.ResponseRecorder, includeUsage bool) a
 		if choice.Delta.Content != nil {
 			got.content += *choice.Delta.Content
 		}
+		if len(choice.Delta.ToolCalls) > 0 {
+			got.call = &choice.Delta.ToolCalls[0]
+		}
 		if last {
 			got.status = c.Answr.Status
+			if (*choice.FinishReason == "tool_calls") != (got.call != nil) {
+				t.Fatalf("the reason to finish is %s in %s", *choice.FinishReason, w.Body)
+			}
 		}
 	}
 	return got
 }
 
-func readGraph(t *testing.T, file string, change ...jsonpatch.Patch) *spec.Graph {
+func readFile(t *testing.T, path string) []byte {
 	t.Helper()
-	data, err := os.ReadFile(file)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return data
+}
+
+func readGraph(t *testing.T, file string, change ...jsonpatch.Patch) *spec.Graph {
+	t.Helper()
+	data := readFile(t, file)
 	if len(change) > 0 {
+		var err error
 		if data, err = jsonpatch.Apply(data, change...); err != nil {
 			t.Fatal(err)
 		}
@@ -356,24 +402,4 @@ func readGraph(t *testing.T, file string, change ...jsonpatch.Patch) *spec.Graph
 		t.Fatal(err)
 	}
 	return g
-}
-
-// fakeTools are fakes with rules, and the runner that calls them for a graph.
-func fakeTools(t *testing.T, g *spec.Graph, rules []byte) (*fake.Providers, *tools.Runner) {
-	t.Helper()
-	script, err := fake.LoadRules(rules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fakes, err := fake.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { fakes.Close() })
-	fakes.Tools.Set(fake.Behavior[fake.Rule]{Script: script})
-	runner, err := tools.New(cli.OnFakes(g, fakes.Tools), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return fakes, runner
 }

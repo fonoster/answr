@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"context"
-	"crypto/rand"
 	"encoding/json/v2"
 	"errors"
 	"flag"
@@ -14,124 +13,100 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fonoster/answr/evals"
 	"github.com/fonoster/answr/internal/cli"
 	"github.com/fonoster/answr/notes"
-	"github.com/fonoster/answr/providers/fake"
-	"github.com/fonoster/answr/providers/tools"
 	"github.com/fonoster/answr/session"
 	"github.com/fonoster/answr/spec"
 )
 
-const runUsage = `Usage: answr run <bundle> --tools <file>
+const runUsage = `Usage: answr run <bundle> [<agent file>]
 
 Talks to an agent: type what the caller says, one sentence on each line. Ctrl-D ends the call. The bundle is a .answr
 file, or a directory with its files. The conversation goes to stdout. What the agent understood and what its tools
 answered go to stderr.
 
-Flags:
-  --tools <file>   What the tools of the agent answer, as in docs/FAKES.md. No real service is called. An agent with
-                   tools needs it
+An agent with tools needs its agent file too. No tool runs: each answers what evals.toolResults in that file says.
 `
 
 func (c command) talk(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	flags.SetOutput(io.Discard) // run shows the error and the usage
-	rulesPath := flags.String("tools", "", "")
-	bundles, err := cli.Parse(flags, args)
+	paths, err := cli.Parse(flags, args)
 	switch {
 	case err != nil:
 		return cli.Misuse(err, runUsage)
-	case len(bundles) != 1:
-		return cli.Misuse(fmt.Errorf("run takes one bundle, not %d", len(bundles)), runUsage)
+	case len(paths) == 0 || len(paths) > 2:
+		return cli.Misuse(fmt.Errorf("run takes one bundle and its agent file, not %d arguments", len(paths)), runUsage)
 	}
 
-	b, err := cli.OpenBundle(bundles[0])
+	b, err := cli.OpenBundle(paths[0])
 	if err != nil {
 		return err
 	}
-	return c.withFakes(b, *rulesPath, func(m cli.Model, t session.Tools) error {
-		agent, err := session.Load(b, m, t, nil)
-		if err != nil {
-			return err
-		}
-		return c.converse(ctx, agent)
-	})
+	tools, err := pretendTools(b, strings.Join(paths[1:], ""))
+	if err != nil {
+		return err
+	}
+	m, err := c.open()
+	if err != nil {
+		return err
+	}
+	defer m.Close()
+	agent, err := session.Load(b, m, nil)
+	if err != nil {
+		return err
+	}
+	return c.converse(ctx, agent, tools)
 }
 
-// withFakes does something with the matching model, and with fake tools that answer from a file of rules.
-func (c command) withFakes(b *spec.Bundle, rulesPath string, do func(cli.Model, session.Tools) error) error {
-	// Everything that can be wrong is found before the model loads, which takes a while.
-	rules, err := readRules(rulesPath, b.Graph)
-	if err != nil {
-		return err
-	}
-	return onFakes(b.Graph, rules, func(t session.Tools) error {
-		m, err := c.open()
-		if err != nil {
-			return err
-		}
-		defer m.Close()
-		return do(m, t)
-	})
-}
-
-// onFakes does something with fake tools that answer by rules.
-func onFakes(g *spec.Graph, rules []fake.Rule, do func(session.Tools) error) error {
-	fakes, err := fake.Start()
-	if err != nil {
-		return err
-	}
-	defer fakes.Close()
-	fakes.Tools.Set(fake.Behavior[fake.Rule]{Script: rules})
-	runner, err := tools.New(cli.OnFakes(g, fakes.Tools), nil)
-	if err != nil {
-		return err
-	}
-	return do(runner)
-}
-
-func readRules(path string, g *spec.Graph) ([]fake.Rule, error) {
+// pretendTools gives the tools of a bundle that answer from evals.toolResults of its agent file. path can be "" when it has no tools.
+func pretendTools(b *spec.Bundle, path string) (evals.Tools, error) {
 	if path == "" {
-		if len(g.Tools) > 0 {
-			return nil, errors.New("this agent has tools. Say what they answer with --tools <file>")
+		if len(b.Graph.Tools) > 0 {
+			return nil, errors.New("this agent has tools. Name its agent file too: what they answer is in its evals.toolResults")
 		}
-		return nil, nil
+		return evals.Pretend(b.Graph, nil)
 	}
-	data, err := os.ReadFile(path)
+	agent, err := agentOf(b, path)
 	if err != nil {
 		return nil, err
 	}
-	name := filepath.Base(path)
-	rules, err := fake.LoadRules(data)
+	tools, err := evals.Pretend(b.Graph, agent.Evals.ToolResults)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
-	for _, rule := range rules {
-		tool, ok := g.Tools[rule.Tool]
-		if !ok {
-			return nil, fmt.Errorf("%s: the agent has no tool %q", name, rule.Tool)
-		}
-		if _, ok := tool.Outcomes.Get(rule.Outcome); !ok && rule.Outcome != "" {
-			return nil, fmt.Errorf("%s: the tool %q has no outcome %q", name, rule.Tool, rule.Outcome)
-		}
+	return tools, nil
+}
+
+// agentOf reads the agent file of a bundle.
+func agentOf(b *spec.Bundle, path string) (*spec.Agent, error) {
+	source, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
 	}
-	return rules, nil
+	agent, err := spec.ParseAgent(source)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	if agent.Name != b.Graph.Agent.Name {
+		return nil, fmt.Errorf("%s is for the agent %q, and the bundle has %q", filepath.Base(path), agent.Name, b.Graph.Agent.Name)
+	}
+	return agent, nil
 }
 
 // converse runs one call, until the agent ends it or the input does.
-func (c command) converse(ctx context.Context, a *session.Agent) error {
+func (c command) converse(ctx context.Context, a *session.Agent, tools evals.Tools) error {
 	now := time.Now()
 	date, err := a.Today(now)
 	if err != nil {
 		return err
 	}
-	id := make([]byte, 4)
-	rand.Read(id) // never fails
 	p := printer{c.out, c.err, map[string]spec.Call{}}
 	s, _, err := a.Start(ctx, session.Options{
-		ID:    fmt.Sprintf("run-%x", id),
 		Date:  date,
 		Seed:  now.UnixNano(),
+		Tools: tools,
 		Watch: p.step,
 	})
 	if err != nil {

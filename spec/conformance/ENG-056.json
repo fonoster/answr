@@ -1,19 +1,17 @@
 {
   "id": "ENG-056",
   "title": "A declared field with a value of its enum is kept",
-  "format": "tool_http",
+  "format": "tool_result",
   "tool": {
     "description": "Check a time.",
     "effect": "read",
-    "parameters": { "type": "object", "properties": { "day": { "type": "string" } } },
+    "parameters": {"type": "object", "properties": {"day": {"type": "string"}}},
     "outcomes": {
-      "taken": { "fields": { "offer_day": { "slot": "offer_day", "enum": ["monday", "friday"] }, "offer_time": "offer_time" }, "when": { "match": { "/status": "taken" } } },
-      "full": { "when": { "status": [200] } }
-    },
-    "http": { "method": "POST", "url": "/tools/check" }
+      "taken": {"fields": {"offer_day": {"slot": "offer_day", "enum": ["monday", "friday"]}, "offer_time": "offer_time"}, "when": {"match": {"/status": "taken"}}},
+      "full": {"when": {"match": {"/status": "taken"}}}
+    }
   },
-  "session": "s1",
-  "call": { "call": "c1", "tool": "check", "arguments": { "day": "friday" } },
-  "answer": { "status": 200, "body": { "status": "taken", "offer_day": "friday", "offer_time": "10:30" } },
-  "result": { "call": "c1", "outcome": "taken", "fields": { "offer_day": "friday", "offer_time": "10:30" } }
+  "call": {"call": "c1", "tool": "check", "arguments": {"day": "friday"}},
+  "output": "{\"status\": \"taken\", \"offer_day\": \"friday\", \"offer_time\": \"10:30\"}",
+  "result": {"call": "c1", "outcome": "taken", "fields": {"offer_day": "friday", "offer_time": "10:30"}}
 }

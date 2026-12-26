@@ -25,6 +25,16 @@ func readFile(t *testing.T, path string) []byte {
 	return data
 }
 
+// withoutEvals is the dental agent file, so compiling plays no calls.
+func withoutEvals(t *testing.T) []byte {
+	t.Helper()
+	source, _, found := bytes.Cut(readFile(t, dentalAgent), []byte("\nevals:"))
+	if !found {
+		t.Fatal("the agent file has no evals")
+	}
+	return append(source, '\n')
+}
+
 // compiling is an agent file next to a fake LLM that answers as the recorded one did.
 type compiling struct {
 	llm    *fake.Providers
@@ -116,7 +126,7 @@ func size(r result) string {
 }
 
 func TestCMP005_Compile(t *testing.T) {
-	c := compileAgent(t, readFile(t, dentalAgent))
+	c := compileAgent(t, withoutEvals(t))
 	p, out, compile, paid := c.llm, c.out, c.run, c.paid
 	const opus, astra = "anthropic/claude-opus-5-6", "openai/gpt-6.2-astra" // the first is the one of the agent file
 	behaves := func(script ...fake.Reply) {
@@ -134,7 +144,7 @@ func TestCMP005_Compile(t *testing.T) {
 	}
 	got := compile("--paid", "--max-cost", "5", "--config", c.config)
 	if got.code != 0 || !strings.HasPrefix(got.err, "asked anthropic/claude-opus-5-6 10 times: ") || !strings.Contains(got.err, "It cost at most $0.") || !strings.HasPrefix(got.out, out+" is ready (") ||
-		!strings.Contains(got.out, "33 intents, from 132 phrases") || !strings.Contains(got.out, "LLM           10 questions, ") {
+		!strings.Contains(got.out, "33 intents, from 132 phrases") || strings.Contains(got.out, "scripted call") || !strings.Contains(got.out, "LLM           10 questions, ") {
 		t.Fatalf("got %+v", got)
 	}
 	_, b := readBundle(t, out)
@@ -145,7 +155,7 @@ func TestCMP005_Compile(t *testing.T) {
 		t.Errorf("speech.json: got %+v", b.Speech)
 	}
 	// A real user would now talk to it: its scripted calls pass, but for the one whose way out isn't in the recorded answers yet.
-	if got := run(t, c.open, "eval", out, dentalAgent, "--tools", dentalRules); !strings.Contains(got.out, "FAIL  nothing-to-change\n") ||
+	if got := run(t, c.open, "eval", out, dentalAgent); !strings.Contains(got.out, "FAIL  nothing-to-change\n") ||
 		!strings.Contains(got.out, "44 of 45 passed") {
 		t.Errorf("got %+v", got)
 	}
@@ -188,20 +198,13 @@ func TestCMP005_Compile(t *testing.T) {
 
 // What can be wrong before anything is asked.
 func TestCMP022_NothingIsAskedForNothing(t *testing.T) {
-	const url = "http://127.0.0.1:8099/check_availability"
-	source := readFile(t, dentalAgent)
-	login := bytes.Replace(source, []byte(url), []byte("http://ana:hush@127.0.0.1:8099/check_availability"), 1)
-	if bytes.Equal(login, source) {
-		t.Fatal("nothing to replace")
-	}
-	c := compileAgent(t, login)
+	c := compileAgent(t, readFile(t, changed(t, `"book_visit", "result"`, `"book_visits", "result"`)))
 	got := c.paid("openai/gpt-6.2-astra", "50")
-	if got.code != 1 || len(c.llm.LLM.Requests()) != 0 || !strings.Contains(got.err, "/tools/0/http/url: a url can't have a user or a password") ||
-		strings.Contains(got.err, "hush") {
-		t.Errorf("a password in a url: got %+v and %d requests", got, len(c.llm.LLM.Requests()))
+	if got.code != 1 || len(c.llm.LLM.Requests()) != 0 || !strings.Contains(got.err, `agent.yaml: evals.toolResults, number 16: the agent has no tool "book_visits"`) {
+		t.Errorf("a result of another tool: got %+v and %d requests", got, len(c.llm.LLM.Requests()))
 	}
 
-	c = compileAgent(t, source)
+	c = compileAgent(t, withoutEvals(t))
 	if err := os.Mkdir(filepath.Dir(c.clips), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -214,8 +217,14 @@ func TestCMP022_NothingIsAskedForNothing(t *testing.T) {
 
 // The scripted calls are played while compiling, the LLM mends what fails, and the bundle has it.
 func TestCMP025_MendsWithTheScriptedCalls(t *testing.T) {
-	source, _, _ := bytes.Cut(readFile(t, dentalAgent), []byte("\nevals:"))
-	c := compileAgent(t, append(source, []byte(`
+	source := withoutEvals(t)
+	c := compileAgent(t, source)
+	const opus = "anthropic/claude-opus-5-6"
+	if got := c.paid(opus, "5"); got.code != 0 {
+		t.Fatalf("without scripted calls: got %+v", got)
+	}
+	before := readFile(t, c.out)
+	write(t, filepath.Join(filepath.Dir(c.out), "agent.yaml"), append(source, []byte(`
 evals:
   scenarios:
   - ref: parrot
@@ -223,12 +232,7 @@ evals:
   - ref: bye
     conversation: [{ userInput: bye, expected: {} }]
 `)...))
-	const opus = "anthropic/claude-opus-5-6"
-	if got := c.paid(opus, "5"); got.code != 0 || strings.Contains(got.out, "scripted call") {
-		t.Fatalf("without --tools: got %+v", got)
-	}
-	before := readFile(t, c.out)
-	if got := c.run("--tools", dentalRules); got.code != 0 || !strings.Contains(got.out, "FAIL  parrot") ||
+	if got := c.run(); got.code != 0 || !strings.Contains(got.out, "FAIL  parrot") ||
 		!strings.Contains(got.out, "Calls         1 of 2 scripted calls passed\n") || !strings.Contains(got.err, "--paid") {
 		t.Errorf("without --paid: got %+v", got)
 	}
@@ -238,7 +242,7 @@ evals:
 	c.llm.LLM.Set(fake.Behavior[fake.Reply]{Script: []fake.Reply{
 		{Content: `{"why": "It never says so.", "graph": {"lines": {"common.not_understood": {"text": "I beg your pardon?"}}}}`},
 	}})
-	got := c.run("--paid", "--max-cost", "5", "--config", c.config, "--tools", dentalRules)
+	got := c.run("--paid", "--max-cost", "5", "--config", c.config)
 	const passed = "Calls         2 of 2 scripted calls passed\n                1 before the LLM mended the agent\n"
 	if got.code != 0 || !strings.Contains(got.out, passed) || strings.Contains(got.out, "FAIL") || !strings.HasPrefix(got.err, "asked "+opus+" 1 times: ") {
 		t.Errorf("with --paid: got %+v", got)
@@ -246,12 +250,8 @@ evals:
 	if _, b := readBundle(t, c.out); b.Graph.Lines["common.not_understood"].Text != "I beg your pardon?" {
 		t.Error("the bundle isn't the mended one")
 	}
-	if again := c.run("--tools", dentalRules); again.code != 0 || !strings.Contains(again.out, passed) || again.err != "" {
+	if again := c.run(); again.code != 0 || !strings.Contains(again.out, passed) || again.err != "" {
 		t.Errorf("from what is recorded: got %+v", again)
-	}
-	requests := len(c.llm.LLM.Requests())
-	if got := c.run("--tools", "none.json"); got.code != 1 || len(c.llm.LLM.Requests()) != requests {
-		t.Errorf("no file: got %+v", got)
 	}
 }
 
@@ -351,7 +351,7 @@ func TestModelCompile(t *testing.T) {
 			if got := run(t, cli.OpenModel, "compile", agent, "-o", out); got.code != 0 {
 				t.Fatalf("got %+v", got)
 			}
-			got := run(t, cli.OpenModel, "eval", out, agent, "--tools", filepath.Join(dir, "fake-tools.json"))
+			got := run(t, cli.OpenModel, "eval", out, agent)
 			var failed []string
 			for line := range strings.Lines(got.out) {
 				if name, ok := strings.CutPrefix(line, "FAIL  "); ok {

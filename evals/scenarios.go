@@ -35,8 +35,8 @@ type Result struct {
 type Failure struct{ Heard, Expected, Got string }
 
 // Scenarios runs each scripted call on its own session, with the first wording of every line. today is the date of the
-// calls. An error means that no call was made.
-func Scenarios(ctx context.Context, b *spec.Bundle, e nlu.Embedder, t session.Tools, x spec.Evals, today string) ([]Result, error) {
+// calls. The tools answer from x. An error means that no call was made.
+func Scenarios(ctx context.Context, b *spec.Bundle, e nlu.Embedder, x spec.Evals, today string) ([]Result, error) {
 	if err := Check(x); err != nil {
 		return nil, err
 	}
@@ -44,16 +44,20 @@ func Scenarios(ctx context.Context, b *spec.Bundle, e nlu.Embedder, t session.To
 	g.Policy.Variety = 0 // so a check doesn't depend on the wording that comes up
 	bundle := *b
 	bundle.Graph = &g
-	tools := &scripted{Tools: t}
-	a, err := session.Load(&bundle, e, tools, nil)
+	others, err := Pretend(&g, x.ToolResults)
+	if err != nil {
+		return nil, err
+	}
+	tools := &scripted{graph: &g, others: others}
+	a, err := session.Load(&bundle, e, nil)
 	if err != nil {
 		return nil, err
 	}
 	var results []Result
-	for i, c := range x.Scenarios {
+	for _, c := range x.Scenarios {
 		var script transcript
 		s, _, err := a.Start(ctx, session.Options{
-			ID: fmt.Sprintf("eval-%d", i+1), Date: today, Seed: 1, Context: spec.Values(c.Context), Watch: script.step,
+			Date: today, Seed: 1, Context: spec.Values(c.Context), Tools: tools.run, Watch: script.step,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("the scenario %q: %w", c.Ref, err)
@@ -69,9 +73,6 @@ func Check(x spec.Evals) error {
 	if len(x.Scenarios) == 0 {
 		return errors.New("the agent file has no evals.scenarios")
 	}
-	if x.ToolResults != nil {
-		return errors.New("evals.toolResults is not supported yet")
-	}
 	for _, c := range x.Scenarios {
 		for i, turn := range c.Conversation {
 			if text := turn.Expected.Text; text != nil && text.Type == textSimilar {
@@ -84,17 +85,18 @@ func Check(x spec.Evals) error {
 
 // scripted answers a tool call with the result that the turn gives it, if any.
 type scripted struct {
-	session.Tools
-	turn []spec.EvalTool
+	graph  *spec.Graph
+	others Tools
+	turn   []spec.EvalTool
 }
 
-func (s *scripted) Run(ctx context.Context, id string, c spec.Call) (spec.ToolResult, error) {
+func (s *scripted) run(ctx context.Context, c spec.Call) (spec.ToolResult, error) {
 	for _, x := range s.turn {
 		if x.Result != nil && isCall(c, x) {
-			return spec.ToolResult{Call: c.Call, Outcome: x.Result.Outcome, Fields: x.Result.Fields}, nil
+			return pretend(s.graph, c, *x.Result)
 		}
 	}
-	return s.Tools.Run(ctx, id, c)
+	return s.others(ctx, c)
 }
 
 // isCall says that a call is the one that a turn expects.
