@@ -23,17 +23,15 @@ const (
 	maxTokens = 2000 // leaves room for a model that thinks
 	handBack  = "hand_back"
 
-	task = "You are on this phone call. A program runs it. It says ALREADY SAID to the caller at this moment, and it says WHAT FOLLOWS " +
-		"right after you. You say what comes between the two: one or two short spoken sentences, at most 30 words, as a warm and " +
-		"brief person at the desk would.\n" +
-		"- Tell what STILL TO TELL says, in your own words, for what this caller just said. If something in their last message has no " +
-		"reply yet, react to it or answer it. When nothing is left, or a person would say nothing more, write only \"\".\n" +
-		"- It has to go on naturally from ALREADY SAID and into WHAT FOLLOWS. Repeat neither of them, nor something that you said " +
-		"before in this call. Without WHAT FOLLOWS, the caller speaks next, so just end.\n" +
-		"- Ask nothing yourself, and never offer more help or a visit: the program does that.\n" +
-		"- Never add a fact that isn't given above or in the call so far. When you don't know, say so. Never promise anything, never " +
-		"say that you booked or changed something, and never give medical advice.\n" +
-		"- You are an automated assistant: say so only when they ask."
+	task = "You are on this phone call. A program runs it with you. In some turns it can't answer all of what the caller said. " +
+		"Then it says ALREADY SAID, you say the next piece, and it says THE PROGRAM THEN SAYS right after you, in the same reply.\n" +
+		"- You decide the answer: what this caller, who just said that, should hear, by the instructions above and the whole call. " +
+		"It is one or two short spoken sentences.\n" +
+		"- The program does what the tools do, not you. Never say that something is booked, changed or open unless the call or KNOWN says so.\n" +
+		"- It asks the questions: you ask nothing, and you don't offer anything that would need an answer. Your words have to go on from " +
+		"ALREADY SAID and lead into what it then says. Repeat neither. When it says nothing after you, the caller has the word next.\n" +
+		"- Facts come from the instructions above and the call. Never make one up. When you don't know, say that you don't know.\n" +
+		"- When a person would say nothing more there, write only \"\"."
 	handOver = "First see if the program can go on by itself. Call " + handBack + " when the caller wants something in the list of topics, " +
 		"or gave a detail that the program can use, also when they say it in passing or in words of their own. Do it at once, also " +
 		"when all you have is the topic: the program asks for each detail that is missing. Not for a topic that was just answered, " +
@@ -53,9 +51,9 @@ type Turn struct {
 	Talk  []Said      // the call so far, oldest first, without Ask.Text
 }
 
-// isPart says that the program has done or said something about the sentence, or has a text for it. Then there is nothing to
-// hand back, and there may be nothing to add.
-func (t Turn) isPart() bool { return len(t.Ask.Said) > 0 || t.Ask.Tell != nil }
+// isPart says that the program has done or said something about the sentence. Then there is nothing to hand back, and there may
+// be nothing to add.
+func (t Turn) isPart() bool { return len(t.Ask.Said) > 0 }
 
 // Said is what one side said.
 type Said struct {
@@ -116,7 +114,7 @@ func prompt(g *spec.Graph, t Turn) string {
 	}
 	if len(t.Known) > 0 {
 		known, _ := json.Marshal(t.Known, json.Deterministic(true)) // came from JSON
-		add("Known: ", string(known))
+		add("KNOWN: ", string(known))
 	}
 	if len(about) > 0 {
 		about = append(about, "")
@@ -129,13 +127,12 @@ func prompt(g *spec.Graph, t Turn) string {
 		about = append(about, who+oneLine(said.Text))
 	}
 	about = append(about, "")
-	add("ALREADY SAID: ", cmp.Or(strings.Join(t.Ask.Said, " "), "(nothing yet)"))
-	if t.Ask.Tell != nil {
-		add("STILL TO TELL: ", *t.Ask.Tell)
-	}
+	add("ALREADY SAID: ", cmp.Or(strings.Join(t.Ask.Said, " "), "(nothing)"))
+	then := "(nothing: the caller has the word next)"
 	if t.Ask.Asks != nil {
-		add("WHAT FOLLOWS: ", *t.Ask.Asks)
+		then = *t.Ask.Asks
 	}
+	add("THE PROGRAM THEN SAYS: ", then)
 	return strings.Join(about, "\n")
 }
 

@@ -29,7 +29,7 @@
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [
-        {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
+        {"type": "say", "line": "common.part_missed", "text": "I'm not sure about the other thing."},
         {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
       ] }
   ]

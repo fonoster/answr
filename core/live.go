@@ -47,7 +47,7 @@ func (t *turn) offMap(r reading) error {
 		_, err := t.runRest(rest)
 		return err
 	}
-	t.sayIfAny(b.Say)
+	t.missed(b.Say)
 	if ran, err := t.runRest(rest); ran || err != nil {
 		return err
 	}
@@ -79,7 +79,7 @@ func (t *turn) offMapLive(r reading, own []spec.Branch) error {
 	rest := t.keptRest(r)
 	ask := func() error {
 		list, n := t.count(offMap, own, t.graph.Handlers.OffMap)
-		t.askLive(r, spec.LiveTurn{Rest: rest, Backup: list[min(n, len(list))-1].Say}, "")
+		t.askLive(r, spec.LiveTurn{Rest: rest, Backup: list[min(n, len(list))-1].Say})
 		return nil
 	}
 	if r.goesOn {
@@ -140,11 +140,7 @@ func (t *turn) hasLive() bool {
 func (t *turn) askMore(r reading) {
 	t.startOver(offMap)
 	r = justAnswer(r)
-	var lines []string
-	for _, id := range r.answers {
-		lines = append(lines, t.render(t.graph.Intents[id].Line).Text)
-	}
-	t.askLive(r, spec.LiveTurn{More: true, Rest: spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}}}, strings.Join(lines, " "))
+	t.askLive(r, spec.LiveTurn{More: true, Rest: spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}}})
 }
 
 // justAnswer is the sentence as a plain question, which gets the line of the answer.
@@ -169,8 +165,8 @@ func (t *turn) askOffMap(r *reading) bool {
 }
 
 // askLive gives a sentence to the live model, which says one piece of the reply: after what was said, and before the question of
-// the program. Tell is the planned text for it.
-func (t *turn) askLive(r reading, live spec.LiveTurn, tell string) {
+// the program.
+func (t *turn) askLive(r reading, live spec.LiveTurn) {
 	live.Rest.Over, live.Rest.At, live.Rest.Given, live.Rest.Task, live.Rest.Part = r.over, r.at, r.given, r.forTask, t.goesOn(r)
 	live.Waited, live.Task = r.kept, t.owed != nil && t.ending == afterTask && t.state.Task.Flow == ""
 	t.state.Live = &live
@@ -182,9 +178,6 @@ func (t *turn) askLive(r reading, live spec.LiveTurn, tell string) {
 		for _, said := range t.state.Reply {
 			ask.Said = append(ask.Said, said.Text)
 		}
-	}
-	if tell != "" {
-		ask.Tell = &tell
 	}
 	if asks := t.asksAfter(); asks != "" {
 		ask.Asks = &asks
@@ -315,9 +308,18 @@ func (t *turn) liveFailed(live spec.LiveTurn) error {
 	}
 	if !live.More {
 		t.puzzled = true
-		t.say(live.Backup)
+		t.missed(live.Backup)
 	}
 	return t.restOrQuestion(live)
+}
+
+// missed says that there was something we didn't understand. After "you're all set", that is only the other thing they said.
+func (t *turn) missed(line string) {
+	if len(t.state.Reply) == 0 {
+		t.sayIfAny(line)
+	} else if _, ok := t.graph.Lines[spec.LineMissed]; ok {
+		t.say(spec.LineMissed)
+	}
 }
 
 func (t *turn) knows(intent string) bool {

@@ -254,6 +254,8 @@ More follow from the open question:
   is whether it's right: "is that right?", "yes, is that right?". "Yes, and where are you?" and "yes, can you book it?" are.
   In English the order of the words is enough, since speech to text can leave out the mark: "is that right" is a question, and
   "that is right" a yes. In Spanish "está bien" is both, so without its mark it is a yes.
+- **`left` has the caller's words that the intents and values don't explain**: "and you take Cigna". It is `off_map` for that part:
+  the rest of the reading counts, and the live model answers what was left.
 - **A clear yes counts when the rest isn't understood**: "Yes, please. And what time do they come?" is an `affirm` next to
   `off_map`. The yes is a firm one, not only "okay", it is over before the rest starts, and the rest only asks. With a
   condition, a doubt, a wish, a price or a "no" in it there is no yes: "yes, as long as it doesn't hurt", "yes, and could it be with Dr.
@@ -539,7 +541,8 @@ A line has a `text`, and can have other `ways` to say it, each with a `weight`: 
 
 ### Lines the runtime uses by name
 
-`greeting`, `goodbye`, `common.how_help`, `common.stopped` and `common.welcome`. Every graph has them.
+`greeting`, `goodbye`, `common.how_help`, `common.stopped` and `common.welcome`. Every graph has them. `common.part_missed`
+is optional.
 
 ## How it runs
 
@@ -562,7 +565,7 @@ step(graph, state, event) -> (state, effects)
 | :--- | :--- |
 | `say` | Line, values, final text. The words of the live model have no line |
 | `call` | Tool, arguments, call id |
-| `ask_live` | The sentence and the flow. `said`: what this turn already said. `tell`: the planned text for the rest, if there is one. `asks`: what the program says right after the words of the live model; without it the caller speaks next. The host answers each one with one `live_done`, in order |
+| `ask_live` | The sentence and the flow. `said`: what this turn already said. `asks`: what the program says right after the words of the live model; without it the caller speaks next. The host answers each one with one `live_done`, in order |
 | `handoff`, `end` | For the host to carry out |
 
 State is plain JSON, so a session can be saved, moved or replayed. The exact JSON of each event and effect is in the Go types
@@ -626,6 +629,8 @@ of [`wire.go`](wire.go).
      also after `end`.
    - With a `text`, its words are said, and then **the program asks the open question**, which `ask_live` has in `asks`. So the
      live model asks nothing. A blank `text` adds nothing, when the turn has already said something.
+   - **When the turn has already said something, the backup line is `common.part_missed`**: after "you're all set", nobody says
+     "sorry, I didn't catch that". It is optional. Without it, nothing is said about the rest.
    - With `failed`, a blank `text` when nothing was said, or something the graph can't use, the backup line is said, and then the rest runs. Here the
      open question does come back.
    - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a

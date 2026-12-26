@@ -42,6 +42,9 @@ type reading struct {
 
 func (t *turn) read(h spec.Heard) reading {
 	r := h.Reading
+	if r.Left != "" && len(r.Intents)+len(r.Values) > 0 && !slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == offMap }) {
+		r.Intents = append(slices.Clone(r.Intents), spec.IntentReading{ID: offMap, Confidence: 1})
+	}
 	out := reading{Reading: r, text: h.Text}
 	for _, intent := range r.Intents {
 		switch t.graph.Intents[intent.ID].Kind {
@@ -290,7 +293,7 @@ func (t *turn) afterCompleted(r reading, offered bool) error {
 	b := on[id]
 	if b.Then == spec.ThenLive {
 		if r.live == nil { // or it was what the live model made of it
-			t.askLive(r, spec.LiveTurn{Backup: b.Say, Rest: spec.Kept{Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}}}, "")
+			t.askLive(r, spec.LiveTurn{Backup: b.Say, Rest: spec.Kept{Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}}})
 			return nil
 		}
 		b.Then = spec.ThenStay

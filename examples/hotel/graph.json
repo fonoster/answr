@@ -1097,6 +1097,19 @@
     "common.how_help": {
       "text": "Claro, ¿en qué más le puedo ayudar?"
     },
+    "common.part_missed": {
+      "text": "De lo otro no le sé decir, disculpe.",
+      "ways": [
+        {
+          "text": "De lo otro no le sé decir, disculpe.",
+          "weight": 40
+        },
+        {
+          "text": "Lo demás no se lo sabría decir, disculpe.",
+          "weight": 25
+        }
+      ]
+    },
     "common.not_understood": {
       "text": "Disculpe, no le entendí bien.",
       "ways": [

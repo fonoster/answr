@@ -21,6 +21,8 @@ const (
 	LineHowHelp  = "common.how_help"
 	LineStopped  = "common.stopped"
 	LineWelcome  = "common.welcome"
+
+	LineMissed = "common.part_missed" // optional
 )
 
 // maxProblems is how many a graph reports. A small graph can have millions: every slot of a line, wherever it is said.

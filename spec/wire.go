@@ -40,6 +40,7 @@ type Reading struct {
 	Values   []ValueReading  `json:"values,omitzero"`
 	Complete bool            `json:"complete"`
 	Aside    bool            `json:"aside"`
+	Left     string          `json:"left,omitzero"` // the caller's words that the intents and values don't explain
 }
 
 // IntentReading is an intent and how sure the matcher is.
@@ -105,7 +106,6 @@ type AskLive struct {
 	Text string   `json:"text"`
 	Flow *string  `json:"flow,omitzero"` // the active one
 	Said []string `json:"said,omitzero"` // what the agent already said in this turn
-	Tell *string  `json:"tell,omitzero"` // the planned text, which is said when the live model fails
 	Asks *string  `json:"asks,omitzero"` // what the program says right after the live model. Without it the caller speaks next
 }
 

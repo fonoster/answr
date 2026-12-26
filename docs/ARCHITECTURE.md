@@ -152,6 +152,7 @@ gets no other tool, so it can't book: only the graph calls a tool.
 **Its piece goes between what the program says before and after it.** `ask_live` has both: `said`, with the results of this turn,
 and `asks`, with the question that follows. So the prompt says to repeat none of it and to ask nothing. In a call over audio
 the piece has until the end of what is being said, and at least 2.5 seconds. Later, the planned line is said instead.
+It decides what the answer is, with the whole prompt of the agent and the call, and not only how to word a planned one.
 
 **A request that the agent can carry out is handed over at once**, also without its details, since the task asks for them. A live
 LLM that asks which day the caller wants never starts the booking. That, and how its replies begin, is only in its prompt. The

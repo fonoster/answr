@@ -48,9 +48,9 @@ func TestWire(t *testing.T) {
 		{"say of the live model", effect, `{ "type": "say", "text": "Parrots can wait outside." }`},
 		{"say without values", effect, `{ "type": "say", "line": "greeting", "text": "Hi" }`},
 		{"call", effect, `{ "type": "call", "call": "c1", "tool": "check_availability", "arguments": { "day": "friday", "time": "09:00" } }`},
-		{"ask_live", effect, `{ "type": "ask_live", "text": "can I bring my parrot?", "flow": "book_visit", "said": ["We open at nine."], "tell": "Ask at the desk.", "asks": "So, what day?" }`},
+		{"ask_live", effect, `{ "type": "ask_live", "text": "can I bring my parrot?", "flow": "book_visit", "said": ["We open at nine."], "asks": "So, what day?" }`},
 		{"ask_live outside a flow", effect, `{ "type": "ask_live", "text": "can I bring my parrot?" }`},
-		{"ask_live with an empty flow and texts", effect, `{ "type": "ask_live", "text": "x", "flow": "", "tell": "", "asks": "" }`},
+		{"ask_live with an empty flow and texts", effect, `{ "type": "ask_live", "text": "x", "flow": "", "asks": "" }`},
 		{"handoff", effect, `{ "type": "handoff" }`},
 		{"end", effect, `{ "type": "end" }`},
 	} {

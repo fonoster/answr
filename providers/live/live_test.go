@@ -131,16 +131,16 @@ func TestLivePrompt(t *testing.T) {
 			Date: "2026-12-21", Known: spec.Values{"service": "cleaning"}, Talk: []Said{{true, "What day works\r\nfor you?"}},
 		}, `Today is 2026-12-21.
 Task: The caller wants to book a new visit, such as a cleaning, a checkup or whitening.
-Known: {"service":"cleaning"}
+KNOWN: {"service":"cleaning"}
 
 Agent: What day works for you?
 Caller: can I bring my parrot?
 
-ALREADY SAID: (nothing yet)
-WHAT FOLLOWS: So, what day works for you?`},
+ALREADY SAID: (nothing)
+THE PROGRAM THEN SAYS: So, what day works for you?`},
 		"keys in order": {Turn{Ask: spec.AskLive{Text: "hi"}, Date: "2026-12-21", Known: spec.Values{"time": "09:00", "day": "friday"}},
-			"Today is 2026-12-21.\nKnown: {\"day\":\"friday\",\"time\":\"09:00\"}\n\nCaller: hi\n\nALREADY SAID: (nothing yet)"},
-		"nothing else": {Turn{Ask: spec.AskLive{Text: "hi"}}, "Caller: hi\n\nALREADY SAID: (nothing yet)"},
+			"Today is 2026-12-21.\nKNOWN: {\"day\":\"friday\",\"time\":\"09:00\"}\n\nCaller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
+		"nothing else": {Turn{Ask: spec.AskLive{Text: "hi"}}, "Caller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var got providers.Request
@@ -176,11 +176,9 @@ func TestLivePart(t *testing.T) {
 		want, end string
 	}{
 		"after a yes": {spec.AskLive{Text: "yes, please. And what time do they come?", Said: []string{"You're all set.", "Friday at ten."}},
-			"It's at ten.", "ALREADY SAID: You're all set. Friday at ten."},
+			"It's at ten.", "ALREADY SAID: You're all set. Friday at ten.\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
 		"nothing to add": {spec.AskLive{Text: "ok", Said: []string{"You're all set."}, Asks: pointer("Anything else?")},
-			"", "ALREADY SAID: You're all set.\nWHAT FOLLOWS: Anything else?"},
-		"a planned text": {spec.AskLive{Text: "but Delta Dental?", Tell: pointer("We take most plans.")},
-			"I can't say for sure.", "ALREADY SAID: (nothing yet)\nSTILL TO TELL: We take most plans."},
+			"", "ALREADY SAID: You're all set.\nTHE PROGRAM THEN SAYS: Anything else?"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, empty := range []string{"", `""`} {

@@ -1153,6 +1153,23 @@
         }
       ]
     },
+    "common.part_missed": {
+      "text": "I'm not sure about the other thing, sorry.",
+      "ways": [
+        {
+          "text": "I'm not sure about the other thing, sorry.",
+          "weight": 40
+        },
+        {
+          "text": "As for the rest, I'm afraid I can't say.",
+          "weight": 25
+        },
+        {
+          "text": "I can't tell you about the other part, I'm sorry.",
+          "weight": 25
+        }
+      ]
+    },
     "common.not_understood": {
       "text": "Sorry, I didn't catch that.",
       "ways": [
