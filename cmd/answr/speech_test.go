@@ -11,6 +11,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,6 +33,7 @@ const (
 	deepgramKey   = "not-a-real-deepgram-key"
 	elevenLabsKey = "not-a-real-elevenlabs-key"
 	flux          = "deepgram/flux-general-en-v1.5"
+	scribe        = "elevenlabs/scribe_v3_live"
 	flash         = "elevenlabs/eleven_flash_v2_5/abc123"
 )
 
@@ -57,6 +60,9 @@ func TestServeSpeechStarts(t *testing.T) {
 			{config(both, ears+`, elevenlabs: { apiKey: "${ANSWR_TEST_UNSET}" }`),
 				`/providers/elevenlabs/apiKey: ${ANSWR_TEST_UNSET}: unset or empty. The agent "front-desk" needs it`},
 			{config(agent("groq/whisper", flash), mouth), "Answr can't hear with groq/whisper"},
+			{config(agent("deepgram/nova-3", flash), mouth), "Answr can't hear with deepgram/nova-3, only with a Flux model of Deepgram, such as "},
+			{config(agent("elevenlabs/scribe_v2", flash), mouth), "or a realtime model of ElevenLabs, such as elevenlabs/scribe_v3_live"},
+			{config(agent(scribe, flash), ears), `agent "front-desk" asks ` + scribe + `, and answr.yaml has no provider "elevenlabs"`},
 			{config(agent(flux, "openai/alloy"), ears), "Answr can't speak with openai/alloy"},
 		} {
 			t.Chdir(filepath.Dir(writeConfig(t, c.config)))
@@ -67,16 +73,19 @@ func TestServeSpeechStarts(t *testing.T) {
 	})
 
 	t.Run("without a file", func(t *testing.T) {
-		for _, c := range []struct{ voice, deepgram, elevenLabs, want string }{
-			{flash, "", "", "off. It wants " + flux + " and " + flash + ": set DEEPGRAM_API_KEY and ELEVENLABS_API_KEY to use them"},
-			{flash, deepgramKey, "", "off. It wants " + flux + " and " + flash + ": set ELEVENLABS_API_KEY to use it"},
-			{"deepgram/aura-2-thalia-en", "", "", "off. It wants " + flux + " and deepgram/aura-2-thalia-en: set DEEPGRAM_API_KEY to use it"},
-			{flash, deepgramKey, elevenLabsKey, "on, GET /v1/realtime"},
+		for _, c := range []struct{ stt, voice, deepgram, elevenLabs, want string }{
+			{flux, flash, "", "", "off. It wants " + flux + " and " + flash + ": set DEEPGRAM_API_KEY and ELEVENLABS_API_KEY to use them"},
+			{flux, flash, deepgramKey, "", "off. It wants " + flux + " and " + flash + ": set ELEVENLABS_API_KEY to use it"},
+			{flux, "deepgram/aura-2-thalia-en", "", "", "off. It wants " + flux + " and deepgram/aura-2-thalia-en: set DEEPGRAM_API_KEY to use it"},
+			{flux, flash, deepgramKey, elevenLabsKey, "on, GET /v1/realtime"},
+			{scribe, "deepgram/aura-2-thalia-en", "", elevenLabsKey, "off. It wants " + scribe + " and deepgram/aura-2-thalia-en: set DEEPGRAM_API_KEY to use it"},
+			{scribe, flash, deepgramKey, "", "off. It wants " + scribe + " and " + flash + ": set ELEVENLABS_API_KEY to use it"},
+			{scribe, flash, "", elevenLabsKey, "on, GET /v1/realtime"},
 		} {
 			t.Setenv("DEEPGRAM_API_KEY", c.deepgram)
 			t.Setenv("ELEVENLABS_API_KEY", c.elevenLabs)
 			path := filepath.Join(t.TempDir(), "front-desk")
-			if err := os.Rename(agent(flux, c.voice), path); err != nil {
+			if err := os.Rename(agent(c.stt, c.voice), path); err != nil {
 				t.Fatal(err)
 			}
 			s := startServe(t, onAnyPort(serveCommand(open)), path)
@@ -90,9 +99,20 @@ func TestServeSpeechStarts(t *testing.T) {
 
 // fakeDeepgram hears what a test puts in says, whatever the audio is.
 func fakeDeepgram(t *testing.T, says <-chan string) string {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v2/listen" || r.URL.Query().Get("model") != "flux-general-en-v1.5" || r.Header.Get("Authorization") != "Token "+deepgramKey {
-			t.Errorf("Deepgram got %s", r.URL)
+	server := httptest.NewServer(fakeEars(t, says))
+	t.Cleanup(server.Close)
+	return server.URL
+}
+
+const deepgramHears, elevenLabsHears = "/v2/listen", "/v1/speech-to-text/realtime"
+
+// fakeEars are Deepgram and ElevenLabs.
+func fakeEars(t *testing.T, says <-chan string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		eleven := r.URL.Path == elevenLabsHears && q.Get("model_id") == "scribe_v3_live" && r.Header.Get("xi-api-key") == elevenLabsKey
+		if !eleven && (r.URL.Path != deepgramHears || q.Get("model") != "flux-general-en-v1.5" || r.Header.Get("Authorization") != "Token "+deepgramKey) {
+			t.Errorf("the recognizer got %s", r.URL)
 		}
 		conn, err := websocket.Accept(w, r, nil)
 		if err != nil {
@@ -110,7 +130,15 @@ func fakeDeepgram(t *testing.T, says <-chan string) string {
 				if err != nil {
 					return
 				}
-				if kind == websocket.MessageBinary {
+				if eleven {
+					var chunk struct {
+						Audio []byte `json:"audio_base_64"`
+					}
+					if err := json.Unmarshal(data, &chunk); err != nil {
+						t.Error(err)
+					}
+					heard.Add(int64(len(chunk.Audio)))
+				} else if kind == websocket.MessageBinary {
 					heard.Add(int64(len(data)))
 				}
 			}
@@ -120,18 +148,85 @@ func fakeDeepgram(t *testing.T, says <-chan string) string {
 			case <-ctx.Done():
 				return
 			case text := <-says:
-				for _, kind := range []string{"Update", "EndOfTurn"} {
-					now := float64(heard.Load()) / 48000
-					message := fmt.Sprintf(`{"type":"TurnInfo","event":%q,"audio_window_start":%f,"audio_window_end":%f,"transcript":%q}`, kind, now, now, text)
+				now := float64(heard.Load()) / 48000
+				messages := []string{
+					fmt.Sprintf(`{"type":"TurnInfo","event":"Update","audio_window_start":%f,"audio_window_end":%f,"transcript":%q}`, now, now, text),
+					fmt.Sprintf(`{"type":"TurnInfo","event":"EndOfTurn","audio_window_start":%f,"audio_window_end":%f,"transcript":%q}`, now, now, text),
+				}
+				if eleven {
+					for later := heard.Load() + 48000; heard.Load() < later && ctx.Err() == nil; { // its words come about a second late
+						time.Sleep(5 * time.Millisecond)
+					}
+					messages = []string{
+						fmt.Sprintf(`{"message_type":"partial_transcript","text":%q,"turn_probability":0.95}`, text),
+						fmt.Sprintf(`{"message_type":"committed_transcript","text":%q}`, text),
+					}
+				}
+				for _, message := range messages {
 					if conn.Write(ctx, websocket.MessageText, []byte(message)) != nil {
 						return
 					}
 				}
 			}
 		}
-	}))
-	t.Cleanup(server.Close)
-	return server.URL
+	}
+}
+
+// TestServeMixes has each recognizer with each voice.
+func TestServeMixes(t *testing.T) {
+	open, bundle := dentalBundle(t)
+	clinic := clinicTools(t)
+	t.Setenv("ANSWR_TEST_DEEPGRAM", deepgramKey)
+	t.Setenv("ANSWR_TEST_ELEVENLABS", elevenLabsKey)
+	const thalia = "deepgram/aura-2-thalia-en"
+	const deepgramSpeaks, elevenLabsSpeaks = "/v1/speak", "/v1/text-to-speech/abc123/stream"
+	for _, c := range []struct{ stt, voice, hears, speaks string }{
+		{flux, thalia, deepgramHears, deepgramSpeaks},
+		{flux, flash, deepgramHears, elevenLabsSpeaks},
+		{scribe, thalia, elevenLabsHears, deepgramSpeaks},
+		{scribe, flash, elevenLabsHears, elevenLabsSpeaks},
+	} {
+		t.Run(c.stt+" and "+c.voice, func(t *testing.T) {
+			says := make(chan string)
+			ears, voices := fakeEars(t, says), startVoices(t)
+			at, err := url.Parse(voices.url)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mouth := httputil.NewSingleHostReverseProxy(at)
+			var mu sync.Mutex
+			asked := map[string]bool{}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				asked[r.URL.Path] = true
+				mu.Unlock()
+				if r.URL.Path == deepgramHears || r.URL.Path == elevenLabsHears {
+					ears(w, r)
+				} else {
+					mouth.ServeHTTP(w, r)
+				}
+			}))
+			t.Cleanup(server.Close)
+			speech := fmt.Appendf(nil, `{"stt": %q, "voice": %q}`, c.stt, c.voice)
+			agent := unpackWith(t, bundle, map[string][]byte{compiler.SpeechPath: speech})
+			command := serveCommand(open)
+			command.addresses = map[string]string{"deepgram": server.URL, "elevenlabs": server.URL}
+			s := startServe(t, command, "--config", writeConfig(t, anyPort+modeOn+"agents: { front-desk: "+agent+` }
+providers:
+  deepgram: { apiKey: "${ANSWR_TEST_DEEPGRAM}" }
+  elevenlabs: { apiKey: "${ANSWR_TEST_ELEVENLABS}" }
+`))
+			said := talk(t, s, says, []string{checkup, "yes please", "Ana Perez", "yes"}, clinic)
+			if len(said) != 5 || !strings.Contains(said[3], "Shall I book it?") || !strings.Contains(said[4], "You're all set") {
+				t.Errorf("the agent said %q: %s", said, s.log)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(asked) != 2 || !asked[c.hears] || !asked[c.speaks] {
+				t.Errorf("it asked %v", asked)
+			}
+		})
+	}
 }
 
 // fakeVoices are Deepgram and ElevenLabs. They say everything in 40 ms.
@@ -407,7 +502,10 @@ func talk(t *testing.T, s *server, says chan<- string, caller []string, tools *t
 				conn.Close(websocket.StatusNormalClosure, "")
 				return replies
 			}
-			says <- caller[0]
+			select {
+			case says <- caller[0]:
+			case <-ctx.Done():
+			}
 			caller = caller[1:]
 		}
 	}

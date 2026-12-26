@@ -186,13 +186,14 @@ which go in the bundle as [`speech.json`](../spec/answr.md#the-recognizer-and-th
 ```yaml
 providers:
   deepgram: { apiKey: "${DEEPGRAM_API_KEY}" }
-  elevenlabs: { apiKey: "${ELEVENLABS_API_KEY}" }   # only for a voice of ElevenLabs
+  elevenlabs: { apiKey: "${ELEVENLABS_API_KEY}" }   # only if your agent hears or speaks with it
 ```
 
-- **Answr hears with a Flux model of Deepgram**, and speaks with a voice of Deepgram or ElevenLabs. So far both are only tested
-  against a fake.
+- **Answr hears with a Flux model of Deepgram**, such as `deepgram/flux-general-en-v1.5`, **or a realtime model of ElevenLabs**, such as
+  `elevenlabs/scribe_v3_live`. It speaks with a voice of either, and any recognizer goes with any voice. So far all of
+  this is only tested against a fake, hearing with ElevenLabs too.
 - A provider that isn't in the file, or a key that is missing, stops the server, as for the live LLM. **The audio of the caller goes to
-  Deepgram**, and what the agent says goes to the one with the voice.
+  the one that hears**, and what the agent says goes to the one with the voice.
 - **What was recorded by `answr compile --paid` plays from the bundle**, and doesn't ask the voice. The rest is spoken live.
 - **An agent with recordings in a voice that Answr can't ask for more**, as the ready-made dental one, plays those. What isn't
   recorded counts as a voice that failed: the agent says that it can't, and the call goes on.

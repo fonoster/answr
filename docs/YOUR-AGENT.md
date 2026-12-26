@@ -98,7 +98,7 @@ curl localhost:26797/v1/chat/completions \
 | :--- | :--- | :--- | :--- |
 | `build.llm` | Writes the conversation | `anthropic/claude-opus-5-6`, or [another with a known price](../compiler/price.go) | `ANTHROPIC_API_KEY`, or that of the other |
 | `call.llm` | Answers what nobody planned | `groq/`, `openai/` or `gemini/` | `GROQ_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` |
-| `call.stt` | Hears | `deepgram/` | `DEEPGRAM_API_KEY` |
+| `call.stt` | Hears | `deepgram/<Flux model>` or `elevenlabs/scribe_v3_live` | `DEEPGRAM_API_KEY` or `ELEVENLABS_API_KEY` |
 | `call.voice` | Speaks | `deepgram/` or `elevenlabs/<model>/<voice id>` | `DEEPGRAM_API_KEY` or `ELEVENLABS_API_KEY` |
 
 Without the key of `call.llm`, the agent says one of its backup lines instead.

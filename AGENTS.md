@@ -130,3 +130,4 @@ control API of `answr-fake`.
 - 2026-12-26: `Answr-Session` is optional. Without it a call is recognized from its conversation, and when that isn't sure, it starts over.
 - 2026-12-26: What an interface can't deliver is `unavailable`, and `answr serve` says at the start what each agent has.
 - 2026-12-26: Everything that is a demo is in `demos/`. The build and the tests don't need it.
+- 2026-12-26: ElevenLabs hears too, as `elevenlabs/<model>`, with its realtime models. Either recognizer goes with either voice.
