@@ -54,7 +54,8 @@ They are for you. Everything after them has to sound like them.
   question before it: "Thanks, and your day?" is wrong.
 - After a lookup, what the caller already said stays known. After `common.one_moment` the tool runs again, and after
   `common.tool_error` the task is over.
-- The program offers more help by itself, with `common.anything_else`, rarely. No other line does.
+- The program offers more help by itself, with `common.anything_else`, rarely. No other line does. When a task is done, its last line plays
+  its `text` if that offer comes after it, and its `closing` if nothing does.
 - A line can be played after good news or bad. "Great!" and "Sure!" only fit where nothing else can come before them. After a no, it
   is "okay" or "no problem".
 
@@ -75,8 +76,8 @@ Write every line of the graph again, `greeting` and `goodbye` excepted. Keep the
 - **No two lines that can follow each other begin the same way.** Look at the lines of each task in a row.
 - `ways`: two or three other wordings of a line that one call can hear more than once: the first line of a repair, the `again` questions,
   thanks. A line that is heard once needs none. They are the same person on another day, and not a list of synonyms.
-- `closing`: two for every answer, for the three lines of the graph's repair, and for what is said when a task is done, fails or is stopped. A
-  line that is only played inside a task or a question needs none.
+- `closing`: two for every answer, for the three lines of the graph's repair, and for what is said when a task is done, fails or is stopped, or
+  one when the line has values. A line that is only played inside a task or a question needs none, and neither does `common.give_up`.
 - A wording is `{ "text": "...", "weight": 40 }`, has exactly the `{values}` of the `text` of its line, and a higher weight is more usual.
 - **Each wording is a recording, and one with values is many.** A line with values gets no `ways`, not even an `again`, and one
   `closing`.
@@ -102,7 +103,7 @@ Two kinds of callers get here: those who weren't understood, and those who were 
 has no reply for. You can't tell which. So **every repair has to be true for both**: "I'm not sure I followed", and never "I didn't hear
 you" or "that isn't possible".
 
-Write four entries. The first three have lines of your own, and take the place of `common.not_understood`:
+Write four entries. The first three have lines of your own, and take the place of `common.not_understood`, so that one isn't heard and can stay as it is:
 
 1. Light and short: that you aren't sure you followed. The question comes by itself.
 2. Help: the things that they could want, in a natural sentence.
@@ -133,8 +134,9 @@ add one, ask: would somebody who wants one of the tasks say this too? Then it is
 
 **Ten in all, questions included, and fewer is better.** With each one more, the model hears the tasks a little worse. **Near twins are one
 intent**, with a reply that fits both: what a plan covers and what it costs, a treatment you don't have and advice about one. When the
-draft already has one of the two, the other isn't an intent of yours. And leave out what has no topic of its own, such as chatter about the
-weather or the traffic, and what few callers of this place say: repair takes care of them.
+draft already has one of the two, the other isn't an intent of yours. **An intent needs a topic of its own**: words that its callers share, and
+that callers of the others don't use. What you can only describe by a mood, or by what it is not, such as chatter about the weather, is
+left out, and so is what few callers of this place say: repair takes care of them.
 
 **Every agent has these**, unless the draft has it already or the prompt forbids it:
 
