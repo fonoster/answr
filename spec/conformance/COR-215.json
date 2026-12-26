@@ -1,0 +1,25 @@
+{
+  "id": "COR-215",
+  "title": "A name next to a question, and one with nothing else, are taken too",
+  "graph": "graphs/visits.json",
+  "change": [{"op": "add", "path": "/slots/name/keep", "value": "call"}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type":"say","line":"greeting","text":"Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "this is Mia Bakker, when do you open?", "reading": {"intents": [{"id": "hours", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Bakker"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"answer.hours","text":"We open at nine."},
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "Mia Baker", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Baker"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"common.anything_else","text":"Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "cancel my visit", "reading": {"intents": [{"id": "cancel", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type":"say","line":"cancel.confirm","values":{"name":"Mia Baker"},"text":"Cancel the visit of Mia Baker?"}
+      ] }
+  ]
+}

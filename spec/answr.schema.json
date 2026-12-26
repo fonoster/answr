@@ -196,6 +196,13 @@
           ],
           "default": "caller"
         },
+        "keep": {
+          "description": "How long a value is kept: for the call, or for one task. Without it, an open entity is kept for the call and a closed one for the task. Not for a slot filled by context",
+          "enum": [
+            "call",
+            "task"
+          ]
+        },
         "sensitive": {
           "description": "Named in call records, so a redactor knows what to hide. Answr hides nothing itself",
           "type": "boolean",

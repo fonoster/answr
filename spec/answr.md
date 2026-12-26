@@ -292,6 +292,40 @@ no key says so: "yes, and how much is a whitening?" has no `service`. In doubt a
   Without a cue, the value goes to the slot that was just asked, then to the first empty one. Otherwise it is ignored. Of
   two values for one slot, the last wins.
 
+### How long a value is kept
+
+Some things are said once and hold for the whole call, such as the caller's name. Others are about one task, such as a day.
+`keep` says which, for each slot that the caller fills:
+
+```json
+"name": { "entity": "person_name", "keep": "call" },
+"day":  { "entity": "weekday", "keep": "task" }
+```
+
+| `keep` | The value lives until |
+| :--- | :--- |
+| `call` | The call ends. Every task starts with it |
+| `task` | The task ends, or another one replaces it |
+| none | The end of the call for an open entity, and of the task for a closed one, as [here](#leaving-a-flow). It is only taken in a flow that collects it |
+
+- **It is taken whenever the caller says it**, also before any task or next to a question: "hi, this is Mia Baker", and then
+  "I want to book a cleaning", doesn't ask for the name. A sentence with only such a value goes back to the open question.
+  With two such slots of one entity and no cue, nobody knows whose value it is, so it is left out.
+- **The newest one counts**, for this task and the next ones. "No, it's Mia Barker" corrects it for the whole call.
+- **`clear` is about one task.** After "I can't find that name", this task asks for another one. The next one starts with the
+  last name that the caller gave.
+- **What is for somebody else stays in its task.** After "one for my husband", that task asks for a name and keeps it for
+  itself. The next one has the caller's own again. It is the same for a request that waited with another name.
+- **A flow set aside** keeps what it had, and a lookup can only fill what is empty there, as for any value.
+- **It doesn't change what is confirmed.** A step is done with the values it was done with, so a `confirm` is asked for each
+  task. It only reads back a value that its line has.
+- `context` slots always hold for the whole call, so they have no `keep`. What waits for one answer, such as an offer or the
+  first half of a name, isn't a slot: it goes with its question.
+
+In Dialogflow CX every parameter goes to the session and fills the forms of all pages, unless its scope is the flow. In Rasa a
+slot is reset when its flow ends, unless the flow lists it in `persisted_slots`. Here it is one word on the slot, so all flows
+agree on it.
+
 ### Handlers
 
 A conversation stays smooth when it recovers well. Every graph has one table of handlers for the whole agent, and a step
@@ -607,7 +641,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | 11 | `repeat` | The last reply again, word for word |
 | 12 | `thanks` | `common.welcome`, then back to the open question |
 | 13 | `greet` or `affirm`, without the active flow's own intent after "what would you like to change?" | With a flow, back to the open question; after "what would you like to change?", walk, so the confirm is asked again. With no flow, `common.how_help` |
-| 14 | The active flow's own intent, or only values we already have | Back to the open question. After "what would you like to change?", the flow's own intent walks as in row 13, and with no `confirm` it sends the `write` |
+| 14 | The active flow's own intent, or only values that we already have, or only values for the whole call | Back to the open question. After "what would you like to change?", the flow's own intent walks as in row 13, and with no `confirm` it sends the `write` |
 | 15 | Anything else | The `off_map` handler |
 
 - **Answers come first.** In rows 3 to 10, the lines of `answer` intents are said before anything else, in the order of the
@@ -656,6 +690,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   is the one set aside.
 - A new flow keeps the values of slots with an **open** entity, such as a name, and from a lookup it was given values by.
   Other slots start empty. Dropping or finishing a flow also keeps the open ones. `context` slots are always kept.
+  [`keep`](#how-long-a-value-is-kept) says it for one slot, whatever its entity.
 - A value that the lookup can't use and the flow set aside can, such as a name, is for that flow. It is taken when the lookup
   is over, even if the sentence also has a value for the lookup.
 - **A visit for somebody else needs their name.** "One for my husband" and "my wife needs one too" give a `partial` name
