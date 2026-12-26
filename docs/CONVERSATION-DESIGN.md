@@ -49,7 +49,7 @@ see [what we didn't read](#what-we-didnt-read).
    [RingCentral](https://www.ringcentral.com/gb/en/blog/angry-phone-call-techniques-to-handle-an-angry-caller/), a vendor's advice and no study.
 10. **Plan the turns that aren't tasks.** Rasa ships a default for each: clarify, can't handle, small talk, a person please, repeat,
     correct, interrupted, done. [Rasa patterns](https://www.rasa.com/docs/reference/primitives/patterns).
-    *Answr:* they are `answer` intents that the designer adds, in the words of this agent. See [the list](#what-every-agent-needs).
+    *Answr:* they are `answer` intents that the designer adds, in the words of this agent. See [the list](#which-intents-an-agent-gets).
 
 ## The questions
 
@@ -121,24 +121,65 @@ Grice's maxims, as Google's guide applies them: true, enough and no more, releva
 [Learn about conversation](https://developers.google.com/assistant/conversation-design/learn-about-conversation).
 **[J]** For a recording, that gives one test: said alone, right after the caller's words, does it answer them?
 
-## What every agent needs
+## Which intents an agent gets
 
-**[J]**, from Rasa's patterns, the older assistants and our own calls. The program already handles yes, no, thanks, goodbye, hello, "repeat
-that", "never mind" and "hold on". A designer writes the rest when the prompt leaves it open:
+The program has yes, no, thanks, goodbye, hello, "repeat that", "never mind" and "hold on". The designer writes the others, in the words of
+the agent, or leaves them out. Nothing of this is a list in the code.
 
-| The caller | The reply |
-| :--- | :--- |
-| Are you a robot? Who is this? | Says plainly that it is an automated assistant, of whom, and goes on |
-| A real person, please | Whether it can. If not, says so once and what it can do now |
-| What can you do? | Two or three things, in one sentence |
-| What do you mean? I don't understand | Why it asks, in plainer words |
-| That's not what I said | Takes the blame in a few words, and asks again |
-| Is vague: "it's about my booking" | Which of the things that the agent can do with it |
-| Is upset, or complains | One sentence for them, then what can be done here. Never a promise |
-| Is unsure, or can't decide | A fact from the prompt that helps to choose |
-| Chats, jokes, asks how you are | A short reply in kind |
-| Has the wrong number | Says whose number it is, without fuss |
-| Wants something near, which it can't do | What it does do instead |
+**How many of nine tools ship it**, by default or as something to add: Dialogflow CX and ES, Rasa CALM, Lex, Alexa, IBM watsonx, Copilot
+Studio, Microsoft's chat pack for bots, and Botpress 12. It is "at least", since not every list could be read in full.
+
+| The caller | Tools | An agent has it | The reply |
+| :--- | ---: | :--- | :--- |
+| Is this a robot? Who is this? | 4 | always | Says plainly that it is an automated assistant, and of whom |
+| A real person, please | 3 | always | Whether it can. If not, says so once, and what it can do now |
+| What can you do? | 5 | always | Two or three things, in one sentence |
+| Is vague: "it's about my booking" | 3 | always | A question that names the choices, and stays open |
+| Is upset, or complains | 3 | always | One sentence that fits any cause, then what can be done here. Never a promise |
+| What do you mean? Why do you need that? | 1 | always | What the question is for |
+| What a person would drop everything for: pain, locked out | 0 | always **[J]** | That it was heard, then the fastest help that the prompt gives |
+| Chats, jokes, asks how you are | 6 | if callers of the place do | A short reply in kind. One intent for all of it |
+| Can't decide | 0 | if there is a choice to make | A fact from the prompt that helps to choose |
+| Has the wrong number | 0 | if it happens there | Says whose number it is |
+| Asks what the prompt says nothing about | 0 | four at most | That it isn't known here, and the nearest thing that is |
+| That's not what I said | 3 | never | It is a no, and the program has it |
+| Insults, praise, "I love you", riddles | 3 | never | Off the map, or upset |
+| Something that a task could answer: "when is my visit?" | | never | It belongs to the task |
+
+Sources: [CX prebuilt agents](https://docs.cloud.google.com/dialogflow/cx/docs/concept/agents-prebuilt),
+[ES small talk](https://docs.cloud.google.com/dialogflow/es/docs/agents-small-talk),
+[Rasa's patterns](https://www.rasa.com/docs/reference/primitives/patterns.md),
+[Lex](https://docs.aws.amazon.com/lexv2/latest/dg/built-in-intents.html),
+[Alexa](https://developer.amazon.com/en-US/docs/alexa/custom-skills/standard-built-in-intents.html),
+[Copilot Studio](https://learn.microsoft.com/en-us/microsoft-copilot-studio/authoring-system-topics),
+[Microsoft's chat pack](https://github.com/microsoft/botframework-cli/blob/main/packages/qnamaker/docs/chit-chat-dataset.md) and
+[Botpress 12](https://github.com/botpress/v12/tree/master/modules/builtin/src/bot-templates/small-talk/qna). IBM's names are from
+[a file with test results](https://github.com/IBM-DSE/Watson-Assistant-Testing-Tools/tree/HEAD/K-Fold%20testing/results).
+
+**Each intent has a price, and the number of them counts more than which ones.** We gave the dental agent 21 more, and looked at 396 sentences
+kept out of training, for the intents that it had before. The matching model was the real one.
+
+| | Right | Missed | Wrong |
+| :--- | ---: | ---: | ---: |
+| Before | 322 | 63 | 11 |
+| With 21 more | 282 | 101 | 13 |
+| Before, with the thresholds held at 0.45 and 0.50 | 335 | 43 | 18 |
+| With 21 more, with the same thresholds | 323 | 52 | 21 |
+
+- With the thresholds held, one more intent alone never cost anything (4 to 9 more were right), and leaving one of the 21 out changed 3 at
+  most. Much of the loss came with the thresholds that training chooses when there are more intents.
+- With all 21, 3 of the 44 scripted calls failed. Without four that overlapped with a task or with a no, all 44 passed.
+- This is one agent, and the sentences to check come from the same writer as those to train on.
+
+**What the designer takes from the agent's prompt, and what is a default.** From the prompt: every fact, limit, style and order, what to do
+with an emergency or an angry caller, whom to hand over to, and what not to talk about. When it says nothing, the default is the table
+above, four steps of repair, one offer of more help after a task, and to say that it is automated when asked. **[J]**
+
+**How often the others let a caller fail**: Copilot Studio asks to rephrase
+[at most twice](https://learn.microsoft.com/en-us/microsoft-copilot-studio/authoring-system-fallback-topic) and then hands over, IBM
+[three times](https://github.com/ibm-cloud-docs/watson-assistant/blob/HEAD/handle-errors.md), and Dialogflow CX has
+[six events in a row](https://docs.cloud.google.com/dialogflow/cx/docs/concept/handler), for each page or parameter. We say something
+else three times and end at the fourth, as most of our agents have nobody to hand over to.
 
 Telling callers that they talk to a machine may also be the law. An analysis of Article 50 of the EU AI Act says that people must be told
 [no later than the first message](https://closebot.com/blog/ai-chatbot-disclosure-requirements/). That is up to the
