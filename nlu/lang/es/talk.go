@@ -51,6 +51,17 @@ var talk = lang.Talk{
 	Asks:   lang.NewPhrases("que", "cual|cuales|cuanto|cuanta|cuantos|cuantas|donde|cuando|como|quien", "a que hora", "hay|tienen|aceptan|puedo|se puede"),
 	Holds:  lang.NewPhrases("algun|un|una? costo|cargo|multa|penalizacion|deposito", "me|nos cobran|cobraran|cobrarian|cuesta", "tengo que pagar", "pierdo el|mi|la"),
 
+	Firm: lang.NewPhrases("adelante", "hagalo|hazlo|hagamoslo", "reservela|reservala|agendela|agendala|confirmela|confirmala|muevala|cancelela"),
+	Conditions: lang.NewPhrases("si", "siempre que|y", "siempre y cuando", "a menos", "a no ser", "con tal", "condicion|condiciones", "mientras", "solo si|que|cuando", "en caso", "en cuanto", "hasta que",
+		"despues|antes de? que", "cuando me|nos|sepa|hable|consulte|confirme|tenga|pueda", "suponiendo", "depende|dependiendo", "excepto|salvo|sin", "segun",
+		"garantiza|garantizan|garantizado|prometa|promete|asegure|asegura|asegurese"),
+	Doubts: lang.NewPhrases("solo|solamente|unicamente", "no", "nunca|nada|tampoco|ni", "supongo", "espero|ojala", "creo|pienso|quizas|quiza|probablemente|posiblemente", "tal|a vez|lo mejor", "pero|aunque|sino", "en realidad", "mejor",
+		"espere|espera", "primero", "cambio|cambiar|cambiarla|cambiarlo|cambie", "cancelo|cancelar|cancele", "otro|otra|otros|otras|diferente", "verdad|cierto|correcto|bien", "todavia|aun", "por ahora", "porque|ya que",
+		"costo|costos|cuesta|cuestan|costaria|precio|precios|pagar|pago|pagan|cobro|cobra|cobran|cobrar|cobrarme|cobrarian|cargo|cargos|tarifa|dinero|deposito|anticipo|reembolso|reembolsan|devuelven|devolucion|pesos|caro|extra|gratis",
+		"cuanto es|sale|seria|va"), // money is settled before a write
+	Wishes:  lang.NewPhrases("quiero|quisiera|necesito|prefiero|queremos|necesitamos|tengo|tenemos", "tiene|debe|deben|debera", "tienen que", "me gustaria", "puede|puedes|podria|podrias|podemos|podriamos|puedo", "que sea|haya|tenga|venga|me|no", "dejeme|dejame|digame|dime"),
+	Reports: lang.NewPhrases("saber|sabe|sabes|decirme|digame|dime|preguntar|pregunto si", "puedo llevar|traer|estacionar|estacionarme|comer|beber|tomar|manejar|ir|venir"),
+
 	// The pronoun is part of the verb: "cancelela". Or it comes before: "la puede cancelar".
 	Requests: lang.NewPhrases("*ala|*ela|*alo|*elo|*arla|*arlo|*erla|*erlo|*irla|*irlo|*alas|*elas|*alos|*elos|*anla|*anlo|*enla|*enlo|*osla|*oslo|hazla|hazlo|ponla|ponlo",
 		"la|lo quiero|quisiera|puede|puedes *ar|*er|*ir"),

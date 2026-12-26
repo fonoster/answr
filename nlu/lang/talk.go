@@ -44,6 +44,11 @@ type Talk struct {
 	Asks       Phrases // open a question: "how much"
 	Inverts    Phrases // open a question by their order, which "that is right" doesn't have: "is that". Empty where the order says nothing
 	Holds      Phrases // ask what a yes would cost: "is there a fee"
+	Firm       Phrases // agree and leave no doubt, besides those of Yes: "go ahead"
+	Conditions Phrases // set a condition for a yes, anywhere after it: "as long as"
+	Doubts     Phrases // leave no clear yes, anywhere after it: "I think"
+	Wishes     Phrases // the same, only where a clause starts: "I need"
+	Reports    Phrases // have a word of those three and do none of it: "do you know if"
 
 	Requests Phrases // ask to do something, without saying to what: "cancel it"
 	NoVerb   Words   // fit there and ask for nothing: "not that one"
@@ -159,7 +164,85 @@ func (l language) Behind(text string, a About) Behind {
 	b.Alters, b.To = l.alters(w, first)
 	b.Notes = w.Whole(Clause{From: 0, To: len(w.Sentence)}, t.Notes)
 	b.Holds = w.Find(first, len(w.Sentence), t.Holds) >= 0
+	b.Depends = l.finds(w, first, t.Conditions)
+	b.Clear = first > 0 && !b.Depends && b.Objects == NoObjection && !b.Holds && l.clear(w, first, a)
 	return b
+}
+
+// clear says that a firm yes is over before something else starts, and that nothing after it takes any of the yes away. In
+// doubt it isn't clear, since a clear yes can write whatever the rest says.
+func (l language) clear(w Written, first int, a About) bool {
+	t, end := l.grammar.Talk(), len(w.Sentence)
+	from := -1 // where the rest starts
+	for i := first; i < end && from < 0; i++ {
+		before := w
+		before.Sentence = w.Sentence[:i]
+		stop := w.Stop(i)
+		starts := stop == '.' || stop == '!' || stop == '?' || t.at(w, i, t.Joins) > i || t.at(w, i, t.Asks) > i && t.starts(w, i, first)
+		if starts && l.harmless(before, first, a) {
+			from = i
+		}
+	}
+	if from < 0 {
+		return false
+	}
+	firm := false
+	for i := range from {
+		answer, _ := t.answer(w, i)
+		to := t.at(w, i, t.Firm)
+		firm = firm || answer == "yes" || to > i && to <= from
+	}
+	begin := from
+	for begin < end {
+		to := t.at(w, begin, t.Links)
+		if to == begin && t.Openers[w.Text(begin)] {
+			to++
+		}
+		if to == begin {
+			break
+		}
+		begin = to
+	}
+	if !firm || begin == end || t.at(w, begin, t.Inverts) > begin || l.finds(w, from, t.Doubts) { // "yes, and is that right?"
+		return false
+	}
+	for i := from; i < end; i++ {
+		if answer, _ := t.answer(w, i); answer == "no" || t.starts(w, i, from) && t.at(w, i, t.Wishes) > i && t.at(w, i, t.Reports) == i {
+			return false
+		}
+	}
+	return l.onlyAsks(w, begin, a)
+}
+
+// finds says that the sentence has one of the phrases from a word on, outside those that only report: "do you know if".
+func (l language) finds(w Written, from int, p Phrases) bool {
+	t := l.grammar.Talk()
+	for i := from; i < len(w.Sentence); i++ {
+		if to := t.at(w, i, t.Reports); to > i {
+			i = to - 1
+		} else if t.at(w, i, p) > i {
+			return true
+		}
+	}
+	return false
+}
+
+// onlyAsks says that each sentence from a word on is a question, or says nothing, like "thanks".
+func (l language) onlyAsks(w Written, from int, a About) bool {
+	t := l.grammar.Talk()
+	for start := from; start < len(w.Sentence); {
+		end := start + 1
+		for end < len(w.Sentence) && !strings.ContainsRune(".!?", w.Stop(end)) {
+			end++
+		}
+		one := w
+		one.Sentence = w.Sentence[:end]
+		if t.at(w, start, t.Asks) == start && w.Sentence[end-1].Stop != '?' && !l.harmless(one, start, a) {
+			return false
+		}
+		start = end
+	}
+	return true
 }
 
 func (l language) AfterNo(text string) string {

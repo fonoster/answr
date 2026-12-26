@@ -145,6 +145,8 @@ type Behind struct {
 	Joined  bool   // it starts with "and"
 	Adds    bool   // the same, or "and" comes after more of the yes: "yes, that's right, and where are you?"
 	Notes   bool   // the whole sentence can be only a thank-you: "okay, thanks"
+	Clear   bool   // a firm yes, and then only questions that set no condition, take nothing back and don't doubt: "yes, please. And what do I bring?"
+	Depends bool   // it has a condition: "as long as"
 	Holds   bool   // it asks what a yes would cost, so they may not want it after the answer: "and is there a fee for that?"
 }
 

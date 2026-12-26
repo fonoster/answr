@@ -269,6 +269,7 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 	}
 	front := func(id string) { intents = slices.Insert(intents, 0, spec.IntentReading{ID: id, Confidence: 1}) }
 
+	parted := false // a yes, and something we don't understand
 	asked := t.Waiting != "" && t.Waiting != spec.WaitingSlot
 	during := t.Waiting == "" && t.Flow != "" // nothing is open, as during a call
 	if asked || during {
@@ -294,6 +295,17 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 				v, values = refused, to // "yes, but make it eleven, and do you close at four?"
 			}
 			switch {
+			case v == inPart && slices.ContainsFunc(intents, func(i spec.IntentReading) bool {
+				return !r.isAnswer(i) && !slices.Contains([]string{affirm, inform, thanks, spec.OffMap}, i.ID)
+			}):
+				drop(affirm)
+				answer = ""
+			case v == inPart: // a sentence that matched an answer is about that one
+				drop(affirm, inform)
+				front(affirm)
+				if parted = !r.asks(intents); parted && !has(intents, spec.OffMap) {
+					intents = append(intents, spec.IntentReading{ID: spec.OffMap, Confidence: m.Confidence})
+				}
 			case v == counts && no: // "yes, I don't need it anymore"
 				drop(deny, stopTask)
 			case v != counts && no:
@@ -333,7 +345,7 @@ func (r *Reader) intents(ctx context.Context, text string, t spec.Turn, m Match,
 	}
 	switch {
 	case len(values) == 0:
-	case t.Flow != "":
+	case t.Flow != "" && !parted:
 		drop(spec.OffMap)
 	case only(intents, spec.OffMap, inform, affirm):
 		if flow := r.onlyFlow(values); flow != "" {
@@ -399,6 +411,7 @@ type verdict int
 
 const (
 	counts verdict = iota
+	inPart         // it counts, and the rest of the sentence is something we don't understand
 	refused
 	unclear
 )
@@ -450,10 +463,15 @@ func (r *Reader) yes(ctx context.Context, text string, t spec.Turn, m Match, val
 	case slices.Contains([]string{affirm, thanks, goodbye}, rest.Intent):
 		harmless = b.Objects == lang.NoObjection && !b.Asks
 	}
+	if b.Clear && commits(t) && rest.Intent == spec.OffMap {
+		return inPart, nil
+	}
 	// What they ask can change their mind, so it is answered before the write. "And" only adds to the yes.
 	first := b.Asks && !b.Adds && t.Waiting == spec.WaitingConfirm
 	switch {
 	case first && (sure && harmless || b.Objects == lang.But && !flow && rest.Intent != deny):
+		return unclear, nil
+	case b.Depends && commits(t) && b.Objects == lang.NoObjection: // "yes, subject to my doctor's word", which is close to a yes to the matcher
 		return unclear, nil
 	case sure && harmless:
 		return counts, nil

@@ -72,6 +72,18 @@ var talk = lang.Talk{
 
 	Holds: lang.NewPhrases("a|any|the|some? fee|fees|charge|penalty|deposit", "be|get charged", "you charge", "cost|costs me|us|to", "have to pay", "lose my|the|our"),
 
+	Firm: lang.NewPhrases("go ahead", "lets do it|that", "please do", "book|schedule|reserve|confirm|do it|that"),
+	Conditions: lang.NewPhrases("if", "unless", "as|so long as", "as soon as", "provided|providing", "assuming|assume", "supposing|suppose|supposed", "only|just when|if|with|for", "in case",
+		"condition|conditions|conditional", "once i|we|you|he|she|they|its|the|my|our", "until|till", "after|before i|we|my|our", "when|whenever|while", "depending|depends", "subject|according to",
+		"except", "without", "pending", "guarantee|guaranteed|promise", "make|making|be sure", "otherwise", "contingent"),
+	Doubts: lang.NewPhrases("not", "dont|doesnt|didnt|wont|isnt|arent|wasnt|cant|couldnt|shouldnt|wouldnt|havent|hasnt|aint", "never", "nothing", "cannot", "neither|nor", "only",
+		"hope|hoping|hopefully", "guess", "think", "probably|possibly|perhaps|maybe|might", "but", "though|although|however|instead|rather", "actually", "wait|hold", "first",
+		"change|switch|swap", "cancel|canceled|cancelled", "different|other|another", "right|correct|okay|ok", "deal|agreed", "yet", "tentatively|tentative", "for now", "whether", "since|because",
+		"cost|costs|price|prices|priced|pay|pays|paying|paid|fee|fees|charge|charges|charged|bill|billed|money|deposit|refund|refunds|refunded|dollars|expensive|cheaper|extra|free", "how much"), // money is settled before a write
+	Wishes: lang.NewPhrases("i|we need|require|want|must|expect|have", "id|wed|ill|well want|need|like|prefer|have", "i|we would|will want|need|like|prefer|have", "it|that|this|he|she|they|you must|needs|need|has|have|better|should",
+		"youll|theyll|itll", "let|give|get|tell me", "make|put|keep|have", "can|could|would|may you|it|that|this|we|he|she|they|i"),
+	Reports: lang.NewPhrases("know|tell|say|ask|asking|wonder|wondering me? if|whether", "when do|does|did|is|are|will|can|should", "can|may|should i|we|my bring|park|eat|drink|wear|drive|come|take|get"),
+
 	Requests: lang.NewPhrases("_ it|that|this one?"),
 	NoVerb:   lang.NewWords("not never dont is isnt was wasnt does did will or and but nor only just except without besides about with for of on in at to from by like than if unless until before after because no neither maybe perhaps even another other either any every all both"),
 	Keeps:    lang.NewPhrases("keep|leave it|that|this one?"),
