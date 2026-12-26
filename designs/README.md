@@ -1,6 +1,6 @@
 # Designs
 
-`answr.nib` is the source, made with [Nib](https://github.com/psanders/nib).
+`answr.nib` is the source, made with Nib, a design tool that isn't public.
 
 | Frame | Size | For |
 | :--- | :--- | :--- |

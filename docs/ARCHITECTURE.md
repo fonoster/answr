@@ -1,6 +1,6 @@
 # Answr architecture
 
-Draft 0.1, 2026-12-24. The product is not built yet.
+How Answr is built, and why. It is experimental, and what isn't built yet is marked as such.
 
 Answr compiles a prompt into a conversation that runs without an LLM. The LLM and the voice do their work once, before
 the call. During it, a small local model finds what the caller wants, a state machine picks the reply, and a recording
@@ -357,7 +357,7 @@ bundle. The next `--paid` run asks for that step from the start, and one without
   before it, so mending never makes an agent worse by its own calls. When the LLM fails or the limit is reached, the best one is
   still packed, and the command says which calls fail. Those calls are no longer a fair test then: keep others aside for that.
 - Changing one answer records one clip again.
-- The previous graph goes into the next draft, so names and wording stay stable. `answr diff` shows what changed.
+- A changed prompt writes the whole graph anew, so names and wording can change. Keeping them stable isn't built yet.
 - `--paid` needs `--max-cost <dollars>`, a limit for the whole command. Before each request, the compiler counts the most it can
   cost: a token for each byte of input, and all the output it may use. It stops if that could go over the limit, and always
   says what it spent. The prices are in `compiler/price.go`, for the provider's standard tier, and a model without one is
@@ -588,7 +588,7 @@ It also prints to the log what a service sends after the end of its answer.
 | Which live LLM a bundle wants, and its prompt | `live.json` in the bundle, never with a key | `groq/openai/gpt-oss-20b` |
 | Which recognizer and voice a bundle wants | `speech.json` in the bundle, never with a key | `deepgram/flux-general-en-v1.5` |
 | How to reach each provider | `answr.yaml`, with [secrets as references](../spec/server.md#references): `${NAME}`, `secret://env/NAME` or `secret://file/<path>` | `providers.deepgram.apiKey` |
-| A different one for one run | A flag, instead of `build.judge` or `build.llm` | `--judge`, `--llm` |
+| Another one to compile, for one run | A flag, instead of `build.llm` | `--llm` |
 
 The live voice must be the one in the recordings. The engine refuses to start an agent when it can't provide that voice.
 Whoever wants another pipeline uses the LLM interface and brings their own speech.

@@ -5,7 +5,7 @@ The configuration of `answr serve`, in YAML or JSON. `ParseServer` reads it, and
 
 ```yaml
 # answr.yaml
-listen: 0.0.0.0:8080
+listen: 0.0.0.0:26797
 apiKey: "${ANSWR_API_KEY}"
 
 agents:
