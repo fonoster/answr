@@ -71,15 +71,19 @@ func (c command) setup(ctx context.Context, args []string) error {
 // agrees asks to go on. Where nobody can answer, as in CI, it is yes.
 func (c command) agrees() bool {
 	if f, ok := c.in.(*os.File); ok {
-		if info, err := f.Stat(); err != nil || info.Mode()&os.ModeCharDevice == 0 {
+		info, err := f.Stat()
+		if err != nil || info.Mode()&os.ModeCharDevice == 0 {
+			return true
+		}
+		if null, err := os.Stat(os.DevNull); err == nil && os.SameFile(info, null) { // it looks like a terminal
 			return true
 		}
 	}
 	fmt.Fprint(c.out, "Download them? [Y/n] ")
 	answer, err := bufio.NewReader(c.in).ReadString('\n')
-	if err != nil { // such as from /dev/null, which looks like a terminal
+	if err != nil { // Ctrl-D
 		fmt.Fprintln(c.out)
-		return true
+		return false
 	}
 	answer = strings.ToLower(strings.TrimSpace(answer))
 	return answer == "" || answer == "y" || answer == "yes"

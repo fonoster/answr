@@ -12,6 +12,23 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
+func TestShares(t *testing.T) {
+	for _, c := range []struct {
+		score                nlu.Score
+		right, unsure, wrong int
+	}{
+		{nlu.Score{Right: 199, Wrong: 1}, 99, 0, 1}, // both are half a percent away
+		{nlu.Score{Right: 1, Unsure: 1, Wrong: 1}, 33, 33, 34},
+		{nlu.Score{Right: 402, Unsure: 57, Wrong: 13}, 85, 12, 3},
+		{nlu.Score{Right: 7}, 100, 0, 0},
+	} {
+		right, unsure, wrong := shares(c.score)
+		if right != c.right || unsure != c.unsure || wrong != c.wrong {
+			t.Errorf("%+v: got %d, %d and %d, want %d, %d and %d", c.score, right, unsure, wrong, c.right, c.unsure, c.wrong)
+		}
+	}
+}
+
 func TestCMP028_TheSummary(t *testing.T) {
 	results := func(want, got, nearest string, n int) (all []nlu.Result) {
 		for range n {
@@ -45,7 +62,7 @@ func TestCMP028_TheSummary(t *testing.T) {
   Understands   2 intents, from 1,234 phrases
                 4 more for what it should not act on
   Improved      in 2 rounds: 70% right before, and 80% after
-  Tested on     8 other phrases: 63% right, 24% unsure, 13% wrong
+  Tested on     8 other phrases: 62% right, 25% unsure, 13% wrong
   Weakest       hours, 60% right, taken for book
   Does          1 task, with 2 tools
   Says          2 lines, in 4 wordings
