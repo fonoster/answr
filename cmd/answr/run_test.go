@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -153,6 +154,49 @@ func TestModelRun(t *testing.T) {
 		"You: Agent: Thanks for calling. Have a great day!\n"
 	if got.code != 0 || got.out != want {
 		t.Errorf("got %+v\nwant %s", got, want)
+	}
+}
+
+// TestModelWhoseVisit cancels after the caller gave their own name. The visit of somebody else must never be looked up with it.
+func TestModelWhoseVisit(t *testing.T) {
+	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
+		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
+	}
+	lookup := regexp.MustCompile(`(?m)^ *find_\w+ \{"name":"([^"]*)"\}`)
+	for _, agent := range []struct {
+		name, hello string
+		calls       map[string][]string // the name that is looked up, and what the caller says
+	}{
+		{"dental", "Hi, this is Mia Baker", map[string][]string{
+			"Mia Baker":   {"I want to cancel my visit"}, // so the name was kept
+			"Maria Lopez": {"cancel the visit of Maria Lopez", "cancel Maria's visit\nLopez"},
+			"John Carter": {"cancel my husband's visit\nJohn Carter"},
+		}},
+		{"hotel", "Hola, soy Elena Duarte", map[string][]string{
+			"Elena Duarte":  {"quiero cancelar mi reservación"},
+			"Lucía Herrera": {"quiero cancelar la reservación de Lucía Herrera", "quiero cancelar la reservación de Lucía\nHerrera"},
+			"Tomás Aguirre": {"quiero cancelar la reservación de mi esposo\nTomás Aguirre"},
+		}},
+	} {
+		dir := filepath.Join(repo, "examples", agent.name)
+		path := filepath.Join(t.TempDir(), agent.name+".answr")
+		if got := run(t, cli.OpenModel, "retrain", dir, "-o", path); got.code != 0 {
+			t.Fatalf("got %+v", got)
+		}
+		for want, calls := range agent.calls {
+			for _, says := range calls {
+				t.Run(agent.name+"/"+says, func(t *testing.T) {
+					got := runTyping(t, agent.hello+"\n"+says, cli.OpenModel, "run", path, "--tools", filepath.Join(dir, "fake-tools.json"))
+					var names []string
+					for _, m := range lookup.FindAllStringSubmatch(got.err, -1) {
+						names = append(names, m[1])
+					}
+					if got.code != 0 || !slices.Equal(names, []string{want}) {
+						t.Errorf("looked up %q, want %q\n%s%s", names, want, got.out, got.err)
+					}
+				})
+			}
+		}
 	}
 }
 
