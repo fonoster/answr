@@ -63,8 +63,11 @@ func (c command) summary(path string, s *compiler.Source, p *compiler.Packed, b 
 	}
 	row("Says", "%s, in %s", count(len(b.Graph.Lines), "line"), count(wordings, "wording"))
 	if b.Speech != nil {
-		texts, live := compiler.CountTexts(b.Graph)
-		row("Recorded", "%s of %s", number(len(b.Clips)), count(texts, "text"))
+		texts, recorded, live := compiler.CountTexts(b)
+		row("Recorded", "%s of %s", number(recorded), count(texts, "text"))
+		if more := len(b.Clips) - recorded; more > 0 {
+			row("", "%s more for other wordings", number(more))
+		}
 		if live > 0 {
 			row("", "%s always spoken live", count(live, "line"))
 		}
