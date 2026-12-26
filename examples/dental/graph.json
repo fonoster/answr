@@ -159,6 +159,7 @@
     },
     "name": {
       "entity": "person_name",
+      "keep": "call",
       "sensitive": true
     }
   },

@@ -17,6 +17,7 @@ type State struct {
 	Aside   *Task    `json:"aside,omitzero"`   // the flow a lookup interrupted
 	Carried Values   `json:"carried,omitzero"` // what a finished lookup leaves for the next flow
 	Found   []string `json:"found,omitzero"`   // the slots in Carried that its tools filled
+	Known   Values   `json:"known,omitzero"`   // the last value of each slot that is kept for the call
 	Over    []Over   `json:"over,omitzero"`    // flows that finished or failed since the last reply that was heard
 
 	Calls   int          `json:"calls,omitzero"` // how many went out, for their ids
@@ -49,6 +50,7 @@ type Task struct {
 	Done     map[string]Values `json:"done,omitzero"` // by step: the values a confirm or a call was done with
 	Waiting  Waiting           `json:"waiting,omitzero"`
 	Before   *Waiting          `json:"before,omitzero"` // after a detour: the question open before it, until the next one
+	Own      map[string]bool   `json:"own,omitzero"`    // slots kept for the call whose value is only for this task, as for somebody else
 	Partial  Values            `json:"partial,omitzero"`
 	Asked    string            `json:"asked,omitzero"` // the slot whose rest we asked for
 	Rejected Values            `json:"rejected,omitzero"`
@@ -142,6 +144,7 @@ func (s State) Clone() State {
 		live := *s.Live
 		s.Live = &live
 	}
+	s.Known = maps.Clone(s.Known)
 	s.Handled = maps.Clone(s.Handled)
 	s.Unsure = slices.Clone(s.Unsure)
 	s.Late = slices.Clone(s.Late)
@@ -159,6 +162,7 @@ func (s State) Clone() State {
 
 func (t Task) clone() Task {
 	t.Slots = maps.Clone(t.Slots)
+	t.Own = maps.Clone(t.Own)
 	t.Done = maps.Clone(t.Done)
 	t.Partial = maps.Clone(t.Partial)
 	t.Rejected = maps.Clone(t.Rejected)

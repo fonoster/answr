@@ -90,6 +90,9 @@ func (c *checker) walk() {
 		}
 		if slot.FilledBy == FilledByContext {
 			atStart[id] = true
+			if slot.Keep != "" {
+				c.add(CodeSchema, pointer("slots", id, "keep"), id, "%q is filled by context, so it is always kept for the whole call", id)
+			}
 		}
 	}
 	for id, line := range sorted(g.Lines) {
