@@ -79,7 +79,9 @@ func (t *turn) offMapLive(r reading, own []spec.Branch) error {
 	rest := t.keptRest(r)
 	ask := func() error {
 		list, n := t.count(offMap, own, t.graph.Handlers.OffMap)
-		t.askLive(r, spec.LiveTurn{Rest: rest, Backup: list[min(n, len(list))-1].Say})
+		b := list[min(n, len(list))-1]
+		t.giveWord(b.Next)
+		t.askLive(r, spec.LiveTurn{Rest: rest, Backup: b.Say})
 		return nil
 	}
 	if r.goesOn {
@@ -106,7 +108,11 @@ func (t *turn) offMapLive(r reading, own []spec.Branch) error {
 // before takes a part of a sentence, and puts what we didn't understand of it behind that, once a call has its result. It does
 // nothing when that part was nothing.
 func (t *turn) before(r reading, take func() (bool, error)) error {
-	left := spec.Reading{Intents: []spec.IntentReading{{ID: offMap, Confidence: 1}}, Complete: true}
+	return t.beforePart(r, spec.Reading{Intents: []spec.IntentReading{{ID: offMap, Confidence: 1}}, Complete: true}, take)
+}
+
+// beforePart is before, for any part of the sentence.
+func (t *turn) beforePart(r reading, left spec.Reading, take func() (bool, error)) error {
 	part := spec.Kept{Heard: spec.Heard{Text: r.text, Reading: left}, Over: r.over, At: r.at, Given: r.given, Part: true}
 	t.afterYes = &part
 	took, err := take()
@@ -169,6 +175,7 @@ func (t *turn) askOffMap(r *reading) bool {
 func (t *turn) askLive(r reading, live spec.LiveTurn) {
 	live.Rest.Over, live.Rest.At, live.Rest.Given, live.Rest.Task, live.Rest.Part = r.over, r.at, r.given, r.forTask, t.goesOn(r)
 	live.Waited, live.Task = r.kept, t.owed != nil && t.ending == afterTask && t.state.Task.Flow == ""
+	live.Next, live.Asks = t.word, t.asks
 	t.state.Live = &live
 	ask := spec.AskLive{Text: r.text}
 	if flow := t.state.Task.Flow; flow != "" {
@@ -268,7 +275,7 @@ func (t *turn) liveDone(e spec.LiveDone) error {
 	}
 	t.freed = t.state.Task.Flow
 	live := *t.state.Live
-	t.state.Live = nil
+	t.state.Live, t.word, t.asks = nil, live.Next, live.Asks
 	if !live.Waited {
 		t.replied = live.Rest.At
 	}

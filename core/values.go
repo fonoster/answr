@@ -84,7 +84,7 @@ func (t *turn) answersOffer(v slotValue) bool {
 // unless it has a different value for something the question was about.
 func (t *turn) accepts(r reading, values []slotValue) bool {
 	waiting := t.state.Task.Waiting
-	if r.kept || r.rest || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
+	if r.kept || r.rest || waiting.Room || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
 		return false
 	}
 	about := t.valuesOf(t.step(waiting.Step))
@@ -308,7 +308,16 @@ func (t *turn) goOn(changed map[string]bool) error {
 // fill gives a slot its value, which settles what was wrong with it.
 func (t *turn) fill(slot string, value any) {
 	task := &t.state.Task
+	had, filled := task.Slots[slot]
+	for id, other := range t.graph.Slots {
+		if _, own := t.state.Known[id]; other.From == slot && filled && !own && task.Slots[id] == had {
+			t.walkFrom(id)
+			task.Slots[id] = value
+		}
+	}
 	put(&task.Slots, slot, value)
+	delete(t.state.Fitting, slot)
+	delete(t.state.About, slot)
 	if t.isForCall(slot) && !task.Own[slot] {
 		put(&t.state.Known, slot, value)
 	}

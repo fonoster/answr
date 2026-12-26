@@ -42,6 +42,9 @@ func (t *turn) enter(r reading) error {
 func (t *turn) begin(r reading, own ...string) error {
 	t.forgetFound(r)
 	t.startFlow(r.flow)
+	if len(t.state.Reply) == 0 {
+		t.sayReply(r.flow)
+	}
 	for _, slot := range own {
 		t.disown(slot)
 	}
@@ -234,10 +237,12 @@ func (t *turn) callSlotFor(v spec.ValueReading) string {
 	found := ""
 	for id, slot := range t.graph.Slots {
 		if t.isForCall(id) && slot.Entity == v.Entity && (v.Slot == nil || *v.Slot == id) {
-			if found != "" {
+			switch {
+			case found == "" || t.graph.Slots[found].From == id: // a bare name is the caller's own
+				found = id
+			case slot.From != found:
 				return ""
 			}
-			found = id
 		}
 	}
 	return found

@@ -40,6 +40,13 @@ type State struct {
 
 	Offers int `json:"offers,omitzero"` // how often we offered more help
 
+	Past    map[string]int    `json:"past,omitzero"`    // by intent and `tool.outcome`: the number of the sentence it was last heard in, or came after
+	Times   map[string]int    `json:"times,omitzero"`   // by line of a reply with replies: how often it was its turn
+	Fitting Values            `json:"fitting,omitzero"` // slot to the value that a reply offered
+	About   map[string]string `json:"about,omitzero"`   // slot to the intent that offered a value for it, or emptied it
+	Cut     map[string]bool   `json:"cut,omitzero"`     // slots that no longer take the value of another
+	Dropped string            `json:"dropped,omitzero"` // the intent after which no flow starts
+
 	Said map[string]int `json:"said,omitzero"` // by text: how often we said it, of the lines with more than one wording
 }
 
@@ -57,6 +64,7 @@ type Task struct {
 	Accepted int               `json:"accepted,omitzero"` // the number of the sentence that took an offer
 	Refused  int               `json:"refused,omitzero"`  // the number of a sentence with a no that the next write has to answer
 	Unclear  int               `json:"unclear,omitzero"`  // up to this sentence, a value could be for a lookup, so it doesn't end a no
+	Hold     string            `json:"hold,omitzero"`     // the intent that made it wait
 	Given    map[string]int    `json:"given,omitzero"`    // by entity: the number of the last sentence that gave this flow a value
 }
 
@@ -67,6 +75,7 @@ const (
 	WaitingOffer     = "offer"
 	WaitingChange    = "change"
 	WaitingCompleted = "completed"
+	WaitingQuestion  = "question" // a yes or no question of a reply, which agrees to nothing
 )
 
 // Waiting is the open question.
@@ -78,6 +87,12 @@ type Waiting struct {
 	Line  string `json:"line,omitzero"`  // the line that first asked
 	Text  string `json:"text,omitzero"`  // and what it said
 	Again Say    `json:"again,omitzero"`
+
+	Room    bool     `json:"room,omitzero"`    // it wasn't the last thing we said, so a yes isn't to it
+	Back    bool     `json:"back,omitzero"`    // it came back once by itself. Or, for a question, it offers to go on
+	Yes     string   `json:"yes,omitzero"`     // only for a question: the intent that a yes stands for
+	No      string   `json:"no,omitzero"`      // the same for a no
+	Instead *Waiting `json:"instead,omitzero"` // only for a question: the one it was asked in place of
 
 	Unasked string `json:"unasked,omitzero"` // a line that asks this once nothing waits: nobody heard the question yet
 }
@@ -128,6 +143,8 @@ type LiveTurn struct {
 	Waited bool   `json:"waited,omitzero"` // the sentence was said during a call or another live turn
 	Denied bool   `json:"denied,omitzero"` // the caller said no since
 	More   bool   `json:"more,omitzero"`   // a question about what we just answered, whose line is what to say when the model fails
+	Next   string `json:"next,omitzero"`   // who has the word after it
+	Asks   *Asks  `json:"asks,omitzero"`   // the question that comes after it
 	Task   bool   `json:"task,omitzero"`   // a task is over, which the end of the reply is about
 }
 
@@ -159,6 +176,11 @@ func (s State) Clone() State {
 	s.Reply = slices.Clone(s.Reply)
 	s.Answered = slices.Clone(s.Answered)
 	s.Said = maps.Clone(s.Said)
+	s.Past = maps.Clone(s.Past)
+	s.Times = maps.Clone(s.Times)
+	s.Fitting = maps.Clone(s.Fitting)
+	s.About = maps.Clone(s.About)
+	s.Cut = maps.Clone(s.Cut)
 	return s
 }
 
@@ -176,7 +198,7 @@ func (t Task) clone() Task {
 type Turn struct {
 	Date     string   // the date of the call, from `start`
 	Flow     string   // "" when no flow is active
-	Waiting  string   // "", "slot", "confirm", "offer", "change" or "completed"
+	Waiting  string   // "", "slot", "confirm", "offer", "change", "question" or "completed"
 	Slot     string   // the slot asked for, when Waiting is "slot"
 	Slots    Values   // the active flow's values and `context`, not those of a flow set aside
 	Partial  Values   // slot to the part heard so far, such as a first name

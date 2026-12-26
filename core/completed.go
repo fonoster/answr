@@ -25,6 +25,15 @@ func (t *turn) completed(e ending) {
 		return
 	}
 	t.wait(spec.Waiting{For: spec.WaitingCompleted, Line: t.graph.Completed.Say})
+	if t.askOwn() || t.word == spec.NextHold && len(t.effects) > 0 {
+		return
+	}
+	if t.state.Dropped != "" {
+		if len(t.effects) == 0 {
+			t.sayDanger()
+		}
+		return
+	}
 	percent := 100
 	if after := t.graph.Completed.After; after != nil {
 		percent = after.Answer
@@ -69,7 +78,14 @@ func (t *turn) draw(what string, n int) int {
 
 // offered says that a reply had the offer, or asked how we can help.
 func (t *turn) offered(reply []spec.Say) bool {
-	return slices.ContainsFunc(reply, func(s spec.Say) bool { return s.Line == t.graph.Completed.Say || s.Line == spec.LineHowHelp })
+	return slices.ContainsFunc(reply, func(s spec.Say) bool {
+		return t.isLine(s.Line, t.graph.Completed.Say) || t.isLine(s.Line, spec.LineHowHelp)
+	})
+}
+
+// isLine says that what was said is a line, or a case of it.
+func (t *turn) isLine(said, line string) bool {
+	return said == line || slices.ContainsFunc(t.graph.Lines[line].Cases, func(c spec.Case) bool { return c.Line == said })
 }
 
 // isLive says that a reply ended with words of the live model.

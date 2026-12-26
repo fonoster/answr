@@ -1,0 +1,34 @@
+{
+  "id": "COR-256",
+  "title": "A no to the offer to go on can end the task, when the graph says so",
+  "graph": "graphs/moments.json",
+  "change": [{"op": "add", "path": "/flows/book/back/no", "value": "stop_task"}],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book a visit", "reading": {"intents": [{"id": "book", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "say", "line": "book.day", "text": "What day?"}
+      ] },
+    { "event": {"type": "heard", "text": "not yet", "reading": {"intents": [{"id": "not_yet", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "not_yet", "text": "Take your time."}
+      ] },
+    { "event": {"type": "heard", "text": "okay", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.back", "text": "Shall we find you a day now?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.stopped", "text": "Okay, I dropped it."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "okay", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.how_help", "text": "How can I help?"}
+      ] }
+  ]
+}

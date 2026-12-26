@@ -1,0 +1,28 @@
+{
+  "id": "COR-250",
+  "title": "A bare name before any task is the caller's, and a correction changes both",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "Mia Baker here", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Baker"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.how_help", "text": "How can I help?"}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Mia Baker"}, "text": "Friday at nine for Mia Baker, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "this is Mia Barker, sorry", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Mia Barker", "slot": "caller"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Mia Barker", "day": "friday"}, "text": "Friday at nine for Mia Barker, right?"}
+      ] }
+  ]
+}

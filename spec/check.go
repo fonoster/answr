@@ -155,7 +155,12 @@ func (c *checker) walk() {
 		if g.Intents[id].Kind != KindFlow {
 			c.add(CodeMissingIntent, pointer("flows", id), id, "no intent of kind flow starts %q", id)
 		}
-		c.line(pointer("flows", id, "back"), flow.Back, atStart)
+		if flow.Back != nil {
+			c.line(pointer("flows", id, "back", "line"), flow.Back.Line, atStart)
+			if flow.Back.No != "" {
+				c.heard(pointer("flows", id, "back", "no"), flow.Back.No)
+			}
+		}
 		known, collected, ids := atStart, collectedBy(flow), set{}
 		for i, step := range flow.Steps {
 			at := pointer("flows", id, "steps", strconv.Itoa(i))
@@ -305,6 +310,10 @@ func (c *checker) branch(at string, b Branch, known, collected set, option ...st
 	}
 	c.line(at+"/again", b.Again, uncleared)
 	c.line(at+"/more", b.More, known)
+	c.asks(at+"/asks", b.Asks, known)
+	if b.Asks != nil && b.Then != ThenFinish {
+		c.add(CodeSchema, at+"/asks", b.Then, "only a branch that finishes can ask a question of its own")
+	}
 	withOption := known.plus(option...)
 	c.line(at+"/option", b.Option, withOption)
 	sources := known
@@ -336,19 +345,19 @@ func (c *checker) intent(id string, intent Intent, atStart set) {
 	for i, reply := range intent.Replies {
 		at := pointer("intents", id, "replies", strconv.Itoa(i))
 		c.moment(at, reply.Moment)
-		if i == len(intent.Replies)-1 {
-			if reply.At != nil || reply.Not != nil {
-				c.add(CodeMissingBranch, at, id, "the last reply of %q has to fit always, without at and not", id)
-			}
-			c.line(at+"/line", reply.Line, atStart)
-			c.line(at+"/again", reply.Again, atStart)
+		if reply.Live && intent.Kind != KindAnswer {
+			c.add(CodeSchema, at+"/live", id, "only an answer can be live, and %q is of kind %s", id, intent.Kind)
 		}
-		for _, name := range []string{"line", "again"} {
-			line := map[string]string{"line": reply.Line, "again": reply.Again}[name]
-			if _, ok := c.graph.Lines[line]; line != "" && !ok && i < len(intent.Replies)-1 {
-				c.unknown(at+"/"+name, "line", line)
-			}
+		always := reply.At == nil && reply.Not == nil
+		if i == len(intent.Replies)-1 && !always && intent.Kind != KindFlow {
+			c.add(CodeMissingBranch, at, id, "the last reply of %q has to fit always, without at and not", id)
 		}
+		known := atStart
+		if !always {
+			known = atStart.plus(sortedKeys(c.graph.Slots)...) // it is only said when its slots are known
+		}
+		c.line(at+"/line", reply.Line, known)
+		c.line(at+"/again", reply.Again, known)
 		for slot, value := range sorted(reply.Offer) {
 			place := at + "/offer" + pointer(slot)
 			c.slot(place, slot)
@@ -359,14 +368,7 @@ func (c *checker) intent(id string, intent Intent, atStart set) {
 				}
 			}
 		}
-		if asks := reply.Asks; asks != nil {
-			c.line(at+"/asks/line", asks.Line, atStart)
-			c.line(at+"/asks/again", asks.Again, atStart)
-			c.heard(at+"/asks/yes", asks.Yes)
-			if asks.No != "" {
-				c.heard(at+"/asks/no", asks.No)
-			}
-		}
+		c.asks(at+"/asks", reply.Asks, known)
 	}
 	for i, slot := range intent.Clears {
 		c.slot(pointer("intents", id, "clears", strconv.Itoa(i)), slot)
@@ -375,6 +377,18 @@ func (c *checker) intent(id string, intent Intent, atStart set) {
 		for i, other := range intent.Drops.Until {
 			c.heard(pointer("intents", id, "drops", "until", strconv.Itoa(i)), other)
 		}
+	}
+}
+
+func (c *checker) asks(at string, asks *Asks, known set) {
+	if asks == nil {
+		return
+	}
+	c.line(at+"/line", asks.Line, known)
+	c.line(at+"/again", asks.Again, known)
+	c.heard(at+"/yes", asks.Yes)
+	if asks.No != "" {
+		c.heard(at+"/no", asks.No)
 	}
 }
 

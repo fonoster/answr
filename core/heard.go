@@ -111,6 +111,7 @@ func (t *turn) heard(h spec.Heard) error {
 	}
 	t.state.Heard++
 	r.at = t.state.Heard
+	r = t.inDanger(r)
 	meanwhile := t.state.Pending != nil || t.state.Live != nil
 	if (meanwhile || h.Unheard) && t.asksMore(r) {
 		r = justAnswer(r) // nobody has heard the answer, or it comes too late to say more about it
@@ -153,6 +154,14 @@ func (t *turn) asksLookup(r reading) bool {
 // wins.
 func (t *turn) reply(r reading) error {
 	t.at = r.at
+	r = t.inDanger(t.answered(r))
+	if t.settled {
+		t.beginReply(r)
+		t.state.Helped, t.word, t.settled = true, spec.NextAsk, false
+		t.backToQuestion()
+		return nil
+	}
+	t.note(r)
 	t.noteNo(r)
 	if r.has(t.state.Task.Flow) && r.at > t.state.Task.Refused {
 		t.state.Task.Refused = 0 // they ask for it again, after the no
@@ -167,13 +176,25 @@ func (t *turn) reply(r reading) error {
 		}
 		r = justAnswer(r)
 	}
-	if r.has(offMap) || len(r.Intents) == 0 && len(r.Values) == 0 { // row 2
+	if live := t.liveAnswers(r); len(live) > 0 {
+		return t.answerLive(r, live)
+	}
+	if r.has(offMap) || len(r.Intents) == 0 && len(r.Values) == 0 && !t.forbidden { // row 2
 		return t.offMap(r)
 	}
 	last, lastAnswered := t.state.Reply, t.state.Answered
 	times := t.state.Handled[offMap]
 	t.startOver(offMap)
 	t.beginReply(r)
+	switch {
+	case t.word == spec.NextEnd:
+		t.endSession(spec.End{})
+		return nil
+	case t.forbidden:
+		t.forbidden = false
+		t.sayDanger()
+		return nil
+	}
 
 	if t.keepForAside(&r) && len(r.Values) == 0 && r.only(inform) {
 		t.backToQuestion()
@@ -195,35 +216,53 @@ func (t *turn) reply(r reading) error {
 
 	switch {
 	case r.flow != "" && r.has(affirm) && !r.has(stopTask) && t.asksYes(), t.waitsAgain(r):
+		t.did()
 		return t.andRequest(r, values) // rows 5 and 6, and then row 3
 	case r.flow != "": // row 3
+		t.did()
 		return t.enter(r)
 	case r.has(stopTask) && (inFlow || t.stopped): // row 4
 		t.stop()
 	case slices.ContainsFunc(values, t.isNew) && !accepted: // row 5
+		t.did()
 		return t.take(r, values, nil)
 	case accepted: // row 6
+		t.did()
 		t.accept(nil)
 		return t.take(r, values, nil)
 	case r.has(deny) && slices.Contains([]string{spec.WaitingConfirm, spec.WaitingOffer, spec.WaitingChange}, waiting): // row 7
+		if step := t.step(t.state.Task.Waiting.Step); waiting == spec.WaitingOffer && step.Collect != "" { // it only fitted
+			delete(t.state.Fitting, step.Collect)
+			delete(t.state.About, step.Collect)
+			t.state.Task.Refused, t.state.Task.Waiting = 0, spec.Waiting{}
+			return t.walk()
+		}
 		return t.no()
 	case r.has(deny) && held: // row 7, before a write
 		// The walk answers it.
 	case r.has(goodbye): // row 8
 		t.goodbye()
-	case (waiting == spec.WaitingCompleted || t.graph.Completed.Unasked != nil && !inFlow && isLive(last)) && len(r.answers) == 0 && !t.saysMore(r) && (r.has(deny) || r.has(thanks) || r.has(affirm)): // row 9
+	case t.state.Dropped == "" && (waiting == spec.WaitingCompleted || t.graph.Completed.Unasked != nil && !inFlow && isLive(last)) && len(r.answers) == 0 && !t.saysMore(r) && (r.has(deny) || r.has(thanks) || r.has(affirm)): // row 9
 		return t.afterCompleted(r, t.offered(last))
 	case len(r.answers) > 0: // row 10
 		t.backToQuestion()
 	case r.has(repeat): // row 11
 		t.repeat(last, lastAnswered)
+	case t.state.Task.Hold != "" && t.word == "" && (r.has(thanks) || r.has(affirm)):
+		t.ranOut()
 	case r.has(thanks) && !(waiting == spec.WaitingCompleted && t.saysMore(r)): // row 12
-		t.say(spec.LineWelcome)
+		if t.graph.Intents[thanks].Replies != nil {
+			t.sayReply(thanks)
+		} else {
+			t.say(spec.LineWelcome)
+		}
 		t.backToQuestion()
 	case waiting == spec.WaitingChange && !r.kept && r.has(t.state.Task.Flow): // row 14, and row 13 for "yes, book it"
 		return t.walkAnyway()
 	case (r.has(greet) || r.has(affirm)) && !(waiting == spec.WaitingCompleted && t.saysMore(r)): // row 13
 		switch {
+		case t.state.Dropped != "":
+			t.sayDanger()
 		case !inFlow:
 			t.say(spec.LineHowHelp)
 		case waiting == spec.WaitingChange:
@@ -231,6 +270,8 @@ func (t *turn) reply(r reading) error {
 		default:
 			t.backToQuestion()
 		}
+	case t.gotSlot():
+		return t.walk()
 	case inFlow && r.has(t.state.Task.Flow), (len(values) > 0 || learned) && r.only(inform): // row 14
 		t.backToQuestion()
 	default: // row 15
@@ -250,17 +291,48 @@ func (t *turn) beginReply(r reading) {
 		t.state.Reply, t.state.Answered = nil, nil
 	}
 	for _, id := range r.answers {
-		t.say(t.graph.Intents[id].Line)
+		if i := t.graph.Intents[id]; i.Replies == nil {
+			t.giveWord(spec.NextAsk)
+			t.say(i.Line)
+		} else {
+			if reply := t.replyTo(id); reply.Next == "" {
+				t.giveWord(spec.NextRoom)
+			}
+			t.sayReply(id)
+		}
 		t.state.Answered = append(t.state.Answered, id)
 		t.state.Helped = true
 	}
+}
+
+// did notes that a sentence did something for the task, so the task goes on.
+func (t *turn) did() {
+	t.giveWord(spec.NextAsk)
+	if t.word != spec.NextHold {
+		t.state.Task.Hold = ""
+	}
+}
+
+// gotSlot says that the open question has its answer, from another slot: "this is Mia Baker" can be the name of the visit too.
+func (t *turn) gotSlot() bool {
+	slot := t.state.Task.Waiting.Slot
+	if slot == "" {
+		return false
+	}
+	t.inherit()
+	_, ok := t.state.Task.Slots[slot]
+	return ok
 }
 
 // goesOn says that what follows is a part of the reply so far.
 func (t *turn) goesOn(r reading) bool { return r.goesOn || r.kept && len(t.effects) > 0 }
 
 func (t *turn) goodbye() {
-	t.say(spec.LineGoodbye)
+	if t.graph.Intents[goodbye].Replies != nil {
+		t.sayReply(goodbye)
+	} else {
+		t.say(spec.LineGoodbye)
+	}
 	t.endSession(spec.End{})
 }
 
@@ -344,14 +416,23 @@ func (t *turn) backToQuestion() {
 		ask := t.owed
 		t.owed = nil
 		ask()
+	case t.askOwn(), t.leavesRoom():
+	case t.state.Task.Waiting.For == spec.WaitingQuestion:
+		t.sayAgain()
 	case t.state.Task.Waiting.Unasked != "":
 		line := t.state.Task.Waiting.Unasked
-		t.state.Task.Waiting.Unasked = ""
+		t.state.Task.Waiting.Unasked, t.state.Task.Waiting.Room, t.state.Task.Hold = "", false, ""
 		t.say(line)
 	case t.state.Task.Flow != "":
 		t.state.Task.Before = nil
-		t.speak(t.state.Task.Waiting.Again)
-	case t.state.Helped:
+		if w := t.state.Task.Waiting; w.For == spec.WaitingSlot {
+			if offer, ok := t.fitting(t.step(w.Step)); ok && w.Slot == t.step(w.Step).Collect {
+				t.ask(offer, t.step(w.Step).Ask)
+				return
+			}
+		}
+		t.sayAgain()
+	case t.state.Helped || t.state.Dropped != "":
 		t.completed(afterAnswer)
 	default:
 		t.say(spec.LineHowHelp)

@@ -376,12 +376,12 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
       "asks": { "line": "broken_tooth.book", "yes": "book_visit" } }] }
 ```
 
-- **`at` fits when one of its names is so, and `not` when none is.** The last reply has neither, so there is always one. A reply
-  whose line uses a slot with no value doesn't fit. Nothing compares a value: a moment is only what is known or has happened.
+- **`at` fits when one of its names is so, and `not` when none is.** The last reply has neither, so there is always one, except for a
+  flow, which can start without a word. A reply whose line uses a slot with no value doesn't fit. Nothing compares a value: a moment is only what is known or has happened.
 
   | Name | It is so when |
   | :--- | :--- |
-  | A flow | It is open |
+  | A flow | It is open, also when a lookup set it aside |
   | Another intent | The caller said it in this call, this sentence included |
   | `<tool>.<outcome>` | The tool answered that in this call |
   | `slot:<name>` | The slot has a value now |
@@ -401,12 +401,16 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
 - **After `room`, the question comes back** when the caller says something for the task, only an "okay" or a "thanks", or nothing at all. A yes to a
   `confirm` or an `offer` counts only right after its own question, so a later "okay" asks it again and writes nothing.
 - **After `hold`**, an "okay" or a silence gets the `back` line of the flow, once in the call: "Would you like me to find you a time now?". A yes to
-  it goes on with the task. A no says the reply that put it on hold again. Without a `back`, the open question comes back.
+  it goes on with the task. A no is read as the intent in its `no`, such as `stop_task`. Without `no` the task stays on hold: the reply
+  that put it there is said again, for the no and for each "okay" after it. Without a `back`,
+  the open question comes back. A value for the task, or a yes, ends the hold.
 - `offer` has a value that fits this caller. The next question for that slot is then about it, when a case of its line names this
   intent: "Would you like to book a checkup?". A yes takes the value, and a no asks the question as usual. It holds for the call.
 - `asks` is a yes or no question in place of the open one. A yes and a no are read as the intents in `yes` and `no`. When `yes` is
-  a flow, the question is left out while a task is open. It agrees to nothing: no `write` follows without its own `confirm`.
-- Only `goodbye` and `thanks` have replies among the control intents. Those of a flow are said when it starts.
+  a flow, the question is left out while a task is open. Without `again` it is asked once in the call. A branch with `then: finish` can
+  have one too, as after a lookup. It agrees to nothing: no `write` follows without its own `confirm`.
+- Only `goodbye` and `thanks` have replies among the control intents. Those of a flow are said when it starts, unless
+  the reply already has something. Only an `answer` can be live.
 - An intent with a `line` works as before: the open question follows.
 
 **Every other line can have `cases`**, such as the question of a step, the `say` of an outcome or the `goodbye`:
@@ -416,7 +420,8 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
 ```
 
 - For a question, the `ask`, `again` or `confirm` of a step, `at` and `not` only see what the caller said last and what a tool answered
-  since. Elsewhere they see the whole call. A slot is always about now.
+  since. An intent that offered a value for the slot, or emptied it, counts until the slot has a value. Elsewhere they see the whole
+  call. A slot is always about now, so what a task knew is gone when it is over, except what is [kept for the call](#how-long-a-value-is-kept).
 - The cases of a `confirm` say the same slots, since a yes is to what was said.
 - A case names a line without cases.
 
@@ -425,7 +430,7 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
 - `clears` empties slots, the first time it is heard: after "it's for my son", the name of the caller isn't the one of the visit.
   What the same sentence gives stays.
 - `from`, on a slot, takes the value of another slot when nobody gave it one: the `name` of a visit from the `caller`. An intent
-  that clears the slot ends that, for the call.
+  that clears the slot ends that, for the call. A name that could be for either of the two, before any task, is the other slot's.
 - `drops` is for danger. The open task and those that wait are over, and nothing is asked. Until one of the intents in `until` is
   heard, a request for a flow starts nothing and gets the `again` of the reply. Without `until`, that is for the whole call.
 - A `live` branch of a handler can have `next: "room"`, and then no question follows the words of the live model.
