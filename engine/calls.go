@@ -3,7 +3,6 @@ package engine
 import (
 	"cmp"
 	"container/list"
-	"crypto/rand"
 	"slices"
 	"strings"
 	"time"
@@ -42,6 +41,7 @@ type call struct {
 	used     time.Time
 	unnamed  bool   // the client didn't say which call it is
 	key      digest // of byKey
+	first    digest // of the talk that began it
 	// What the agent said since the last sentence, and the proof of the last answer. Both are "" while a request runs.
 	text, proof string
 	ranTools    bool // the client was asked to run one
@@ -86,9 +86,14 @@ func (cs *calls) find(r *request) string {
 	found := slices.DeleteFunc(slices.Clone(cs.byKey[r.digestOf(base)]), func(c *call) bool {
 		return !startsWith(c.text, spoken) && (c.proof == "" || !hasWordsOf(spoken, c.proof))
 	})
-	// Or it is the same request again. Not a first sentence: many callers say the same one.
-	if _, said := r.sentence(); said && len(base) > 0 && len(found) != 1 {
-		found = append(found, cs.byKey[r.digestOf(r.talk())]...)
+	// Or it is the same request again. Not the one that began a call: many callers begin with the same words.
+	if _, said := r.sentence(); said && len(found) != 1 {
+		key := r.digestOf(r.talk())
+		for _, c := range cs.byKey[key] {
+			if c.first != key {
+				found = append(found, c)
+			}
+		}
 	}
 	if len(found) == 0 || len(found) > 1 && slices.ContainsFunc(found, func(c *call) bool { return c.ranTools }) {
 		return ""
@@ -131,8 +136,8 @@ func (cs *calls) enter(r *request, now time.Time) *call {
 			}
 			cs.remove(cs.over.Front().Value.(*call))
 		}
-		tag := strings.ToLower(rand.Text())
-		c = &call{id: cmp.Or(id, "chat-"+tag), tag: tag, unnamed: id == "", turn: make(chan struct{}, 1)}
+		tag := newTag()
+		c = &call{id: cmp.Or(id, "chat-"+tag), tag: tag, unnamed: id == "", first: r.digestOf(r.talk()), turn: make(chan struct{}, 1)}
 		cs.byID[c.id], cs.byTag[tag] = c, c
 	}
 	if c.unnamed {

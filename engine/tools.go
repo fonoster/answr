@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"crypto/rand"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -16,6 +17,10 @@ var (
 	errNotOffered = errors.New("the client doesn't offer it in tools")
 	errNoResult   = errors.New("the client sent what the caller said next, and no result")
 )
+
+// newTag is what the tool call ids of a call have in common. It is short because OpenAI's ids have at most 32 characters, and
+// LiveKit sends back a hash of a longer one.
+func newTag() string { return strings.ToLower(rand.Text()[:20]) }
 
 // toolID is the id of a tool call for the client. A retry has the same one, and no two calls of any conversation do.
 func toolID(tag string, c spec.Call) string { return toolPrefix + tag + "_" + c.Call }

@@ -791,6 +791,9 @@ func TestENG079_ToolsOfAnOpenAIClient(t *testing.T) {
 		if asked["name"] != "check_availability" {
 			t.Fatalf("with its tools on again, the client got %v", p.kinds())
 		}
+		if id := asked["call_id"].(string); len(id) > 32 {
+			t.Errorf("the id %s has %d characters. LiveKit sends back a hash of one that is over 32", id, len(id))
+		}
 		p.send(t, `{"type":"conversation.item.create","previous_item_id":"item_1","item":{"type":"function_call_output","call_id":"`+asked["call_id"].(string)+
 			`","output":"{\"outcome\":\"taken\",\"fields\":{\"offer_day\":\"friday\",\"offer_time\":\"10:30\"}}"}}`)
 		time.Sleep(10 * time.Second)

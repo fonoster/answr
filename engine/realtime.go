@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -97,7 +96,7 @@ func (e *Engine) realtime(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), maxRealtime)
 	defer cancel()
-	tag := strings.ToLower(rand.Text())
+	tag := newTag()
 	c := &realtime{
 		engine: e, agent: e.agents[i], id: "rt-" + tag, tag: tag, ctx: ctx, cancel: cancel, done: make(chan struct{}),
 		in: audioFormat{formatPCM, defaultRate}, out: audioFormat{formatPCM, defaultRate}, outputs: map[string]chan string{},
