@@ -24,6 +24,23 @@ func (r *Reader) meant(ctx context.Context, text, before string, t spec.Turn, va
 			m = n
 		}
 	}
+	if i := slices.IndexFunc(values, r.isThing); i >= 0 && values[i].Value != nil && m.Intent == spec.OffMap && t.Flow == "" {
+		e, ok := r.matcher.(explainer)
+		if !ok {
+			return m, nil
+		}
+		if _, known := e.Explains("", nil); !known {
+			return m, nil
+		}
+		n, err := r.match(ctx, r.unnamed(text, values[i]), t) // "I have some questions about whitening first"
+		if err != nil {
+			return m, err
+		}
+		if r.answers(n) && n.Confidence >= surely {
+			return n, nil
+		}
+		return m, nil
+	}
 	if e, ok := r.matcher.(explainer); !ok || !r.answers(m) {
 		return m, nil
 	} else if _, known := e.Explains("", nil); !known {
