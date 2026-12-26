@@ -50,6 +50,8 @@ They are for you. Everything after them has to sound like them.
   knows: "Do you want to move it, or cancel it?", and never "Would you like to book one?". A bare detail, such as a day, is lost there too.
 - **Most of these questions are open and short**, and they differ: callers know what they want. Name the tasks only where the caller
   needs help to choose, in two or three lines of the whole agent. Read all your `closing` in a row: a menu at the end of each is a form again.
+- **What the caller said earlier isn't asked again**, such as their name, so a task can skip any of its questions. No line may count on the
+  question before it: "Thanks, and your day?" is wrong.
 - After a lookup, what the caller already said stays known. After `common.one_moment` the tool runs again, and after
   `common.tool_error` the task is over.
 - The program offers more help by itself, with `common.anything_else`, rarely. No other line does.
@@ -124,6 +126,9 @@ A small model decides which intent a sentence is, and **every intent that you ad
 add one, ask: would somebody who wants one of the tasks say this too? Then it isn't an intent of yours: leave the sentence to the task.
 "When is my appointment?" is that, where the agent can look up or move one, and so is "I'm running late".
 
+**Ten in all, questions included, and fewer is better.** With each one more, the model hears the tasks a little worse. Group what gets the
+same reply, and leave out what few callers of this place say: repair takes care of them.
+
 **Every agent has these**, unless the draft has it already or the prompt forbids it:
 
 - Is this a robot, who am I talking to, what place is this
@@ -145,7 +150,7 @@ add one, ask: would somebody who wants one of the tasks say this too? Then it is
 - How are you, a joke, a remark about the weather: one intent for all of it. A short reply in kind, and it goes on
 - Wrong number, or looks for somebody else: whose number this is
 - Wants something that such a place often has and this one doesn't, by the prompt: what it does have
-- **At most four things that callers of a place like this always ask, and the prompt says nothing about.** The reply is honest that you
+- **What callers of a place like this ask all day, and the prompt says nothing about**, one or two groups. The reply is honest that you
   don't have it here, in the words of this person, and has the nearest thing that you do have
 
 **A `question` stays open until the caller asks for something**, and an answer doesn't: after it, the program has forgotten what it was
