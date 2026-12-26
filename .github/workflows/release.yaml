@@ -6,7 +6,7 @@ on:
   push:
     tags: ["v*"]
     branches: [main]
-    paths: ["examples/dental/graph.json", "internal/kokoro/**"] # a tag doesn't look at them
+    paths: ["examples/dental/by-hand/graph.json", "internal/kokoro/**"] # a tag doesn't look at them
   workflow_dispatch:
   pull_request:
     paths: [".github/workflows/release.yaml", ".scripts/*", "examples/**", "nlu/onnx/**", "internal/kokoro/**"]
@@ -41,7 +41,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .kokoro
-          key: kokoro-${{ hashFiles('examples/dental/graph.json', 'internal/kokoro/*') }}
+          key: kokoro-${{ hashFiles('examples/dental/by-hand/graph.json', 'internal/kokoro/*') }}
           restore-keys: kokoro-
       - run: pipx install uv==0.14.0
       - run: .scripts/make-agents.sh ./answr

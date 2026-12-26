@@ -19,7 +19,7 @@ for dir in examples/*/; do
   echo "== $name"
   if [ "$name" = dental ]; then
     rm -rf .kokoro/dental
-    go run ./internal/kokoro "$dir" .kokoro/dental .kokoro
+    go run ./internal/kokoro "$dir/by-hand" .kokoro/dental .kokoro # written by hand, and less eager than what compile writes today
     "$answr" retrain .kokoro/dental -o "agents/$name.answr"
   else
     "$answr" retrain "$dir" -o "agents/$name.answr"
