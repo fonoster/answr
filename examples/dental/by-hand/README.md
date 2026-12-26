@@ -2,7 +2,7 @@
 
 The same clinic as in the folder above, with a graph that uses [replies for a moment](../../../spec/answr.md#replies-for-a-moment). It
 shows what the compiler should write one day, and it goes away then. The lines and the phrasings in `nlu/` were written for this file, by
-hand and by an AI, and none comes from a real call. Tests and releases use the agent in the folder above.
+hand and by an AI, and none comes from a real call. A release has this one, and the tests use the agent in the folder above.
 
 ```bash
 go run ./cmd/answr retrain examples/dental/by-hand -o by-hand.answr
