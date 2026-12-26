@@ -138,10 +138,7 @@ func TestModelRun(t *testing.T) {
 	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
 		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
 	}
-	path := filepath.Join(t.TempDir(), "dental.answr")
-	if got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", path); got.code != 0 {
-		t.Fatalf("got %+v", got)
-	}
+	path := modelBundle(t, "dental")
 	got := runTyping(t, strings.Join([]string{
 		"Hi, I'd like to book a cleaning", "Tuesday at ten", "Ana Perez", "yes please", "no that's all, thanks",
 	}, "\n"), cli.OpenModel, "run", unpack(t, path), "--tools", dentalRules)
@@ -179,10 +176,7 @@ func TestModelWhoseVisit(t *testing.T) {
 		}},
 	} {
 		dir := filepath.Join(repo, "examples", agent.name)
-		path := filepath.Join(t.TempDir(), agent.name+".answr")
-		if got := run(t, cli.OpenModel, "retrain", dir, "-o", path); got.code != 0 {
-			t.Fatalf("got %+v", got)
-		}
+		path := modelBundle(t, agent.name)
 		for want, calls := range agent.calls {
 			for _, says := range calls {
 				t.Run(agent.name+"/"+says, func(t *testing.T) {

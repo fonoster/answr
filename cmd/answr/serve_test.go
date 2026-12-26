@@ -426,10 +426,7 @@ func TestModelServe(t *testing.T) {
 	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
 		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
 	}
-	bundle := filepath.Join(t.TempDir(), "dental.answr")
-	if got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", bundle); got.code != 0 {
-		t.Fatalf("got %+v", got)
-	}
+	bundle := modelBundle(t, "dental")
 	clinic := clinicTools(t)
 	s := startServe(t, serveCommand(cli.OpenModel), "--config",
 		writeConfig(t, anyPort+modeOn+"agents: { front-desk: "+unpack(t, bundle, on(clinic, nil)...)+" }\n"))

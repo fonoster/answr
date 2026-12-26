@@ -142,7 +142,7 @@ jobs:
       - name: Tests, with the real matching model
         env:
           ANSWR_MODEL_TESTS: 1
-        run: go test ./...
+        run: go test -timeout 20m ./... # the model is slow on some of these machines
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: answr-${{ matrix.name }}

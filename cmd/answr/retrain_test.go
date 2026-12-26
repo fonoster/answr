@@ -291,20 +291,32 @@ func TestModelRetrain(t *testing.T) {
 		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
 	}
 	out := filepath.Join(t.TempDir(), "dental.answr")
-	var first []byte
-	for range 2 {
-		got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", out)
-		if got.code != 0 || !strings.Contains(got.out, " 34 intents, from 1,672 phrases\n") || !strings.Contains(got.out, " 472 other phrases: ") {
+	got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", out)
+	if got.code != 0 || !strings.Contains(got.out, " 34 intents, from 1,672 phrases\n") || !strings.Contains(got.out, " 472 other phrases: ") {
+		t.Fatalf("got %+v", got)
+	}
+	data, b := readBundle(t, out)
+	if _, err := nlu.ReadHead(b.Head); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(data, readFile(t, modelBundle(t, "dental"))) {
+		t.Error("the bytes differ the second time")
+	}
+}
+
+// modelBundles are the bundles of examples with the real model. Training one takes most of a minute on a slow machine.
+var modelBundles = map[string][]byte{}
+
+// modelBundle is a copy of the bundle of an example with the real model, which is trained once for all tests.
+func modelBundle(t *testing.T, example string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), example+".answr")
+	if modelBundles[example] == nil {
+		if got := run(t, cli.OpenModel, "retrain", filepath.Join(repo, "examples", example), "-o", path); got.code != 0 {
 			t.Fatalf("got %+v", got)
 		}
-		data, b := readBundle(t, out)
-		if _, err := nlu.ReadHead(b.Head); err != nil {
-			t.Fatal(err)
-		}
-		if first == nil {
-			first = data
-		} else if !bytes.Equal(data, first) {
-			t.Error("the bytes differ the second time")
-		}
+		modelBundles[example] = readFile(t, path)
 	}
+	write(t, path, modelBundles[example])
+	return path
 }

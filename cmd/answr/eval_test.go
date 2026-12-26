@@ -143,10 +143,7 @@ func TestModelDental(t *testing.T) {
 	if os.Getenv("ANSWR_MODEL_TESTS") != "1" {
 		t.Skip("set ANSWR_MODEL_TESTS=1 to run it with the real model")
 	}
-	path := filepath.Join(t.TempDir(), "dental.answr")
-	if got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", path); got.code != 0 {
-		t.Fatalf("got %+v", got)
-	}
+	path := modelBundle(t, "dental")
 	got := run(t, cli.OpenModel, "eval", path, dentalAgent, "--tools", dentalRules)
 	if got.code != 0 || !strings.HasSuffix(got.out, "\n45 of 45 passed\n") {
 		t.Errorf("got %+v", got)
