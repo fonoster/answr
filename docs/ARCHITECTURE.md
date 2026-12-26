@@ -324,20 +324,25 @@ answr eval dental.answr agent.yaml --tools fake-tools.json
 | 1. Load | | Source, checked against the schema |
 | 2. Draft | LLM | Slots, flows, answers, lines |
 | 3. Check | | Every structural problem, such as an outcome with no reply. Never style or behavior. Goes back to 2 until there are none, at most 4 times |
-| 4. Phrase | LLM | How callers say each intent, and what is off the map |
-| 5. Word | LLM | Several wordings per line, taken from whole calls, then checked |
+| 4. Design | LLM | What the agent says: every line and its other wordings, answers for what people say besides the tasks, and repair |
+| 5. Phrase | LLM | How callers say each intent, and what is off the map |
 | 6. Train | | Classifier and thresholds |
 | 6b. Mend | LLM | With `--tools`: plays the scripted calls of the agent file, and the LLM mends what fails. At most 2 rounds |
 | 7. Record | TTS | Clips |
 | 8. Pack | | The bundle and its report |
 
-**Stages 1 to 4 and 6 to 8 are built**, and `answr compile` runs them, without the report. The sentences
-of stage 4 are repaired like the draft. After 4 repairs the compiler stops, and writes no
+All of them are built, except the report. What stages 4 and 5 answer is repaired like the draft. After 4 repairs the compiler stops, and writes no
 bundle. The next `--paid` run asks for that step from the start, and one without it names the files to delete.
 
 - **What the LLM writes is in the prompts**, `compiler/prompts/`: how to behave in a conversation is said there, and never in
   code. It writes entities, slots, intents, flows and lines. The code adds the tools, the greeting, the goodbye, the intents
   that steer any call, and the standard `handlers` and `completed`.
+- **The conversation designer is a stage of its own**, `prompts/design.md`, because an LLM that has to get tasks and tools right
+  writes lines like a form. The designer writes as the person who does this job. It can change words, and add answers, repair and
+  questions for vague requests. It can't change a task, a tool, or the values in a line that asks for a yes: `design.go` refuses
+  that. What it is based on is in [`CONVERSATION-DESIGN.md`](CONVERSATION-DESIGN.md).
+- **A question for a vague request**, such as "it's about my booking", is a flow with one step and no tool, so it stays open
+  until the caller names a task. Its slot is never filled.
 - **The answers of the LLM are recorded** in `recorded/`, next to the agent file, a file for each step with the hash of what was
   asked. The same question isn't asked again, so a second build is free. With another prompt, agent or model it is, and only
   with `--paid`. In `examples/`, those files are in the repository, and the tests build every agent from them.
