@@ -13,7 +13,7 @@
       ] },
     { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "asks": "So, what day?"}
       ] },
     { "event": {"type": "live_done", "intent": "sell_house"},
       "effects": [
@@ -22,7 +22,7 @@
       ] },
     { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "asks": "So, what day?"}
       ] },
     { "event": {"type": "live_done", "intent": "off_map"},
       "effects": [
@@ -31,7 +31,7 @@
       ] },
     { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "asks": "So, what day?"}
       ] },
     { "event": {"type": "live_done", "text": " "},
       "effects": [
@@ -40,7 +40,7 @@
       ] },
     { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "asks": "So, what day?"}
       ] },
     { "event": {"type": "live_done", "values": [{"entity": "city", "value": "boston"}]},
       "effects": [

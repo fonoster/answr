@@ -9,19 +9,22 @@
       ] },
     { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "can I bring my parrot?"}
+        {"type": "ask_live", "text": "can I bring my parrot?", "asks": "Anything else?"}
       ] },
     { "event": {"type": "live_done", "text": "Parrots can wait outside."},
       "effects": [
-        {"type": "say", "text": "Parrots can wait outside."}
+        {"type": "say", "text": "Parrots can wait outside."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
       ] },
     { "event": {"type": "heard", "text": "sorry?", "unheard": true, "reading": {"intents": [{"id": "repeat", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "say", "text": "Parrots can wait outside."}
+        {"type": "say", "text": "Parrots can wait outside."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
       ] },
     { "event": {"type": "heard", "text": "hello?", "unheard": true, "reading": {"intents": [{"id": "greet", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "say", "text": "Parrots can wait outside."}
+        {"type": "say", "text": "Parrots can wait outside."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
       ] }
   ]
 }

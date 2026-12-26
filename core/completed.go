@@ -21,7 +21,7 @@ const (
 func (t *turn) completed(e ending) {
 	if t.moreToDo() {
 		t.wait(spec.Waiting{})
-		t.owed = func() { t.completed(e) }
+		t.owed, t.ending = func() { t.completed(e) }, e
 		return
 	}
 	t.wait(spec.Waiting{For: spec.WaitingCompleted, Line: t.graph.Completed.Say})

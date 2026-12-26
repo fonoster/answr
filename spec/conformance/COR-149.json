@@ -21,7 +21,7 @@
       "effects": [] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "ask_live", "text": "and the other one, scrap it", "flow": "book", "repeats": true}
+        {"type": "ask_live", "text": "and the other one, scrap it", "flow": "book"}
       ] },
     { "event": {"type": "live_done", "intent": "cancel"},
       "effects": [

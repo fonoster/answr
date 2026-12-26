@@ -1,6 +1,6 @@
 {
   "id": "COR-198",
-  "title": "After the words of the live model only a question that needs a yes is asked again",
+  "title": "After the words of the live model the open question comes back",
   "graph": "graphs/visits.json",
   "steps": [
     { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
@@ -13,11 +13,12 @@
       ] },
     { "event": {"type": "heard", "text": "I can't decide", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "I can't decide", "flow": "book", "question": "book.day"}
+        {"type": "ask_live", "text": "I can't decide", "flow": "book", "asks": "So, what day?"}
       ] },
-    { "event": {"type": "live_done", "text": "Fridays are quiet. Shall we try one?"},
+    { "event": {"type": "live_done", "text": "Fridays are quiet."},
       "effects": [
-        {"type": "say", "text": "Fridays are quiet. Shall we try one?"}
+        {"type": "say", "text": "Fridays are quiet."},
+        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
       ] },
     { "event": {"type": "heard", "text": "Friday at nine for Ana Diaz", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
       "effects": [
@@ -29,7 +30,7 @@
       ] },
     { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.confirm", "repeats": true}
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "asks": "So, Friday at nine?"}
       ] },
     { "event": {"type": "live_done", "text": "It can wait outside."},
       "effects": [

@@ -16,15 +16,16 @@
       ] },
     { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "question": "book.day"}
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "asks": "So, what day?"}
       ] },
     { "event": {"type": "live_done", "text": "It can wait outside."},
       "effects": [
-        {"type": "say", "text": "It can wait outside."}
+        {"type": "say", "text": "It can wait outside."},
+        {"type": "say", "line": "book.day.again", "text": "So, what day?"}
       ] },
     { "event": {"type": "heard", "text": "and a goldfish?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "and a goldfish?", "flow": "book", "question": "book.day"}
+        {"type": "ask_live", "text": "and a goldfish?", "flow": "book", "asks": "So, what day?"}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [
@@ -37,7 +38,7 @@
       ] },
     { "event": {"type": "heard", "text": "or a pony?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "or a pony?", "flow": "book", "question": "book.time"}
+        {"type": "ask_live", "text": "or a pony?", "flow": "book", "asks": "So, what time?"}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [

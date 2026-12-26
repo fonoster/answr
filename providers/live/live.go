@@ -2,6 +2,7 @@
 package live
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -22,26 +23,22 @@ const (
 	maxTokens = 2000 // leaves room for a model that thinks
 	handBack  = "hand_back"
 
-	task = "You are on this phone call. A program handles what is planned, and it had no reply for the caller's last message, so you " +
-		"take this turn. Do one of these.\n" +
-		"1. Call " + handBack + " when the caller wants something in the list of topics, or gave a detail that the program can use, also when " +
-		"they say it in passing or in words of their own. Do it at once, also when all you have is the topic: the program asks for each " +
-		"detail that is missing. So never answer a request with a question of your own, such as for a day or a name, whatever is written " +
-		"above. Not for a topic that was just answered, nor for the task that is going on when they gave no new detail, nor when they " +
-		"can't decide or want something explained.\n" +
-		"2. Otherwise, write what you say, and nothing else. React to what they really said, as a kind and quick receptionist would: " +
-		"when they are worried, unsure, joking or annoyed, or tell you about somebody, answer that first, in a few words of your own. " +
-		"Otherwise go straight to the answer. When they can't decide, give them something that helps to choose, such as what each option is in " +
-		"a few plain words. One or two short spoken sentences, at most 30 words. Never list what " +
-		"you can do unless they ask, and never repeat something you already said in this call: say it in other words, or something " +
-		"else. Begin with what you have to tell them, and never in the same way as one of the agent's earlier replies. Apologize only when " +
-		"something went wrong for them, never because the program had no reply. Use only the facts above, and when you don't know, say so. " +
-		"You are an automated assistant: say so only when they ask. You can't book or change anything yourself."
-	asks = "When the program is waiting for an answer to a question, end with that question, short and in your own words. Otherwise " +
-		"most replies just end. Ask only what helps you to help, about what they just told you. Never offer more help, as in " +
-		"\"anything else?\". Offer a visit or anything else at most once in the call: when the agent already did, don't do it again, " +
-		"in any words. Never end two replies in a row with the same words. If they need a moment, just give it."
-	repeats      = "Don't ask anything: the program asks its own question right after you."
+	task = "You are on this phone call. A program runs it. It says ALREADY SAID to the caller at this moment, and it says WHAT FOLLOWS " +
+		"right after you. You say what comes between the two: one or two short spoken sentences, at most 30 words, as a warm and " +
+		"brief person at the desk would.\n" +
+		"- Tell what STILL TO TELL says, in your own words, for what this caller just said. If something in their last message has no " +
+		"reply yet, react to it or answer it. When nothing is left, or a person would say nothing more, write only \"\".\n" +
+		"- It has to go on naturally from ALREADY SAID and into WHAT FOLLOWS. Repeat neither of them, nor something that you said " +
+		"before in this call. Without WHAT FOLLOWS, the caller speaks next, so just end.\n" +
+		"- Ask nothing yourself, and never offer more help or a visit: the program does that.\n" +
+		"- Never add a fact that isn't given above or in the call so far. When you don't know, say so. Never promise anything, never " +
+		"say that you booked or changed something, and never give medical advice.\n" +
+		"- You are an automated assistant: say so only when they ask."
+	handOver = "First see if the program can go on by itself. Call " + handBack + " when the caller wants something in the list of topics, " +
+		"or gave a detail that the program can use, also when they say it in passing or in words of their own. Do it at once, also " +
+		"when all you have is the topic: the program asks for each detail that is missing. Not for a topic that was just answered, " +
+		"nor for the task that is going on when they gave no new detail, nor when they can't decide or want something explained. " +
+		"Otherwise write what you say, as above."
 	handBackTask = "Lets the program go on, with the topic that the caller wants, the details that they gave, or both."
 )
 
@@ -56,6 +53,10 @@ type Turn struct {
 	Talk  []Said      // the call so far, oldest first, without Ask.Text
 }
 
+// isPart says that the program has done or said something about the sentence, or has a text for it. Then there is nothing to
+// hand back, and there may be nothing to add.
+func (t Turn) isPart() bool { return len(t.Ask.Said) > 0 || t.Ask.Tell != nil }
+
 // Said is what one side said.
 type Said struct {
 	Agent bool
@@ -68,15 +69,19 @@ func Answer(ctx context.Context, llm providers.LLM, g *spec.Graph, systemPrompt 
 	ctx, cancel := context.WithTimeout(ctx, patience)
 	defer cancel()
 	parameters := parametersOf(g)
-	c, err := llm.Complete(ctx, providers.Request{
-		System:    systemPrompt + "\n\n---\n" + task + "\n\n" + topics(g),
+	r := providers.Request{
+		System:    systemPrompt + "\n\n---\n" + task,
 		Messages:  []providers.Message{{Text: prompt(g, t)}},
-		Tools:     []providers.Tool{{Name: handBack, Description: handBackTask, Parameters: parameters}},
 		MaxTokens: maxTokens,
-	})
+	}
+	if !t.isPart() {
+		r.System += "\n\n" + handOver + "\n\n" + topics(g)
+		r.Tools = []providers.Tool{{Name: handBack, Description: handBackTask, Parameters: parameters}}
+	}
+	c, err := llm.Complete(ctx, r)
 	var done spec.LiveDone
 	if err == nil {
-		done, err = read(g, parameters, c)
+		done, err = read(g, parameters, c, t.isPart())
 	}
 	if err != nil {
 		failed := true
@@ -113,15 +118,8 @@ func prompt(g *spec.Graph, t Turn) string {
 		known, _ := json.Marshal(t.Known, json.Deterministic(true)) // came from JSON
 		add("Known: ", string(known))
 	}
-	if t.Ask.Question != nil {
-		add("The program is waiting for the answer to: ", g.Lines[*t.Ask.Question].Text)
-	}
 	if len(about) > 0 {
 		about = append(about, "")
-	}
-	ending := asks
-	if t.Ask.Repeats != nil && *t.Ask.Repeats {
-		ending = repeats
 	}
 	for _, said := range append(slices.Clip(t.Talk), Said{Text: t.Ask.Text}) {
 		who := "Caller: "
@@ -130,7 +128,15 @@ func prompt(g *spec.Graph, t Turn) string {
 		}
 		about = append(about, who+oneLine(said.Text))
 	}
-	return strings.Join(append(about, "", ending), "\n")
+	about = append(about, "")
+	add("ALREADY SAID: ", cmp.Or(strings.Join(t.Ask.Said, " "), "(nothing yet)"))
+	if t.Ask.Tell != nil {
+		add("STILL TO TELL: ", *t.Ask.Tell)
+	}
+	if t.Ask.Asks != nil {
+		add("WHAT FOLLOWS: ", *t.Ask.Asks)
+	}
+	return strings.Join(about, "\n")
 }
 
 var lineBreaks = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
@@ -194,13 +200,16 @@ func list(texts []string) []any {
 	return out
 }
 
-func read(g *spec.Graph, parameters map[string]any, c providers.Completion) (spec.LiveDone, error) {
+func read(g *spec.Graph, parameters map[string]any, c providers.Completion, part bool) (spec.LiveDone, error) {
 	wrong := func(format string, a ...any) (spec.LiveDone, error) {
 		return spec.LiveDone{}, &providers.Error{Kind: providers.KindBadAnswer, Message: fmt.Sprintf(format, a...)}
 	}
 	if len(c.Calls) == 0 {
 		text := strings.TrimSpace(c.Text)
-		if text == "" {
+		if text == `""` {
+			text = ""
+		}
+		if text == "" && !part {
 			return wrong("neither words nor a call")
 		}
 		return spec.LiveDone{Text: &text}, nil

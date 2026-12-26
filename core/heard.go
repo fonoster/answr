@@ -37,6 +37,7 @@ type reading struct {
 
 	live    *spec.LiveTurn // the live model handed it back
 	unnamed bool           // and gave no values, so those of the caller don't accept an offer
+	goesOn  bool           // what we took of the same sentence is already in the reply
 }
 
 func (t *turn) read(h spec.Heard) reading {
@@ -242,7 +243,7 @@ func (t *turn) reply(r reading) error {
 // beginReply starts a new reply with the answers of the sentence, which come before anything else. The rest of a sentence
 // goes on with the reply to it.
 func (t *turn) beginReply(r reading) {
-	if goesOn := r.kept && len(t.effects) > 0; !r.rest && !goesOn {
+	if !r.rest && !t.goesOn(r) {
 		t.state.Reply, t.state.Answered = nil, nil
 	}
 	for _, id := range r.answers {
@@ -251,6 +252,9 @@ func (t *turn) beginReply(r reading) {
 		t.state.Helped = true
 	}
 }
+
+// goesOn says that what follows is a part of the reply so far.
+func (t *turn) goesOn(r reading) bool { return r.goesOn || r.kept && len(t.effects) > 0 }
 
 func (t *turn) goodbye() {
 	t.say(spec.LineGoodbye)
@@ -286,9 +290,7 @@ func (t *turn) afterCompleted(r reading, offered bool) error {
 	b := on[id]
 	if b.Then == spec.ThenLive {
 		if r.live == nil { // or it was what the live model made of it
-			t.state.Live = &spec.LiveTurn{Backup: b.Say, Waited: r.kept, Rest: spec.Kept{
-				Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}, Over: r.over, At: r.at, Given: r.given, Task: r.forTask}}
-			t.askLive(r.text)
+			t.askLive(r, spec.LiveTurn{Backup: b.Say, Rest: spec.Kept{Heard: spec.Heard{Text: r.text, Reading: t.restOf(r)}}}, "")
 			return nil
 		}
 		b.Then = spec.ThenStay

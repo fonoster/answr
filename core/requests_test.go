@@ -90,7 +90,7 @@ func TestRequestsThatWait(t *testing.T) {
 			[]string{check, bookAna}, []string{"common.tool_error", "book.time"}},
 		{"and the day alone goes to the live model", nil,
 			[]spec.Event{booking, result("c1", "open"), yes, say("inform", "monday"), result("c2", "error"), failed},
-			[]string{check, bookAna}, []string{"common.not_understood", "common.how_help"}},
+			[]string{check, bookAna}, []string{"common.not_understood", "common.anything_else"}},
 		{"a cancellation that waits still runs after the second booking", nil,
 			[]spec.Event{booking, result("c1", "open"), yes, say("cancel", leo), say("book", "monday", "11:00"), result("c2", "booked"), result("c3", "open"), yes, result("c4", "booked")},
 			[]string{check, bookAna, "check monday 11:00", "book monday Ana Diaz 11:00"}, []string{"book.booked", "cancel.confirm"}},

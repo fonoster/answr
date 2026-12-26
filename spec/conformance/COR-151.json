@@ -26,11 +26,11 @@
     { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
       "effects": [
         {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
-        {"type": "ask_live", "text": "much obliged"}
+        {"type": "ask_live", "text": "much obliged", "said": ["You're booked for Friday."]}
       ] },
     { "event": {"type": "live_done", "intent": "thanks"},
       "effects": [
-        {"type": "ask_live", "text": "so long"}
+        {"type": "ask_live", "text": "so long", "asks": "Anything else?"}
       ] },
     { "event": {"type": "live_done", "intent": "goodbye"},
       "effects": [

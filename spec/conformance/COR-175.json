@@ -26,7 +26,7 @@
       ] },
     { "event": {"type": "heard", "text": "No, Monday at ten thirty", "reading": {"intents": [{"id": "deny", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}, {"entity": "time", "value": "10:30"}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "No, Monday at ten thirty"}
+        {"type": "ask_live", "text": "No, Monday at ten thirty", "asks": "Anything else?"}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [
