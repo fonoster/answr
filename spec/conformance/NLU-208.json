@@ -1,0 +1,12 @@
+{
+  "id": "NLU-208",
+  "title": "A no, a limit and a statement about somebody are never a remark, in Spanish",
+  "format": "reading",
+  "graph": "graphs/clinica.json",
+  "items": [
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el viernes mi esposo usa silla de ruedas": {"intent": "inform", "confidence": 0.9}, "el viernes": {"intent": "off_map", "confidence": 0.4}, "mi esposo usa silla de ruedas": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "El viernes, mi esposo usa silla de ruedas", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false, "left": "esposo usa silla de ruedas"}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el viernes en planta baja": {"intent": "inform", "confidence": 0.9}, "el viernes": {"intent": "off_map", "confidence": 0.4}, "en planta baja": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "El viernes, en planta baja", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false, "left": "planta baja"}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el viernes sin rayos x": {"intent": "inform", "confidence": 0.9}, "el viernes": {"intent": "off_map", "confidence": 0.4}, "sin rayos x": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "El viernes, sin rayos X", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false, "left": "sin rayos"}},
+    {"turn": {"date": "2026-12-21", "flow": "book", "waiting": "slot", "slot": "day"}, "matches": {"el viernes por la tarde": {"intent": "inform", "confidence": 0.9}, "el viernes": {"intent": "off_map", "confidence": 0.4}}, "words": {}, "text": "El viernes por la tarde", "reading": {"intents": [{"id": "inform", "confidence": 0.9}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false, "left": "tarde", "remark": true}}
+  ]
+}

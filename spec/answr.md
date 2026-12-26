@@ -263,9 +263,10 @@ More follow from the open question:
   - What the graph acts on then has to be surer. Next to `left`, a task or an answer needs a confidence of 0.7, or 0.5 when no
     task is open, and a "yeah" to "anything else?" isn't an `affirm`.
   - Next to other intents or to a value, `left` takes the place of `off_map`.
-  - `remark` says that `left` only tells something: it asks nothing and has no limit, as in "Tuesday at ten, my son drives me". The
-    live model hears it all the same. When it can't answer, nothing is said about it.
-    A part of the day next to a day is one too, "Friday afternoon", since the time is asked next. "Not in the afternoon" is a limit.
+  - `remark` says that nobody has to answer `left`. It is only for what surely asks, needs and limits nothing: since when it
+    hurts, "my tooth has been hurting since yesterday", or a part of the day next to a day, "Friday afternoon", since the time is
+    asked next. Anything else about the caller or somebody else isn't one: "Tuesday at ten, my husband uses a wheelchair". The
+    live model hears a remark all the same. When it can't answer, nothing is said about it.
 - **A value is only what the caller settled on.** A limit, a choice and a day they turn down are in `left`, with no value:
   "after two", "three thirty or later", "Monday or Thursday", "any day but Friday". "Monday, no, Tuesday" is Tuesday.
 - **Naming a service isn't a request.** "Whitening", "I'm interested in whitening" and "I have some questions about whitening first"

@@ -18,6 +18,8 @@ type Talk struct {
 	Days     Words    // the same, next to a day: "tomorrow"
 	Parts    Words    // the parts of a day. They say something without a time: "Friday morning"
 	Limits   Words    // say when, or when not, and are no value: "after", "except"
+	Since    Phrases  // say since when something hurts, which nobody has to answer: "hurting since yesterday"
+	Refuses  Phrases  // turn something down or set a limit, besides No and Nots: "only", "without"
 	Needs    Phrases  // ask for something, or say that they need it, anywhere in a sentence: "can we", "I need"
 	Greets   Words    // before a part of a day, make it a greeting: "good"
 	Within   Words    // before a part of a day that is also a day, make it a part: the "la" of "por la mañana"
@@ -213,7 +215,7 @@ func (l language) clear(w Written, first int, a About) bool {
 		}
 		begin = to
 	}
-	if !firm || begin == end || t.at(w, begin, t.Inverts) > begin || l.finds(w, from, t.Doubts) || w.Find(from, end, t.Points) >= 0 || l.asksOfSomeone(w, begin) { // "yes, and is that right?"
+	if !firm || begin == end || t.at(w, begin, t.Inverts) > begin || l.finds(w, from, t.Doubts) || w.Find(from, end, t.Points) >= 0 || l.namesBooking(w, from) || l.asksOfSomeone(w, begin) { // "yes, and is that right?"
 		return false
 	}
 	for i := from; i < end; i++ {
@@ -222,6 +224,17 @@ func (l language) clear(w Written, first int, a About) bool {
 		}
 	}
 	return l.onlyAsks(w, begin, a)
+}
+
+// namesBooking says that the sentence has a word for what callers have, from a word on: "how many reservations do I have?".
+func (l language) namesBooking(w Written, from int) bool {
+	booked := l.grammar.Names().Booked
+	for i := from; i < len(w.Sentence); i++ {
+		if booked[w.Text(i)] || booked[plain(w.Text(i))] {
+			return true
+		}
+	}
+	return false
 }
 
 // asksOfSomeone says that a question is about somebody by name: "can Ana go?".
@@ -859,17 +872,25 @@ func (l language) FirstNameOnly(text string) bool {
 	return w.Find(0, len(w.Sentence), l.grammar.Talk().FirstName) >= 0
 }
 
-func (l language) OnlyPart(text string) bool {
+func (l language) Idle(text string, day bool) []string {
 	t, w := l.grammar.Talk(), l.written(text)
-	part := false
+	var out []string
 	for i := range w.Sentence {
 		word := w.Text(i)
-		if t.Limits[word] || t.Nots[word] || t.at(w, i, t.No) > i {
-			return false
+		if t.Nots[word] || t.at(w, i, t.No) > i || t.at(w, i, t.Refuses) > i {
+			return nil
 		}
-		part = part || t.Parts[word]
+		if to := t.at(w, i, t.Since); to > i {
+			out = append(out, w.Raw[i:to]...)
+		}
+		day = day && !t.Limits[word]
 	}
-	return part && !l.finds(w, 0, t.Doubts) && !l.finds(w, 0, t.Conditions)
+	for i := range w.Sentence {
+		if day && t.Parts[w.Text(i)] {
+			out = append(out, w.Raw[i])
+		}
+	}
+	return out
 }
 
 func (l language) Asks(text string) bool {
