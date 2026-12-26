@@ -41,7 +41,9 @@ type turn struct {
 	freed   string      // the flow whose call, or live turn, just got its answer
 
 	owed     func()     // asks the open question, which comes once nothing waits
-	afterYes *spec.Kept // what the caller asked for next to a yes, which runs once the yes has sent its call
+	ending   ending     // what owed is about, when no question is open
+	afterYes *spec.Kept // what else the caller said next to a yes, which runs once the yes has sent its call
+	doubted  bool       // afterYes is next to something else than a yes, so only a read may go out before it
 }
 
 var errNoLive = errors.New("nobody asked the live model")
@@ -159,7 +161,7 @@ func (t *turn) comesFirst(step spec.Step) bool {
 	if step.Call != "" && t.isLookup(t.state.Task.Flow) {
 		return false
 	}
-	if t.afterYes != nil && step.Call != "" {
+	if t.afterYes != nil && step.Call != "" && !(t.doubted && t.isWrite(step)) {
 		return slices.ContainsFunc(t.state.Kept, t.canRun)
 	}
 	return t.moreToDo()

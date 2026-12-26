@@ -14,15 +14,16 @@
       ] },
     { "event": {"type": "heard", "text": "but do you open at nine on holidays too?", "reading": {"intents": [{"id": "hours", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "but do you open at nine on holidays too?"}
+        {"type": "ask_live", "text": "but do you open at nine on holidays too?", "asks": "Anything else?"}
       ] },
     { "event": {"type": "live_done", "text": "I'm not sure about holidays."},
       "effects": [
-        {"type": "say", "text": "I'm not sure about holidays."}
+        {"type": "say", "text": "I'm not sure about holidays."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
       ] },
     { "event": {"type": "heard", "text": "thanks, so do you open at nine tomorrow?", "reading": {"intents": [{"id": "thanks", "confidence": 1}, {"id": "hours", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "thanks, so do you open at nine tomorrow?"}
+        {"type": "ask_live", "text": "thanks, so do you open at nine tomorrow?", "asks": "Anything else?"}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [

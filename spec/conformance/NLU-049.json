@@ -1,11 +1,11 @@
 {
   "id": "NLU-049",
-  "title": "A tie takes the lowest pair",
+  "title": "Pairs that cost the same count the same",
   "format": "thresholds",
   "rows": [
     { "want": "off_map", "intent": "a", "confidence": 0.32, "similarity": 0.42 },
     { "want": "a", "intent": "a", "confidence": 0.6, "similarity": 0.65 }
   ],
-  "minConfidence": 0.2,
-  "minSimilarity": 0.45
+  "minConfidence": 0.42,
+  "minSimilarity": 0.49
 }

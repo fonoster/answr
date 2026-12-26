@@ -68,6 +68,7 @@ type Slot struct {
 	Cues        []string `json:"cues,omitzero"`
 	FilledBy    string   `json:"filledBy"`
 	Keep        string   `json:"keep,omitzero"`
+	From        string   `json:"from,omitzero"` // the slot whose value it takes when nobody gave it one
 	Sensitive   bool     `json:"sensitive"`
 }
 
@@ -138,12 +139,57 @@ type Intent struct {
 	Kind        string   `json:"kind"`
 	Description string   `json:"description"`
 	Line        string   `json:"line,omitzero"`
+	Replies     []Reply  `json:"replies,omitzero"` // in place of Line
+	Clears      []string `json:"clears,omitzero"`
+	Drops       *Drops   `json:"drops,omitzero"`
 	Confidence  *float64 `json:"confidence,omitzero"`
+}
+
+// Who has the word after a reply.
+const (
+	NextAsk  = "ask"
+	NextRoom = "room"
+	NextHold = "hold"
+	NextEnd  = "end"
+)
+
+// Moment is when something fits. The names are flows, other intents, `<tool>.<outcome>` and `slot:<name>`.
+type Moment struct {
+	At  []string `json:"at,omitzero"`  // one of them is so. nil is always
+	Not []string `json:"not,omitzero"` // none of them is
+}
+
+// SlotKnown is what the name of a known slot starts with in a Moment.
+const SlotKnown = "slot:"
+
+// Reply is what to say to an intent at a moment.
+type Reply struct {
+	Moment `json:",inline"`
+	Line   string         `json:"line"`
+	Again  string         `json:"again,omitzero"` // from the second time on
+	Live   bool           `json:"live,omitzero"`  // the live model decides, and Line is for when it fails
+	Next   string         `json:"next,omitzero"`
+	Offer  map[string]any `json:"offer,omitzero"` // slot to value
+	Asks   *Asks          `json:"asks,omitzero"`
+}
+
+// Asks is a yes or no question. A yes and a no stand for an intent.
+type Asks struct {
+	Line  string `json:"line"`
+	Again string `json:"again,omitzero"`
+	Yes   string `json:"yes"`
+	No    string `json:"no,omitzero"`
+}
+
+// Drops ends the open task, and lets none start until one of these intents is heard. nil is never.
+type Drops struct {
+	Until []string `json:"until,omitzero"`
 }
 
 // Flow is the ordered steps of a task.
 type Flow struct {
 	Steps []Step `json:"steps"`
+	Back  string `json:"back,omitzero"` // the offer to go on after a hold
 }
 
 // Step is one of three things, by which of Collect, Confirm and Call is set.
@@ -190,7 +236,8 @@ type Branch struct {
 	From   string            `json:"from,omitzero"`
 	Option string            `json:"option,omitzero"`
 	More   string            `json:"more,omitzero"`
-	Max    int               `json:"max,omitzero"` // only choose has a default
+	Max    int               `json:"max,omitzero"`  // only choose has a default
+	Next   string            `json:"next,omitzero"` // of live. "" is ask
 }
 
 // Handlers are what to do when a turn leaves the plan. Each list is the first time, the second time, and so on.
@@ -222,6 +269,13 @@ type Line struct {
 	Text    string `json:"text"`
 	Ways    []Way  `json:"ways,omitzero"`
 	Closing []Way  `json:"closing,omitzero"`
+	Cases   []Case `json:"cases,omitzero"`
+}
+
+// Case is another line that is said in place of one at a moment.
+type Case struct {
+	Moment `json:",inline"`
+	Line   string `json:"line"`
 }
 
 // Way is another wording of a line and how usual it is.

@@ -32,11 +32,11 @@ const day = "2026-12-21"
 
 // sentence is one that the graph has no reply for, and what is expected of the LLM: an intent, values or both, or words.
 type sentence struct {
-	Talk     []string    `json:"talk"` // what was said after the greeting, by turns. The last is the agent's
-	Flow     *string     `json:"flow"`
-	Question *string     `json:"question"`
-	Known    spec.Values `json:"known"`
-	Text     string      `json:"text"`
+	Talk  []string    `json:"talk"` // what was said after the greeting, by turns. The last is the agent's
+	Flow  *string     `json:"flow"`
+	Asks  *string     `json:"asks"` // what the program says next
+	Known spec.Values `json:"known"`
+	Text  string      `json:"text"`
 
 	Intent string         `json:"intent"`
 	Values map[string]any `json:"values"` // at least these
@@ -134,7 +134,7 @@ func ask(ctx context.Context, out io.Writer, l *limited, g *spec.Graph, systemPr
 			talk = append(talk, live.Said{Agent: (len(s.Talk)-j)%2 == 1, Text: text})
 		}
 		done, _, err := live.Answer(ctx, l, g, systemPrompt, live.Turn{
-			Ask: spec.AskLive{Text: s.Text, Flow: s.Flow, Question: s.Question}, Date: day, Known: s.Known, Talk: talk,
+			Ask: spec.AskLive{Text: s.Text, Flow: s.Flow, Asks: s.Asks}, Date: day, Known: s.Known, Talk: talk,
 		})
 		if l.over != nil {
 			return wrong, l.over

@@ -1,0 +1,47 @@
+{
+  "id": "NLU-185",
+  "title": "A phrasing of off_map that is closer doesn't count when the classifier is sure",
+  "format": "match",
+  "head": {
+    "intents": [
+      "a",
+      "off_map"
+    ],
+    "coef": [
+      [
+        5,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "bias": [
+      0,
+      0
+    ],
+    "vectors": [
+      [
+        0.96,
+        -0.28
+      ],
+      [
+        0.8,
+        0.6
+      ]
+    ],
+    "owner": [
+      0,
+      1
+    ],
+    "minConfidence": 0.5,
+    "minSimilarity": 0.3
+  },
+  "vector": [
+    0.8,
+    0.6
+  ],
+  "intent": "a",
+  "confidence": 0.98201
+}

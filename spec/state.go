@@ -99,6 +99,7 @@ type Kept struct {
 	Given  map[string]int `json:"given,omitzero"`  // Task.Given when it was said, with the sentences that waited then
 	Task   bool           `json:"task,omitzero"`   // its values are for the task, and not for a request that waits
 	Over   []Over         `json:"over,omitzero"`   // flows that finished or failed since it was said
+	Part   bool           `json:"part,omitzero"`   // only what we didn't understand of it. The rest was taken, and is in the reply
 }
 
 // Over is a flow that finished, or failed, with the values it had.
@@ -122,11 +123,12 @@ type Request struct {
 
 // LiveTurn is a sentence the live model has, until its LiveDone.
 type LiveTurn struct {
-	Rest   Kept   `json:"rest"`            // what else the sentence has, which runs afterwards
+	Rest   Kept   `json:"rest"`            // what else the sentence has, for when the model fails or hands it back
 	Backup string `json:"backup,omitzero"` // the line to say when the model fails
 	Waited bool   `json:"waited,omitzero"` // the sentence was said during a call or another live turn
 	Denied bool   `json:"denied,omitzero"` // the caller said no since
 	More   bool   `json:"more,omitzero"`   // a question about what we just answered, whose line is what to say when the model fails
+	Task   bool   `json:"task,omitzero"`   // a task is over, which the end of the reply is about
 }
 
 // Clone copies everything that a step of the state machine changes in place.

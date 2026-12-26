@@ -1,0 +1,33 @@
+{
+  "id": "COR-233",
+  "title": "A clear yes books, although something next to it wasn't understood. The live model gets that part once the visit is booked",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Ana Diaz", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Ana Diaz", "day": "friday"}, "text": "Friday at nine for Ana Diaz, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes, please. And can I bring my parrot?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"name": "Ana Diaz", "day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
+      "effects": [
+        {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
+        {"type": "ask_live", "text": "yes, please. And can I bring my parrot?", "said": ["You're booked for Friday."], "asks": "Anything else?"}
+      ] },
+    { "event": {"type": "live_done", "text": "It can wait outside."},
+      "effects": [
+        {"type": "say", "text": "It can wait outside."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

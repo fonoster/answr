@@ -22,6 +22,9 @@ const quiet = 10000
 // under a second, and a caller who hears nothing for longer than this hangs up.
 const patience = 5 * time.Second
 
+// liveWait is how long the live LLM has at least, in ms. When the agent is still speaking by then, it has until the end of that.
+const liveWait = 2500
+
 // maxEarly is how many seconds of audio wait for the recognizer. A client may send faster than the caller speaks.
 const maxEarly = 30
 
@@ -146,8 +149,14 @@ type Call struct {
 	last      *utterance // nil until the agent says something
 	pieces    chan piece // of last. nil when there are no more
 	hush      context.CancelFunc
-	meanwhile chan struct{} // closed when what is said during a turn was sent
-	broken    error         // why the voice failed, until voiceFailed
+	meanwhile *meanwhile // what is said during a turn, nil when nothing is
+	broken    error      // why the voice failed, until voiceFailed
+}
+
+// meanwhile is what the agent says while a turn goes on.
+type meanwhile struct {
+	sent chan struct{} // closed when all of it was sent
+	end  int64         // when it has played, for after sent
 }
 
 // input is what the loop does next.
@@ -460,6 +469,8 @@ func (c *Call) silence(int64) error {
 // take runs a turn and says what follows. What comes before a tool or the live LLM is said while that runs.
 func (c *Call) take(t Turn, run func() (session.Reply, error)) error {
 	started := false
+	c.meanwhile = nil
+	c.Session.LimitLive(c.limitLive)
 	c.Session.BeforeWait(func(r session.Reply) {
 		if t.Steps = r.Steps; started || r.Text() != "" {
 			c.reply(t, started)
@@ -497,7 +508,7 @@ func (c *Call) reply(t Turn, started bool) {
 		c.say(t, u)
 		return
 	}
-	<-c.meanwhile
+	<-c.meanwhile.sent
 	u := c.last
 	t.Reply = u.id
 	c.Out(TurnGoesOn{t})
@@ -526,14 +537,15 @@ func (c *Call) speak(from int) {
 // sayMeanwhile passes on the sound of what was said so far, while the loop is in a turn. The turn waits for the end of it before
 // it says more.
 func (c *Call) sayMeanwhile() {
-	done, pieces := make(chan struct{}), c.pieces
-	c.meanwhile = done
+	m, pieces := &meanwhile{sent: make(chan struct{})}, c.pieces
+	c.meanwhile = m
 	if c.broken != nil {
-		close(done)
+		close(m.sent)
 		return
 	}
 	go func() {
-		defer close(done)
+		defer close(m.sent)
+		defer func() { m.end = c.last.end() }()
 		for p := range pieces {
 			if p.err != nil {
 				c.broken = p.err
@@ -542,6 +554,30 @@ func (c *Call) sayMeanwhile() {
 			c.play(p)
 		}
 	}()
+}
+
+// limitLive gives the live LLM until the caller would hear nothing: the end of what is said meanwhile.
+func (c *Call) limitLive(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	until, m := c.now()+liveWait, c.meanwhile
+	go func() {
+		if m != nil {
+			select {
+			case <-ctx.Done():
+				return
+			case <-m.sent:
+				until = max(until, m.end)
+			}
+		}
+		limit := time.NewTimer(time.Duration(until-c.now()) * time.Millisecond)
+		defer limit.Stop()
+		select {
+		case <-ctx.Done():
+		case <-limit.C:
+			cancel()
+		}
+	}()
+	return ctx, cancel
 }
 
 // sound passes on a piece of the last reply.

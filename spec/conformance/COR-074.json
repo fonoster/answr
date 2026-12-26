@@ -13,7 +13,7 @@
       ] },
     { "event": {"type": "heard", "text": "the day before Saturday", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "the day before Saturday", "flow": "book", "question": "book.day"}
+        {"type": "ask_live", "text": "the day before Saturday", "flow": "book", "asks": "So, what day?"}
       ] },
     { "event": {"type": "live_done", "values": [{"entity": "weekday", "value": "friday"}]},
       "effects": [
@@ -21,7 +21,7 @@
       ] },
     { "event": {"type": "heard", "text": "when are you up?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "when are you up?", "flow": "book", "question": "book.time"}
+        {"type": "ask_live", "text": "when are you up?", "flow": "book", "asks": "So, what time?"}
       ] },
     { "event": {"type": "live_done", "intent": "hours"},
       "effects": [
@@ -30,7 +30,7 @@
       ] },
     { "event": {"type": "heard", "text": "run that by me", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "run that by me", "flow": "book", "question": "book.time"}
+        {"type": "ask_live", "text": "run that by me", "flow": "book", "asks": "So, what time?"}
       ] },
     { "event": {"type": "live_done", "intent": "repeat"},
       "effects": [

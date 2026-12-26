@@ -556,6 +556,10 @@
       "kind": "flow",
       "description": "The caller asks which times are open on a day, or when the first open time is, without booking yet."
     },
+    "my_visit": {
+      "kind": "flow",
+      "description": "The caller already has a visit and asks when it is, what it is for, or if it is still on, without changing it."
+    },
     "hours": {
       "kind": "answer",
       "description": "What are your opening hours? When do you open or close?",
@@ -1011,6 +1015,39 @@
           }
         }
       ]
+    },
+    "my_visit": {
+      "steps": [
+        {
+          "id": "name",
+          "collect": "name",
+          "ask": "my_visit.name",
+          "invalid": "my_visit.name.invalid",
+          "partial": "my_visit.name.partial",
+          "again": "my_visit.name.again"
+        },
+        {
+          "id": "find_visit",
+          "call": "find_visit",
+          "with": {
+            "name": "name"
+          },
+          "on": {
+            "found": {
+              "then": "finish",
+              "say": "my_visit.find_visit.found"
+            },
+            "not_found": {
+              "then": "ask",
+              "say": "my_visit.find_visit.not_found",
+              "again": "my_visit.find_visit.not_found.again",
+              "clear": [
+                "name"
+              ]
+            }
+          }
+        }
+      ]
     }
   },
   "handlers": {
@@ -1113,6 +1150,23 @@
         {
           "text": "Can I help you with anything else?",
           "weight": 20
+        }
+      ]
+    },
+    "common.part_missed": {
+      "text": "I'm not sure about the other thing, sorry.",
+      "ways": [
+        {
+          "text": "I'm not sure about the other thing, sorry.",
+          "weight": 40
+        },
+        {
+          "text": "As for the rest, I'm afraid I can't say.",
+          "weight": 25
+        },
+        {
+          "text": "I can't tell you about the other part, I'm sorry.",
+          "weight": 25
         }
       ]
     },
@@ -3355,6 +3409,161 @@
         {
           "text": "And which other day should I check?",
           "weight": 18
+        }
+      ]
+    },
+    "my_visit.name": {
+      "text": "Sure, let me look. What name is the visit under?",
+      "ways": [
+        {
+          "text": "Sure, let me look. What name is the visit under?",
+          "weight": 60
+        },
+        {
+          "text": "Let me check that for you. What's the name on the visit?",
+          "weight": 45
+        },
+        {
+          "text": "Of course. What name is it under?",
+          "weight": 30
+        }
+      ]
+    },
+    "my_visit.name.invalid": {
+      "text": "Sorry about that. Could you spell the name for me?",
+      "ways": [
+        {
+          "text": "Sorry about that. Could you spell the name for me?",
+          "weight": 60
+        },
+        {
+          "text": "Sorry, I didn't quite get that. Could you spell the name for me?",
+          "weight": 40
+        },
+        {
+          "text": "Sorry, I didn't quite get the name. Could you spell it for me?",
+          "weight": 30
+        },
+        {
+          "text": "I'm sorry, I missed that. Could you spell the name for me?",
+          "weight": 25
+        }
+      ]
+    },
+    "my_visit.name.partial": {
+      "text": "And your last name?",
+      "ways": [
+        {
+          "text": "And what's your last name?",
+          "weight": 38
+        },
+        {
+          "text": "And your last name, please?",
+          "weight": 30
+        },
+        {
+          "text": "Got it, and your last name?",
+          "weight": 28
+        },
+        {
+          "text": "Thanks. And your last name, please?",
+          "weight": 28
+        },
+        {
+          "text": "Thank you. What's your last name?",
+          "weight": 28
+        },
+        {
+          "text": "Got it. And what's your last name?",
+          "weight": 26
+        }
+      ]
+    },
+    "my_visit.name.again": {
+      "text": "What name is the visit under?",
+      "ways": [
+        {
+          "text": "So, what name is the visit under?",
+          "weight": 40
+        },
+        {
+          "text": "And what's the first and last name on the visit?",
+          "weight": 30
+        },
+        {
+          "text": "Now, to find your visit, what name is it under?",
+          "weight": 25
+        }
+      ]
+    },
+    "my_visit.find_visit.found": {
+      "text": "Your {current_service} is on {current_day} at {current_time}.",
+      "ways": [
+        {
+          "text": "Your {current_service} is on {current_day} at {current_time}.",
+          "weight": 60
+        },
+        {
+          "text": "I have you down for a {current_service} on {current_day} at {current_time}.",
+          "weight": 45
+        },
+        {
+          "text": "You're on the calendar for your {current_service} on {current_day} at {current_time}.",
+          "weight": 25
+        }
+      ]
+    },
+    "my_visit.find_visit.not_found": {
+      "text": "Sorry, I can't find a visit under that name. What other name could it be under?",
+      "ways": [
+        {
+          "text": "Sorry, I can't find a visit under that name. What other name could it be under?",
+          "weight": 60
+        },
+        {
+          "text": "I'm sorry, I can't find a visit under that name. What other name could it be under?",
+          "weight": 45
+        },
+        {
+          "text": "Hmm, I can't find a visit under that name, sorry. What other name could it be under?",
+          "weight": 25
+        },
+        {
+          "text": "Sorry, I'm not finding a visit under that name. What other name could it be under?",
+          "weight": 25
+        },
+        {
+          "text": "Hmm, I'm not finding a visit under that name, sorry. What other name could it be under?",
+          "weight": 15
+        }
+      ]
+    },
+    "my_visit.find_visit.not_found.again": {
+      "text": "What other name could it be under?",
+      "ways": [
+        {
+          "text": "So, is there another name your visit could be under?",
+          "weight": 35
+        },
+        {
+          "text": "And is there another name your visit might be under?",
+          "weight": 25
+        },
+        {
+          "text": "So, what other name might your visit be under?",
+          "weight": 20
+        },
+        {
+          "text": "Now, what other name might that visit be under?",
+          "weight": 14
+        },
+        {
+          "text": "Now, back to finding your visit. What other name could it be under?",
+          "weight": 14
+        },
+        {
+          "text": "Let's try to find that visit. Is there any other name it might be under?",
+          "weight": 12
         }
       ]
     },

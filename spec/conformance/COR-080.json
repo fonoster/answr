@@ -24,7 +24,7 @@
     { "event": {"type": "tool_result", "call": "c2", "outcome": "sold_out", "fields": {"next": "10:30"}},
       "effects": [
         {"type": "say", "line": "trip.sold_out", "values": {"next_time": "10:30"}, "text": "That one is sold out. How about ten thirty?"},
-        {"type": "ask_live", "text": "that'd be the ticket", "flow": "trip", "question": "trip.sold_out", "repeats": true}
+        {"type": "ask_live", "text": "that'd be the ticket", "flow": "trip", "said": ["That one is sold out. How about ten thirty?"], "asks": "That one is sold out. How about ten thirty?"}
       ] },
     { "event": {"type": "live_done", "intent": "affirm"},
       "effects": [

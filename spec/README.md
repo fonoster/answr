@@ -332,12 +332,13 @@ get and its best intent before any threshold:
   "rows": [{ "want": "off_map", "intent": "a", "confidence": 0.52, "similarity": 0.9 },
            { "want": "a", "intent": "a", "confidence": 0.47, "similarity": 0.9 },
            { "want": "a", "intent": "a", "confidence": 0.48, "similarity": 0.9 }],
-  "minConfidence": 0.55, "minSimilarity": 0.3 }
+  "minConfidence": 0.62, "minSimilarity": 0.5 }
 ```
 
 `minConfidence` is tried from 0.20 to 0.70 and `minSimilarity` from 0.30 to 0.70, in steps of 0.05. A row costs 0 when right, 1
-when it falls to `off_map`, and 3 when it gets any other wrong intent. Of the pairs that cost at most 1% more than the lowest, the
-one with the fewest wrong intents wins, then the lowest cost, then the lowest `minConfidence`, then the lowest `minSimilarity`.
+when it falls to `off_map`, and 3 when it gets any other wrong intent. With `low` the lowest cost of a pair, each pair counts
+`exp((low − cost) / (0.04 · max(low, 1)))`, and the thresholds are the mean of all pairs, so counted, rounded to two
+decimals. A small change in the scores then moves them a little, and never by a whole step.
 
 ### Reading cases
 

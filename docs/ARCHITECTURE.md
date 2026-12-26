@@ -146,16 +146,17 @@ So `core` only asks for things, and whoever hosts it does them: the terminal, th
 with no live model, it sends `failed`.
 
 **A live turn sends the caller's words to the provider of the LLM**: the prompt of the agent, the last 40 things said, and the
-values so far, names included. The model writes what to say, or calls `hand_back` with an intent or values that it found. It
+values so far, names included. The model writes one piece of what to say, or calls `hand_back` with an intent or values that it found. It
 gets no other tool, so it can't book: only the graph calls a tool.
 
-**What it writes ends the turn in its own words**, with a question of its own when one is needed, so the caller never hears two
-questions in a row. When `ask_live` has `repeats`, as at a `confirm`, the program asks its own question after it, and the
-prompt says to ask nothing.
+**Its piece goes between what the program says before and after it.** `ask_live` has both: `said`, with the results of this turn,
+and `asks`, with the question that follows. So the prompt says to repeat none of it and to ask nothing. In a call over audio
+the piece has until the end of what is being said, and at least 2.5 seconds. Later, the planned line is said instead.
+It decides what the answer is, with the whole prompt of the agent and the call, and not only how to word a planned one.
 
 **A request that the agent can carry out is handed over at once**, also without its details, since the task asks for them. A live
 LLM that asks which day the caller wants never starts the booking. That, and how its replies begin, is only in its prompt. The
-fakes can't prove a prompt, so `go run ./internal/livecheck` has 14 sentences for the real model, and what is expected of each.
+fakes can't prove a prompt, so `go run ./internal/livecheck` has 18 sentences for the real model, and what is expected of each.
 It is a paid run.
 
 ## Understanding
@@ -184,7 +185,8 @@ type Words struct {
   spelling, half a name or "I want to" still waits, since many callers pause there.
 - **`Unheard` says that the last reply never reached the caller.** The reading is the same, and the `heard` event carries it.
 - **At a `confirm` or an `offer`, a yes with more behind it has to earn it**, because a yes that counts can write. The words
-  behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone.
+  behind it must be filler, repeat what was asked, or be harmless when the matcher hears them alone. A clear yes also counts
+  next to something that nobody understands, when no word of it sets a condition or doubts. Each language has its lists.
 - **A question only about what we just answered** also gets `off_map`, so that the live LLM can say more than the same line. It
   ends in "?", has more than 3 words, isn't the question of before once more, and doesn't ask to hear it again. So an echo, such as "closed on weekends, I see",
   isn't one.

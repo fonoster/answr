@@ -92,10 +92,10 @@ func TestRetrain(t *testing.T) {
 	data, b := readBundle(t, path)
 	const summary = ` is ready (0.7 MB, * s)
 
-  Understands   33 intents, from 165 phrases
+  Understands   34 intents, from 170 phrases
                 5 more for what it should not act on
-  Does          4 tasks, with 6 tools
-  Says          95 lines, in 546 wordings
+  Does          5 tasks, with 6 tools
+  Says          103 lines, in 587 wordings
 `
 	if want := path + summary; seconds.ReplaceAllString(got.out, ", * s)") != want {
 		t.Errorf("got %q, want %q", got.out, want)
@@ -294,7 +294,7 @@ func TestModelRetrain(t *testing.T) {
 	var first []byte
 	for range 2 {
 		got := run(t, cli.OpenModel, "retrain", "../../examples/dental", "-o", out)
-		if got.code != 0 || !strings.Contains(got.out, " 33 intents, from 1,619 phrases\n") || !strings.Contains(got.out, " 460 other phrases: ") {
+		if got.code != 0 || !strings.Contains(got.out, " 34 intents, from 1,667 phrases\n") || !strings.Contains(got.out, " 472 other phrases: ") {
 			t.Fatalf("got %+v", got)
 		}
 		data, b := readBundle(t, out)

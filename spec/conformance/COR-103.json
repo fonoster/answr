@@ -24,12 +24,12 @@
     { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
       "effects": [
         {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
-        {"type": "ask_live", "text": "make it Monday, and when do you open?"}
+        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "ask_live", "text": "make it Monday, and when do you open?", "said": ["You're booked for Friday.", "We open at nine."], "asks": "Anything else?"}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [
-        {"type": "say", "line": "common.not_understood", "text": "Sorry, I didn't catch that."},
-        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
+        {"type": "say", "line": "common.part_missed", "text": "I'm not sure about the other thing."},
         {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
       ] }
   ]

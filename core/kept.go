@@ -177,7 +177,7 @@ func (t *turn) runKept(i int) error {
 	r := t.read(k.Heard)
 	t.state.Kept = slices.Delete(t.state.Kept, i, i+1)
 	r.kept, r.corrects, r.over, r.at = true, r.has(deny), k.Over, k.At
-	r.given, r.forTask, r.during = k.Given, k.Task, k.During
+	r.given, r.forTask, r.during, r.goesOn = k.Given, k.Task, k.During, k.Part
 	r = t.aboutOver(r)
 	t.noteNo(r)
 	if r.flow != "" || r.has(t.state.Task.Flow) {

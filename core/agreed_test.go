@@ -387,6 +387,13 @@ func purposefulEvent(g *spec.Graph, s spec.State, calls map[string]string, rando
 	return randomEvent(g, s, calls, random)
 }
 
+// isClearYes says that the yes of a sentence counts, although something else in it wasn't understood.
+func isClearYes(g *spec.Graph, r spec.Reading) bool {
+	return hasIntent(r, affirm) && !slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool {
+		return slices.Contains([]string{deny, stopTask, goodbye}, i.ID) || g.Intents[i.ID].Kind == spec.KindFlow
+	})
+}
+
 func withoutConfirms(t *testing.T, file string) *spec.Graph {
 	var remove []jsonpatch.Patch
 	for id, flow := range loadGraph(t, file).Flows {
@@ -447,7 +454,7 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			continue
 		}
 		log = append(log, encode(t, e)+"\n    "+encode(t, effects))
-		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && !busy(s) && !hasIntent(h.Reading, offMap) {
+		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && !busy(s) && (!hasIntent(h.Reading, offMap) || isClearYes(g, h.Reading)) {
 			now := agreement(g, s, h.Reading, agreed)
 			if s.Aside != nil && agreed != nil {
 				// Only an accepted offer of a lookup changes what was agreed for the task it interrupted.

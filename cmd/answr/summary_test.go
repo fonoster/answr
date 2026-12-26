@@ -26,7 +26,7 @@ func TestCMP028_TheSummary(t *testing.T) {
 	}}
 	p := &compiler.Packed{Bundle: make([]byte, 3_140_000), Learned: learned,
 		Tested: append(append(results("hours", "hours", "hours", 5), results("hours", spec.OffMap, "hours", 2)...), results("book", "hours", "hours", 1)...)}
-	b := &spec.Bundle{Speech: &spec.Speech{}, Clips: map[string][]byte{"a": nil}, Graph: &spec.Graph{
+	b := &spec.Bundle{Speech: &spec.Speech{Voice: "a/b"}, Clips: map[string][]byte{spec.ClipID("a/b", "Hi."): nil, "a wording with a value": nil}, Graph: &spec.Graph{
 		Policy: spec.Policy{Variety: 1},
 		Flows:  map[string]spec.Flow{"book": {}}, Tools: map[string]spec.Tool{"check": {}, "book": {}},
 		Lines: map[string]spec.Line{"hi": {Text: "Hi.", Ways: []spec.Way{{Text: "Hello."}, {Text: "Hey."}}}, "bye": {Text: "Bye."}},
@@ -50,6 +50,7 @@ func TestCMP028_TheSummary(t *testing.T) {
   Does          1 task, with 2 tools
   Says          2 lines, in 4 wordings
   Recorded      1 of 4 texts
+                1 more for other wordings
   Calls         2 of 3 scripted calls passed
                 1 before the LLM mended the agent
   LLM           12 questions, 1,234,567 tokens in, 890 out, at most $1.24

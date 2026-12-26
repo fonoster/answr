@@ -138,7 +138,8 @@ type Session struct {
 	id     string
 	client func(context.Context, spec.Call) (spec.ToolResult, error)
 	watch  func(Step)
-	before func(Reply) // see BeforeWait
+	before func(Reply)                                                 // see BeforeWait
+	limit  func(context.Context) (context.Context, context.CancelFunc) // see LimitLive
 	state  spec.State
 	status Status
 	failed error // why the status is Failed
@@ -207,6 +208,12 @@ func (s *Session) Status() Status { return s.status }
 // BeforeWait gives do what a turn has said so far, each time before a tool or the live LLM is asked. A host that speaks can say
 // it at once.
 func (s *Session) BeforeWait(do func(Reply)) { s.before = do }
+
+// LimitLive ends the wait for the live LLM when the context that limit gives is over. The planned text is said then, and an answer
+// that comes later is dropped. Without it, only the limit of the LLM counts.
+func (s *Session) LimitLive(limit func(context.Context) (context.Context, context.CancelFunc)) {
+	s.limit = limit
+}
 
 // Notes are what the components found so far. They have what the caller said, so they aren't for a log.
 func (s *Session) Notes() []notes.Note { return s.notes.Notes() }
@@ -407,12 +414,30 @@ func (s *Session) askLive(ctx context.Context, asked spec.AskLive) Step {
 		failed := true
 		return Step{Event: spec.LiveDone{Failed: &failed}}
 	}
-	turn := liveTurn(asked, s.state, s.talk)
-	if s.early.isAbout(turn) {
-		<-s.early.done // it has a time limit
-		return *s.early.step
+	if s.limit != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = s.limit(ctx)
+		defer cancel()
 	}
-	return a.ask(ctx, turn)
+	turn := liveTurn(asked, s.state, s.talk)
+	var step Step
+	if s.early.isAbout(turn) {
+		select {
+		case <-s.early.done: // it has a time limit
+			return *s.early.step
+		case <-ctx.Done():
+			s.early.stop()
+		}
+	} else {
+		step = a.ask(ctx, turn)
+	}
+	if ctx.Err() != nil && (step.Event == nil || step.Err != nil) {
+		failed := true
+		provider, _, _ := strings.Cut(a.liveWith.LLM, "/")
+		late := &providers.Error{Provider: provider, Kind: providers.KindTimeout, Message: "the answer came too late to be said"}
+		return Step{Event: spec.LiveDone{Failed: &failed}, Err: late}
+	}
+	return step
 }
 
 func liveTurn(asked spec.AskLive, state spec.State, talk []live.Said) live.Turn {
