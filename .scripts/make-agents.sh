@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes the ready-made agents of a release in agents/: a bundle and its fake tools for each example. All the scripted calls of
+# Makes the ready-made agents of a release in agents/: a bundle and its agent file for each example. All the scripted calls of
 # an agent have to pass. An example without a graph.json is skipped.
 # Kokoro, on this computer, records all that the dental agent says. That needs uv, a model of 354 MB and the better part of an
 # hour, once: it is all kept in .kokoro/. The recordings are never in git.
@@ -12,9 +12,9 @@ mkdir agents
 
 # make <name> <folder of the graph>: the bundle of an example, once its scripted calls pass.
 make() {
-  cp "examples/$1/fake-tools.json" "agents/$1-tools.json"
+  cp "examples/$1/agent.yaml" "agents/$1.yaml"
   "$answr" retrain "$2" -o "agents/$1.answr"
-  "$answr" eval "agents/$1.answr" "examples/$1/agent.yaml" --tools "agents/$1-tools.json"
+  "$answr" eval "agents/$1.answr" "agents/$1.yaml"
 }
 
 for dir in examples/*/; do

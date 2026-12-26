@@ -1,14 +1,15 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0", "faster-whisper==1.2.1", "kokoro-onnx==0.6.1"]
+# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0", "faster-whisper==1.2.1", "kokoro-onnx==0.6.1",
+#   "ruamel.yaml==0.19.1"]
 # ///
 """Call an agent of Answr on the swarm page. Run it in the folder that has agents/, such as the download of Answr:
 
     uv run <this folder>/demo.py
 
-When Answr can hear and speak, with a Deepgram key, it does. If not, Whisper hears you here, and the recordings of the agent play,
-as in examples/playground.py. Kokoro says what isn't recorded, such as the words of a live LLM. With DEEPGRAM_API_KEY set only for
-this demo, and not for Answr, Flux hears you instead of Whisper."""
+When Answr can hear and speak, with a key for that, it does. If not, Whisper hears you here, and the recordings of the agent play,
+as in demos/playground.py. Kokoro says what isn't recorded, such as the words of a live LLM. With DEEPGRAM_API_KEY set only for this
+demo, and not for Answr, Flux hears you instead of Whisper. The tools are pretend, and run here."""
 
 import asyncio
 import concurrent.futures
@@ -33,10 +34,10 @@ import zipfile
 if __name__ == "__main__":
     print("Starting. The first time, this can take a minute.", flush=True)
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "examples"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import numpy as np
-import playground  # examples/playground.py
+import playground  # demos/playground.py
 from fastapi.responses import HTMLResponse
 from kokoro_onnx import Kokoro
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -60,29 +61,29 @@ from pipecat.workers.runner import WorkerRunner
 
 ANSWR = "http://127.0.0.1:26797"
 PAGE = "http://localhost:7860"
-AGENTS = pathlib.Path("agents")  # in the current folder: <agent>.answr, and <agent>-tools.json for its pretend tools
+AGENTS = pathlib.Path("agents")  # in the current folder: <agent>.answr, and <agent>.yaml for its pretend tools
 SERVE = "./answr serve agents/dental.answr"
 
 
 # ---- The agents that can be called
 
 
-def ask(path, **options):
+def ask(path):
     """The status and the body of what Answr says."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(ANSWR + path, **options), timeout=5) as answer:
+        with urllib.request.urlopen(ANSWR + path, timeout=5) as answer:
             return answer.status, answer.read()
     except urllib.error.HTTPError as err:
         return err.code, err.read()
 
 
 def is_fake():
-    """answr-fake has scripted tools, and nothing that really hears or speaks."""
-    return ask("/providers/tools/requests")[0] == 200
+    """Nothing in answr-fake really hears or speaks."""
+    return ask("/providers/llm/requests")[0] == 200
 
 
 def answr_speaks(agent):
-    return b"no_speech" not in ask(f"/v1/realtime?model={agent}")[1] and not is_fake()
+    return ask(f"/v1/realtime?model={agent}")[0] != 503 and not is_fake()
 
 
 class Bundle(typing.NamedTuple):
@@ -108,13 +109,19 @@ def bundle_of(agent):
     return read(path, path.stat().st_mtime) if path.is_file() else None
 
 
+def file_of(agent):
+    return AGENTS / f"{agent}.yaml"
+
+
 def describe(agent):
     """What the page shows of an agent. A reason says why it can't be called."""
     bundle = bundle_of(agent)
     about = {"id": agent, "name": bundle.name if bundle else agent, "reason": ""}
-    if answr_speaks(agent):
-        return about
-    if not bundle:
+    if not file_of(agent).is_file():
+        about["reason"] = f"{file_of(agent).as_posix()} isn't in this folder, so its tools can't answer."
+    elif answr_speaks(agent):
+        pass
+    elif not bundle:
         about["reason"] = f"{AGENTS}/{agent}.answr isn't in this folder, so its recordings can't play."
     elif not bundle.clips:
         about["reason"] = "It has no recordings to play."
@@ -202,7 +209,7 @@ def answr_speech(agent, turns):
     return [], speech, [], PipelineParams(audio_in_sample_rate=24000)
 
 
-# ---- The other: Whisper hears, the recordings play, and Kokoro says the rest. The parts are those of examples/playground.py.
+# ---- The other: Whisper hears, the recordings play, and Kokoro says the rest. The parts are those of demos/playground.py.
 
 
 VOICE = playground.WHISPER.parent / "kokoro"
@@ -257,11 +264,11 @@ class Text(playground.Answr):
         self.turns = turns
 
     async def get_chat_completions(self, context):
-        said = [m["content"] for m in context.get_messages() if m["role"] == "user"]
-        if said:  # and nothing yet when it greets
+        last = (context.get_messages() or [{}])[-1]
+        if last.get("role") == "user":  # and not when it greets, or goes on after a tool
             if not hasattr(playground, "whisper"):  # which tells it by itself
-                playground.tell(f"You:   {said[-1]}")
-            await self.push_frame(self.turns.heard(said[-1]))
+                playground.tell(f"You:   {last['content']}")
+            await self.push_frame(self.turns.heard(last["content"]))
         return await super().get_chat_completions(context)
 
 
@@ -300,10 +307,6 @@ def ears(bundle):
 def whisper_and_recordings(agent, turns):
     bundle = bundle_of(agent)
     playground.bundle, playground.clips = bundle.file, {"voice": bundle.voice, "clips": bundle.clips}
-    pretend = AGENTS / f"{agent}-tools.json"
-    if pretend.is_file() and is_fake():  # answr serve reads that file by itself
-        script = json.dumps({"script": json.loads(pretend.read_text())}).encode()
-        ask("/providers/tools", data=script, method="PUT")
     text = Text(
         turns,
         api_key="unused",
@@ -329,7 +332,8 @@ async def bot(runner_args):  # one call
             vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.1)),
             user_turn_stop_timeout=30,  # it starts with that detector, and Flux can take more than the usual 5 seconds
         )
-    user, assistant = LLMContextAggregatorPair(LLMContext(), user_params=hears)
+    context = LLMContext(tools=playground.pretend_tools(file_of(agent)))
+    user, assistant = LLMContextAggregatorPair(context, user_params=hears)
     meter = UserBotLatencyObserver()  # from the last sound of the caller until the agent starts to speak, on this side
     worker = PipelineWorker(
         Pipeline([transport.input(), *ears, user, answr, *voice, transport.output(), assistant]),

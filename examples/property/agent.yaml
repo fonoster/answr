@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../spec/agent.schema.json
-# La administración de unos departamentos inventados, que pasa llamadas a una persona. Sus herramientas responden desde fake-tools.json.
+# La administración de unos departamentos inventados, que pasa llamadas a una persona.
 answr: '0.1'
 name: Residencial Los Almendros
 language: es

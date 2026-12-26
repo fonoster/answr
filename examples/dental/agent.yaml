@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../spec/agent.schema.json
-# The dental clinic from AoTVoiceAI. Its tools are in clinic/: go run ./examples/dental/clinic
+# The dental clinic from AoTVoiceAI.
 answr: '0.1'
 name: Bright Smile Dental
 language: en-US

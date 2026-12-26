@@ -2,20 +2,24 @@
 
 A web page to call the agents of Answr. A swarm of dots moves with the voices, and the words light up as they are spoken.
 
-It needs [uv](https://docs.astral.sh/uv/), and the ready-made agents, which `.scripts/make-agents.sh` writes to `agents/`. Run both
-commands in the folder that has `agents/`:
+It needs [uv](https://docs.astral.sh/uv/), and the ready-made agents in `agents/`, which `.scripts/make-agents.sh` writes and a
+[download of Answr](../../docs/INSTALL.md) has. Run both commands in the folder that has `agents/`:
 
 ```bash
-./answr serve agents/dental.answr   # or several, with pretend tools: go run ./cmd/answr-fake agents/*.answr
+./answr serve agents/dental.answr   # or several: go run ./cmd/answr-fake agents/*.answr
 uv run demos/swarm/demo.py          # in a second terminal. It opens http://localhost:7860
 ```
+
+**Nothing is really booked.** The demo runs the tools of the agent, and they answer what `evals.toolResults` says in its file,
+`agents/<agent>.yaml`. You see each call in the terminal.
 
 ## Who can be called
 
 The page lists the agents that Answr serves.
 
-- **With a Deepgram key**, `answr serve` hears and speaks by itself, so every agent it serves can be called. This costs money.
-- **Without one**, Whisper hears you on this machine and the recordings in the bundle play. Both are free, and a live
+- **With the keys that the agent asks for**, such as Deepgram's, `answr serve` hears and speaks by itself, so every agent it serves
+  can be called. This costs money.
+- **Without them**, Whisper hears you on this machine and the recordings in the bundle play. Both are free, and a live
   LLM may cost money. It needs an English agent with recordings. Of the ready-made agents, only the dental one has them. The others are listed with the reason why they
   can't be called.
 

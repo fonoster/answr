@@ -1,14 +1,16 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0"]
+# dependencies = ["pipecat-ai[runner,webrtc]==1.19.0", "ruamel.yaml==0.19.1"]
 # ///
 """Talk to your own agent in your browser, speech to speech: Answr hears and speaks, and Pipecat only brings the page and the
-microphone. Run it with `uv run playground-live.py`, while `./answr serve <your agent>.answr` runs in another terminal."""
+microphone, and runs the tools, which are pretend here. Run it with `uv run playground-live.py` in the folder of your agent file,
+while `./answr serve <your agent>.answr` runs in another terminal."""
 
 import contextlib
 import json
 import logging
 import os
+import pathlib
 import socket
 import sys
 import threading
@@ -37,10 +39,10 @@ def check_speech():
     try:
         urllib.request.urlopen(f"{ANSWR}/realtime?model={agent}")
     except urllib.error.HTTPError as err:  # always, because this isn't a WebSocket
-        if b"no_speech" in err.read():
+        if err.code == 503:
             sys.exit(
-                f"{agent} can't hear or speak yet: Answr needs a Deepgram key for that. Stop Answr, set the key in its terminal, "
-                "start it again, and run this again:\n\n    export DEEPGRAM_API_KEY=...\n"
+                f"{agent} can't hear or speak yet. The first lines of Answr in the other terminal say which key it needs, such as "
+                "DEEPGRAM_API_KEY. Stop Answr, set the key there, start it again, and run this again."
             )
 
 
@@ -52,15 +54,25 @@ def find_agent():
         sys.exit(f"Answr isn't running yet. Start it in another terminal, in this folder, and run this again:\n\n{SERVE}\n")
 
 
+def find_file():
+    """The agent file, which has the tools."""
+    for path in pathlib.Path(f"{agent}.yaml"), pathlib.Path("agents", f"{agent}.yaml"):
+        if path.exists():
+            return path
+    sys.exit(f"This needs {agent}.yaml, the file of your agent, for its tools. Run this in the folder that has it.")
+
+
 if __name__ == "__main__":
     check_port()
     agent = find_agent()
+    file = find_file()
     check_speech()
     print("Starting. The first time, this can take a minute.", flush=True)  # what it imports next is big
 
 os.environ["LOGURU_LEVEL"] = "ERROR"  # before Pipecat starts to log
 
 from loguru import logger
+from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.frames.frames import EndWorkerFrame, LLMRunFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -69,6 +81,7 @@ from pipecat.processors.aggregators.llm_response_universal import LLMContextAggr
 from pipecat.runner.utils import create_transport
 from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
 from pipecat.workers.runner import WorkerRunner
+from ruamel.yaml import YAML
 
 
 def tell(line):
@@ -82,6 +95,23 @@ class Answr(OpenAIRealtimeLLMService):
         await self.push_frame(EndWorkerFrame())
 
 
+def pretend_tools(path):
+    """The tools of an agent file. Answr asks for them and never runs them: this does, as your own app would. These only pretend:
+    they answer what evals.toolResults in that file says. A real one must not do the work of the same params.tool_call_id twice."""
+    agent = YAML(typ="safe").load(path)
+    results = agent.get("evals", {}).get("toolResults", [])
+
+    async def answer(params):
+        name, given = params.function_name, params.arguments
+        fits = (r["result"] for r in results if r["tool"] == name and r.get("parameters", {}).items() <= given.items())
+        result = next(fits, {"outcome": "error"})
+        tell(f"Tool:  {name} {json.dumps(given)} -> {json.dumps(result)}")
+        await params.result_callback(result)
+
+    # Answr looks only at the names. It knows the parameters.
+    return [FunctionSchema(t["name"], t["description"], {}, [], answer) for t in agent.get("tools", [])]
+
+
 async def bot(runner_args):
     logger.remove()
     logger.add(sys.stderr, level="ERROR")
@@ -91,7 +121,7 @@ async def bot(runner_args):
         base_url=ANSWR.replace("http", "ws") + "/realtime",
         settings=Answr.Settings(model=agent),
     )
-    user, assistant = LLMContextAggregatorPair(LLMContext())
+    user, assistant = LLMContextAggregatorPair(LLMContext(tools=pretend_tools(file)))
     worker = PipelineWorker(
         Pipeline([transport.input(), user, answr, transport.output(), assistant]),
         params=PipelineParams(audio_in_sample_rate=24000),  # so Answr decides who speaks, and not Pipecat

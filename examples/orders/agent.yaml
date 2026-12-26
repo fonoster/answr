@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../spec/agent.schema.json
-# Order support for an invented online shop. Its tools answer from fake-tools.json.
+# Order support for an invented online shop.
 answr: '0.1'
 name: Pinewick Home
 language: en-US

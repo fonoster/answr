@@ -6,7 +6,7 @@ hand and by an AI, and none comes from a real call. A release has this one, and 
 
 ```bash
 go run ./cmd/answr retrain examples/dental/by-hand -o by-hand.answr
-go run ./cmd/answr run by-hand.answr --tools examples/dental/fake-tools.json
+go run ./cmd/answr run by-hand.answr examples/dental/agent.yaml
 ```
 
 | Say | What it shows |

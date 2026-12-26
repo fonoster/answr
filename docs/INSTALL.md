@@ -34,7 +34,7 @@ Then call the dental agent as in the [README](../README.md#quick-start). On Wind
 ## Talk to an agent by typing
 
 ```sh
-./answr run agents/dental.answr --tools agents/dental-tools.json
+./answr run agents/dental.answr agents/dental.yaml
 ```
 ```text
 Agent: Thanks for calling Bright Smile Dental. How can I help you?
@@ -52,8 +52,8 @@ Agent: You're welcome. See you then, bye!
 
 Between the lines, it also prints what it heard and what it asked of the booking system.
 
-The folder `agents/` has every ready-made agent, each with its fake tools in `<agent>-tools.json`. `answr serve` serves
-them too. Only the dental agent has recordings, which a synthetic voice made: `af_heart` of
+The folder `agents/` has every ready-made agent: `<agent>.answr`, which runs, and `<agent>.yaml`, its agent file, with what its
+tools pretend to answer. Only the dental agent has recordings, which a synthetic voice made: `af_heart` of
 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). A name can't be
 recorded ahead, so in a call it doesn't read yours back before it books. A real agent should.
 
@@ -81,6 +81,6 @@ calls:
 git clone https://github.com/fonoster/answr && cd answr
 go run ./cmd/answr setup
 go run ./cmd/answr retrain examples/dental/by-hand -o dental.answr
-go run ./cmd/answr run dental.answr --tools examples/dental/fake-tools.json
-go run ./cmd/answr eval dental.answr examples/dental/agent.yaml --tools examples/dental/fake-tools.json
+go run ./cmd/answr run dental.answr examples/dental/agent.yaml
+go run ./cmd/answr eval dental.answr examples/dental/agent.yaml
 ```
