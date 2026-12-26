@@ -111,6 +111,10 @@ app.
 
 Not yet: simulated callers, and a judge that compares meaning.
 
+## Give a Star! ⭐
+
+Please give it a star if you like this project or plan to use it. Thanks 🙏
+
 ## How it works
 
 - **The compiler** runs once, before the call. It turns your prompt and tools into one `.answr` file: what callers may want,
