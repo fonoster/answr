@@ -2,6 +2,8 @@ package nlu
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"runtime"
@@ -40,6 +42,36 @@ func TestTrainIsTheSameOnAnyNumberOfProcessors(t *testing.T) {
 		} else if !bytes.Equal(data, first) {
 			t.Error("the bytes differ with 8 processors")
 		}
+	}
+}
+
+// Training once kept a gradient for every 64 phrasings, and took 10 GB with 259 intents. This counts every byte that it asks for
+// until its first step, and not those in use at a moment, so it doesn't depend on when memory is freed.
+func TestTrainingKeepsNoGradientForEachPhrasing(t *testing.T) {
+	const intents, dimensions, words = 20, 8, 4000
+	const gradient = 8 * intents * (dimensions + words + 1)
+	stopped, stop := context.WithCancel(t.Context())
+	stop()
+	bytes := func(phrasings int) int {
+		var spelled [][]feature
+		var owner []int32
+		for i := range phrasings {
+			spelled = append(spelled, []feature{{i % words, 0.8}})
+			owner = append(owner, int32(i%intents))
+		}
+		vectors := make([]float32, phrasings*dimensions)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		if _, _, err := fit(stopped, newObjective(vectors, spelled, words, owner, intents)); !errors.Is(err, context.Canceled) {
+			t.Fatalf("got %v", err)
+		}
+		runtime.ReadMemStats(&after)
+		return int(after.TotalAlloc - before.TotalAlloc)
+	}
+	if more := bytes(6400) - bytes(640); more > 10*gradient {
+		t.Errorf("5760 phrasings more take %d bytes, as much as %d gradients", more, more/gradient)
+	} else {
+		t.Logf("5760 phrasings more take %d bytes, and a gradient takes %d", more, gradient)
 	}
 }
 

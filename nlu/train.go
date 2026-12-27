@@ -18,7 +18,7 @@ const (
 	maxGradient = 1e-6
 	maxSteps    = 3000
 	pairs       = 10
-	partSize    = 64 // phrasings. Sums are split the same way on any number of processors, so they round the same
+	partSize    = 16 // rows for each goroutine. No sum is split, so they round the same on any number of processors
 	rounds      = 5  // of cross-validation. Each phrasing is left out of the training in one of them
 )
 
@@ -77,37 +77,30 @@ func learn(ctx context.Context, e Embedder, x Examples, words int) (*Head, []Res
 		return nil, nil, err
 	}
 
+	// One round after another: each needs hundreds of MB with many intents, and its sums already use every processor.
 	found := make([]best, len(texts))
-	errs := make([]error, rounds)
-	var wg sync.WaitGroup
+	d := h.model.Dimensions
 	for r := range rounds {
 		if !slices.Contains(round, r) {
 			continue
 		}
-		wg.Go(func() {
-			d := h.model.Dimensions
-			part := &Head{model: h.model, words: words, intents: h.intents}
-			var spelt [][]feature
-			for i, of := range round {
-				if of != r {
-					part.vectors = append(part.vectors, h.vectors[i*d:(i+1)*d]...)
-					part.owner = append(part.owner, h.owner[i])
-					spelt = append(spelt, spelled[i])
-				}
+		part := &Head{model: h.model, words: words, intents: h.intents}
+		var spelt [][]feature
+		for i, of := range round {
+			if of != r {
+				part.vectors = append(part.vectors, h.vectors[i*d:(i+1)*d]...)
+				part.owner = append(part.owner, h.owner[i])
+				spelt = append(spelt, spelled[i])
 			}
-			if errs[r] = part.fit(ctx, spelt); errs[r] != nil {
-				return
+		}
+		if err := part.fit(ctx, spelt); err != nil {
+			return nil, nil, err
+		}
+		for i, of := range round {
+			if of == r {
+				found[i] = part.best(h.vectors[i*d:(i+1)*d], spelled[i])
 			}
-			for i, of := range round {
-				if of == r {
-					found[i] = part.best(h.vectors[i*d:(i+1)*d], spelled[i])
-				}
-			}
-		})
-	}
-	wg.Wait()
-	if err := errors.Join(errs...); err != nil {
-		return nil, nil, err
+		}
 	}
 
 	var rows []checked
@@ -219,11 +212,14 @@ func thresholds(rows []checked) (minConfidence, minSimilarity float64) {
 }
 
 // fit finds the weights of a logistic regression where every intent counts the same, however many phrasings it has. It
-// uses L-BFGS (Nocedal and Wright, Numerical Optimization, algorithms 7.4 and 7.5) with a backtracking line search.
+// uses L-BFGS (Nocedal and Wright, Numerical Optimization, algorithms 7.4 and 7.5) with a backtracking line search. Its steps
+// reuse the same memory, because with many intents each of these lists takes megabytes.
 func fit(ctx context.Context, o *objective) (coef, bias []float64, err error) {
-	weights := len(o.weight) * o.width()
-	at := make([]float64, weights+len(o.weight))
-	value, gradient := o.eval(at)
+	size := (o.width() + 1) * len(o.weight)
+	at, gradient := make([]float64, size), make([]float64, size)
+	next, nextGradient := make([]float64, size), make([]float64, size)
+	direction := make([]float64, size)
+	value := o.eval(at, gradient)
 
 	type pair struct {
 		step, change []float64 // of the weights, and of the gradient
@@ -232,13 +228,14 @@ func fit(ctx context.Context, o *objective) (coef, bias []float64, err error) {
 	var history []pair
 	for range maxSteps {
 		if largest(gradient) <= maxGradient {
-			return at[:weights], at[weights:], nil
+			coef, bias = o.byIntent(at)
+			return coef, bias, nil
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
 
-		direction := slices.Clone(gradient)
+		copy(direction, gradient)
 		alpha := make([]float64, len(history))
 		for i, p := range slices.Backward(history) {
 			alpha[i] = dot(p.step, direction) / p.product
@@ -253,71 +250,82 @@ func fit(ctx context.Context, o *objective) (coef, bias []float64, err error) {
 		}
 		scale(direction, -1)
 
-		next, nextValue, nextGradient, err := o.search(at, value, direction, dot(gradient, direction))
+		nextValue, err := o.search(at, value, direction, dot(gradient, direction), next, nextGradient)
 		if err != nil {
 			return nil, nil, err
 		}
 		// The function is strictly convex where the biases add up to zero, so the product is always positive.
-		p := pair{step: slices.Clone(next), change: slices.Clone(nextGradient)}
+		var p pair
+		if len(history) < pairs {
+			p = pair{step: make([]float64, size), change: make([]float64, size)}
+		} else {
+			p, history = history[0], history[1:]
+		}
+		copy(p.step, next)
 		add(p.step, -1, at)
+		copy(p.change, nextGradient)
 		add(p.change, -1, gradient)
 		p.product = dot(p.step, p.change)
-		if len(history) == pairs {
-			history = history[1:]
-		}
 		history = append(history, p)
-		at, value, gradient = next, nextValue, nextGradient
+		at, next, value = next, at, nextValue
+		gradient, nextGradient = nextGradient, gradient
 	}
 	return nil, nil, fmt.Errorf("no minimum after %d steps", maxSteps)
 }
 
-// search halves the step until the function goes down enough for it (the Armijo condition).
-func (o *objective) search(at []float64, value float64, direction []float64, slope float64) (
-	next []float64, nextValue float64, gradient []float64, err error) {
+// search halves the step until the function goes down enough for it (the Armijo condition). It fills in next and its gradient.
+func (o *objective) search(at []float64, value float64, direction []float64, slope float64, next, gradient []float64) (float64, error) {
 	for step := 1.0; step > 1e-15; step /= 2 {
-		next = slices.Clone(at)
+		copy(next, at)
 		add(next, step, direction)
-		if nextValue, gradient = o.eval(next); nextValue <= value+1e-4*step*slope {
-			return next, nextValue, gradient, nil
+		if nextValue := o.eval(next, gradient); nextValue <= value+1e-4*step*slope {
+			return nextValue, nil
 		}
 	}
-	return nil, 0, nil, errors.New("no step makes the function smaller")
+	return 0, errors.New("no step makes the function smaller")
 }
 
-// objective is the function that training makes as small as possible. Its weights are the coefficients of every intent,
-// and then their biases.
+// objective is the function that training makes as small as possible. Its weights have a row for each feature, with a number
+// for each intent, and a last row with the biases. In that order each row of a gradient is a sum of its own, so goroutines share
+// one gradient, and every sum has the same order on any number of processors.
 type objective struct {
-	vectors    []float64
+	vectors    []float64   // a row of dimensions for each phrasing
+	columns    []float64   // the same numbers, a row of phrasings for each dimension
 	spelled    [][]feature // of each phrasing
+	spelledBy  [][]feature // the other way around: the phrasings that have each feature of the words
 	owner      []int32
 	weight     []float64 // of a phrasing of each intent
 	dimensions int
 	words      int
-	parts      []part
+	costs      []float64 // of each phrasing
+	slopes     []float64 // a row for each phrasing, with a number for each intent
 }
 
 // width is how many coefficients an intent has: those of the vector, and then those of the words.
 func (o *objective) width() int { return o.dimensions + o.words }
 
-// part is what some of the phrasings add to the sums.
-type part struct {
-	from, to int
-	value    float64
-	gradient []float64
-}
-
 func newObjective(vectors []float32, spelled [][]feature, words int, owner []int32, intents int) *objective {
 	n := len(owner)
 	o := &objective{
 		vectors:    make([]float64, len(vectors)),
+		columns:    make([]float64, len(vectors)),
 		spelled:    spelled,
+		spelledBy:  make([][]feature, words),
 		words:      words,
 		owner:      owner,
 		weight:     make([]float64, intents),
 		dimensions: len(vectors) / n,
+		costs:      make([]float64, n),
+		slopes:     make([]float64, n*intents),
 	}
 	for i, v := range vectors {
 		o.vectors[i] = float64(v)
+		o.columns[i%o.dimensions*n+i/o.dimensions] = float64(v)
+	}
+	for i, features := range spelled {
+		for _, f := range features {
+			o.spelledBy[f.at] = append(o.spelledBy[f.at], feature{i, f.value})
+		}
 	}
 	count := make([]int, intents)
 	for _, i := range owner {
@@ -326,60 +334,90 @@ func newObjective(vectors []float32, spelled [][]feature, words int, owner []int
 	for i, c := range count {
 		o.weight[i] = 1 / float64(intents*c)
 	}
-	for from := 0; from < n; from += partSize {
-		o.parts = append(o.parts, part{from: from, to: min(from+partSize, n), gradient: make([]float64, intents*(o.width()+1))})
-	}
 	return o
 }
 
-func (o *objective) eval(at []float64) (value float64, gradient []float64) {
-	var wg sync.WaitGroup
-	for i := range o.parts {
-		wg.Go(func() { o.evalPart(at, &o.parts[i]) })
+// byIntent gives the coefficients of each intent together, and then the biases.
+func (o *objective) byIntent(at []float64) (coef, bias []float64) {
+	w, intents := o.width(), len(o.weight)
+	coef = make([]float64, w*intents)
+	for i, v := range at[:w*intents] {
+		coef[i%intents*w+i/intents] = v
 	}
-	wg.Wait()
-
-	coef := at[:len(o.weight)*o.width()]
-	strength := penalty / float64(len(o.owner))
-	value = strength / 2 * dot(coef, coef)
-	gradient = make([]float64, len(at))
-	add(gradient[:len(coef)], strength, coef)
-	for _, p := range o.parts {
-		value += p.value
-		add(gradient, 1, p.gradient)
-	}
-	return value, gradient
+	return coef, at[w*intents:]
 }
 
-func (o *objective) evalPart(at []float64, p *part) {
-	d, w, intents := o.dimensions, o.width(), len(o.weight)
-	coef, bias := at[:intents*w], at[intents*w:]
-	p.value = 0
-	clear(p.gradient)
-	z := make([]float64, intents)
-	for n := p.from; n < p.to; n++ {
-		x, owner := o.vectors[n*d:(n+1)*d], int(o.owner[n])
-		var spelled []feature
+// eval gives the value of the function, and fills in its gradient.
+func (o *objective) eval(at, gradient []float64) float64 {
+	n, d, w, intents := len(o.owner), o.dimensions, o.width(), len(o.weight)
+	coef, bias := at[:w*intents], at[w*intents:]
+	inParts(n, func(i int) {
+		z, owner := o.slopes[i*intents:(i+1)*intents], o.owner[i]
+		copy(z, bias)
+		addRows(z, o.vectors[i*d:(i+1)*d], coef)
 		if o.words > 0 {
-			spelled = o.spelled[n]
-		}
-		for i := range z {
-			z[i] = dot(coef[i*w:i*w+d], x) + bias[i]
-			for _, f := range spelled {
-				z[i] += coef[i*w+d+f.at] * f.value
+			for _, f := range o.spelled[i] {
+				add(z, f.value, coef[(d+f.at)*intents:])
 			}
 		}
 		own := z[owner]
-		p.value += o.weight[owner] * (softmax(z) - own)
+		o.costs[i] = o.weight[owner] * (softmax(z) - own)
 		z[owner]--
-		for i, slope := range z {
-			slope *= o.weight[owner]
-			add(p.gradient[i*w:i*w+d], slope, x)
-			for _, f := range spelled {
-				p.gradient[i*w+d+f.at] += slope * f.value
+		scale(z, o.weight[owner])
+	})
+
+	strength := penalty / float64(n)
+	value := strength / 2 * dot(coef, coef)
+	for _, cost := range o.costs {
+		value += cost
+	}
+	inParts(w+1, func(j int) {
+		g := gradient[j*intents : (j+1)*intents]
+		clear(g)
+		switch {
+		case j < d:
+			addRows(g, o.columns[j*n:(j+1)*n], o.slopes)
+		case j < w:
+			for _, f := range o.spelledBy[j-d] {
+				add(g, f.value, o.slopes[f.at*intents:])
 			}
-			p.gradient[intents*w+i] += slope
+		default:
+			for i := range n {
+				add(g, 1, o.slopes[i*intents:])
+			}
+			return // the biases have no penalty
 		}
+		add(g, strength, coef[j*intents:])
+	})
+	return value
+}
+
+// inParts calls do with each number under n, from several goroutines.
+func inParts(n int, do func(i int)) {
+	var wg sync.WaitGroup
+	for from := 0; from < n; from += partSize {
+		wg.Go(func() {
+			for i := from; i < min(from+partSize, n); i++ {
+				do(i)
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// addRows adds to a each row of rows, times its number in k. Four at once are faster, because a is read and written once for them.
+func addRows(a, k, rows []float64) {
+	w := len(a)
+	for len(k) >= 4 {
+		k0, k1, k2, k3 := k[0], k[1], k[2], k[3]
+		b0, b1, b2, b3 := rows[:w], rows[w:2*w], rows[2*w:3*w], rows[3*w:4*w]
+		for i := range a {
+			a[i] += k0*b0[i] + k1*b1[i] + k2*b2[i] + k3*b3[i]
+		}
+		k, rows = k[4:], rows[4*w:]
+	}
+	for i, k := range k {
+		add(a, k, rows[i*w:])
 	}
 }
 
