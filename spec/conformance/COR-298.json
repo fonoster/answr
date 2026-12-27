@@ -1,0 +1,21 @@
+{
+  "id": "COR-298",
+  "title": "A goodbye ends the call with a question open",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "I had a tooth pulled today", "reading": {"intents": [{"id": "pulled", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "pulled", "text": "That can be sore."},
+        {"type": "say", "line": "pulled.bleeding", "text": "Are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "bye", "reading": {"intents": [{"id": "goodbye", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "goodbye", "text": "Goodbye."},
+        {"type": "end"}
+      ] }
+  ]
+}

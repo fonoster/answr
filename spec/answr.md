@@ -433,9 +433,24 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
 - `offer` has a value that fits this caller. The next question for that slot is then about it, when a case of its line names this
   intent: "Would you like to book a checkup?". A yes takes the value, and a no asks the question as usual. It holds for the call.
   With an `asks` in the same reply, a yes that starts a flow takes the value along.
-- `asks` is a yes or no question in place of the open one. A yes and a no are read as the intents in `yes` and `no`. When `yes` is
-  a flow, the question is left out while a task is open. Without `again` it is asked once in the call. A branch with `then: finish` can
-  have one too, as after a lookup. It agrees to nothing: no `write` follows without its own `confirm`.
+- `asks` is a yes or no question in place of the open one. A yes and a no are read as the intents in `yes` and `no`. Without `again` a
+  reply asks it once in the call. A branch with `then: finish` can have one too, as after a lookup. It agrees to nothing: no `write`
+  follows without its own `confirm`.
+- **When `yes` is a flow, it is an offer**: "Would you like to book one?". It is left out while a task is open, and another
+  answer, request or value ends it. Only after a sentence off the map, a `repeat` or a `greet` is it still open.
+- **Any other `asks` needs an answer**, as in "Any swelling in your face?", so it stays open until it has one:
+  - Its answer is a yes, a no, or the intent in `yes` or `no` in any words. An intent with `drops` ends it too, and so does a
+    `stop_task`, also with no task open: `common.stopped`, then `completed.say`. When the sentence that would ask it has its answer, it
+    isn't asked.
+  - After anything else it is asked again, with its `again`, or else in the same words. It comes after the reply to that, in place of an
+    offer or `completed.say`, and after the line of a `stay` and the backup line of a `live`. After replies with `room` it comes back
+    by itself once, as a `confirm` does. After that, or with `hold`, it waits until the caller says something for the task, an "okay" or
+    a "thanks", or nothing.
+  - **A yes or a no counts only right after it.** After another line, the question is asked again. Such a no still stops the next `write`.
+  - **It comes before the next step of a task**, also of one asked for in the same sentence: no question of a step and no call goes out before
+    its answer. What the caller says for the task meanwhile is kept, and the task goes on after the answer, unless that has `drops`. A
+    flow that asks for nothing and has a branch with `handoff` doesn't wait: a caller who wants a person gets one.
+  - With several, the last one is asked first. The limits of `off_map` and `silence` count as with any open question.
 - Only `goodbye` and `thanks` have replies among the control intents. Those of a flow are said when it starts, unless
   the reply already has something. Only an `answer` can be live.
 - An intent with a `line` works as before: the open question follows.
@@ -493,7 +508,7 @@ overrides an entry only when it needs something else. The closest one wins.
   | `silence` | The caller says something |
 - Handlers use the same branches as outcomes, plus `retry` (the same call, with the same id), `stay` (say something and keep
   waiting) and `live` (the live model takes the turn).
-- **At a `confirm` or an `offer`, `stay` says its line and then asks the question again**, on a no too. A yes counts only after
+- **At a `confirm`, an `offer` or a [question that needs an answer](#replies-for-a-moment), `stay` says its line and then asks the question again**, on a no too. A yes counts only after
   that, so it is never to another line.
 - **A `live` branch names its backup line in `say`.** When the live model fails, times out or isn't configured, that line
   plays and the open question is asked again. While the live model works, the line isn't said.
@@ -514,7 +529,7 @@ which of the two they meant. Then the open question comes back:
 | `then` | On a sentence off the map |
 | :--- | :--- |
 | `live` | `ask_live`, after the lines of what was understood |
-| `stay` | The line. The question stays open. It is asked again only at a `confirm` or an `offer`. With no `say`, the open question |
+| `stay` | The line. The question stays open. It is asked again only at a `confirm`, an `offer` or a question that needs an answer. With no `say`, the open question |
 | `ask` | As in a branch: the line, the `clear`. With no flow, as `stay` |
 | `finish` | The line. With a flow, a failed finish. With none, the open question |
 | `handoff`, `end` | As in a branch |
@@ -681,7 +696,8 @@ of [`wire.go`](wire.go).
 
 ### Walking a flow
 
-1. Go through the steps from the top. Stop at the first one that needs the caller or a tool.
+1. Go through the steps from the top. Stop at the first one that needs the caller or a tool. A question of a reply that
+   [needs an answer](#replies-for-a-moment) comes before it.
 2. `collect` is skipped when its slot has a value.
 3. `confirm` and `call` remember the values they used. They are skipped while those values are the same, and **run again
    when one is no longer the same**, whoever changed it. So a correction at any point needs no extra steps. What the call's
@@ -778,7 +794,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | 6 | `affirm`, waiting on a `confirm` or `offer` | The confirm is done, or the offer's `set` is applied. Walk |
 | 7 | `deny`, waiting on a `confirm`, an `offer` or a change, or with a `write` held | The `no` handler. With a `write` held, nothing now: the walk runs the handler in place of the `write` |
 | 8 | `goodbye` | `goodbye`, then `end` |
-| 9 | `deny`, `thanks` or `affirm`, waiting on `completed` or right after words of the live model with no flow, with no `answer` intent | The branch in `completed.on`, or in `completed.unasked` when no offer was made |
+| 9 | `deny`, `thanks` or `affirm`, waiting on `completed` or right after words of the live model with no flow, with no `answer` intent and no [question that needs an answer](#replies-for-a-moment) | The branch in `completed.on`, or in `completed.unasked` when no offer was made |
 | 10 | An `answer` intent | Back to the open question |
 | 11 | `repeat` | The last reply again, word for word |
 | 12 | `thanks` | `common.welcome`, then back to the open question |

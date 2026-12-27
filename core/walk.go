@@ -17,6 +17,8 @@ func (t *turn) walk() error {
 	case t.comesFirst(step):
 		t.hold()
 		return nil
+	case t.asksFirst():
+		return nil
 	case step.Collect != "":
 		t.pass(step.ID)
 		t.move(step.ID, Next)
@@ -237,7 +239,7 @@ func (t *turn) branch(b spec.Branch, step spec.Step) error {
 	case spec.ThenFinish:
 		t.sayIfAny(b.Say)
 		if b.Asks != nil {
-			t.asks = &spec.Asking{Asks: *b.Asks}
+			t.bring(*b.Asks, nil)
 		}
 		return t.finish()
 	case spec.ThenAsk:

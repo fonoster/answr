@@ -1,0 +1,39 @@
+{
+  "id": "COR-301",
+  "title": "A flow that only passes the call to a person doesn't wait for a question, which comes back when nobody is there",
+  "graph": "graphs/moments.json",
+  "change": [
+    {"op": "add", "path": "/tools/transfer", "value": {"description": "Pass the call to a person.", "effect": "read", "parameters": {"type": "object", "properties": {}}, "outcomes": {"ready": {}, "busy": {}}}},
+    {"op": "add", "path": "/intents/person", "value": {"kind": "flow", "description": "Wants a person."}},
+    {"op": "add", "path": "/flows/person", "value": {"steps": [{"id": "transfer", "call": "transfer", "with": {}, "on": {"ready": {"then": "handoff", "say": "sure"}, "busy": {"then": "finish", "say": "common.tool_error"}}}]}}
+  ],
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "I had a tooth pulled today", "reading": {"intents": [{"id": "pulled", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "pulled", "text": "That can be sore."},
+        {"type": "say", "line": "pulled.bleeding", "text": "Are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "give me a person", "reading": {"intents": [{"id": "person", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "transfer", "arguments": {}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "busy"},
+      "effects": [
+        {"type": "say", "line": "common.tool_error", "text": "I can't reach our system."},
+        {"type": "say", "line": "pulled.bleeding.again", "text": "So, are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "give me a person", "reading": {"intents": [{"id": "person", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "transfer", "arguments": {}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "ready"},
+      "effects": [
+        {"type": "say", "line": "sure", "text": "Sure."},
+        {"type": "handoff"}
+      ] }
+  ]
+}

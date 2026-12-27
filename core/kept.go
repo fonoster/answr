@@ -32,6 +32,7 @@ func (t *turn) heardMeanwhile(r reading) error {
 		if t.isAside(r.flow) {
 			t.state.Kept = forAside // it goes on with what was said for it
 		}
+		t.forgetQuestions()
 		t.startOver(offMap)
 		t.beginReply(r)
 		switch {
@@ -95,6 +96,9 @@ func (t *turn) unheard(r reading) error {
 // askInFull makes the open question, and that of a task set aside, come back as it was first asked. One that can't be said
 // like that any more, since a value of it was cleared, keeps its `again`.
 func (t *turn) askInFull() {
+	for _, q := range t.state.Questions {
+		delete(t.state.Times, q.Asks.Line)
+	}
 	inFull := func() {
 		if waiting := &t.state.Task.Waiting; waiting.Line != "" {
 			if full := t.render(waiting.Line); full.Text == waiting.Text {

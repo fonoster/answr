@@ -19,7 +19,7 @@ func (t *turn) silence() error {
 		return nil
 	}
 	last := t.state.Reply
-	idle := t.state.Task.Flow == "" && t.state.Dropped == "" && t.state.Helped && !t.offered(last) && !isLive(last) // the live model may have asked something
+	idle := !t.needsAnswer() && t.state.Task.Flow == "" && t.state.Dropped == "" && t.state.Helped && !t.offered(last) && !isLive(last) // the live model may have asked something
 	if after := t.graph.Completed.After; after != nil && idle && t.mayOffer(after.Silence) {
 		t.puzzled = true
 		t.wait(spec.Waiting{For: spec.WaitingCompleted, Line: t.graph.Completed.Say})
@@ -45,7 +45,7 @@ func (t *turn) silence() error {
 		return t.goAhead()
 	}
 	t.sayIfAny(b.Say)
-	if b.Say == "" || b.Then == spec.ThenFinish || t.asksYes() {
+	if b.Say == "" || b.Then == spec.ThenFinish || t.comesBack() {
 		t.backToQuestion()
 	}
 	if len(t.effects) == 0 {

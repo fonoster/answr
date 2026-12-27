@@ -228,6 +228,7 @@ func (t *turn) reply(r reading) error {
 	case t.forbidden:
 		t.forbidden = false
 		t.sayDanger()
+		t.askOpen()
 		return nil
 	}
 
@@ -277,7 +278,7 @@ func (t *turn) reply(r reading) error {
 		// The walk answers it.
 	case r.has(goodbye): // row 8
 		t.goodbye()
-	case t.state.Dropped == "" && (waiting == spec.WaitingCompleted || t.graph.Completed.Unasked != nil && !inFlow && isLive(last)) && len(r.answers) == 0 && !t.saysMore(r) && (r.has(deny) || r.has(thanks) || r.has(affirm)): // row 9
+	case t.state.Dropped == "" && !t.needsAnswer() && (waiting == spec.WaitingCompleted || t.graph.Completed.Unasked != nil && !inFlow && isLive(last)) && len(r.answers) == 0 && !t.saysMore(r) && (r.has(deny) || r.has(thanks) || r.has(affirm)): // row 9
 		return t.afterCompleted(r, t.offered(last))
 	case len(r.answers) > 0: // row 10
 		t.backToQuestion()
@@ -300,6 +301,9 @@ func (t *turn) reply(r reading) error {
 		switch {
 		case t.state.Dropped != "":
 			t.sayDanger()
+			t.askOpen()
+		case t.needsAnswer():
+			t.backToQuestion()
 		case !inFlow:
 			t.say(spec.LineHowHelp)
 		case waiting == spec.WaitingChange:
@@ -375,6 +379,7 @@ func (t *turn) goodbye() {
 
 // stop drops the task, and one set aside.
 func (t *turn) stop() {
+	t.forgetQuestions()
 	t.drop()
 	t.say(spec.LineStopped)
 	t.completed(afterTask)

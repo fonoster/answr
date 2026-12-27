@@ -24,6 +24,7 @@ func Trace(g *spec.Graph, s spec.State, e spec.Event) (spec.State, []spec.Effect
 	if err := t.run(e); err != nil {
 		return s, nil, nil, err
 	}
+	t.keepQuestion()
 	return t.state, t.effects, t.moves, nil
 }
 

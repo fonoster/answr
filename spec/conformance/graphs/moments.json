@@ -276,6 +276,21 @@
         }
       ]
     },
+    "pulled": {
+      "kind": "answer",
+      "description": "Had a tooth pulled today.",
+      "replies": [
+        {
+          "line": "pulled",
+          "asks": {
+            "line": "pulled.bleeding",
+            "again": "pulled.bleeding.again",
+            "yes": "bleeding",
+            "no": "stopped"
+          }
+        }
+      ]
+    },
     "bleeding": {
       "kind": "answer",
       "description": "Bleeds a lot.",
@@ -781,6 +796,15 @@
     },
     "tired": {
       "text": "I hear you."
+    },
+    "pulled": {
+      "text": "That can be sore."
+    },
+    "pulled.bleeding": {
+      "text": "Are you bleeding a lot?"
+    },
+    "pulled.bleeding.again": {
+      "text": "So, are you bleeding a lot?"
     },
     "bleeding": {
       "text": "Please go to the emergency room."

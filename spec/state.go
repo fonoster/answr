@@ -47,6 +47,8 @@ type State struct {
 	Cut     map[string]bool   `json:"cut,omitzero"`     // slots that no longer take the value of another
 	Dropped string            `json:"dropped,omitzero"` // the intent after which no flow starts
 
+	Questions []Question `json:"questions,omitzero"` // what replies asked and the caller still has to answer. The last one is asked first
+
 	Said map[string]int `json:"said,omitzero"` // by text: how often we said it, of the lines with more than one wording
 }
 
@@ -155,6 +157,14 @@ type Asking struct {
 	Offer Values `json:"offer,omitzero"`
 }
 
+// Question is a question of a reply that stays open until it has its answer.
+type Question struct {
+	Asks  Asks `json:"asks"`
+	Asked bool `json:"asked,omitzero"`
+	Back  bool `json:"back,omitzero"` // it came back once by itself, after a reply that leaves the word to the caller
+	Room  bool `json:"room,omitzero"` // it wasn't the last thing we said, so a yes or a no isn't to it
+}
+
 // Clone copies everything that a step of the state machine changes in place.
 func (s State) Clone() State {
 	s.Task = s.Task.clone()
@@ -188,6 +198,7 @@ func (s State) Clone() State {
 	s.Fitting = maps.Clone(s.Fitting)
 	s.About = maps.Clone(s.About)
 	s.Cut = maps.Clone(s.Cut)
+	s.Questions = slices.Clone(s.Questions)
 	return s
 }
 

@@ -111,7 +111,7 @@ func (t *turn) use(id string, r *spec.Reply) {
 		}
 	}
 	if r.Asks != nil {
-		t.asks = &spec.Asking{Asks: *r.Asks, Offer: r.Offer}
+		t.bring(*r.Asks, r.Offer)
 	}
 	if t.giveWord(r.Next); r.Next == spec.NextHold && t.state.Task.Flow != "" {
 		t.state.Task.Hold = id
@@ -127,6 +127,7 @@ func (t *turn) note(r reading) {
 			continue
 		}
 		put(&t.state.Past, id, t.state.Heard)
+		t.settles(id)
 		if len(i.Clears) > 0 && !t.state.Task.Cleared[id] {
 			t.clear(id, i.Clears)
 			put(&t.state.Task.Cleared, id, true)
@@ -135,7 +136,7 @@ func (t *turn) note(r reading) {
 			}
 		}
 		if i.Drops != nil && t.state.Dropped != id {
-			t.state.Dropped, t.state.Requests = id, nil
+			t.state.Dropped, t.state.Requests, t.state.Questions = id, nil, nil
 			t.drop()
 		}
 	}
@@ -244,19 +245,23 @@ func (t *turn) answerLive(r reading, live []string) error {
 	return nil
 }
 
-// answered reads a yes or a no to a question that a reply asked as the intent it stands for. Anything else leaves that question,
-// and the one before it is open again.
+// answered reads a yes or a no to a question that a reply asked as the intent it stands for. Anything else leaves an offer, and
+// what was open before the question is open again. One that isn't an offer comes back after this sentence.
 func (t *turn) answered(r reading) reading {
 	q := t.state.Task.Waiting
 	if q.For != spec.WaitingQuestion || len(r.Values) == 0 && (r.has(offMap) || r.only(repeat, greet, inform)) {
 		return r
 	}
-	t.state.Task.Waiting = spec.Waiting{}
-	if w := q.Instead; w != nil {
-		t.state.Task.Waiting = *w
-	}
+	t.popQuestion()
+	open := t.openQuestion(q.Line)
 	means := ""
 	switch {
+	case open >= 0 && r.has(stopTask):
+		t.state.Questions, t.stopped = nil, true
+		return r
+	case open >= 0 && t.state.Questions[open].Room:
+		t.noteNo(r) // it can be about the next write
+		return t.reread(r, without(r.Intents, affirm, deny))
 	case r.has(deny):
 		if means = q.No; q.Back && means == "" {
 			means = t.state.Task.Hold
@@ -274,25 +279,37 @@ func (t *turn) answered(r reading) reading {
 	default:
 		return r
 	}
-	said := r.Reading
-	said.Intents = without(said.Intents, affirm, deny, inform)
-	if means != "" {
-		said.Intents = append([]spec.IntentReading{{ID: means, Confidence: 1}}, without(said.Intents, means)...)
+	if open >= 0 {
+		t.state.Questions = slices.Delete(t.state.Questions, open, open+1)
 	}
+	intents := without(r.Intents, affirm, deny, inform)
+	if means != "" {
+		intents = append([]spec.IntentReading{{ID: means, Confidence: 1}}, without(intents, means)...)
+	}
+	return t.reread(r, intents)
+}
+
+// reread is a sentence with other intents. When nothing is left of it, it only answered a question.
+func (t *turn) reread(r reading, intents []spec.IntentReading) reading {
+	said := r.Reading
+	said.Intents = intents
 	n := t.read(spec.Heard{Text: r.text, Reading: said})
 	r.Reading, r.flow, r.answers = n.Reading, n.flow, n.answers
 	t.settled = saysNothing(r.Reading)
 	return r
 }
 
-// askOwn asks the question that came with a reply. It says if there was one to ask.
+// askOwn asks the question that came with a reply, or one that still needs its answer. It says if there was one.
 func (t *turn) askOwn() bool {
+	if t.askOpen() {
+		return true
+	}
 	if t.asks == nil {
 		return false
 	}
 	asks, offer := t.asks.Asks, t.asks.Offer
 	t.asks = nil
-	if t.state.Task.Flow != "" && t.graph.Intents[asks.Yes].Kind == spec.KindFlow || asks.Again == "" && t.state.Times[asks.Line] > 0 {
+	if t.state.Task.Flow != "" || asks.Again == "" && t.state.Times[asks.Line] > 0 {
 		return false
 	}
 	t.askInstead(asks.Line, asks.Again, spec.Waiting{Yes: asks.Yes, No: asks.No, Offer: offer})

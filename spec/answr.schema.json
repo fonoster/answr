@@ -1084,7 +1084,7 @@
       }
     },
     "asks": {
-      "description": "A yes or no question in place of the program's. Without again it is asked once in the call",
+      "description": "A yes or no question in place of the program's. Without again a reply asks it once in the call. When yes isn't a flow, it needs an answer: it comes back until it has one, and before the next step of a task",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1099,7 +1099,7 @@
           "$ref": "#/$defs/lineId"
         },
         "yes": {
-          "description": "What a yes means. A flow is an offer, which is left out while a task is open",
+          "description": "What a yes means. A flow is an offer, which is left out while a task is open and doesn't come back",
           "$ref": "#/$defs/id"
         },
         "no": {

@@ -1,0 +1,21 @@
+{
+  "id": "COR-294",
+  "title": "A question comes before the task that is asked for next to it, and an answer that ends the task calls nothing",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "I had a tooth pulled today. Book Friday at nine", "reading": {"intents": [{"id": "pulled", "confidence": 1}, {"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "pulled", "text": "That can be sore."},
+        {"type": "say", "line": "pulled.bleeding", "text": "Are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "bleeding", "text": "Please go to the emergency room."},
+        {"type": "say", "line": "bleeding.ride", "text": "Can someone take you?"}
+      ] }
+  ]
+}

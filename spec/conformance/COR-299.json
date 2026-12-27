@@ -1,0 +1,25 @@
+{
+  "id": "COR-299",
+  "title": "A stop drops the question, also with no task",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "I had a tooth pulled today", "reading": {"intents": [{"id": "pulled", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "pulled", "text": "That can be sore."},
+        {"type": "say", "line": "pulled.bleeding", "text": "Are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "never mind", "reading": {"intents": [{"id": "stop_task", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.stopped", "text": "Okay, I dropped it."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.how_help", "text": "How can I help?"}
+      ] }
+  ]
+}

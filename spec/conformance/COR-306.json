@@ -1,0 +1,22 @@
+{
+  "id": "COR-306",
+  "title": "An offer waits for a question that needs its answer",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "I had a tooth pulled today. Where do I park?", "reading": {"intents": [{"id": "pulled", "confidence": 1}, {"id": "parking", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "pulled", "text": "That can be sore."},
+        {"type": "say", "line": "parking", "text": "There's a lot behind us."},
+        {"type": "say", "line": "pulled.bleeding", "text": "Are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "stopped", "text": "I'm glad."},
+        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+      ] }
+  ]
+}

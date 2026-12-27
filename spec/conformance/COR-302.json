@@ -1,0 +1,35 @@
+{
+  "id": "COR-302",
+  "title": "A thank-you, a hello and a silence bring the question back",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "I had a tooth pulled today", "reading": {"intents": [{"id": "pulled", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "pulled", "text": "That can be sore."},
+        {"type": "say", "line": "pulled.bleeding", "text": "Are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "thanks", "reading": {"intents": [{"id": "thanks", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.welcome", "text": "You're welcome."},
+        {"type": "say", "line": "pulled.bleeding.again", "text": "So, are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "hello?", "reading": {"intents": [{"id": "greet", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "pulled.bleeding.again", "text": "So, are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type": "say", "line": "common.still_there", "text": "Are you still there?"},
+        {"type": "say", "line": "pulled.bleeding.again", "text": "So, are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "bleeding", "text": "Please go to the emergency room."},
+        {"type": "say", "line": "bleeding.ride", "text": "Can someone take you?"}
+      ] }
+  ]
+}

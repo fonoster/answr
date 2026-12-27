@@ -1,0 +1,34 @@
+{
+  "id": "COR-303",
+  "title": "After words of the live model the question comes back, and the model can hand back the yes",
+  "graph": "graphs/moments.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "I had a tooth pulled today", "reading": {"intents": [{"id": "pulled", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "pulled", "text": "That can be sore."},
+        {"type": "say", "line": "pulled.bleeding", "text": "Are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "asks": "So, are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "live_done", "text": "Parrots are fine."},
+      "effects": [
+        {"type": "say", "text": "Parrots are fine."},
+        {"type": "say", "line": "pulled.bleeding.again", "text": "So, are you bleeding a lot?"}
+      ] },
+    { "event": {"type": "heard", "text": "it's soaking the towel", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "it's soaking the towel"}
+      ] },
+    { "event": {"type": "live_done", "intent": "affirm"},
+      "effects": [
+        {"type": "say", "line": "bleeding", "text": "Please go to the emergency room."},
+        {"type": "say", "line": "bleeding.ride", "text": "Can someone take you?"}
+      ] }
+  ]
+}

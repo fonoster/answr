@@ -51,7 +51,7 @@ func (t *turn) offMap(r reading) error {
 	if ran, err := t.runRest(rest); ran || err != nil {
 		return err
 	}
-	if b.Say == "" || b.Then == spec.ThenFinish || t.asksYes() || waits {
+	if b.Say == "" || b.Then == spec.ThenFinish || t.comesBack() || waits {
 		t.backToQuestion()
 	}
 	return nil
