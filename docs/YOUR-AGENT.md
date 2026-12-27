@@ -62,6 +62,9 @@ An intent is one thing that a caller may want. One phrase in five is kept only f
 wrote those too, and real callers can be harder. When it's unsure, the agent doesn't act: `call.llm` answers. If it understands less
 than 90% right, or gets more than 2% wrong, you get a warning, and the agent is still made.
 
+Another warning names intents that are too alike, with phrases that were mistaken. Say in the prompt how the two differ. If they mean
+the same to your agent, say that they are one. Only the clearest pairs are found, so talk to your agent too.
+
 Talk to it in your terminal. Nothing is really booked: its tool answers what `evals.toolResults` says.
 
 ```sh
