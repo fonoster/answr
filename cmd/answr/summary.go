@@ -94,11 +94,16 @@ func (c command) summary(path string, s *compiler.Source, p *compiler.Packed, b 
 		fmt.Fprintf(c.err, "warning: it understands less than the target, which is %d%% right and at most %d%% wrong\n",
 			compiler.MinRight, compiler.MaxWrong)
 	}
-	c.warnAlike(compiler.Alike(p.Learned))
+	advice := "In the prompt, say how the two differ. If they mean the same to the agent, say that they are one."
+	if run.llm == nil { // retrain, which reads no prompt
+		advice = "In " + compiler.ExamplesPath + ", make the phrases of the two differ more. If they mean the same to the agent, merge them,\n" +
+			"also in " + compiler.GraphPath + "."
+	}
+	c.warnAlike(compiler.Alike(p.Learned, b.Graph.Intents), advice)
 }
 
-// warnAlike names the pairs of intents that are too alike, with what was mistaken, and says what to do.
-func (c command) warnAlike(alike []compiler.AlikePair) {
+// warnAlike names the pairs of intents that are too alike, with what was mistaken, and the advice of the command.
+func (c command) warnAlike(alike []compiler.AlikePair, advice string) {
 	if len(alike) == 0 {
 		return
 	}
@@ -112,8 +117,7 @@ func (c command) warnAlike(alike []compiler.AlikePair) {
 	if more := len(alike) - maxAlike; more > 0 {
 		fmt.Fprintf(c.err, "\n  and %s\n", count(more, "more pair"))
 	}
-	fmt.Fprint(c.err, "\nMerge two that mean the same to the agent. Otherwise make their descriptions and phrases differ more.\n"+
-		"This finds only the clearest pairs, so there can be others.\n")
+	fmt.Fprintf(c.err, "\n%s\nThis finds only the clearest pairs, so there can be others.\n", advice)
 }
 
 func percent(n int, of nlu.Score) int { return (200*n + of.Total()) / (2 * of.Total()) }

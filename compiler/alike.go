@@ -10,8 +10,7 @@ import (
 )
 
 // Two intents are too alike when at least a tenth of their phrasings are mixed up, and no fewer than 4, since of a few phrasings
-// one or two always are. In five invented agents of about 50 intents, 20 of the 42 pairs that this finds were also mixed up in
-// the test, and 2% of those that training never mixed up. The agents in examples/ have none.
+// one or two always are. With a lower share, agents that understand well would get warnings too.
 const (
 	alikeShare = 10 // percent
 	leastAlike = 4  // phrasings
@@ -25,13 +24,15 @@ type AlikePair struct {
 }
 
 // Alike finds the pairs of intents that are too alike, the worst first. It can't find them all: most of what callers say that
-// goes wrong is on pairs that training seldom mixes up.
-func Alike(results []nlu.Result) []AlikePair {
+// goes wrong is on pairs that training seldom mixes up. The control intents are left out: every agent has them, and the author
+// can't merge them.
+func Alike(results []nlu.Result, intents map[string]spec.Intent) []AlikePair {
+	fixed := func(intent string) bool { return intent == spec.OffMap || intents[intent].Kind == spec.KindControl }
 	total := map[string]int{}
 	mixed := map[[2]string][]nlu.Result{}
 	for _, r := range results {
 		total[r.Want]++
-		if r.Nearest != r.Want && r.Nearest != spec.OffMap && r.Want != spec.OffMap {
+		if r.Nearest != r.Want && !fixed(r.Want) && !fixed(r.Nearest) {
 			pair := [2]string{min(r.Want, r.Nearest), max(r.Want, r.Nearest)}
 			mixed[pair] = append(mixed[pair], r)
 		}

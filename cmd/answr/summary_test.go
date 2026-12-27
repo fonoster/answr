@@ -1,7 +1,7 @@
 package main
 
 import (
-	"slices"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -86,35 +86,63 @@ func TestCMP028_TheSummary(t *testing.T) {
 	}
 }
 
-func TestCMP031_WarnsOfIntentsThatAreTooAlike(t *testing.T) {
-	var out, warning strings.Builder
-	c := command{out: &out, err: &warning}
-	c.warnAlike(nil)
-	if warning.String() != "" {
-		t.Errorf("without any it says %q", warning.String())
-	}
-	alike := []compiler.AlikePair{{A: "start", B: "stop", Mixed: 27, Total: 48, Mistaken: []nlu.Result{
-		{Text: "¿me mandan \"papel\"?", Want: "start", Nearest: "stop"}, {Text: "no more paper", Want: "stop", Nearest: "start"}}}}
-	const pair = `
-  start and stop: 27 of 48 phrases mixed up
-    "¿me mandan \"papel\"?" is start, and looked like stop
-    "no more paper" is stop, and looked like start
-`
-	const advice = `
-Merge two that mean the same to the agent. Otherwise make their descriptions and phrases differ more.
-This finds only the clearest pairs, so there can be others.
-`
-	for n, want := range map[int]string{
-		1: "warning: 1 pair of intents too alike, so the agent can take one for the other:\n" + pair + advice,
-		7: "warning: 7 pairs of intents too alike, so the agent can take one for the other:\n" + strings.Repeat(pair, 5) + "\n  and 2 more pairs\n" + advice,
-	} {
-		warning.Reset()
-		c.warnAlike(slices.Repeat(alike, n))
-		if warning.String() != want {
-			t.Errorf("got\n%s\nwant\n%s", warning.String(), want)
+func TestCMP032_WarnsOfIntentsThatAreTooAlike(t *testing.T) {
+	// warning is what summary says on stderr, about n pairs that training mixed up. The test mixed up another one, which doesn't count.
+	warning := func(n int, llm *compiler.LLM) string {
+		var learned, tested []nlu.Result
+		intents := map[string]spec.Intent{"inform": {Kind: spec.KindControl}}
+		mix := func(results *[]nlu.Result, a, b string) {
+			for range 2 {
+				*results = append(*results, nlu.Result{Text: "¿me mandan \"papel\"?", Want: a, Got: b, Nearest: b},
+					nlu.Result{Text: "no more paper", Want: b, Got: a, Nearest: a})
+			}
+			for _, intent := range []string{a, b} {
+				if _, ok := intents[intent]; !ok {
+					intents[intent] = spec.Intent{Kind: spec.KindAnswer}
+				}
+			}
 		}
+		for i := range n {
+			mix(&learned, fmt.Sprintf("start%d", i), fmt.Sprintf("stop%d", i))
+		}
+		mix(&learned, "book", "inform")
+		mix(&tested, "hours", "prices")
+		var out, warning strings.Builder
+		command{out: &out, err: &warning}.summary("shop.answr", &compiler.Source{}, &compiler.Packed{Learned: learned, Tested: tested},
+			&spec.Bundle{Graph: &spec.Graph{Intents: intents}}, built{start: time.Now(), llm: llm})
+		_, rest, ok := strings.Cut(warning.String(), "\n") // the first line is about the target
+		if !ok || strings.Contains(out.String(), "too alike") {
+			t.Fatalf("got %q and %q", out.String(), warning.String())
+		}
+		return rest
 	}
-	if out.String() != "" {
-		t.Errorf("stdout has %q", out.String())
+	pairs := func(n int) (text string) {
+		for i := range n {
+			text += fmt.Sprintf(`
+  start%[1]d and stop%[1]d: 4 of 4 phrases mixed up
+    "¿me mandan \"papel\"?" is start%[1]d, and looked like stop%[1]d
+    "no more paper" is stop%[1]d, and looked like start%[1]d
+`, i)
+		}
+		return text
+	}
+	const others = "This finds only the clearest pairs, so there can be others.\n"
+	for _, c := range []struct {
+		name, got, want string
+	}{
+		{"none", warning(0, nil), ""},
+		{"retrain", warning(1, nil), "warning: 1 pair of intents too alike, so the agent can take one for the other:\n" + pairs(1) + `
+In nlu/examples.json, make the phrases of the two differ more. If they mean the same to the agent, merge them,
+also in graph.json.
+` + others},
+		{"compile", warning(7, &compiler.LLM{}), "warning: 7 pairs of intents too alike, so the agent can take one for the other:\n" + pairs(5) + `
+  and 2 more pairs
+
+In the prompt, say how the two differ. If they mean the same to the agent, say that they are one.
+` + others},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: got\n%s\nwant\n%s", c.name, c.got, c.want)
+		}
 	}
 }

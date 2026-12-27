@@ -33,7 +33,10 @@ func TestCMP030_IntentsThatAreTooAlike(t *testing.T) {
 	add(10, "joke", spec.OffMap, spec.OffMap) // that isn't an intent to merge with
 	add(10, spec.OffMap, "joke", "joke")
 
-	got := Alike(results)
+	add(10, "book", "inform", "inform") // nor is a control intent
+	add(10, "inform", "book", "book")
+
+	got := Alike(results, map[string]spec.Intent{"book": {Kind: spec.KindFlow}, "inform": {Kind: spec.KindControl}})
 	want := []AlikePair{
 		{"start", "stop", 6, 40, []nlu.Result{results[17], results[38]}},
 		{"balance", "due", 4, 40, []nlu.Result{results[76]}},
