@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fonoster/answr/compiler"
+	"github.com/fonoster/answr/internal/limit"
 	"github.com/fonoster/answr/nlu"
 	"github.com/fonoster/answr/spec"
 )
@@ -23,6 +24,9 @@ type built struct {
 
 // maxWeak is how many weak intents the summary names.
 const maxWeak = 5
+
+// maxAlike is how many pairs of intents that are too alike the warning names.
+const maxAlike = 5
 
 // summary shows what is in a bundle, and how well it understands. Every number comes from the bundle or the run.
 func (c command) summary(path string, s *compiler.Source, p *compiler.Packed, b *spec.Bundle, run built) {
@@ -90,6 +94,26 @@ func (c command) summary(path string, s *compiler.Source, p *compiler.Packed, b 
 		fmt.Fprintf(c.err, "warning: it understands less than the target, which is %d%% right and at most %d%% wrong\n",
 			compiler.MinRight, compiler.MaxWrong)
 	}
+	c.warnAlike(compiler.Alike(p.Learned))
+}
+
+// warnAlike names the pairs of intents that are too alike, with what was mistaken, and says what to do.
+func (c command) warnAlike(alike []compiler.AlikePair) {
+	if len(alike) == 0 {
+		return
+	}
+	fmt.Fprintf(c.err, "warning: %s of intents too alike, so the agent can take one for the other:\n", count(len(alike), "pair"))
+	for _, p := range alike[:min(maxAlike, len(alike))] {
+		fmt.Fprintf(c.err, "\n  %s and %s: %d of %d phrases mixed up\n", p.A, p.B, p.Mixed, p.Total)
+		for _, r := range p.Mistaken {
+			fmt.Fprintf(c.err, "    %q is %s, and looked like %s\n", limit.Short(r.Text), r.Want, r.Nearest)
+		}
+	}
+	if more := len(alike) - maxAlike; more > 0 {
+		fmt.Fprintf(c.err, "\n  and %s\n", count(more, "more pair"))
+	}
+	fmt.Fprint(c.err, "\nMerge two that mean the same to the agent. Otherwise make their descriptions and phrases differ more.\n"+
+		"This finds only the clearest pairs, so there can be others.\n")
 }
 
 func percent(n int, of nlu.Score) int { return (200*n + of.Total()) / (2 * of.Total()) }

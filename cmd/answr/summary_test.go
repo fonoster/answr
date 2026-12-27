@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -82,5 +83,38 @@ func TestCMP028_TheSummary(t *testing.T) {
 		if len(line) > 80 {
 			t.Errorf("%d columns: %s", len(line), line)
 		}
+	}
+}
+
+func TestCMP031_WarnsOfIntentsThatAreTooAlike(t *testing.T) {
+	var out, warning strings.Builder
+	c := command{out: &out, err: &warning}
+	c.warnAlike(nil)
+	if warning.String() != "" {
+		t.Errorf("without any it says %q", warning.String())
+	}
+	alike := []compiler.AlikePair{{A: "start", B: "stop", Mixed: 27, Total: 48, Mistaken: []nlu.Result{
+		{Text: "¿me mandan \"papel\"?", Want: "start", Nearest: "stop"}, {Text: "no more paper", Want: "stop", Nearest: "start"}}}}
+	const pair = `
+  start and stop: 27 of 48 phrases mixed up
+    "¿me mandan \"papel\"?" is start, and looked like stop
+    "no more paper" is stop, and looked like start
+`
+	const advice = `
+Merge two that mean the same to the agent. Otherwise make their descriptions and phrases differ more.
+This finds only the clearest pairs, so there can be others.
+`
+	for n, want := range map[int]string{
+		1: "warning: 1 pair of intents too alike, so the agent can take one for the other:\n" + pair + advice,
+		7: "warning: 7 pairs of intents too alike, so the agent can take one for the other:\n" + strings.Repeat(pair, 5) + "\n  and 2 more pairs\n" + advice,
+	} {
+		warning.Reset()
+		c.warnAlike(slices.Repeat(alike, n))
+		if warning.String() != want {
+			t.Errorf("got\n%s\nwant\n%s", warning.String(), want)
+		}
+	}
+	if out.String() != "" {
+		t.Errorf("stdout has %q", out.String())
 	}
 }
