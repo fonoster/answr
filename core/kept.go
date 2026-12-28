@@ -27,6 +27,7 @@ func (t *turn) heardMeanwhile(r reading) error {
 		})
 		t.state.Kept = []spec.Kept{{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at}}
 	case r.has(stopTask):
+		t.forgetHeld(r)
 		forAside := slices.DeleteFunc(slices.Clone(t.state.Kept), t.canRun)
 		t.forgetCall()
 		if t.isAside(r.flow) {
@@ -52,6 +53,7 @@ func (t *turn) heardMeanwhile(r reading) error {
 // comes back in full. What the reply said about a finished task is said again first, or nobody would know it was done.
 func (t *turn) unheard(r reading) error {
 	repeated := t.forgetRepeated(&r)
+	t.forgetHeld(r)
 	last, answered := t.state.Reply, t.state.Answered
 	t.state.Reply, t.state.Answered = nil, nil
 	if t.isHeld() && len(r.Intents) > 0 && saysNothing(r.Reading, meaningless...) {

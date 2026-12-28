@@ -1,0 +1,25 @@
+{
+  "id": "COR-358",
+  "title": "A request said over an offer goes on without its answer",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "my crown came off", "reading": {"intents": [{"id": "broken_tooth", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "broken_tooth", "text": "I can book you a checkup for that. It's sixty dollars without insurance."},
+        {"type": "say", "line": "ask.checkup", "text": "Shall we find you a time for a checkup?"}
+      ] },
+    { "event": {"type": "heard", "text": "I need to move my appointment", "reading": {"intents": [{"id": "move_visit", "confidence": 1}], "complete": true, "aside": false}, "unheard": true},
+      "effects": [
+        {"type": "say", "line": "move_visit.sure", "text": "Sure, I can help you move it."},
+        {"type": "say", "line": "move_visit.name", "text": "What name is the visit under, first and last?"}
+      ] },
+    { "event": {"type": "heard", "text": "Ana Diaz", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "find_visit", "arguments": {"name": "Ana Diaz"}}
+      ] }
+  ]
+}

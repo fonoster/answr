@@ -1,0 +1,35 @@
+{
+  "id": "COR-361",
+  "title": "After a silence, a request that waits for the live model's question isn't lost",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?"}
+      ] },
+    { "event": {"type": "heard", "text": "is there parking? And I want to book a cleaning", "reading": {"intents": [{"id": "parking", "confidence": 1}, {"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "cleaning"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "live_done", "text": "I'm not sure. Is it a small parrot?", "asks": true},
+      "effects": [
+        {"type": "say", "text": "I'm not sure. Is it a small parrot?"},
+        {"type": "say", "line": "answer.parking", "text": "There's free parking right behind the building."}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type": "say", "line": "common.still_there", "text": "Are you still there?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "yes", "asks": "What day and time would you like?"}
+      ] },
+    { "event": {"type": "live_done", "text": "Then it should be fine."},
+      "effects": [
+        {"type": "say", "text": "Then it should be fine."},
+        {"type": "say", "line": "book_visit.day", "text": "What day and time would you like?"}
+      ] }
+  ]
+}

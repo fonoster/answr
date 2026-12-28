@@ -331,7 +331,7 @@ func (t *turn) askOwn() bool {
 	}
 	asks, offer := t.asks.Asks, t.asks.Offer
 	t.asks = nil
-	if (t.state.Task.Flow != "" || t.state.Task.Waiting.Stays) && t.graph.Intents[asks.Yes].Kind == spec.KindFlow || asks.Again == "" && t.state.Times[asks.Line] > 0 {
+	if (t.state.Task.Flow != "" || t.needsAnswer()) && t.graph.Intents[asks.Yes].Kind == spec.KindFlow || asks.Again == "" && t.state.Times[asks.Line] > 0 {
 		return false
 	}
 	t.askInstead(asks.Line, asks.Again, spec.Waiting{Yes: asks.Yes, No: asks.No, Offer: offer})
@@ -423,4 +423,23 @@ func (t *turn) fitting(step spec.Step) (spec.Waiting, bool) {
 // staysAsked says that a question is asked until a yes or a no, and isn't only an offer of a task.
 func (t *turn) staysAsked(a spec.Asks) bool {
 	return a.Again != "" && t.graph.Intents[a.Yes].Kind != spec.KindFlow
+}
+
+// needsAnswer says that such a question is open. What the caller asks for waits for it.
+func (t *turn) needsAnswer() bool {
+	q := t.state.Task.Waiting
+	return q.Stays && t.graph.Intents[q.Yes].Kind != spec.KindFlow
+}
+
+// forgetHeld drops what waits for that question, when the caller stops it over the question. After a no with another request, that is
+// only a write that nobody would confirm: the no can also be an early answer.
+func (t *turn) forgetHeld(r reading) {
+	held := t.state.Task.Waiting.Held
+	if held == nil {
+		return
+	}
+	unconfirmed := slices.ContainsFunc(held.Intents, func(i spec.IntentReading) bool { return i.ID != r.flow && t.isUnconfirmed(i.ID) })
+	if r.has(stopTask) || r.has(deny) && r.flow != "" && unconfirmed {
+		t.state.Task.Waiting.Held = nil
+	}
 }

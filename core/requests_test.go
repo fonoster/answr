@@ -577,6 +577,44 @@ func TestNoAfterTheLiveModel(t *testing.T) {
 	}
 }
 
+// TestChangeOfMindOverAQuestion takes back a cancellation that waits for a question, in a graph that wouldn't ask for a yes to it.
+func TestChangeOfMindOverAQuestion(t *testing.T) {
+	g := withoutConfirms(t, "../examples/dental/by-hand/graph.json")
+	cancel := sentence([]string{"toothache_today", "cancel_visit"}, spec.ValueReading{Entity: "person_name", Value: "Ana Diaz"})
+	over := func(intents ...string) spec.Heard {
+		h := sentence(intents)
+		h.Unheard = true
+		return h
+	}
+	for name, c := range map[string]struct {
+		said spec.Heard
+		want []string
+	}{
+		"stop":                     {over("stop_task"), nil},
+		"stop and another request": {over("stop_task", "book_visit"), nil},
+		"no and another request":   {over("deny", "book_visit"), nil},
+		"only an early no":         {over("deny"), []string{"find_visit Ana Diaz"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _, err := Step(g, spec.State{}, spec.Start{Date: "2026-12-21"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var calls []string
+			for _, e := range []spec.Event{cancel, c.said, sentence([]string{"deny"})} {
+				next, effects, err := pureStep(t, g, s, e)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s, calls = saveAndLoad(t, next), append(calls, callsIn(effects)...)
+			}
+			if !slices.Equal(calls, c.want) {
+				t.Errorf("sent %q, want %q", calls, c.want)
+			}
+		})
+	}
+}
+
 // TestNoWithValuesForARequest has values that only the booking can use. The no next to them still stops the move.
 func TestNoWithValuesForARequest(t *testing.T) {
 	g := withoutConfirms(t, dentalGraph)

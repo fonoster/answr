@@ -20,6 +20,7 @@ func (t *turn) silence() error {
 	}
 	last := t.state.Reply
 	idle := t.state.Task.Flow == "" && !t.state.Task.Waiting.Stays && t.state.Dropped == "" && t.state.Helped && !t.offered(last) && !isLive(last) // the live model may have asked something
+	idle = idle && !t.state.LiveAsked && len(t.state.Requests) == 0
 	if after := t.graph.Completed.After; after != nil && idle && t.mayOffer(after.Silence) {
 		t.puzzled = true
 		t.wait(spec.Waiting{For: spec.WaitingCompleted, Line: t.graph.Completed.Say})

@@ -42,7 +42,7 @@ func (t *turn) startRequest(i int, r reading) error {
 	q := t.state.Requests[i]
 	t.state.Requests = slices.Delete(t.state.Requests, i, i+1)
 	r.flow, r.Values = q.Flow, q.Values
-	if t.state.Task.Waiting.Stays { // it waits for the answer, as it does when it is said after the question
+	if t.needsAnswer() { // it waits for the answer, as it does when it is said after the question
 		r.Intents = []spec.IntentReading{{ID: q.Flow, Confidence: 1}}
 		t.holdBack(r, t.state.Task.Waiting.Held)
 		if t.settled = false; t.owed == nil {

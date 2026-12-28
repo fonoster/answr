@@ -444,7 +444,9 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
   have one too, as after a lookup. It agrees to nothing: no `write` follows without its own `confirm`.
 - **With `again`, that question stays open until a yes or a no**, or until the intent that its `yes` or `no` names, like the question of a step.
   A silence doesn't close it, and an offer in the same reply or in a later one doesn't take its place. When it is asked by another reply,
-  what waits for it still does, and so does a request said over it. During a task, it comes before the next step. After anything else, the agent asks it once
+  what waits for it still does, and so does a request said over it. A `stop_task` drops what waits, except what the same sentence asks for. When the caller asks for
+  something else with a no over the question, a write without a `confirm` is dropped too. During a call of a task, the question comes before the next step, unless the
+  caller says something else before the result. After anything else, the agent asks it once
   more, with the line in `again`, also while a task is open. A request or a value waits for the answer, and then goes on, also one of the same sentence as the
   intent that asks. An answer that `drops` the requests drops those too, and a
   `stop_task` drops them with the question. When `yes` is a flow, the question is only an offer: a
@@ -616,7 +618,7 @@ in `say` is made, and what a reply does when it wasn't:
 - **Without the offer, the last line of the reply is said in one of its [`closing` wordings](#wordings)**, if it has any. When
   the reply would have no words at all, a flow that is over makes the offer anyway, and anything else says the line of
   `unasked.affirm`.
-- **On a silence**, the offer takes the place of the `silence` handler, once something was answered or done and with no flow open.
+- **On a silence**, the offer takes the place of the `silence` handler, once something was answered or done, with no flow open, no request that waits and no question of the live model.
   It isn't made after words of the live model, which may have asked something, nor when the last reply had it. Then the handler
   runs as always.
 - **`unasked`** is `on` for a reply that had no offer and no `common.how_help`, which asks the same. Its `then` can also be `live`: the live model knows what the "yes" or the "no"
