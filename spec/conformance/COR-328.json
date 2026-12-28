@@ -1,0 +1,26 @@
+{
+  "id": "COR-328",
+  "title": "A stop drops the request that waits for the answer to a question, and the question",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "I have a terrible toothache, can I come on Friday?", "reading": {"intents": [{"id": "toothache_today", "confidence": 1}, {"id": "book_visit", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "toothache_today", "text": "Oh, I'm sorry. Before we look at times, I need to ask."},
+        {"type": "say", "line": "signs", "text": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "heard", "text": "forget it", "reading": {"intents": [{"id": "stop_task", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "common.stopped", "text": "That's fine, no problem."},
+        {"type": "say", "line": "common.anything_else", "text": "Is there anything else I can help you with?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "goodbye", "text": "Thanks for calling. Have a great day!"},
+        {"type": "end"}
+      ] }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "COR-329",
+  "title": "So does a stop that the live model hands back",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "I have a terrible toothache, can I come on Friday?", "reading": {"intents": [{"id": "toothache_today", "confidence": 1}, {"id": "book_visit", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "toothache_today", "text": "Oh, I'm sorry. Before we look at times, I need to ask."},
+        {"type": "say", "line": "signs", "text": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "heard", "text": "you know what, never mind all that", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "you know what, never mind all that", "asks": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "live_done", "intent": "stop_task"},
+      "effects": [
+        {"type": "say", "line": "common.stopped", "text": "That's fine, no problem."},
+        {"type": "say", "line": "common.anything_else", "text": "Is there anything else I can help you with?"}
+      ] }
+  ]
+}

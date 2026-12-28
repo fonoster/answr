@@ -96,7 +96,7 @@ When the caller has agreed, the answer has a `tool_calls` for `book_visit`. Your
 
 ## More
 
-- **`call.llm` says one short piece** in the middle of a reply. It never books: only the steps that were compiled call a tool.
+- **`call.llm` answers what the agent has no plan for**, and hands the call back as soon as it knows what the caller wants. It never books: only the steps that were compiled call a tool.
 - **`answr eval` plays scripted calls**, once the agent file has some, as [the dental agent](../examples/dental/agent.yaml) does.
   `answr compile` plays them too, and the LLM mends what fails.
 - **`answr retrain` makes a bundle again** from a finished graph and its phrasings, without an LLM.

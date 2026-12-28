@@ -154,7 +154,9 @@ func (t *turn) heard(h spec.Heard) error {
 	if !meanwhile && !h.Unheard {
 		t.over, t.state.Over = t.state.Over, nil
 	}
-	t.alsoAsks(&r)
+	if !r.has(offMap) && !t.asksFirst(r) && !t.state.LiveAsked && !t.staysOpen(r) {
+		t.alsoAsks(&r) // or the answer to a question, or to the live model, comes first
+	}
 	if r.has(stopTask) || (meanwhile || h.Unheard) && t.isBareNo(r) {
 		t.takeBack(r)
 	}
@@ -460,7 +462,10 @@ func (t *turn) backToQuestion() {
 		ask := t.owed
 		t.owed = nil
 		ask()
-	case t.askOwn(), t.leavesRoom():
+	case t.askOwn():
+	case t.state.Task.Waiting.Stays && t.word != spec.NextHold:
+		t.sayAgain()
+	case t.leavesRoom():
 	case t.state.Task.Waiting.For == spec.WaitingQuestion:
 		t.sayAgain()
 	case t.state.Task.Waiting.Unasked != "":

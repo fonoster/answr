@@ -242,8 +242,9 @@ func (t *turn) answered(r reading) reading {
 	if q.For != spec.WaitingQuestion || len(r.Values) == 0 && (r.has(offMap) || r.only(repeat, greet, inform)) {
 		return r
 	}
-	offers := t.graph.Intents[q.Yes].Kind == spec.KindFlow && (r.flow != "" || len(r.Values) > 0) // they went on without the offer
-	if q.Stays && !offers && !r.has(deny) && !r.has(affirm) {
+	if q.Held != nil && r.has(stopTask) {
+		t.stopped, q.Held = true, nil
+	} else if t.staysOpen(r) {
 		return t.holdBack(r, q.Held) // it comes back, as the question of a step does
 	}
 	t.state.Task.Waiting = spec.Waiting{}
@@ -280,8 +281,16 @@ func (t *turn) answered(r reading) reading {
 	}
 	n := t.read(spec.Heard{Text: r.text, Reading: said})
 	r.Reading, r.flow, r.answers = n.Reading, n.flow, n.answers
+	t.alsoAsks(&r)
 	t.settled = saysNothing(r.Reading)
 	return r
+}
+
+// staysOpen says that a question of a reply is open, and that a sentence isn't its answer.
+func (t *turn) staysOpen(r reading) bool {
+	q := t.state.Task.Waiting
+	offers := t.graph.Intents[q.Yes].Kind == spec.KindFlow && (r.flow != "" || len(r.Values) > 0) // they go on without the offer
+	return q.Stays && !offers && !r.has(deny) && !r.has(affirm) && !r.has(stopTask)
 }
 
 // holdBack keeps the request and the values of a sentence for after the answer to a question that stays open.

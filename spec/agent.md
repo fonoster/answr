@@ -56,8 +56,8 @@ evals:
   sections. A value is `provider/model`: the provider ends at the first `/`, so `groq/openai/gpt-oss-20b` is the model
   `openai/gpt-oss-20b` at Groq. It is never a credential. `anthropic` only compiles, so it can't be in `call.llm`. `call.llm` goes in the bundle, with the prompt, as
   [`live.json`](answr.md#the-live-llm). The live LLM gets the prompt, the day, the task, the values so far, the open question
-  and the last 40 things said. It says one short piece, between what the agent says before and after it, or hands the turn back with an
-  intent or values.
+  and the last 40 things said. It answers the entire sentence that the agent didn't understand all of, hands the turn back with an
+  intent or values, or both.
 - **`call.stt`** is `deepgram/<model>` with a Flux model, or `elevenlabs/<model>` with a realtime one, such as `elevenlabs/scribe_v3_live`.
 - **`call.voice`** is `deepgram/<voice>`, or `elevenlabs/<model>/<voice id>`, such as `elevenlabs/eleven_flash_v2_5/<voice id>`:
   any voice of ElevenLabs can speak with any of its models. Without the model it is an error. With `call.stt`, it goes in the bundle as [`speech.json`](answr.md#the-recognizer-and-the-voice). An

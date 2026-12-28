@@ -46,7 +46,11 @@ func (r *Reader) eachPart(ctx context.Context, text string, t spec.Turn, values 
 		switch {
 		case open && m.Intent == t.Flow: // "okay, I'll take that" goes on with the task
 			continue
-		case m.Intent == inform, m.Intent == thanks, m.Intent == greet, m.Intent == spec.OffMap && (len(of) > 0 || len(strings.Fields(p)) < enough):
+		case m.Intent == spec.OffMap && len(of) > 0:
+			if left, _ := r.left(p, nil, of, false); left == "" {
+				continue // "a cleaning": the values say all of it
+			}
+		case m.Intent == inform, m.Intent == thanks, m.Intent == greet, m.Intent == spec.OffMap && len(strings.Fields(p)) < enough:
 			continue
 		case m.Intent == spec.OffMap:
 		case r.isRequest(m.Intent):

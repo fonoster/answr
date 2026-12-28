@@ -7,8 +7,8 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// offMap runs the `off_map` handler for a sentence nobody planned, or for the part of one that we didn't understand. What we
-// did understand is taken before the live model is asked, so that it knows what the caller already heard.
+// offMap runs the `off_map` handler for a sentence nobody planned, or with a part that we didn't understand. A live model gets the
+// entire sentence. Without one, what we did understand is taken first.
 func (t *turn) offMap(r reading) error {
 	if r.live != nil {
 		return t.liveFailed(*r.live)
@@ -77,6 +77,9 @@ func (t *turn) offMapLive(r reading, own []spec.Branch) error {
 	b := list[min(n, len(list))-1]
 	t.giveWord(b.Next)
 	t.askLive(r, spec.LiveTurn{Rest: t.keptRest(r), Backup: b.Say})
+	if r.has(affirm) { // it came with something else, so the open question is asked again
+		t.state.Live.Denied = true
+	}
 	return nil
 }
 
@@ -196,7 +199,7 @@ func (t *turn) restOf(r reading) spec.Reading {
 		return rest
 	}
 	for _, intent := range r.Intents {
-		if intent.ID == r.flow || r.flow == "" && intent.ID == t.state.Task.Flow || slices.Contains(r.answers, intent.ID) {
+		if t.graph.Intents[intent.ID].Kind == spec.KindFlow && (r.flow != "" || intent.ID == t.state.Task.Flow) || slices.Contains(r.answers, intent.ID) {
 			rest.Intents = append(rest.Intents, intent)
 		}
 	}
@@ -225,6 +228,7 @@ func (t *turn) runRest(live spec.LiveTurn) (bool, error) {
 	if live.Waited && !(live.Rest.Task && r.flow == "") {
 		t.toRequests(&r, false)
 	}
+	t.alsoAsks(&r)
 	if r.flow == "" && len(r.answers) == 0 && !slices.ContainsFunc(t.fit(r), t.isNew) {
 		t.learn(r)
 		return false, nil
@@ -335,9 +339,10 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	if f := t.read(k.Heard).flow; f != "" && e.Intent != nil && *e.Intent != f {
 		said.Values = nil // they were for the request that we heard, and not for this
 	}
+	heard := e.Intent != nil && slices.ContainsFunc(said.Intents, func(i spec.IntentReading) bool { return i.ID == *e.Intent })
 	said.Intents = slices.DeleteFunc(slices.Clone(said.Intents), func(i spec.IntentReading) bool { // what the live model said or named wins
 		kind := t.graph.Intents[i.ID].Kind
-		return e.Text != nil && kind == spec.KindAnswer || e.Intent != nil && (kind == spec.KindFlow || i.ID == *e.Intent)
+		return e.Text != nil && kind == spec.KindAnswer || e.Intent != nil && (kind == spec.KindFlow && !heard || i.ID == *e.Intent)
 	})
 	if len(e.Values) > 0 {
 		said.Values = e.Values
@@ -375,6 +380,7 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 		t.backToQuestion()
 		return nil
 	}
+	t.alsoAsks(&r)
 	r.live, r.kept, r.goesOn, r.unnamed = &live, live.Waited, live.Rest.Part, len(e.Values) == 0
 	return t.reply(r)
 }

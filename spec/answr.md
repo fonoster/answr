@@ -260,8 +260,8 @@ More follow from the open question:
   a yes, a no or a goodbye. While a question is open, the parts count only when
   the whole is a request, and they add something to it: "where are you, and is there parking?" But "yes, but I need a different day" is
   one answer.
-- **`left` has the caller's words that the intents and values don't explain**: "and you take Cigna". It is `off_map` for that part:
-  the rest of the reading counts, and the live model answers what was left.
+- **`left` has the caller's words that the intents and values don't explain**: "and you take Cigna". It is `off_map` for that part.
+  A `live` handler gets the entire sentence. Without one, the rest of the reading counts.
   - A word is explained when it is in a phrasing of an intent of the reading, is part of a value, or says nothing: "please", "the".
     Two that aren't are enough, and one about when: "after", or "morning" without a time. `left` goes from the first to the last.
     A goodbye and an answer explain their own words about when: "see you later". A task never does.
@@ -443,8 +443,9 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
   a flow, the question is left out while a task is open. A branch with `then: finish` can
   have one too, as after a lookup. It agrees to nothing: no `write` follows without its own `confirm`.
 - **With `again`, that question stays open until a yes or a no**, like the question of a step. After anything else, the agent asks it once
-  more, with the line in `again`. A request or a value waits for the answer, and then goes on, also one of the same sentence as the
-  intent that asks. An answer that `drops` the requests drops those too. When `yes` is a flow, the question is only an offer: a
+  more, with the line in `again`, also while a task is open. A request or a value waits for the answer, and then goes on, also one of the same sentence as the
+  intent that asks. An answer that `drops` the requests drops those too, and a
+  `stop_task` drops them with the question. When `yes` is a flow, the question is only an offer: a
   request or a value goes on without its answer, and closes it.
 - **Without `again`, it is asked once in the call**, and closes with the next sentence that has an answer of its own.
 - Only `goodbye` and `thanks` have replies among the control intents. Those of a flow are said when it starts, unless
@@ -518,8 +519,8 @@ overrides an entry only when it needs something else. The closest one wins.
   from a standard set where the prompt says nothing.
 
 **`off_map`** uses the list of the step that asked the open question, else the graph's. **The rest** is what else the sentence
-has: another flow, answers, and values that aren't `invalid`. What only
-answers the open question is taken before the handler, and another flow after it. With an `affirm` next to another flow there, nothing is left: we can't tell
+has: other flows, answers, and values that aren't `invalid`. A `live` handler gets the entire sentence, and the rest is taken only when the
+live model fails or hands it back. Before any other handler, what only answers the open question is taken, and another flow after it. With an `affirm` next to another flow there, nothing is left: we can't tell
 which of the two they meant. Then the open question comes back:
 
 | `then` | On a sentence off the map |
@@ -752,12 +753,13 @@ of [`wire.go`](wire.go).
    - With `failed`, a blank `text` when nothing was said, or something the graph can't use, the backup line is said, and then the rest runs. Here the
      open question does come back.
    - **With `asks`, the live model asked something, so it hears the answer.** The program asks nothing, and the next sentence goes to it
-     whole, whatever its reading is. That goes on until a `live_done` without `asks`. A yes to its question never agrees to a question
+     whole, whatever its reading is. That goes on until a `live_done` without `asks`, and until then no request starts. A yes to its question never agrees to a question
      of the program, which stays open.
+   - A yes that came with something else is no yes to the open question, also when the live model hands back only that.
    - With a `text` next to an `intent` or `values`, the words are said first, and then the task goes on. The answers that the reading had
      aren't said, since the live model gave its own, and it can't have a yes to the open question.
    - After a `failed`, a request that the caller said no to meanwhile doesn't start.
-   - With an `intent` or `values`, the sentence takes the turn table again. A flow in the `intent` takes the place of the one in the reading. That can be a yes to the open question. But a
+   - With an `intent` or `values`, the sentence takes the turn table again. A flow in the `intent` takes the place of those in the reading. When it is one of them, the others come after it. That can be a yes to the open question. But a
      `deny` heard meanwhile wins over it, and so does a `deny` or a `stop_task` in the sentence itself. Then the question is asked
      again.
    - **What the live model hands back belongs to the moment its sentence was said.** For a sentence that had waited:

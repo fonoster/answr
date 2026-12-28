@@ -134,6 +134,8 @@ func (t *turn) goAhead() error {
 		switch {
 		case next >= 0:
 			err = t.runKept(next)
+		case t.state.LiveAsked: // it hears the answer first
+			return nil
 		case request >= 0:
 			err = t.startRequest(request, reading{kept: true, at: t.state.Requests[request].At})
 		case t.isHeld():
