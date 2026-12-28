@@ -136,13 +136,13 @@ func (t *turn) goAhead() error {
 			err = t.runHeld()
 		case next >= 0 && !t.canRunHeld():
 			err = t.runKept(next)
+		case t.asks != nil && t.staysAsked(t.asks.Asks): // it comes before the next step, and before the live model's question
+			t.backToQuestion()
+			return nil
 		case t.state.LiveAsked: // it hears the answer first
 			return nil
 		case request >= 0:
 			err = t.startRequest(request, reading{kept: true, at: t.state.Requests[request].At})
-		case t.isHeld() && t.mustAnswer(): // its question comes before the next step
-			t.backToQuestion()
-			return nil
 		case t.isHeld():
 			if err = t.walk(); err == nil && t.isHeld() && t.puzzled {
 				if len(t.effects) == 0 {
