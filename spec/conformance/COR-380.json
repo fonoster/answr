@@ -1,0 +1,25 @@
+{
+  "id": "COR-380",
+  "title": "A name said with a booking that waits is still known for the request that takes its place",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "I have a terrible toothache. I'm Ana Diaz, can I book a checkup for Tuesday at nine?", "reading": {"intents": [{"id": "toothache_today", "confidence": 1}, {"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "checkup"}, {"entity": "weekday", "value": "tuesday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "toothache_today", "text": "Oh, I'm sorry. Before we look at times, I need to ask."},
+        {"type": "say", "line": "signs", "text": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "heard", "text": "I want to move my visit to Monday", "reading": {"intents": [{"id": "move_visit", "confidence": 1}], "values": [{"entity": "weekday", "value": "monday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "signs", "text": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "no_signs", "text": "Good. Then I can book you a checkup, so the dentist can take a look."},
+        {"type": "call", "call": "c1", "tool": "find_visit", "arguments": {"name": "Ana Diaz"}}
+      ] }
+  ]
+}

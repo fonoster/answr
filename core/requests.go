@@ -58,8 +58,12 @@ func (t *turn) startRequest(i int, r reading) error {
 			own = append(own, slot)
 		}
 	}
+	at := t.state.Heard
+	if r.held {
+		at = r.at // what was said after it can still take its name
+	}
 	for _, v := range t.fitIn(q.Flow, q.Values) {
-		put(&t.state.Owned, v.slot, t.state.Heard)
+		put(&t.state.Owned, v.slot, at)
 		if known, ok := t.state.Known[v.slot]; ok && known != v.value && r.kept {
 			own = append(own, v.slot)
 		}

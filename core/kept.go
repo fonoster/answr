@@ -72,7 +72,7 @@ func (t *turn) unheard(r reading) error {
 	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished.
 	// "Yes, and cancel the other one" waits: the yes needs the question first.
 	handled := repeated
-	if t.mustAnswer() && !repeated && !r.has(affirm) && (r.flow != "" || len(r.Values) > 0 && !r.has(stopTask)) {
+	if t.mustAnswer() && !repeated && !r.has(affirm) && t.hasToWait(r) && (r.flow != "" || !r.has(stopTask)) {
 		r, handled = t.holdBack(r), true
 		r.Intents = without(r.Intents, stopTask) // it was about what waited, and they haven't heard the question
 		t.settled, t.owed = false, t.backToQuestion

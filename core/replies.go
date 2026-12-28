@@ -154,6 +154,13 @@ func (t *turn) clear(id string, slots []string) {
 		}
 		put(&t.state.Cut, slot, true)
 		put(&t.state.About, slot, id)
+		for i, k := range t.state.Held {
+			if k.At < t.at {
+				t.state.Held[i].Heard.Reading.Values = slices.DeleteFunc(slices.Clone(k.Heard.Reading.Values), func(v spec.ValueReading) bool {
+					return v.Entity == t.graph.Slots[slot].Entity && (v.Slot == nil || *v.Slot == slot)
+				})
+			}
+		}
 	}
 }
 
@@ -295,7 +302,7 @@ func (t *turn) staysOpen(r reading) bool {
 
 // holdBack keeps the request and the values of a sentence for after the answer to a question that stays open.
 func (t *turn) holdBack(r reading) reading {
-	if r.flow == "" && len(r.Values) == 0 {
+	if !t.hasToWait(r) {
 		return r
 	}
 	isFlow := func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow }
@@ -313,6 +320,12 @@ func (t *turn) holdBack(r reading) reading {
 	return r
 }
 
+// hasToWait says that a sentence has something that waits for such an answer. A request for the open task only does behind another
+// sentence, which can take the place of that task.
+func (t *turn) hasToWait(r reading) bool {
+	return r.flow != "" || len(r.Values) > 0 || len(t.state.Held) > 0 && r.has(t.state.Task.Flow)
+}
+
 func (t *turn) canRunHeld() bool {
 	return len(t.state.Held) > 0 && !t.mustAnswer() && !t.state.LiveAsked
 }
@@ -323,16 +336,17 @@ func (t *turn) runHeld() error {
 	k := t.state.Held[0]
 	t.state.Held = t.state.Held[1:]
 	r := t.read(k.Heard)
-	r.kept, r.at, r.given = true, k.At, k.Given
-	if r.only(inform) && !slices.ContainsFunc(t.fit(r), t.isNew) {
+	r.held, r.at, r.given = true, k.At, k.Given
+	if r.only(inform) && !slices.ContainsFunc(t.fit(r), t.isNew) && len(t.forAside(r)) == 0 && t.requestFor(r) < 0 {
 		t.learn(r)
 		return nil
 	}
 	if step, _ := t.next(); step.Collect != "" && t.isLookup(t.state.Task.Flow) { // it asks for that first
-		if t.did(); t.isAside(r.flow) {
+		t.did()
+		t.alsoAsks(&r)
+		if t.isAside(r.flow) {
 			r.flow, r.Intents = "", []spec.IntentReading{{ID: inform, Confidence: 1}}
 		}
-		t.alsoAsks(&r)
 		if t.toRequests(&r, !t.waitsAgain(r)); saysNothing(r.Reading) || len(r.Values) == 0 && r.only(inform) {
 			return nil
 		}
@@ -344,7 +358,7 @@ func (t *turn) runHeld() error {
 func (t *turn) asksFirst(r reading) bool {
 	return slices.ContainsFunc(r.answers, func(id string) bool {
 		reply := t.replyTo(id)
-		return reply != nil && !reply.Live && reply.Asks != nil && reply.Asks.Again != "" && t.graph.Intents[reply.Asks.Yes].Kind != spec.KindFlow
+		return reply != nil && !reply.Live && reply.Asks != nil && t.staysAsked(*reply.Asks)
 	})
 }
 

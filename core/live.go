@@ -93,11 +93,7 @@ func (t *turn) offMapLive(r reading, own []spec.Branch) error {
 // before takes a part of a sentence, and puts what we didn't understand of it behind that, once a call has its result. It does
 // nothing when that part was nothing.
 func (t *turn) before(r reading, take func() (bool, error)) error {
-	return t.beforePart(r, spec.Reading{Intents: []spec.IntentReading{{ID: offMap, Confidence: 1}}, Complete: true, Remark: r.Remark}, take)
-}
-
-// beforePart is before, for any part of the sentence.
-func (t *turn) beforePart(r reading, left spec.Reading, take func() (bool, error)) error {
+	left := spec.Reading{Intents: []spec.IntentReading{{ID: offMap, Confidence: 1}}, Complete: true, Remark: r.Remark}
 	part := spec.Kept{Heard: spec.Heard{Text: r.text, Reading: left}, Over: r.over, At: r.at, Given: r.given, Part: true}
 	t.afterYes = &part
 	took, err := take()

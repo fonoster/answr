@@ -27,6 +27,7 @@ type reading struct {
 	flow    string   // the flow it asks for, when that isn't the active one
 	answers []string // in the order of the reading
 
+	held     bool           // it waited for the answer to a question that stays open
 	kept     bool           // said during a call or a live turn, so before the open question was asked
 	corrects bool           // kept, and it had a no
 	over     []spec.Over    // kept: flows that finished since
@@ -105,7 +106,7 @@ func (t *turn) alsoAsks(r *reading) {
 		return
 	}
 	first := r.flow
-	if task := t.state.Task.Flow; r.kept && r.has(task) && t.hasTask() && t.waitsForTask(r.flow) && !r.has(deny) && !r.has(stopTask) {
+	if task := t.state.Task.Flow; r.held && r.has(task) && t.hasTask() && t.waitsForTask(r.flow) && !r.has(deny) && !r.has(stopTask) {
 		first = task
 	}
 	for _, intent := range slices.Backward(r.Intents) { // each one goes before those of the same sentence
@@ -387,7 +388,7 @@ func (t *turn) gotSlot() bool {
 }
 
 // goesOn says that what follows is a part of the reply so far.
-func (t *turn) goesOn(r reading) bool { return r.goesOn || r.kept && len(t.effects) > 0 }
+func (t *turn) goesOn(r reading) bool { return r.goesOn || (r.kept || r.held) && len(t.effects) > 0 }
 
 func (t *turn) goodbye() {
 	if t.graph.Intents[goodbye].Replies != nil {

@@ -101,7 +101,7 @@ func (t *turn) answersOffer(v slotValue) bool {
 // unless it has a different value for something the question was about.
 func (t *turn) accepts(r reading, values []slotValue) bool {
 	waiting := t.state.Task.Waiting
-	if r.kept || r.rest || waiting.Room || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
+	if r.kept || r.held || r.rest || waiting.Room || waiting.For != spec.WaitingConfirm && waiting.For != spec.WaitingOffer {
 		return false
 	}
 	about := t.valuesOf(t.step(waiting.Step))
