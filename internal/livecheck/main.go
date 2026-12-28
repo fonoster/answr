@@ -40,6 +40,7 @@ type sentence struct {
 
 	Intent string         `json:"intent"`
 	Values map[string]any `json:"values"` // at least these
+	Say    bool           `json:"say"`    // it also answers the rest of the sentence
 	Words  string         `json:"words"`  // what a person has to check in them
 }
 
@@ -161,7 +162,11 @@ func (s sentence) want() string {
 		return s.Words
 	}
 	values, _ := json.Marshal(s.Values, json.Deterministic(true))
-	return strings.TrimSpace(s.Intent + " " + string(values))
+	want := strings.TrimSpace(s.Intent + " " + string(values))
+	if s.Say {
+		want += ", and words"
+	}
+	return want
 }
 
 func (s sentence) fits(done spec.LiveDone) bool {
@@ -170,6 +175,9 @@ func (s sentence) fits(done spec.LiveDone) bool {
 	}
 	// With the task under way, its own name next to the detail changes nothing.
 	if done.Intent == nil && s.Intent != "" || done.Intent != nil && *done.Intent != s.Intent && (s.Flow == nil || *done.Intent != *s.Flow) {
+		return false
+	}
+	if s.Say && done.Text == nil {
 		return false
 	}
 	got := map[string]any{}

@@ -29,10 +29,11 @@ type State struct {
 	Requests []Request      `json:"requests,omitzero"` // what the caller asked for and hasn't started, in order
 	Owned    map[string]int `json:"owned,omitzero"`    // slot to how many sentences we had heard when a request with this value of its own started
 
-	Live    *LiveTurn      `json:"live,omitzero"`    // the sentence the live model has
-	Stale   int            `json:"stale,omitzero"`   // answers of the live model that still come and no longer matter
-	Handled map[string]int `json:"handled,omitzero"` // by handler: how often it ran since its count started over
-	Unsure  []PendingCall  `json:"unsure,omitzero"`  // writes that ended in an error, so nobody knows if they were done
+	Live      *LiveTurn      `json:"live,omitzero"`       // the sentence the live model has
+	LiveAsked bool           `json:"live_asked,omitzero"` // the live model asked something, so the next sentence is for it
+	Stale     int            `json:"stale,omitzero"`      // answers of the live model that still come and no longer matter
+	Handled   map[string]int `json:"handled,omitzero"`    // by handler: how often it ran since its count started over
+	Unsure    []PendingCall  `json:"unsure,omitzero"`     // writes that ended in an error, so nobody knows if they were done
 
 	Reply    []Say    `json:"reply,omitzero"`    // everything said since the last sentence we heard
 	Answered []string `json:"answered,omitzero"` // answer intents that Reply is about
@@ -93,6 +94,8 @@ type Waiting struct {
 	Back    bool     `json:"back,omitzero"`    // it came back once by itself. Or, for a question, it offers to go on
 	Yes     string   `json:"yes,omitzero"`     // only for a question: the intent that a yes stands for
 	No      string   `json:"no,omitzero"`      // the same for a no
+	Stays   bool     `json:"stays,omitzero"`   // only for a question: it has an `again`, so it stays open until a yes or a no
+	Held    *Reading `json:"held,omitzero"`    // only with Stays: the request and the values that wait for its answer
 	Instead *Waiting `json:"instead,omitzero"` // only for a question: the one it was asked in place of
 
 	Unasked string `json:"unasked,omitzero"` // a line that asks this once nothing waits: nobody heard the question yet

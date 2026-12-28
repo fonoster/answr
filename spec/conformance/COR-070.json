@@ -1,6 +1,6 @@
 {
   "id": "COR-070",
-  "title": "\"Book Friday, can I bring my parrot?\" goes on with Friday after the words of the live model, and after a failure",
+  "title": "\"Book Friday, can I bring my parrot?\" goes whole to the live model, which answers and hands over the booking. When it fails, the program does what it understood",
   "graph": "graphs/visits.json",
   "steps": [
     { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
@@ -9,9 +9,9 @@
       ] },
     { "event": {"type": "heard", "text": "book Friday, can I bring my parrot?", "reading": {"intents": [{"id": "book", "confidence": 1}, {"id": "off_map", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "book Friday, can I bring my parrot?", "flow": "book", "asks": "What time?"}
+        {"type": "ask_live", "text": "book Friday, can I bring my parrot?", "asks": "Anything else?"}
       ] },
-    { "event": {"type": "live_done", "text": "It can wait outside."},
+    { "event": {"type": "live_done", "text": "It can wait outside.", "intent": "book"},
       "effects": [
         {"type": "say", "text": "It can wait outside."},
         {"type": "say", "line": "book.time", "text": "What time?"}
@@ -23,7 +23,7 @@
       ] },
     { "event": {"type": "heard", "text": "book Friday, can I bring my parrot?", "reading": {"intents": [{"id": "book", "confidence": 1}, {"id": "off_map", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "book Friday, can I bring my parrot?", "flow": "book", "asks": "What time?"}
+        {"type": "ask_live", "text": "book Friday, can I bring my parrot?", "asks": "Anything else?"}
       ] },
     { "event": {"type": "live_done", "failed": true},
       "effects": [

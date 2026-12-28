@@ -1,6 +1,6 @@
 {
   "id": "COR-236",
-  "title": "What we understood of a sentence is said before the live model has the rest, and it may have nothing to add",
+  "title": "Nothing is said before the live model has the sentence, and its answer takes the place of ours",
   "graph": "graphs/visits.json",
   "steps": [
     { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
@@ -13,18 +13,18 @@
       ] },
     { "event": {"type": "heard", "text": "when do you open, and can I bring my parrot?", "reading": {"intents": [{"id": "hours", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "say", "line": "answer.hours", "text": "We open at nine."},
-        {"type": "ask_live", "text": "when do you open, and can I bring my parrot?", "flow": "book", "said": ["We open at nine."], "asks": "So, what day?"}
+        {"type": "ask_live", "text": "when do you open, and can I bring my parrot?", "flow": "book", "asks": "So, what day?"}
       ] },
-    { "event": {"type": "live_done", "text": ""},
+    { "event": {"type": "live_done", "text": "At nine, and it can wait outside."},
       "effects": [
+        {"type": "say", "text": "At nine, and it can wait outside."},
         {"type": "say", "line": "book.day.again", "text": "So, what day?"}
       ] },
     { "event": {"type": "heard", "text": "Friday, and can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "Friday, and can I bring my parrot?", "flow": "book", "asks": "What time?"}
+        {"type": "ask_live", "text": "Friday, and can I bring my parrot?", "flow": "book", "asks": "So, what day?"}
       ] },
-    { "event": {"type": "live_done", "text": "It can wait outside."},
+    { "event": {"type": "live_done", "text": "It can wait outside.", "values": [{"entity": "weekday", "slot": "day", "value": "friday"}]},
       "effects": [
         {"type": "say", "text": "It can wait outside."},
         {"type": "say", "line": "book.time", "text": "What time?"}

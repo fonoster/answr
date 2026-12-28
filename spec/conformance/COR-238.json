@@ -1,6 +1,6 @@
 {
   "id": "COR-238",
-  "title": "A clear yes to an offer takes it, and the next question comes after the words of the live model",
+  "title": "A yes to an offer waits too, next to something that we didn't understand",
   "graph": "graphs/visits.json",
   "steps": [
     { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
@@ -17,16 +17,16 @@
       ] },
     { "event": {"type": "heard", "text": "yes, please. And can I bring my parrot?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "yes, please. And can I bring my parrot?", "flow": "book", "asks": "Friday at ten thirty for Ana Diaz, right?"}
+        {"type": "ask_live", "text": "yes, please. And can I bring my parrot?", "flow": "book", "asks": "Friday at ten thirty, would that work?"}
       ] },
     { "event": {"type": "live_done", "text": "It can wait outside."},
       "effects": [
         {"type": "say", "text": "It can wait outside."},
-        {"type": "say", "line": "book.confirm", "values": {"time": "10:30", "name": "Ana Diaz", "day": "friday"}, "text": "Friday at ten thirty for Ana Diaz, right?"}
+        {"type": "say", "line": "book.taken.again", "values": {"offer_day": "friday", "offer_time": "10:30"}, "text": "Friday at ten thirty, would that work?"}
       ] },
     { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "time": "10:30", "name": "Ana Diaz"}}
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "name": "Ana Diaz", "time": "10:30"}, "text": "Friday at ten thirty for Ana Diaz, right?"}
       ] }
   ]
 }

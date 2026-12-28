@@ -13,7 +13,7 @@
       ] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Ana Diaz", "day": "friday"}, "text": "Friday at nine for Ana Diaz, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "name": "Ana Diaz", "time": "09:00"}, "text": "Friday at nine for Ana Diaz, right?"}
       ] },
     { "event": {"type": "heard", "text": "yes, no, can I bring my parrot?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "deny", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
@@ -34,6 +34,10 @@
         {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
       ] },
     { "event": {"type": "heard", "text": "yes, at eleven, and can I bring my parrot?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "off_map", "confidence": 1}], "values": [{"entity": "time", "value": "11:00"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "yes, at eleven, and can I bring my parrot?", "flow": "book", "asks": "So, Friday at nine?"}
+      ] },
+    { "event": {"type": "live_done", "values": [{"entity": "time", "slot": "time", "value": "11:00"}]},
       "effects": [
         {"type": "call", "call": "c2", "tool": "check", "arguments": {"day": "friday", "time": "11:00"}}
       ] }

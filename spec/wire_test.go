@@ -40,6 +40,10 @@ func TestWire(t *testing.T) {
 		{"live_done with an empty intent", event, `{ "type": "live_done", "intent": "" }`},
 		{"live_done with empty text", event, `{ "type": "live_done", "text": "" }`},
 		{"live_done failed", event, `{ "type": "live_done", "failed": true }`},
+		{"live_done with both", event, `{ "type": "live_done", "text": "x", "intent": "book_visit" }`},
+		{"live_done with text and an empty intent", event, `{ "type": "live_done", "text": "x", "intent": "" }`},
+		{"live_done with text and no values", event, `{ "type": "live_done", "text": "x", "values": [] }`},
+		{"live_done asks", event, `{ "type": "live_done", "text": "How big is it?", "asks": true }`},
 		{"heard with an empty slot", event, `{ "type": "live_done", "values": [{ "entity": "time", "slot": "", "value": "" }] }`},
 		{"interrupted", event, `{ "type": "interrupted", "heard": "Good news, nine is" }`},
 		{"interrupted before anything played", event, `{ "type": "interrupted", "heard": "" }`},
@@ -96,9 +100,6 @@ func TestWire(t *testing.T) {
 		{"unknown problem", event, `{ "type": "live_done", "values": [{ "entity": "time", "problem": "odd" }] }`},
 		{"value that is a list", event, `{ "type": "live_done", "values": [{ "entity": "time", "value": ["09:00"] }] }`},
 		{"argument that is an object", effect, `{ "type": "call", "call": "c1", "tool": "t", "arguments": { "day": {} } }`},
-		{"live_done with both", event, `{ "type": "live_done", "text": "x", "intent": "book_visit" }`},
-		{"live_done with text and an empty intent", event, `{ "type": "live_done", "text": "x", "intent": "" }`},
-		{"live_done with text and no values", event, `{ "type": "live_done", "text": "x", "values": [] }`},
 		{"value with an empty problem", event, `{ "type": "live_done", "values": [{ "entity": "time", "value": "09:00", "problem": "" }] }`},
 		{"live_done failed with text", event, `{ "type": "live_done", "failed": true, "text": "" }`},
 		{"live_done failed with an intent", event, `{ "type": "live_done", "failed": true, "intent": "" }`},
@@ -106,6 +107,8 @@ func TestWire(t *testing.T) {
 		{"live_done with failed false", event, `{ "type": "live_done", "failed": false }`},
 		{"live_done with text and failed false", event, `{ "type": "live_done", "text": "x", "failed": false }`},
 		{"live_done with neither", event, `{ "type": "live_done" }`},
+		{"live_done that asks and hands back", event, `{ "type": "live_done", "text": "x", "intent": "book_visit", "asks": true }`},
+		{"live_done that asks nothing", event, `{ "type": "live_done", "asks": true }`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if v, err := c.decode([]byte(c.json)); err == nil {

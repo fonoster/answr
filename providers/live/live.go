@@ -2,7 +2,6 @@
 package live
 
 import (
-	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -23,22 +22,28 @@ const (
 	maxTokens = 2000 // leaves room for a model that thinks
 	handBack  = "hand_back"
 
-	task = "You are on this phone call. A program runs it with you. In some turns it can't answer all of what the caller said. " +
-		"Then it says ALREADY SAID, you say the next piece, and it says THE PROGRAM THEN SAYS right after you, in the same reply.\n" +
-		"- You decide the answer: what this caller, who just said that, should hear, by the instructions above and the whole call. " +
-		"It is one or two short spoken sentences.\n" +
-		"- The program does what the tools do, not you. Never say that something is booked, changed or open unless the call or KNOWN says so.\n" +
-		"- It asks the questions, one in each reply: you ask none, also not for the next detail, such as their name, nor if a time works. " +
-		"You don't offer anything that would need an answer. Your words have to go on from " +
-		"ALREADY SAID and lead into what it then says. Repeat neither. When it says nothing after you, the caller has the word next.\n" +
-		"- Facts come from the instructions above and the call. Never make one up. When you don't know, say that you don't know.\n" +
-		"- When a person would say nothing more there, write only \"\"."
-	handOver = "First see if the program can go on by itself. Call " + handBack + " when the caller wants something in the list of topics, " +
-		"or gave a detail that the program can use, also when they say it in passing or in words of their own. Do it at once, also " +
-		"when all you have is the topic: the program asks for each detail that is missing. Not for a topic that was just answered, " +
-		"nor for the task that is going on when they gave no new detail, nor when they can't decide or want something explained. " +
-		"Otherwise write what you say, as above."
+	task = "You are the agent on this phone call, together with a program. The program runs the tasks: it looks up times, books, changes " +
+		"and cancels, and it asks the caller for each detail that it needs and for their yes. Where the instructions above tell you to do " +
+		"or to ask any of that, the program does it, not you. You get a sentence that it can't handle by itself, and you deal with all of it.\n" +
+		"- Say one or two short spoken sentences, always as the agent and never as the caller.\n" +
+		"- Never say that you are checking, or that something is booked, changed or open, unless the call or KNOWN says so.\n" +
+		"- Facts come only from the instructions above and the call. For anything else, also when the answer seems likely, say that you " +
+		"don't know: whether something is allowed, offered, there, or open on a certain date.\n" +
+		"- When the program has something to say after your words, lead into it, and don't say or ask it yourself."
+	handOver = "Choose one of these:\n" +
+		"1. The caller wants something in the list of topics, or gave a detail for the task. Call " + handBack + " with the topic and every " +
+		"detail that they gave, also when the topic is all you have. If the same sentence has something else, always answer that in " + words + ". " +
+		"If it hasn't, leave " + words + " out. The program asks its question right after, so " + words + " never has one. At a hotel, for " +
+		"\"A room for Friday, and can my cat come?\", it is the topic of booking, the day friday, and in " + words + ": \"I'm not sure " +
+		"about cats.\"\n" +
+		"2. The instructions above want something about the caller's situation known before that topic, such as whether it is an emergency. " +
+		"Ask it, without a call. Once they answered and it is fine to go on, call " + handBack + " with the topic that they wanted before.\n" +
+		"3. Anything else: a remark, a worry, a question that no topic answers, or when they can't decide. Write what you say, without a " +
+		"call. Don't offer a task, and end without a question, unless you can't tell what they want."
+	partly = "- The agent's last line is what was said about the caller's last sentence. Answer only what it leaves open. When that is " +
+		"nothing, write nothing."
 	handBackTask = "Lets the program go on, with the topic that the caller wants, the details that they gave, or both."
+	words        = "say"
 )
 
 // controls are the intents that every graph has without naming them.
@@ -75,7 +80,9 @@ func Answer(ctx context.Context, llm providers.LLM, g *spec.Graph, systemPrompt 
 		Messages:  []providers.Message{{Text: prompt(g, t)}},
 		MaxTokens: maxTokens,
 	}
-	if !t.isPart() {
+	if t.isPart() {
+		r.System += "\n" + partly
+	} else {
 		r.System += "\n\n" + handOver + "\n\n" + topics(g)
 		r.Tools = []providers.Tool{{Name: handBack, Description: handBackTask, Parameters: parameters}}
 	}
@@ -109,6 +116,7 @@ func asProviderError(err error) error {
 	return &providers.Error{Kind: kind, Message: err.Error()}
 }
 
+// prompt ends with what was said last. A model goes on from the last line, so a label of ours there would be said to the caller.
 func prompt(g *spec.Graph, t Turn) string {
 	var about []string
 	add := func(label, text string) {
@@ -126,6 +134,9 @@ func prompt(g *spec.Graph, t Turn) string {
 		known, _ := json.Marshal(t.Known, json.Deterministic(true)) // came from JSON
 		add("KNOWN: ", string(known))
 	}
+	if t.Ask.Asks != nil {
+		add("After your words, the program says: ", *t.Ask.Asks)
+	}
 	if len(about) > 0 {
 		about = append(about, "")
 	}
@@ -136,13 +147,9 @@ func prompt(g *spec.Graph, t Turn) string {
 		}
 		about = append(about, who+oneLine(said.Text))
 	}
-	about = append(about, "")
-	add("ALREADY SAID: ", cmp.Or(strings.Join(t.Ask.Said, " "), "(nothing)"))
-	then := "(nothing: the caller has the word next)"
-	if t.Ask.Asks != nil {
-		then = *t.Ask.Asks
+	if t.isPart() {
+		add("Agent: ", strings.Join(t.Ask.Said, " "))
 	}
-	add("THE PROGRAM THEN SAYS: ", then)
 	return strings.Join(about, "\n")
 }
 
@@ -179,6 +186,7 @@ func parametersOf(g *spec.Graph) map[string]any {
 		"properties": map[string]any{
 			"intent": map[string]any{"type": "string", "enum": list(slices.Sorted(maps.Keys(intents)))},
 			"values": map[string]any{"type": "object", "additionalProperties": false, "properties": values},
+			words:    map[string]any{"type": "string", "description": "The answer to what else the caller said. Never a question. Leave it out when there was nothing else"},
 		},
 	}
 }
@@ -219,7 +227,7 @@ func read(g *spec.Graph, parameters map[string]any, c providers.Completion, part
 		if text == "" && !part {
 			return wrong("neither words nor a call")
 		}
-		return spec.LiveDone{Text: &text}, nil
+		return spec.LiveDone{Text: &text, Asks: !part && strings.HasSuffix(text, "?")}, nil
 	}
 	call := c.Calls[0]
 	if call.Name != handBack {
@@ -235,6 +243,7 @@ func read(g *spec.Graph, parameters map[string]any, c providers.Completion, part
 	var given struct {
 		Intent *string        `json:"intent"`
 		Values map[string]any `json:"values"`
+		Say    string         `json:"say"`
 	}
 	if err := json.Unmarshal(call.Arguments, &given); err != nil {
 		return wrong("the arguments: %v", err)
@@ -243,6 +252,9 @@ func read(g *spec.Graph, parameters map[string]any, c providers.Completion, part
 		return wrong("%s with nothing in it", handBack)
 	}
 	done := spec.LiveDone{Intent: given.Intent}
+	if text := strings.TrimSpace(given.Say); text != "" {
+		done.Text = &text
+	}
 	for _, name := range slices.Sorted(maps.Keys(given.Values)) {
 		value := given.Values[name]
 		reading := spec.ValueReading{Entity: g.Slots[name].Entity, Slot: &name, Value: value}

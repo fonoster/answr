@@ -71,13 +71,14 @@ type ToolResult struct {
 	Fields  map[string]any `json:"fields,omitzero"` // any JSON, since a choose reads lists
 }
 
-// LiveDone is one of three: the Text the live model answered, the Intent and Values it hands the turn back with, or
+// LiveDone is the Text the live model answered, the Intent and Values it hands the turn back with, or both. Or it has only
 // Failed when it couldn't answer. Failed is a pointer because only true is valid.
 type LiveDone struct {
 	Text   *string        `json:"text,omitzero"`
 	Intent *string        `json:"intent,omitzero"`
 	Values []ValueReading `json:"values,omitzero"`
 	Failed *bool          `json:"failed,omitzero"`
+	Asks   bool           `json:"asks,omitzero"` // with only a text: it asks something, so the live model hears the next sentence
 }
 
 // Interrupted says how much of the last reply was really played.
@@ -288,17 +289,12 @@ func isValue(v any) bool {
 }
 
 func (l LiveDone) valid() error {
-	forms := 0
-	for _, present := range []bool{l.Text != nil, l.Intent != nil || l.Values != nil, l.Failed != nil} {
-		if present {
-			forms++
-		}
-	}
-	if forms != 1 {
-		return errors.New("live_done has either text, or intent and values, or failed")
-	}
-	if l.Failed != nil && !*l.Failed {
-		return errors.New("failed can only be true")
+	handsBack := l.Intent != nil || l.Values != nil
+	switch {
+	case l.Failed != nil && (!*l.Failed || l.Text != nil || handsBack || l.Asks), l.Failed == nil && l.Text == nil && !handsBack:
+		return errors.New("live_done has a text, or an intent and values, or both, or only failed")
+	case l.Asks && (l.Text == nil || handsBack):
+		return errors.New("live_done has asks only next to a text alone")
 	}
 	return nil
 }

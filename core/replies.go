@@ -222,17 +222,8 @@ func (t *turn) liveAnswers(r reading) []string {
 	})
 }
 
-// answerLive takes the rest of a sentence first, and then gives it to the live model for the answers that are its to decide.
+// answerLive gives the entire sentence to the live model, since one of its answers is for the live model to decide.
 func (t *turn) answerLive(r reading, live []string) error {
-	part := spec.Reading{Complete: true}
-	for _, id := range live {
-		part.Intents = append(part.Intents, spec.IntentReading{ID: id, Confidence: 1})
-	}
-	r.Intents = without(r.Intents, append(slices.Clone(live), offMap)...)
-	r.answers = slices.DeleteFunc(slices.Clone(r.answers), func(id string) bool { return slices.Contains(live, id) })
-	if !saysNothing(r.Reading) {
-		return t.beforePart(r, part, func() (bool, error) { return true, t.reply(r) })
-	}
 	t.startOver(offMap)
 	for _, id := range live {
 		reply := t.replyTo(id)
@@ -240,7 +231,7 @@ func (t *turn) answerLive(r reading, live []string) error {
 			t.giveWord(spec.NextRoom)
 		}
 	}
-	t.askLive(r, spec.LiveTurn{More: true, Rest: spec.Kept{Heard: spec.Heard{Text: r.text, Reading: part}}})
+	t.askLive(r, spec.LiveTurn{More: true, Rest: spec.Kept{Heard: spec.Heard{Text: r.text, Reading: r.Reading}}})
 	return nil
 }
 
@@ -250,6 +241,10 @@ func (t *turn) answered(r reading) reading {
 	q := t.state.Task.Waiting
 	if q.For != spec.WaitingQuestion || len(r.Values) == 0 && (r.has(offMap) || r.only(repeat, greet, inform)) {
 		return r
+	}
+	offers := t.graph.Intents[q.Yes].Kind == spec.KindFlow && (r.flow != "" || len(r.Values) > 0) // they went on without the offer
+	if q.Stays && !offers && !r.has(deny) && !r.has(affirm) {
+		return t.holdBack(r, q.Held) // it comes back, as the question of a step does
 	}
 	t.state.Task.Waiting = spec.Waiting{}
 	if w := q.Instead; w != nil {
@@ -276,6 +271,10 @@ func (t *turn) answered(r reading) reading {
 	}
 	said := r.Reading
 	said.Intents = without(said.Intents, affirm, deny, inform)
+	if q.Held != nil {
+		said.Intents = slices.Concat(said.Intents, q.Held.Intents)
+		said.Values = slices.Concat(q.Held.Values, said.Values)
+	}
 	if means != "" {
 		said.Intents = append([]spec.IntentReading{{ID: means, Confidence: 1}}, without(said.Intents, means)...)
 	}
@@ -283,6 +282,38 @@ func (t *turn) answered(r reading) reading {
 	r.Reading, r.flow, r.answers = n.Reading, n.flow, n.answers
 	t.settled = saysNothing(r.Reading)
 	return r
+}
+
+// holdBack keeps the request and the values of a sentence for after the answer to a question that stays open.
+func (t *turn) holdBack(r reading, before *spec.Reading) reading {
+	if r.flow == "" && len(r.Values) == 0 {
+		return r
+	}
+	held := spec.Reading{Intents: []spec.IntentReading{}, Complete: true, Values: r.Values}
+	if before != nil {
+		held.Intents, held.Values = append(held.Intents, before.Intents...), slices.Concat(before.Values, r.Values)
+	}
+	isFlow := func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow }
+	for _, i := range r.Intents {
+		if isFlow(i) && !slices.ContainsFunc(held.Intents, func(h spec.IntentReading) bool { return h.ID == i.ID }) {
+			held.Intents = append(held.Intents, i)
+		}
+	}
+	t.held = &held
+	if t.state.Task.Waiting.Stays {
+		t.state.Task.Waiting.Held = &held
+	}
+	r.Intents, r.Values, r.flow = without(slices.DeleteFunc(slices.Clone(r.Intents), isFlow), inform), nil, ""
+	t.settled = saysNothing(r.Reading)
+	return r
+}
+
+// asksFirst says that a reply of this sentence asks a question that stays open.
+func (t *turn) asksFirst(r reading) bool {
+	return slices.ContainsFunc(r.answers, func(id string) bool {
+		reply := t.replyTo(id)
+		return reply != nil && !reply.Live && reply.Asks != nil && reply.Asks.Again != "" && t.graph.Intents[reply.Asks.Yes].Kind != spec.KindFlow
+	})
 }
 
 // askOwn asks the question that came with a reply. It says if there was one to ask.
@@ -302,7 +333,10 @@ func (t *turn) askOwn() bool {
 // askInstead opens a yes or no question, and keeps the one that is open.
 func (t *turn) askInstead(line, again string, w spec.Waiting) {
 	q := t.question(spec.WaitingQuestion, spec.Step{}, line, again)
-	q.Yes, q.No, q.Back, q.Offer = w.Yes, w.No, w.Back, w.Offer
+	q.Yes, q.No, q.Back, q.Offer, q.Stays = w.Yes, w.No, w.Back, w.Offer, again != ""
+	if q.Stays {
+		q.Held = t.held
+	}
 	if open := t.state.Task.Waiting; open.For != "" && open.For != spec.WaitingQuestion {
 		q.Instead = &open
 	} else {

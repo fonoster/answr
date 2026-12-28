@@ -189,7 +189,14 @@ func (t *turn) asksLookup(r reading) bool {
 // wins.
 func (t *turn) reply(r reading) error {
 	t.at = r.at
+	if t.state.LiveAsked && r.live == nil && !r.rest {
+		t.state.LiveAsked = false
+		return t.offMapLive(r, t.step(t.state.Task.Waiting.Step).Handlers.OffMap)
+	}
 	r = t.inDanger(t.answered(r))
+	if t.held == nil && t.asksFirst(r) {
+		r = t.holdBack(r, nil)
+	}
 	if t.settled {
 		t.beginReply(r)
 		t.state.Helped, t.word, t.settled = true, spec.NextAsk, false

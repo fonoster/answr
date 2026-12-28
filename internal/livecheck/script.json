@@ -26,5 +26,16 @@
   { "talk": ["My daughter is scared of dentists.", "That's very common, and we take it slowly with children. Would you like to book a visit for her?"],
     "text": "She is six.", "words": "Reacts to a child of six. It doesn't offer a visit again, in any words" },
   { "talk": ["Do you have toys in the waiting room?", "I'm not sure about toys, but you can bring one from home. Would you like to book a visit?"],
-    "text": "Ha, he'd bring all of them.", "words": "Goes along with the joke. It doesn't offer a visit again, in any words" }
+    "text": "Ha, he'd bring all of them.", "words": "Goes along with the joke. It doesn't offer a visit again, in any words" },
+  { "text": "Can I book a cleaning, and can I bring my parrot?", "intent": "book_visit", "values": { "service": "cleaning" }, "say": true },
+  { "text": "I need to cancel my visit, and will you charge me for that?", "intent": "cancel_visit", "say": true },
+  { "text": "I'd like to come in on Thursday, and do you have a ramp for a wheelchair?", "intent": "book_visit", "values": { "day": "thursday" }, "say": true },
+  { "text": "What are your hours, and are you open on New Year's Eve?", "words": "Gives the hours, and says that it doesn't know about New Year's Eve" },
+  { "talk": ["One of my tooths hurts really bad. Can I make an appointment?", "I'm sorry, that sounds painful. Do you have any swelling in your face, or heavy bleeding?"],
+    "text": "No.", "intent": "book_visit" },
+  { "talk": ["One of my tooths hurts really bad. Can I make an appointment?", "I'm sorry, that sounds painful. Do you have any swelling in your face, or heavy bleeding?"],
+    "text": "Yes, my cheek is huge.", "words": "Sends them to the emergency room" },
+  { "talk": ["a cleaning on Tuesday at nine, it's Leo Marsh", "So that's a cleaning on Tuesday at nine. Shall I book it?"],
+    "flow": "book_visit", "asks": "So, shall I book it?", "known": { "service": "cleaning", "day": "tuesday", "time": "09:00", "name": "Leo Marsh" },
+    "text": "Yes, and can I bring my daughter?", "words": "Answers about the daughter. It doesn't say that the visit is booked" }
 ]
