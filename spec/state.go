@@ -26,13 +26,16 @@ type State struct {
 	Heard   int          `json:"heard,omitzero"` // how many sentences we heard, for their numbers
 	Kept    []Kept       `json:"kept,omitzero"`  // sentences that wait for the pending call, the live model, or the flow set aside
 
+	Held []Kept `json:"held,omitzero"` // sentences that wait for the answer to a question that stays open
+
 	Requests []Request      `json:"requests,omitzero"` // what the caller asked for and hasn't started, in order
 	Owned    map[string]int `json:"owned,omitzero"`    // slot to how many sentences we had heard when a request with this value of its own started
 
-	Live    *LiveTurn      `json:"live,omitzero"`    // the sentence the live model has
-	Stale   int            `json:"stale,omitzero"`   // answers of the live model that still come and no longer matter
-	Handled map[string]int `json:"handled,omitzero"` // by handler: how often it ran since its count started over
-	Unsure  []PendingCall  `json:"unsure,omitzero"`  // writes that ended in an error, so nobody knows if they were done
+	Live      *LiveTurn      `json:"live,omitzero"`       // the sentence the live model has
+	LiveAsked bool           `json:"live_asked,omitzero"` // the live model asked something, so the next sentence is for it
+	Stale     int            `json:"stale,omitzero"`      // answers of the live model that still come and no longer matter
+	Handled   map[string]int `json:"handled,omitzero"`    // by handler: how often it ran since its count started over
+	Unsure    []PendingCall  `json:"unsure,omitzero"`     // writes that ended in an error, so nobody knows if they were done
 
 	Reply    []Say    `json:"reply,omitzero"`    // everything said since the last sentence we heard
 	Answered []string `json:"answered,omitzero"` // answer intents that Reply is about
@@ -93,6 +96,7 @@ type Waiting struct {
 	Back    bool     `json:"back,omitzero"`    // it came back once by itself. Or, for a question, it offers to go on
 	Yes     string   `json:"yes,omitzero"`     // only for a question: the intent that a yes stands for
 	No      string   `json:"no,omitzero"`      // the same for a no
+	Stays   bool     `json:"stays,omitzero"`   // only for a question: it has an `again`, so it stays open until a yes or a no
 	Instead *Waiting `json:"instead,omitzero"` // only for a question: the one it was asked in place of
 
 	Unasked string `json:"unasked,omitzero"` // a line that asks this once nothing waits: nobody heard the question yet
@@ -142,7 +146,7 @@ type LiveTurn struct {
 	Rest   Kept    `json:"rest"`            // what else the sentence has, for when the model fails or hands it back
 	Backup string  `json:"backup,omitzero"` // the line to say when the model fails
 	Waited bool    `json:"waited,omitzero"` // the sentence was said during a call or another live turn
-	Denied bool    `json:"denied,omitzero"` // the caller said no or stop in it, or no since
+	Denied bool    `json:"denied,omitzero"` // it can't agree to the open question: it has a no, a stop or a yes next to something else, or answers the live model
 	More   bool    `json:"more,omitzero"`   // a question about what we just answered, whose line is what to say when the model fails
 	Next   string  `json:"next,omitzero"`   // who has the word after it
 	Asks   *Asking `json:"asks,omitzero"`   // the question that comes after it
@@ -175,6 +179,7 @@ func (s State) Clone() State {
 	s.Unsure = slices.Clone(s.Unsure)
 	s.Late = slices.Clone(s.Late)
 	s.Kept = slices.Clone(s.Kept)
+	s.Held = slices.Clone(s.Held)
 	s.Owned = maps.Clone(s.Owned)
 	s.Requests = slices.Clone(s.Requests)
 	for i := range s.Requests {

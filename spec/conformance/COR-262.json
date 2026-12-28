@@ -1,6 +1,6 @@
 {
   "id": "COR-262",
-  "title": "A remark that nobody can answer is left alone",
+  "title": "A remark next to a yes is something we can't act on, so the question comes back",
   "graph": "graphs/visits.json",
   "steps": [
     { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
@@ -13,20 +13,20 @@
       ] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}, "text": "Friday at nine for Ana Diaz, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "name": "Ana Diaz", "time": "09:00"}, "text": "Friday at nine for Ana Diaz, right?"}
       ] },
     { "event": {"type": "heard", "text": "yes, please. My parrot will be thrilled", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false, "left": "My parrot will be thrilled", "remark": true}},
       "effects": [
-        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "time": "09:00", "name": "Ana Diaz"}}
+        {"type": "ask_live", "text": "yes, please. My parrot will be thrilled", "flow": "book", "asks": "So, Friday at nine?"}
       ] },
-    { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
+    { "event": {"type": "live_done", "text": "How nice."},
       "effects": [
-        {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
-        {"type": "ask_live", "text": "yes, please. My parrot will be thrilled", "said": ["You're booked for Friday."], "asks": "Anything else?"}
+        {"type": "say", "text": "How nice."},
+        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
       ] },
-    { "event": {"type": "live_done", "failed": true},
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "name": "Ana Diaz", "time": "09:00"}}
       ] }
   ]
 }

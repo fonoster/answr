@@ -23,7 +23,7 @@ type madeUp struct {
 func (m *madeUp) Complete(_ context.Context, r providers.Request) (providers.Completion, error) {
 	s := m.sentences[m.asked]
 	m.asked++
-	if !strings.Contains(r.Messages[0].Text, "\nCaller: "+s.Text+"\n") {
+	if !strings.HasSuffix(r.Messages[0].Text, "\nCaller: "+s.Text) {
 		return providers.Completion{}, errors.New("another sentence")
 	}
 	c := providers.Completion{Text: "Made up.", Usage: providers.Usage{InputTokens: 1000, OutputTokens: 100}}
@@ -37,6 +37,9 @@ func (m *madeUp) Complete(_ context.Context, r providers.Request) (providers.Com
 	}
 	if len(s.Values) > 0 {
 		arguments["values"] = s.Values
+	}
+	if s.Say {
+		arguments["say"] = c.Text
 	}
 	data, err := json.Marshal(arguments)
 	c.Calls = []providers.ToolCall{{Name: "hand_back", Arguments: data}}
@@ -59,8 +62,8 @@ func TestScript(t *testing.T) {
 		wrong, asked int
 		over         bool
 	}{
-		"as expected":               {most: 1, asked: 18},
-		"questions of its own":      {asks: " Which day would you like?", most: 1, wrong: 9, asked: 18},
+		"as expected":               {most: 1, asked: 25},
+		"questions of its own":      {asks: " Which day would you like?", most: 1, wrong: 13, asked: 25},
 		"it stops before the limit": {most: 0.0001, over: true},
 	} {
 		t.Run(name, func(t *testing.T) {

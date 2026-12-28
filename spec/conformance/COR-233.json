@@ -1,6 +1,6 @@
 {
   "id": "COR-233",
-  "title": "A clear yes books, although something next to it wasn't understood. The live model gets that part once the visit is booked",
+  "title": "A yes next to something that we didn't understand books nothing. The live model answers, and the question comes back",
   "graph": "graphs/visits.json",
   "steps": [
     { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
@@ -13,20 +13,24 @@
       ] },
     { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
       "effects": [
-        {"type": "say", "line": "book.confirm", "values": {"time": "09:00", "name": "Ana Diaz", "day": "friday"}, "text": "Friday at nine for Ana Diaz, right?"}
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "name": "Ana Diaz", "time": "09:00"}, "text": "Friday at nine for Ana Diaz, right?"}
       ] },
     { "event": {"type": "heard", "text": "yes, please. And can I bring my parrot?", "reading": {"intents": [{"id": "affirm", "confidence": 1}, {"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "call", "call": "c2", "tool": "book", "arguments": {"name": "Ana Diaz", "day": "friday", "time": "09:00"}}
-      ] },
-    { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
-      "effects": [
-        {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
-        {"type": "ask_live", "text": "yes, please. And can I bring my parrot?", "said": ["You're booked for Friday."], "asks": "Anything else?"}
+        {"type": "ask_live", "text": "yes, please. And can I bring my parrot?", "flow": "book", "asks": "So, Friday at nine?"}
       ] },
     { "event": {"type": "live_done", "text": "It can wait outside."},
       "effects": [
         {"type": "say", "text": "It can wait outside."},
+        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "name": "Ana Diaz", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "booked"},
+      "effects": [
+        {"type": "say", "line": "book.booked", "values": {"day": "friday"}, "text": "You're booked for Friday."},
         {"type": "say", "line": "common.anything_else", "text": "Anything else?"}
       ] }
   ]

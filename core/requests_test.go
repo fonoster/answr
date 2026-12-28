@@ -117,8 +117,8 @@ func TestRequestsThatWait(t *testing.T) {
 		{"a name handed back is for the request before its sentence", noConfirm,
 			[]spec.Event{booking, say("cancel"), say("off_map"), result("c1", "open"), handBack("inform", leo), result("c2", "booked")},
 			[]string{check, bookAna, "cancel Leo Marsh"}, []string{"book.booked", "cancel"}},
-		{"and so is one next to what the live model answered", noConfirm,
-			[]spec.Event{booking, say("cancel"), say("off_map", leo), result("c1", "open"), answered, result("c2", "booked")},
+		{"and so is one next to what the live model hands back", noConfirm,
+			[]spec.Event{booking, say("cancel"), say("off_map", leo), result("c1", "open"), handBack("cancel"), result("c2", "booked")},
 			[]string{check, bookAna, "cancel Leo Marsh"}, []string{"book.booked", "cancel"}},
 
 		{"two names said after a sentence move together to the request read in it", noConfirm,
@@ -270,9 +270,9 @@ func TestRequestsThatWait(t *testing.T) {
 		{"also when the live model finds that they said it", noConfirm,
 			[]spec.Event{booking, say("cancel", leo), say("off_map cancel"), result("c1", "open"), handBack("stop_task")},
 			[]string{check, "cancel Leo Marsh"}, []string{"cancel"}},
-		{"also when they asked for it again at a question", noConfirm,
+		{"and one that the live model reads as a stop is over, also with a request that we heard in it", noConfirm,
 			[]spec.Event{booking, say("cancel", leo), spec.ToolResult{Call: "c1", Outcome: "taken", Fields: map[string]any{"day": "friday", "time": "10:30"}}, say("off_map cancel"), handBack("stop_task")},
-			[]string{check, "cancel Leo Marsh"}, []string{"cancel"}},
+			[]string{check}, []string{"common.stopped", "common.anything_else"}},
 		{"a name that the live model finds in the sentence that asked goes with it", noConfirm,
 			[]spec.Event{booking, say("off_map cancel"), result("c1", "open"), handBack("inform", leo), result("c2", "booked")},
 			[]string{check, bookAna, "cancel Leo Marsh"}, []string{"book.booked", "cancel"}},
@@ -338,9 +338,12 @@ func TestRequestsThatWait(t *testing.T) {
 			[]spec.Event{booking, sentence([]string{"off_map", "cancel"}, noName.Reading.Values...), result("c1", "open"), answered, yes, result("c2", "booked")},
 			[]string{check, bookAna}, []string{"book.booked", "cancel.confirm"}},
 
-		{"a yes that the live model finds next to a request is for the open question", nil,
-			[]spec.Event{booking, result("c1", "open"), say("off_map cancel", leo), handBack("affirm"), result("c2", "booked"), yes},
-			[]string{check, bookAna, "cancel Leo Marsh"}, []string{"cancel"}},
+		{"after a yes that the live model finds next to a request, the yes is asked again and the request waits", nil,
+			[]spec.Event{booking, result("c1", "open"), say("off_map cancel", leo), handBack("affirm")},
+			[]string{check}, []string{"book.confirm.again"}},
+		{"and it starts after the booking", nil,
+			[]spec.Event{booking, result("c1", "open"), say("off_map cancel", leo), handBack("affirm"), say("affirm"), result("c2", "booked")},
+			[]string{check, bookAna}, []string{"book.booked", "cancel.confirm"}},
 		{"off the map, a request asked for again goes on waiting", nil,
 			[]spec.Event{booking, say("cancel", leo), result("c1", "open"), say("off_map cancel"), answered},
 			[]string{check}, []string{"words", "book.confirm.again"}},
@@ -351,7 +354,7 @@ func TestRequestsThatWait(t *testing.T) {
 			[]spec.Event{say("book", "friday", "09:00"), say("cancel", leo), result("c1", "open"), say("off_map cancel")},
 			[]string{check}, []string{"common.not_understood", "book.name.again"}},
 		{"and the second time it starts", nil,
-			[]spec.Event{booking, say("cancel", leo), result("c1", "open"), say("off_map cancel"), answered, say("cancel")},
+			[]spec.Event{booking, say("cancel", leo), result("c1", "open"), say("off_map cancel"), handBack("cancel"), say("cancel")},
 			[]string{check}, []string{"cancel.confirm"}},
 
 		// After a no, nothing is written until the caller agrees again.
@@ -465,10 +468,10 @@ func TestRequestsThatWait(t *testing.T) {
 			[]spec.Event{say("cancel", leo), say("book"), say("deny", "monday"), result("c1", "found")},
 			[]string{"find Leo Marsh"}, []string{"common.what_change"}},
 		{"or when the booking before it was given up", nil,
-			[]spec.Event{booking, say("deny"), result("c1", "open"), say("off_map cancel", leo), say("book"), say("deny", "monday"), answered, yes, result("c2", "canceled")},
+			[]spec.Event{booking, say("deny"), result("c1", "open"), say("off_map cancel", leo), say("book"), say("deny", "monday"), handBack("cancel"), yes, result("c2", "canceled")},
 			[]string{check, "cancel Leo Marsh"}, []string{"cancel.canceled", "book.time"}},
 		{"a name next to something off the map stays with the cancellation", nil,
-			[]spec.Event{booking, result("c1", "open"), say("cancel", sam), say("opening", "friday"), say("book"), say("off_map cancel", leo), found("c2"), answered, yes},
+			[]spec.Event{booking, result("c1", "open"), say("cancel", sam), say("opening", "friday"), say("book"), say("off_map cancel", leo), found("c2"), handBack("cancel"), yes},
 			[]string{check, "first_opening friday", "cancel Leo Marsh"}, []string{"cancel"}},
 		{"\"forget it, just cancel that visit\" while another one is canceled keeps the one it names", noConfirm,
 			[]spec.Event{booking, say("deny cancel", sam), say("cancel", leo), result("c1", "open"), say("stop_task cancel", leo), result("c2", "canceled"), result("c3", "canceled")},
@@ -571,6 +574,44 @@ func TestNoAfterTheLiveModel(t *testing.T) {
 	}
 	if want := "check_availability friday 10:30"; calls[len(calls)-1] != want {
 		t.Errorf("sent %q, want %q at the end", calls, want)
+	}
+}
+
+// TestChangeOfMindOverAQuestion takes back a cancellation that waits for a question, in a graph that wouldn't ask for a yes to it.
+func TestChangeOfMindOverAQuestion(t *testing.T) {
+	g := withoutConfirms(t, "../examples/dental/by-hand/graph.json")
+	cancel := sentence([]string{"toothache_today", "cancel_visit"}, spec.ValueReading{Entity: "person_name", Value: "Ana Diaz"})
+	over := func(intents ...string) spec.Heard {
+		h := sentence(intents)
+		h.Unheard = true
+		return h
+	}
+	for name, c := range map[string]struct {
+		said spec.Heard
+		want []string
+	}{
+		"stop":                     {over("stop_task"), nil},
+		"stop and another request": {over("stop_task", "book_visit"), nil},
+		"no and another request":   {over("deny", "book_visit"), nil},
+		"only an early no":         {over("deny"), []string{"find_visit Ana Diaz"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _, err := Step(g, spec.State{}, spec.Start{Date: "2026-12-21"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var calls []string
+			for _, e := range []spec.Event{cancel, c.said, sentence([]string{"deny"})} {
+				next, effects, err := pureStep(t, g, s, e)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s, calls = saveAndLoad(t, next), append(calls, callsIn(effects)...)
+			}
+			if !slices.Equal(calls, c.want) {
+				t.Errorf("sent %q, want %q", calls, c.want)
+			}
+		})
 	}
 }
 

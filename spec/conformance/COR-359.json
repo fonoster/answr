@@ -1,0 +1,27 @@
+{
+  "id": "COR-359",
+  "title": "So does one said while the live model has a sentence",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "my filling fell out", "reading": {"intents": [{"id": "broken_tooth", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "broken_tooth", "text": "I can book you a checkup for that. It's sixty dollars without insurance."},
+        {"type": "say", "line": "ask.checkup", "text": "Shall we find you a time for a checkup?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "asks": "Would you like me to book you a checkup?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I come in on Friday at nine for a checkup?", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "checkup"}, {"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}], "complete": true, "aside": false}},
+      "effects": [] },
+    { "event": {"type": "live_done", "text": "I'm not sure about parrots."},
+      "effects": [
+        {"type": "say", "text": "I'm not sure about parrots."},
+        {"type": "call", "call": "c1", "tool": "check_availability", "arguments": {"day": "friday", "time": "09:00"}}
+      ] }
+  ]
+}

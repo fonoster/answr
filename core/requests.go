@@ -22,8 +22,11 @@ func (t *turn) waitsBehind(r reading) bool {
 
 // nextRequest finds the request that can start, or -1: one that doesn't wait, else the first once no task is open. One said
 // during a lookup that interrupted nothing doesn't wait for more than its call. A lookup that has made no call
-// yet comes first, unless they asked for the request in place of its question.
+// yet comes first, unless they asked for the request in place of its question. None can before a question that stays open.
 func (t *turn) nextRequest() int {
+	if t.mustAnswer() {
+		return -1
+	}
 	flow := t.state.Task.Flow
 	replaces := func(q spec.Request) bool { return askedIn(q, t.replied) }
 	if step, _ := t.next(); len(t.state.Requests) == 0 ||
@@ -55,8 +58,12 @@ func (t *turn) startRequest(i int, r reading) error {
 			own = append(own, slot)
 		}
 	}
+	at := t.state.Heard
+	if r.held {
+		at = r.at // what was said after it can still take its name
+	}
 	for _, v := range t.fitIn(q.Flow, q.Values) {
-		put(&t.state.Owned, v.slot, t.state.Heard)
+		put(&t.state.Owned, v.slot, at)
 		if known, ok := t.state.Known[v.slot]; ok && known != v.value && r.kept {
 			own = append(own, v.slot)
 		}

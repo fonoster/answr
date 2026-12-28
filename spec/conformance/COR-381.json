@@ -1,0 +1,57 @@
+{
+  "id": "COR-381",
+  "title": "A new request isn't lost when a sentence that waits names it next to the open task",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "I want to cancel my visit", "reading": {"intents": [{"id": "cancel_visit", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "cancel_visit.sure", "text": "Okay, I can help with that."},
+        {"type": "say", "line": "cancel_visit.name", "text": "What name is the visit under, first and last?"}
+      ] },
+    { "event": {"type": "heard", "text": "When is my visit?", "reading": {"intents": [{"id": "my_visit", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "my_visit.name", "text": "What first and last name is the visit under?"}
+      ] },
+    { "event": {"type": "heard", "text": "I have a terrible toothache", "reading": {"intents": [{"id": "toothache_today", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "toothache_today", "text": "Oh, I'm sorry. Before we look at times, I need to ask."},
+        {"type": "say", "line": "signs", "text": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "heard", "text": "cancel my visit and book a cleaning on Friday", "reading": {"intents": [{"id": "cancel_visit", "confidence": 1}, {"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "cleaning"}, {"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "signs", "text": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "no_signs", "text": "Good. Then I can book you a checkup, so the dentist can take a look."},
+        {"type": "say", "line": "my_visit.name.again", "text": "What name is the visit under?"}
+      ] },
+    { "event": {"type": "heard", "text": "Ana Diaz", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "find_visit", "arguments": {"name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "found", "fields": {"current_day": "thursday", "current_time": "12:00", "current_service": "cleaning"}},
+      "effects": [
+        {"type": "say", "line": "my_visit.find_visit.found", "values": {"current_day": "thursday", "current_service": "cleaning", "current_time": "12:00"}, "text": "Your cleaning is on Thursday at noon."},
+        {"type": "call", "call": "c2", "tool": "find_visit", "arguments": {"name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c2", "outcome": "found", "fields": {"current_day": "thursday", "current_time": "12:00", "current_service": "cleaning"}},
+      "effects": [
+        {"type": "say", "line": "cancel_visit.find_visit.found", "values": {"current_service": "cleaning"}, "text": "I found your cleaning."},
+        {"type": "say", "line": "cancel_visit.confirm.named", "values": {"current_day": "thursday", "current_time": "12:00", "name": "Ana Diaz"}, "text": "It's on Thursday at noon, under Ana Diaz. Shall I cancel it?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c3", "tool": "cancel_visit", "arguments": {"name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c3", "outcome": "canceled"},
+      "effects": [
+        {"type": "say", "line": "cancel_visit.do_cancel_visit.canceled", "values": {"current_day": "thursday", "current_service": "cleaning"}, "text": "Okay, the Thursday cleaning is canceled."},
+        {"type": "say", "line": "book_visit.time", "text": "What time works for you?"}
+      ] }
+  ]
+}

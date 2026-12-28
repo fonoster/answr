@@ -145,17 +145,16 @@ So `core` only asks for things, and whoever hosts it does them: the terminal, th
 with no live model, it sends `failed`.
 
 **A live turn sends the caller's words to the provider of the LLM**: the prompt of the agent, the last 40 things said, and the
-values so far, names included. The model writes one piece of what to say, or calls `hand_back` with an intent or values that it found. It
-gets no other tool, so it can't book: only the graph calls a tool.
+values so far, names included. The model writes what to say, or calls `hand_back` with an intent or values that it found, and with its
+answer to anything else. It gets no other tool, so it can't book: only the graph calls a tool.
 
-**Its piece goes between what the program says before and after it.** `ask_live` has both: `said`, with the results of this turn,
-and `asks`, with the question that follows. So the prompt says to repeat none of it and to ask nothing. In a call over audio
-the piece has until the end of what is being said, and at least 2.5 seconds. Later, the planned line is said instead.
-It decides what the answer is, with the whole prompt of the agent and the call, and not only how to word a planned one.
+**A reply has one author.** The program acts when it understood all of a sentence. If not, the live LLM gets the entire sentence, and
+nothing of it was answered before. The result of a tool can still come first. When it asks something, and nothing came first, it hears the next sentence too. When it asks nothing, the program goes on with its own
+question, which `ask_live` has in `asks`. In a call over audio it has at least 2.5 seconds. Later, the planned line is said instead.
 
 **A request that the agent can carry out is handed over at once**, also without its details, since the task asks for them. A live
 LLM that asks which day the caller wants never starts the booking. That, and how its replies begin, is only in its prompt. The
-fakes can't prove a prompt, so `go run ./internal/livecheck` has 18 sentences for the real model, and what is expected of each.
+fakes can't prove a prompt, so `go run ./internal/livecheck` has 25 sentences for the real model, and what is expected of each.
 It is a paid run.
 
 ## Understanding

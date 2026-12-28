@@ -104,7 +104,7 @@ These three keys, all required:
 - **It never has a key or an address.** Whoever runs the bundle knows how to reach the provider.
 - A bundle without the file has only its backup lines.
 - **The live LLM hands a request over as soon as it knows the topic**, also without any of its values: the flow asks for them. It
-  doesn't ask for them itself, or the flow never starts. The runtime tells it so, next to `systemPrompt`.
+  doesn't ask for them itself, or the flow never starts. It may ask what the prompt wants to know before, such as a safety question. The runtime tells it so, next to `systemPrompt`.
 
 `answr compile` writes this file, and `answr retrain` copies it.
 
@@ -254,8 +254,14 @@ More follow from the open question:
   is whether it's right: "is that right?", "yes, is that right?". "Yes, and where are you?" and "yes, can you book it?" are.
   In English the order of the words is enough, since speech to text can leave out the mark: "is that right" is a question, and
   "that is right" a yes. In Spanish "está bien" is both, so without its mark it is a yes.
-- **`left` has the caller's words that the intents and values don't explain**: "and you take Cigna". It is `off_map` for that part:
-  the rest of the reading counts, and the live model answers what was left.
+- **With no question open, each part of a sentence is matched by itself.** It is cut where a sentence ends, and at "and" or "but". Every
+  request found is in the reading, and a part of two words or more that fits nothing is `off_map`, so that nothing the caller said gets
+  lost. The whole is kept when it has as many requests, since a part can lose what "it" is, when a cut changes a value, and when a part is
+  a yes, a no or a goodbye. While a question is open, the parts count only when
+  the whole is a request, and they add something to it: "where are you, and is there parking?" But "yes, but I need a different day" is
+  one answer.
+- **`left` has the caller's words that the intents and values don't explain**: "and you take Cigna". It is `off_map` for that part.
+  A `live` handler gets the entire sentence. Without one, the rest of the reading counts.
   - A word is explained when it is in a phrasing of an intent of the reading, is part of a value, or says nothing: "please", "the".
     Two that aren't are enough, and one about when: "after", or "morning" without a time. `left` goes from the first to the last.
     A goodbye and an answer explain their own words about when: "see you later". A task never does.
@@ -412,7 +418,7 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
   | `<tool>.<outcome>` | The tool answered that in this call |
   | `slot:<name>` | The slot has a value now |
 - `again` is said in place of `line` from the second time on.
-- `live: true` gives the turn to the live model, which decides the answer. `line` is said when it fails.
+- `live: true` gives the entire sentence to the live model, which decides the answer. `line` is said when it fails.
 - **`next` says who has the word after it**, while a flow is open:
 
   | `next` | What follows |
@@ -434,8 +440,16 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
   intent: "Would you like to book a checkup?". A yes takes the value, and a no asks the question as usual. It holds for the call.
   With an `asks` in the same reply, a yes that starts a flow takes the value along.
 - `asks` is a yes or no question in place of the open one. A yes and a no are read as the intents in `yes` and `no`. When `yes` is
-  a flow, the question is left out while a task is open. Without `again` it is asked once in the call. A branch with `then: finish` can
+  a flow, the question is left out while a task is open. A branch with `then: finish` can
   have one too, as after a lookup. It agrees to nothing: no `write` follows without its own `confirm`.
+- **With `again`, that question stays open until a yes or a no**, or until the intent that its `yes` or `no` names, like the question
+  of a step. A `stop_task` closes it too. After anything else, a silence included, the agent asks it once more, with the line in
+  `again`, also while a task is open. An offer doesn't take its place. During a call, it comes before the next step.
+- **A request or a value waits for that answer**, also one of the same sentence as the intent that asks, or next to the no. Then
+  the sentences that waited are taken in the order they were said, as if the question had never been asked: a lookup interrupts the
+  task, and another task takes its place. An answer that `drops` the requests drops what waits, and so does a `stop_task`.
+- When `yes` is a flow, the question is only an offer: a request or a value goes on without its answer, and closes it.
+- **Without `again`, it is asked once in the call**, and closes with the next sentence that has an answer of its own.
 - Only `goodbye` and `thanks` have replies among the control intents. Those of a flow are said when it starts, unless
   the reply already has something. Only an `answer` can be live.
 - An intent with a `line` works as before: the open question follows.
@@ -507,13 +521,13 @@ overrides an entry only when it needs something else. The closest one wins.
   from a standard set where the prompt says nothing.
 
 **`off_map`** uses the list of the step that asked the open question, else the graph's. **The rest** is what else the sentence
-has: another flow, answers, and values that aren't `invalid`. What only
-answers the open question is taken before the handler, and another flow after it. With an `affirm` next to another flow there, nothing is left: we can't tell
+has: other flows, answers, and values that aren't `invalid`. A `live` handler gets the entire sentence, and the rest is taken only when the
+live model fails or hands it back. Any other handler says its line first, and then the rest is taken. Only a clear yes comes before it, and nothing follows `end` or `handoff`. With an `affirm` next to another flow there, nothing is left: we can't tell
 which of the two they meant. Then the open question comes back:
 
 | `then` | On a sentence off the map |
 | :--- | :--- |
-| `live` | `ask_live`, after the lines of what was understood |
+| `live` | `ask_live` with the entire sentence. Nothing of it is said, taken or looked up first, so [the reply has one author](#the-order-of-one-turn) |
 | `stay` | The line. The question stays open. It is asked again only at a `confirm` or an `offer`. With no `say`, the open question |
 | `ask` | As in a branch: the line, the `clear`. With no flow, as `stay` |
 | `finish` | The line. With a flow, a failed finish. With none, the open question |
@@ -602,7 +616,7 @@ in `say` is made, and what a reply does when it wasn't:
 - **Without the offer, the last line of the reply is said in one of its [`closing` wordings](#wordings)**, if it has any. When
   the reply would have no words at all, a flow that is over makes the offer anyway, and anything else says the line of
   `unasked.affirm`.
-- **On a silence**, the offer takes the place of the `silence` handler, once something was answered or done and with no flow open.
+- **On a silence**, the offer takes the place of the `silence` handler, once something was answered or done, with no flow open, no request that waits and no question of the live model.
   It isn't made after words of the live model, which may have asked something, nor when the last reply had it. Then the handler
   runs as always.
 - **`unasked`** is `on` for a reply that had no offer and no `common.how_help`, which asks the same. Its `then` can also be `live`: the live model knows what the "yes" or the "no"
@@ -665,7 +679,7 @@ step(graph, state, event) -> (state, effects)
 | `start` | Session begins. Context values, date, seed |
 | `heard` | A sentence and its reading: intents with confidence, values, whether it is complete. `unheard` when the last reply never reached the caller |
 | `tool_result` | Outcome and fields for a call id |
-| `live_done` | The live model answered, hands the turn back with a topic and values, or `failed`: it couldn't answer |
+| `live_done` | The live model answered with a `text`, hands the turn back with a topic and values, or both. `asks` says that its `text` asks something. Or only `failed`: it couldn't answer |
 | `interrupted` | How much of the last reply was really played |
 | `silence` | Nobody has spoken for a while. Over audio, 10 seconds after the caller heard the last word of the agent. A typed call has no such timer |
 
@@ -735,15 +749,28 @@ of [`wire.go`](wire.go).
 6. While the live model has a sentence, new sentences wait in the same way, and run in order after its `live_done`.
    - `goodbye` and `stop_task` are taken at once, and discard the sentences that wait. The answer that still comes is ignored,
      also after `end`.
-   - With a `text`, its words are said, and then **the program asks the open question**, which `ask_live` has in `asks`. So the
-     live model asks nothing. A blank `text` adds nothing, when the turn has already said something.
+   - With a `text`, its words are said, and then **the program asks the open question**, which `ask_live` has in `asks`. A blank `text` adds nothing, when the turn has already said something.
    - **When the turn has already said something, the backup line is `common.part_missed`**: after "you're all set", nobody says
      "sorry, I didn't catch that". It is optional. Without it, nothing is said about the rest.
    - With `failed`, a blank `text` when nothing was said, or something the graph can't use, the backup line is said, and then the rest runs. Here the
      open question does come back.
+   - **With `asks`, the live model asked something, so it hears the answer.** The program asks nothing, and the next sentence goes to it
+     whole, whatever its reading is. That goes on until a `live_done` without `asks`, and until then no request starts. What they say to it, in any words, is no yes and no no to a
+     question of the program, which stays open. A sentence said before it asked isn't the answer. It ends early when the program asks something, and a
+     `repeat` that it hands back asks its question again.
+   - **Nothing of a sentence that it gets is taken before it answers**, also when it gets it for an answer with `live`, so a question of a reply is still open then, and what it hands back is
+     for that one.
+   - A yes to a `confirm` or an `offer` that came with something else doesn't count, also when the live model hands back only that.
+   - With a `text`, a `repeat` is left out. With a `text` next to another `intent` or `values`, the words are said first, and then the task goes on. The answers that the reading had
+     aren't said, since the live model gave its own, and it can't have a yes to the open question.
+   - After a `failed`, a request that the caller said no to meanwhile doesn't start.
    - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a
      `deny` heard meanwhile wins over it, and so does a `deny` or a `stop_task` in the sentence itself. Then the question is asked
      again.
+   - A flow in the `intent`, or a `stop_task`, takes the place of the flows in the reading and of their values. When it is one of them,
+     the others come after it. After any other `intent`, the requests of the reading go on.
+   - When the caller has only said no since, or `stop_task`, those requests don't start. One that the `intent` names still does, unless it has no
+     `confirm` before its write. A no with a new value only corrects them.
    - **What the live model hands back belongs to the moment its sentence was said.** For a sentence that had waited:
      - It can't ask again for a flow that finished or failed since. That request is dropped, with its values.
      - It can't answer a question asked since, and `deny`, `thanks` and `goodbye` are answers too. If nothing else is left,
@@ -771,7 +798,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | # | When | Then |
 | :--- | :--- | :--- |
 | 1 | `aside`, or `complete` is false | Nothing. The host decides how long to wait |
-| 2 | The reading has `off_map`, or no intent and no value | What was understood is taken first: answers, values, and [a clear yes](#the-order-of-one-turn) with its call. Then the `off_map` handler, or the live model for [a question about what we just answered](#handlers), and then the open question. A no doesn't count. Another flow runs after it, and with an `affirm` next to it, at a `confirm` or an `offer`, there is no rest |
+| 2 | The reading has `off_map`, or no intent and no value | With a `live` handler, the live model gets the entire sentence. Without one, [a clear yes](#the-order-of-one-turn) is taken first, with its call. Then the `off_map` handler, what else was understood, and the open question. With `end` or `handoff`, nothing follows the handler. A no doesn't count. Another flow runs after it, and with an `affirm` next to it, at a `confirm` or an `offer`, there is no rest |
 | 3 | A `flow` intent that isn't the active flow | Start it, or go back to it if it was set aside. Take the values as in row 5. Walk |
 | 4 | `stop_task`, with a flow active | Drop the flow, and one set aside: `common.stopped`, then `completed.say` |
 | 5 | A value the active flow can use, and it is new, invalid or partial | Keep the good ones and walk. If one is invalid or partial, say its line and wait for that slot instead |
@@ -800,7 +827,9 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
   - A value that the other flow can use goes to it. When such a value is different from what was asked, the sentence isn't a
     yes: a lookup runs and comes back to the question, and for any other flow the question is asked again and the request
     waits. "Yes, and cancel the visit of Leo Marsh", asked about Ana Diaz, is that.
-- **A yes next to `off_map`**, at a `confirm` or an `offer`, is taken like any other, and its call goes out. What wasn't
+- **A sentence with `off_map` goes whole to a `live` handler**, also with a yes, a value or a request next to it. "Yes, and can I bring my
+  daughter?" books nothing: the live model answers, and the `confirm` is asked again. So a reply has one author, the program or the live model.
+- **Without a `live` handler, a yes next to `off_map`**, at a `confirm` or an `offer`, is taken like any other, and its call goes out. What wasn't
   understood comes after the result. It isn't taken with another value, another flow, a `deny`, a `stop_task` or a `goodbye`.
 - **A yes only confirms what was asked.** After a refused offer or `confirm`, `affirm` alone never sends a `write`: the `confirm`
   before it is asked again, or without one the open question.

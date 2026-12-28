@@ -37,6 +37,7 @@ type turn struct {
 	at      int         // the number of the sentence that runs
 	replied int         // the sentence at the open question that the live model just read. A request in it replaces the question
 	over    []spec.Over // what the reply before this sentence was about
+	answers bool        // the sentence answered a question of the live model
 	stopped bool        // a stop just took back a request, with no task open
 	freed   string      // the flow whose call, or live turn, just got its answer
 
@@ -48,7 +49,6 @@ type turn struct {
 	owed     func()     // asks the open question, which comes once nothing waits
 	ending   ending     // what owed is about, when no question is open
 	afterYes *spec.Kept // what else the caller said next to a yes, which runs once the yes has sent its call
-	doubted  bool       // afterYes is next to something else than a yes, so only a read may go out before it
 }
 
 var errNoLive = errors.New("nobody asked the live model")
@@ -132,8 +132,15 @@ func (t *turn) goAhead() error {
 		var err error
 		next, request := slices.IndexFunc(t.state.Kept, t.canRun), t.nextRequest()
 		switch {
-		case next >= 0:
+		case t.canRunHeld() && !(request >= 0 && t.state.Requests[request].At < t.state.Held[0].At):
+			err = t.runHeld()
+		case next >= 0 && !t.canRunHeld():
 			err = t.runKept(next)
+		case t.asks != nil && t.staysAsked(t.asks.Asks): // it comes before the next step, and before the live model's question
+			t.backToQuestion()
+			return nil
+		case t.state.LiveAsked: // it hears the answer first
+			return nil
 		case request >= 0:
 			err = t.startRequest(request, reading{kept: true, at: t.state.Requests[request].At})
 		case t.isHeld():
@@ -158,7 +165,7 @@ func (t *turn) goAhead() error {
 
 // moreToDo says that something the caller said can run now, so nothing is asked before it.
 func (t *turn) moreToDo() bool {
-	return t.afterYes != nil || slices.ContainsFunc(t.state.Kept, t.canRun) || t.nextRequest() >= 0
+	return t.afterYes != nil || t.canRunHeld() || slices.ContainsFunc(t.state.Kept, t.canRun) || t.nextRequest() >= 0
 }
 
 // comesFirst says that what the caller said runs before a step. What they asked for next to a yes lets the call go first. The
@@ -167,7 +174,7 @@ func (t *turn) comesFirst(step spec.Step) bool {
 	if step.Call != "" && t.isLookup(t.state.Task.Flow) {
 		return false
 	}
-	if t.afterYes != nil && step.Call != "" && !(t.doubted && t.isWrite(step)) {
+	if t.afterYes != nil && step.Call != "" {
 		return slices.ContainsFunc(t.state.Kept, t.canRun)
 	}
 	return t.moreToDo()
@@ -241,6 +248,7 @@ func (t *turn) forgetCall() {
 	}
 	if t.state.Live != nil {
 		t.state.Stale++
+		t.state.LiveAsked = false // nobody hears the answer to its question any more
 	}
 	t.state.Pending, t.state.Live, t.state.Kept = nil, nil, nil
 }

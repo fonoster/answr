@@ -183,7 +183,8 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 			intents = slices.Insert(intents, 0, spec.IntentReading{ID: deny, Confidence: 1})
 		}
 	}
-	if r.asksMore(h.Text, c.Before(), t, intents) {
+	more := r.asksMore(h.Text, c.Before(), t, intents)
+	if more {
 		intents = append(intents, spec.IntentReading{ID: spec.OffMap, Confidence: 1})
 	}
 	left, remark := r.left(h.Text, intents, values, false)
@@ -193,6 +194,11 @@ func (r *Reader) Read(ctx context.Context, c notes.Call, t spec.Turn) (spec.Read
 		if left, remark = r.left(h.Text, intents, values, true); left != "" && !(only(intents, spec.OffMap) && len(values) == 0) {
 			intents = slices.DeleteFunc(intents, func(i spec.IntentReading) bool { return i.ID == spec.OffMap }) // it says the same
 		}
+	}
+	if parts, ok, err := r.eachPart(ctx, h.Text, t, values, intents, left); err != nil {
+		return spec.Reading{}, err
+	} else if ok && !more && !r.saysAs(intents, left, parts) {
+		intents, left, remark = parts, "", false
 	}
 	out := spec.Reading{Intents: intents, Left: left, Remark: remark && (len(values) > 0 && t.Flow != "" || !only(intents, spec.OffMap, inform))}
 	if len(values) > 0 {

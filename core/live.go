@@ -7,20 +7,20 @@ import (
 	"github.com/fonoster/answr/spec"
 )
 
-// offMap runs the `off_map` handler for a sentence nobody planned, or for the part of one that we didn't understand. What we
-// did understand is taken before the live model is asked, so that it knows what the caller already heard.
+// offMap runs the `off_map` handler for a sentence nobody planned, or with a part that we didn't understand. A live model gets the
+// entire sentence. Without one, only a clear yes is taken first, and the rest after the line of the handler.
 func (t *turn) offMap(r reading) error {
 	if r.live != nil {
 		return t.liveFailed(*r.live)
-	}
-	if t.isClearYes(r) {
-		r.Intents, r.Values = without(r.Intents, offMap), t.restOf(r).Values
-		return t.before(r, func() (bool, error) { return true, t.reply(r) })
 	}
 	step := t.step(t.state.Task.Waiting.Step)
 	own := step.Handlers.OffMap
 	if t.nextOffMap(own).Then == spec.ThenLive {
 		return t.offMapLive(r, own)
+	}
+	if t.isClearYes(r) {
+		r.Intents, r.Values = without(r.Intents, offMap), t.restOf(r).Values
+		return t.before(r, func() (bool, error) { return true, t.reply(r) })
 	}
 	list, n := t.count(offMap, own, t.graph.Handlers.OffMap)
 	b := list[min(n, len(list))-1]
@@ -71,48 +71,29 @@ func (t *turn) nextOffMap(own []spec.Branch) spec.Branch {
 	return own[min(t.state.Handled[offMap], len(own)-1)]
 }
 
-// offMapLive takes what we understood of a sentence, and gives the live model what we didn't.
+// goesLive says that the live model gets this sentence, since we didn't understand all of it. Until it answers, nothing of the
+// sentence is taken, and the open question stays as it is.
+func (t *turn) goesLive(r reading) bool {
+	if r.live != nil || r.rest {
+		return false
+	}
+	return t.state.LiveAsked && !r.kept || // or it was said before the live model asked
+		r.has(offMap) && !t.asksMore(r) && t.nextOffMap(t.step(t.state.Task.Waiting.Step).Handlers.OffMap).Then == spec.ThenLive
+}
+
+// offMapLive gives the live model the entire sentence. Nothing of it is taken first, so the reply has one author.
 func (t *turn) offMapLive(r reading, own []spec.Branch) error {
-	if t.hasTask() { // what we didn't understand can still be about the open question, so the request comes after it
-		t.askOffMap(&r)
-	}
-	rest := t.keptRest(r)
-	ask := func() error {
-		list, n := t.count(offMap, own, t.graph.Handlers.OffMap)
-		b := list[min(n, len(list))-1]
-		t.giveWord(b.Next)
-		t.askLive(r, spec.LiveTurn{Rest: rest, Backup: b.Say})
-		return nil
-	}
-	if r.goesOn {
-		return ask()
-	}
-	last, answered := t.state.Reply, t.state.Answered
-	if !t.goesOn(r) {
-		t.state.Reply, t.state.Answered = nil, nil
-	}
-	t.doubted = true
-	ran := false
-	err := t.before(r, func() (_ bool, err error) {
-		ran, err = t.runRest(spec.LiveTurn{Rest: rest, Waited: r.kept})
-		return ran, err
-	})
-	t.doubted = false
-	if ran || err != nil {
-		return err
-	}
-	t.state.Reply, t.state.Answered = last, answered
-	return ask()
+	list, n := t.count(offMap, own, t.graph.Handlers.OffMap)
+	b := list[min(n, len(list))-1]
+	t.giveWord(b.Next)
+	t.askLive(r, spec.LiveTurn{Rest: t.keptRest(r), Backup: b.Say})
+	return nil
 }
 
 // before takes a part of a sentence, and puts what we didn't understand of it behind that, once a call has its result. It does
 // nothing when that part was nothing.
 func (t *turn) before(r reading, take func() (bool, error)) error {
-	return t.beforePart(r, spec.Reading{Intents: []spec.IntentReading{{ID: offMap, Confidence: 1}}, Complete: true, Remark: r.Remark}, take)
-}
-
-// beforePart is before, for any part of the sentence.
-func (t *turn) beforePart(r reading, left spec.Reading, take func() (bool, error)) error {
+	left := spec.Reading{Intents: []spec.IntentReading{{ID: offMap, Confidence: 1}}, Complete: true, Remark: r.Remark}
 	part := spec.Kept{Heard: spec.Heard{Text: r.text, Reading: left}, Over: r.over, At: r.at, Given: r.given, Part: true}
 	t.afterYes = &part
 	took, err := take()
@@ -170,14 +151,14 @@ func (t *turn) askOffMap(r *reading) bool {
 	return waits
 }
 
-// askLive gives a sentence to the live model, which says one piece of the reply: after what was said, and before the question of
-// the program.
+// askLive gives a sentence to the live model. Its words come after what was already said, such as the result of a call, and before
+// the question of the program.
 func (t *turn) askLive(r reading, live spec.LiveTurn) {
 	live.Rest.Over, live.Rest.At, live.Rest.Given, live.Rest.Task, live.Rest.Part = r.over, r.at, r.given, r.forTask, t.goesOn(r)
 	live.Rest.Heard.Reading.Remark = r.Remark
 	live.Waited, live.Task = r.kept, t.owed != nil && t.ending == afterTask && t.state.Task.Flow == ""
 	live.Next, live.Asks = t.word, t.asks
-	live.Denied = r.has(deny) || r.has(stopTask) // restOf leaves them out
+	live.Denied = r.has(deny) || r.has(stopTask) || r.has(affirm) && t.asksYes() || t.state.LiveAsked && !r.kept // none of these agrees to our question
 	t.state.Live = &live
 	ask := spec.AskLive{Text: r.text}
 	if flow := t.state.Task.Flow; flow != "" {
@@ -221,7 +202,7 @@ func (t *turn) restOf(r reading) spec.Reading {
 		return rest
 	}
 	for _, intent := range r.Intents {
-		if intent.ID == r.flow || r.flow == "" && intent.ID == t.state.Task.Flow || slices.Contains(r.answers, intent.ID) {
+		if t.graph.Intents[intent.ID].Kind == spec.KindFlow && (r.flow != "" || intent.ID == t.state.Task.Flow) || slices.Contains(r.answers, intent.ID) {
 			rest.Intents = append(rest.Intents, intent)
 		}
 	}
@@ -277,6 +258,7 @@ func (t *turn) liveDone(e spec.LiveDone) error {
 	}
 	t.freed = t.state.Task.Flow
 	live := *t.state.Live
+	t.answers, t.state.LiveAsked = t.state.LiveAsked, false
 	t.state.Live, t.word, t.asks = nil, live.Next, live.Asks
 	if !live.Waited {
 		t.replied = live.Rest.At
@@ -288,6 +270,18 @@ func (t *turn) liveDone(e spec.LiveDone) error {
 }
 
 func (t *turn) takeLive(live spec.LiveTurn, e spec.LiveDone) error {
+	if e.Intent != nil && *e.Intent == repeat && e.Text != nil && strings.TrimSpace(*e.Text) != "" {
+		e.Intent = nil // the open question comes after its words anyway
+	}
+	handsBack := e.Intent != nil && t.knows(*e.Intent) || e.Intent == nil && e.Values != nil
+	if handsBack && e.Text != nil && strings.TrimSpace(*e.Text) != "" { // its answer to what the task isn't about
+		if !live.Rest.Part {
+			t.state.Reply, t.state.Answered = nil, nil
+		}
+		t.speak(spec.Say{Text: *e.Text})
+		live.Rest.Part, live.Denied = true, true // the open question comes after its words, so it can't have a yes yet
+		return t.handedBack(live, e)
+	}
 	if live.Task {
 		t.owed, t.ending = func() { t.completed(afterTask) }, afterTask
 	}
@@ -303,15 +297,20 @@ func (t *turn) takeLive(live spec.LiveTurn, e spec.LiveDone) error {
 			t.speak(spec.Say{Text: *e.Text})
 		}
 		t.state.Answered = append(t.state.Answered, t.read(live.Rest.Heard).answers...)
+		if e.Asks {
+			t.state.LiveAsked, t.owed = true, nil
+			return nil
+		}
 		t.backToQuestion()
 		return nil
-	case e.Intent != nil && t.knows(*e.Intent), e.Intent == nil && e.Values != nil:
+	case handsBack:
 		return t.handedBack(live, e)
 	}
 	return t.liveFailed(live)
 }
 
 func (t *turn) liveFailed(live spec.LiveTurn) error {
+	t.dropRefused(&live.Rest)
 	if !live.Rest.Part {
 		t.state.Reply, t.state.Answered = nil, nil
 	}
@@ -320,6 +319,19 @@ func (t *turn) liveFailed(live spec.LiveTurn) error {
 		t.missed(live.Backup)
 	}
 	return t.restOrQuestion(live)
+}
+
+// dropRefused takes the requests out of a sentence of the live model, with their values, when the caller has only said no since. They
+// don't start. It says if there was one.
+func (t *turn) dropRefused(k *spec.Kept) bool {
+	isFlow := func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow }
+	refuses := func(k spec.Kept) bool { r := t.read(k.Heard); return t.isBareNo(r) || r.has(stopTask) }
+	said := &k.Heard.Reading
+	if !slices.ContainsFunc(said.Intents, isFlow) || !slices.ContainsFunc(t.state.Kept, refuses) {
+		return false
+	}
+	said.Intents, said.Values = slices.DeleteFunc(slices.Clone(said.Intents), isFlow), nil
+	return true
 }
 
 // missed says that there was something we didn't understand. After "you're all set", that is only the other thing they said.
@@ -340,6 +352,15 @@ func (t *turn) knows(intent string) bool {
 func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	k := live.Rest
 	said := &k.Heard.Reading
+	names := e.Intent != nil && (t.graph.Intents[*e.Intent].Kind == spec.KindFlow || *e.Intent == stopTask)
+	if f := t.read(k.Heard).flow; f != "" && names && *e.Intent != f {
+		said.Values = nil // they were for the request that we heard, and not for this
+	}
+	heard := e.Intent != nil && slices.ContainsFunc(said.Intents, func(i spec.IntentReading) bool { return i.ID == *e.Intent })
+	said.Intents = slices.DeleteFunc(slices.Clone(said.Intents), func(i spec.IntentReading) bool { // what the live model said or named wins
+		kind := t.graph.Intents[i.ID].Kind
+		return e.Text != nil && kind == spec.KindAnswer || names && kind == spec.KindFlow && !heard || e.Intent != nil && i.ID == *e.Intent
+	})
 	if len(e.Values) > 0 {
 		said.Values = e.Values
 	}
@@ -347,8 +368,12 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 		said.Intents = slices.Concat([]spec.IntentReading{{ID: *e.Intent, Confidence: 1}}, said.Intents)
 	}
 	said.Values = slices.Clone(said.Values)
+	refused := (!names || *e.Intent != t.state.Task.Flow && t.isUnconfirmed(*e.Intent)) && t.dropRefused(&k) // one with a confirm asks before it writes
 	t.askAgain(&k, live.Waited)
 	before := len(said.Intents) + len(said.Values)
+	if t.answers {
+		said.Intents = without(said.Intents, affirm, deny)
+	}
 	r := t.read(k.Heard)
 	r.kept, r.at = live.Waited, k.At
 	if r.has(stopTask) || t.isBareNo(r) {
@@ -369,7 +394,10 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	if live.Waited && !(k.Task && r.flow == "" && len(e.Values) == 0) && t.toRequests(&r, false) {
 		t.startOver(offMap)
 	}
-	if len(r.Intents)+len(r.Values) < before && saysNothing(r.Reading) {
+	if (refused || len(r.Intents)+len(r.Values) < before) && saysNothing(r.Reading) {
+		if !live.Rest.Part {
+			t.state.Reply, t.state.Answered = nil, nil
+		}
 		if t.stopped {
 			t.say(spec.LineStopped)
 		}

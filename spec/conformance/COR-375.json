@@ -1,0 +1,38 @@
+{
+  "id": "COR-375",
+  "title": "A lookup that waits for a question asks for what it needs before the task said after it",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "I have a terrible toothache", "reading": {"intents": [{"id": "toothache_today", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "toothache_today", "text": "Oh, I'm sorry. Before we look at times, I need to ask."},
+        {"type": "say", "line": "signs", "text": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "heard", "text": "When is my visit?", "reading": {"intents": [{"id": "my_visit", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "signs", "text": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "heard", "text": "I want to book a cleaning on Friday", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "values": [{"entity": "service", "value": "cleaning"}, {"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "signs", "text": "Do you have any swelling in your face, or heavy bleeding?"}
+      ] },
+    { "event": {"type": "heard", "text": "no", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "no_signs", "text": "Good. Then I can book you a checkup, so the dentist can take a look."},
+        {"type": "say", "line": "my_visit.name", "text": "What first and last name is the visit under?"}
+      ] },
+    { "event": {"type": "heard", "text": "Ana Diaz", "reading": {"intents": [{"id": "inform", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "find_visit", "arguments": {"name": "Ana Diaz"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "found", "fields": {"current_day": "thursday", "current_time": "12:00", "current_service": "cleaning"}},
+      "effects": [
+        {"type": "say", "line": "my_visit.find_visit.found", "values": {"current_day": "thursday", "current_service": "cleaning", "current_time": "12:00"}, "text": "Your cleaning is on Thursday at noon."},
+        {"type": "say", "line": "book_visit.time", "text": "What time works for you?"}
+      ] }
+  ]
+}

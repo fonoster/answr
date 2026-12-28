@@ -37,7 +37,7 @@ func (t *turn) heardMeanwhile(r reading) error {
 		switch {
 		case r.flow != "":
 			return t.enter(r)
-		case t.state.Task.Flow != "":
+		case t.state.Task.Flow != "", t.state.Task.Waiting.Stays:
 			t.stop()
 		default:
 			t.backToQuestion()
@@ -71,7 +71,14 @@ func (t *turn) unheard(r reading) error {
 	}
 	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished.
 	// "Yes, and cancel the other one" waits: the yes needs the question first.
-	handled := repeated || r.flow != "" && !r.has(affirm) && t.toRequests(&r, true)
+	handled := repeated
+	if t.mustAnswer() && !repeated && !r.has(affirm) && t.hasToWait(r) && (r.flow != "" || !r.has(stopTask)) {
+		r, handled = t.holdBack(r), true
+		r.Intents = without(r.Intents, stopTask) // it was about what waited, and they haven't heard the question
+		t.settled, t.owed = false, t.backToQuestion
+	} else if r.flow != "" && !r.has(affirm) {
+		handled = handled || t.toRequests(&r, true)
+	}
 	if finished && r.has(stopTask) {
 		r.Intents, handled = without(r.Intents, stopTask), true
 	}

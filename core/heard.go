@@ -27,6 +27,7 @@ type reading struct {
 	flow    string   // the flow it asks for, when that isn't the active one
 	answers []string // in the order of the reading
 
+	held     bool           // it waited for the answer to a question that stays open
 	kept     bool           // said during a call or a live turn, so before the open question was asked
 	corrects bool           // kept, and it had a no
 	over     []spec.Over    // kept: flows that finished since
@@ -98,21 +99,28 @@ func (r reading) has(id string) bool {
 	return slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == id })
 }
 
-// alsoAsks puts the requests after the first one of a sentence in the list, each with the values that only it can use. It
-// leaves alone a sentence whose yes isn't clear.
+// alsoAsks puts the requests after the first one of a sentence in the list, each with the values that only it can use. The open
+// task is the first one when a sentence that waited asks for it too. It leaves alone a sentence whose yes isn't clear.
 func (t *turn) alsoAsks(r *reading) {
 	if r.flow == "" || r.has(goodbye) || r.has(offMap) && r.has(affirm) && t.asksYes() {
 		return
 	}
+	first := r.flow
+	if task := t.state.Task.Flow; r.held && r.has(task) && t.hasTask() && t.waitsForTask(r.flow) && !r.has(deny) && !r.has(stopTask) {
+		first = task
+	}
 	for _, intent := range slices.Backward(r.Intents) { // each one goes before those of the same sentence
-		if flow := intent.ID; t.graph.Intents[flow].Kind == spec.KindFlow && flow != r.flow && flow != t.state.Task.Flow && t.waitsForTask(flow) {
+		if flow := intent.ID; t.graph.Intents[flow].Kind == spec.KindFlow && flow != first && flow != t.state.Task.Flow && t.waitsForTask(flow) {
 			also := *r
 			also.flow, also.Intents = flow, []spec.IntentReading{intent}
-			also.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return t.canUse(r.flow, v) || !t.canUse(flow, v) })
-			r.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return !t.canUse(r.flow, v) && t.canUse(flow, v) })
+			also.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return t.canUse(first, v) || !t.canUse(flow, v) })
+			r.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return !t.canUse(first, v) && t.canUse(flow, v) })
 			r.Intents = without(r.Intents, flow)
 			t.addRequest(also)
 		}
+	}
+	if first == t.state.Task.Flow {
+		r.flow = ""
 	}
 }
 
@@ -130,6 +138,9 @@ func (t *turn) takeBack(r reading) {
 	if waited := len(t.state.Requests); r.has(stopTask) && !t.hasTask() {
 		t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool { return !askedSince(q, r.at) })
 		t.stopped = len(t.state.Requests) < waited
+	}
+	if r.has(stopTask) && len(t.state.Held) > 0 {
+		t.state.Held, t.stopped = nil, true
 	}
 	t.forgetUnconfirmed(r.at)
 }
@@ -154,7 +165,9 @@ func (t *turn) heard(h spec.Heard) error {
 	if !meanwhile && !h.Unheard {
 		t.over, t.state.Over = t.state.Over, nil
 	}
-	t.alsoAsks(&r)
+	if meanwhile || h.Unheard && !t.mustAnswer() {
+		t.alsoAsks(&r)
+	}
 	if r.has(stopTask) || (meanwhile || h.Unheard) && t.isBareNo(r) {
 		t.takeBack(r)
 	}
@@ -189,7 +202,19 @@ func (t *turn) asksLookup(r reading) bool {
 // wins.
 func (t *turn) reply(r reading) error {
 	t.at = r.at
+	if t.goesLive(r) {
+		return t.offMapLive(r, t.step(t.state.Task.Waiting.Step).Handlers.OffMap)
+	}
+	if live := t.liveAnswers(r); len(live) > 0 && !r.has(offMap) {
+		return t.answerLive(r, live)
+	}
 	r = t.inDanger(t.answered(r))
+	if t.mustAnswer() || t.asksFirst(r) {
+		r = t.holdBack(r)
+	}
+	if !r.has(offMap) {
+		t.alsoAsks(&r)
+	}
 	if t.settled {
 		t.beginReply(r)
 		t.state.Helped, t.word, t.settled = true, spec.NextAsk, false
@@ -283,6 +308,7 @@ func (t *turn) reply(r reading) error {
 		t.backToQuestion()
 	case r.has(repeat): // row 11
 		t.repeat(last, lastAnswered)
+		t.state.LiveAsked = t.answers // its question was what they didn't hear
 	case t.offeredBack() && t.word == "" && (r.has(affirm) || r.has(t.state.Task.Flow)):
 		t.resume() // they said no to the offer, and changed their mind
 	case t.state.Task.Hold != "" && t.word == "" && (r.has(thanks) || r.has(affirm)):
@@ -362,7 +388,7 @@ func (t *turn) gotSlot() bool {
 }
 
 // goesOn says that what follows is a part of the reply so far.
-func (t *turn) goesOn(r reading) bool { return r.goesOn || r.kept && len(t.effects) > 0 }
+func (t *turn) goesOn(r reading) bool { return r.goesOn || (r.kept || r.held) && len(t.effects) > 0 }
 
 func (t *turn) goodbye() {
 	if t.graph.Intents[goodbye].Replies != nil {
@@ -443,8 +469,8 @@ func (t *turn) repeat(last []spec.Say, answered []string) {
 // backToQuestion asks the open question again, once nothing waits.
 func (t *turn) backToQuestion() {
 	switch {
-	case t.isHeld():
-		// The walk goes on after this sentence.
+	case t.isHeld() && !t.mustAnswer():
+		// The walk goes on after this sentence, or after the answer to a question that stays open.
 	case t.moreToDo():
 		if t.owed == nil {
 			t.owed = t.backToQuestion
@@ -453,7 +479,10 @@ func (t *turn) backToQuestion() {
 		ask := t.owed
 		t.owed = nil
 		ask()
-	case t.askOwn(), t.leavesRoom():
+	case t.askOwn():
+	case t.state.Task.Waiting.Stays && t.word != spec.NextHold:
+		t.sayAgain()
+	case t.leavesRoom():
 	case t.state.Task.Waiting.For == spec.WaitingQuestion:
 		t.sayAgain()
 	case t.state.Task.Waiting.Unasked != "":

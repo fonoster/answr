@@ -1,6 +1,6 @@
 {
   "id": "COR-247",
-  "title": "The live model decides an answer, after the rest of the sentence. When it fails, the planned words are said",
+  "title": "The live model decides an answer, and has the entire sentence. When it fails, the planned words are said",
   "graph": "graphs/moments.json",
   "steps": [
     { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
@@ -14,9 +14,9 @@
       ] },
     { "event": {"type": "heard", "text": "Friday, but does it hurt?", "reading": {"intents": [{"id": "hurts", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}], "complete": true, "aside": false}},
       "effects": [
-        {"type": "ask_live", "text": "Friday, but does it hurt?", "flow": "book", "asks": "What time?"}
+        {"type": "ask_live", "text": "Friday, but does it hurt?", "flow": "book"}
       ] },
-    { "event": {"type": "live_done", "text": "That's one for the doctor."},
+    { "event": {"type": "live_done", "text": "That's one for the doctor.", "values": [{"entity": "weekday", "slot": "day", "value": "friday"}]},
       "effects": [
         {"type": "say", "text": "That's one for the doctor."},
         {"type": "say", "line": "book.time", "text": "What time?"}

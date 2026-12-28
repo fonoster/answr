@@ -72,6 +72,10 @@ func TestLive(t *testing.T) {
 		{"an empty call", script(call(nil)), failed, providers.KindBadAnswer},
 		{"empty values", script(values(nil)), failed, providers.KindBadAnswer},
 		{"another tool", script(fake.Reply{ToolCalls: []fake.ToolCall{{Name: "book_visit"}}}), failed, providers.KindBadAnswer},
+		{"a question", script(fake.Reply{Content: "Any swelling?"}), spec.LiveDone{Text: pointer("Any swelling?"), Asks: true}, ""},
+		{"an answer, and a task", script(call(map[string]any{"intent": "book_visit", "say": " Parrots are welcome. "})),
+			spec.LiveDone{Text: pointer("Parrots are welcome."), Intent: pointer("book_visit")}, ""},
+		{"only words in the hand back", script(call(map[string]any{"say": "Hello."})), failed, providers.KindBadAnswer},
 		{"an unknown intent", script(call(map[string]any{"intent": "parrots"})), failed, providers.KindBadAnswer},
 		{"an unknown key", script(call(map[string]any{"intent": "hours", "why": "x"})), failed, providers.KindBadAnswer},
 		{"a slot that a tool fills", script(values(map[string]any{"offer_day": "friday"})), failed, providers.KindBadAnswer},
@@ -132,17 +136,15 @@ func TestLivePrompt(t *testing.T) {
 		}, `Today is 2026-12-21.
 Task: The caller wants to book a new visit, such as a cleaning, a checkup or whitening.
 KNOWN: {"service":"cleaning"}
+After your words, the program says: So, what day works for you?
 
 Agent: What day works for you?
-Caller: can I bring my parrot?
-
-ALREADY SAID: (nothing)
-THE PROGRAM THEN SAYS: So, what day works for you?`},
+Caller: can I bring my parrot?`},
 		"keys in order": {Turn{Ask: spec.AskLive{Text: "hi"}, Date: "2026-12-21", Known: spec.Values{"time": "09:00", "day": "friday"}},
-			"Today is 2026-12-21.\nKNOWN: {\"day\":\"friday\",\"time\":\"09:00\"}\n\nCaller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
+			"Today is 2026-12-21.\nKNOWN: {\"day\":\"friday\",\"time\":\"09:00\"}\n\nCaller: hi"},
 		"what the client adds": {Turn{Ask: spec.AskLive{Text: "hi"}, Context: "Parrots are welcome."},
-			"Caller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
-		"nothing else": {Turn{Ask: spec.AskLive{Text: "hi"}}, "Caller: hi\n\nALREADY SAID: (nothing)\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
+			"Caller: hi"},
+		"nothing else": {Turn{Ask: spec.AskLive{Text: "hi"}}, "Caller: hi"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var got providers.Request
@@ -182,14 +184,14 @@ func TestLivePart(t *testing.T) {
 		want, end string
 	}{
 		"after a yes": {spec.AskLive{Text: "yes, please. And what time do they come?", Said: []string{"You're all set.", "Friday at ten."}},
-			"It's at ten.", "ALREADY SAID: You're all set. Friday at ten.\nTHE PROGRAM THEN SAYS: (nothing: the caller has the word next)"},
+			"It's at ten.", "what time do they come?\nAgent: You're all set. Friday at ten."},
 		"nothing to add": {spec.AskLive{Text: "ok", Said: []string{"You're all set."}, Asks: pointer("Anything else?")},
-			"", "ALREADY SAID: You're all set.\nTHE PROGRAM THEN SAYS: Anything else?"},
+			"", "says: Anything else?\n\nCaller: ok\nAgent: You're all set."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, empty := range []string{"", `""`} {
 				got, _, err := Answer(t.Context(), llmFunc(func(_ context.Context, r providers.Request) (providers.Completion, error) {
-					if len(r.Tools) != 0 || strings.Contains(r.System, handBack) || !strings.HasSuffix(r.Messages[0].Text, "\n\n"+c.end) {
+					if len(r.Tools) != 0 || strings.Contains(r.System, handBack) || !strings.HasSuffix(r.Messages[0].Text, c.end) || !strings.HasSuffix(r.System, partly) {
 						t.Errorf("got %+v", r)
 					}
 					return providers.Completion{Text: cmp.Or(c.want, empty)}, nil
