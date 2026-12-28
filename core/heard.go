@@ -199,7 +199,7 @@ func (t *turn) reply(r reading) error {
 	}
 	r = t.inDanger(t.answered(r))
 	if t.held == nil && t.asksFirst(r) {
-		r = t.holdBack(r, nil)
+		r = t.holdBack(r, nil, true)
 	}
 	if !r.has(offMap) {
 		t.alsoAsks(&r)

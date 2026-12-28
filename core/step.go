@@ -244,6 +244,7 @@ func (t *turn) forgetCall() {
 	}
 	if t.state.Live != nil {
 		t.state.Stale++
+		t.state.LiveAsked = false // nobody hears the answer to its question any more
 	}
 	t.state.Pending, t.state.Live, t.state.Kept = nil, nil, nil
 }

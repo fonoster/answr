@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/fonoster/answr/spec"
@@ -42,16 +43,16 @@ func (t *turn) startRequest(i int, r reading) error {
 	q := t.state.Requests[i]
 	t.state.Requests = slices.Delete(t.state.Requests, i, i+1)
 	r.flow, r.Values = q.Flow, q.Values
-	if t.needsAnswer() { // it waits for the answer, as it does when it is said after the question
+	for j := range t.state.Requests {
+		t.state.Requests[j].Now = 0 // they didn't wait for the task before it, and wait for this one
+	}
+	if t.needsAnswer() || t.asks != nil && t.staysAsked(t.asks.Asks) { // it waits for the answer, as it does when it is said after the question
 		r.Intents = []spec.IntentReading{{ID: q.Flow, Confidence: 1}}
-		t.holdBack(r, t.state.Task.Waiting.Held)
+		t.holdBack(r, cmp.Or(t.held, t.state.Task.Waiting.Held), q.Now > 0)
 		if t.settled = false; t.owed == nil {
 			t.owed = t.backToQuestion
 		}
 		return nil
-	}
-	for j := range t.state.Requests {
-		t.state.Requests[j].Now = 0 // they didn't wait for the task before it, and wait for this one
 	}
 	if r.kept {
 		t.state.Task.Own = nil // that was said since, for a lookup

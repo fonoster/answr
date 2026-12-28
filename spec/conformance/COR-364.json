@@ -1,0 +1,40 @@
+{
+  "id": "COR-364",
+  "title": "A silence after a request said over the live model's question isn't left without a reply",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "I want to book a visit", "reading": {"intents": [{"id": "book_visit", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "book_visit.service", "text": "Is it for a cleaning, a checkup, or whitening?"}
+      ] },
+    { "event": {"type": "heard", "text": "is there parking?", "reading": {"intents": [{"id": "parking", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "answer.parking", "text": "There's free parking right behind the building."}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book_visit"}
+      ] },
+    { "event": {"type": "live_done", "text": "I'm not sure. Is it a small parrot?", "asks": true},
+      "effects": [
+        {"type": "say", "text": "I'm not sure. Is it a small parrot?"}
+      ] },
+    { "event": {"type": "heard", "text": "cancel my appointment", "reading": {"intents": [{"id": "cancel_visit", "confidence": 1}], "complete": true, "aside": false}, "unheard": true},
+      "effects": [
+        {"type": "say", "text": "I'm not sure. Is it a small parrot?"}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type": "say", "line": "common.still_there", "text": "Are you still there?"}
+      ] },
+    { "event": {"type": "silence"},
+      "effects": [
+        {"type": "say", "line": "goodbye", "text": "Thanks for calling. Have a great day!"},
+        {"type": "end"}
+      ] }
+  ]
+}

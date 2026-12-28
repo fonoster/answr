@@ -245,7 +245,7 @@ func (t *turn) answered(r reading) reading {
 	if q.Held != nil && r.has(stopTask) {
 		t.stopped, q.Held = true, nil
 	} else if t.staysOpen(r) {
-		return t.holdBack(r, q.Held) // it comes back, as the question of a step does
+		return t.holdBack(r, q.Held, true) // it comes back, as the question of a step does
 	}
 	t.state.Task.Waiting = spec.Waiting{}
 	if w := q.Instead; w != nil {
@@ -292,18 +292,34 @@ func (t *turn) staysOpen(r reading) bool {
 	return q.Stays && !offers && !r.has(deny) && !r.has(affirm) && !r.has(stopTask) && !r.has(q.Yes) && !r.has(q.No)
 }
 
-// holdBack keeps the request and the values of a sentence for after the answer to a question that stays open.
-func (t *turn) holdBack(r reading, before *spec.Reading) reading {
+// holdBack keeps the request and the values of a sentence for after the answer to a question that stays open. What waits already
+// goes as it would without the question: a lookup comes first, and another task takes the place of the one that waits, unless it
+// waits for its turn too, without now.
+func (t *turn) holdBack(r reading, before *spec.Reading, now bool) reading {
 	if r.flow == "" && len(r.Values) == 0 {
 		return r
 	}
+	isFlow := func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow }
+	isTask := func(i spec.IntentReading) bool { return isFlow(i) && !t.isLookup(i.ID) }
 	held := spec.Reading{Intents: []spec.IntentReading{}, Complete: true, Values: r.Values}
 	if before != nil {
-		held.Intents, held.Values = append(held.Intents, before.Intents...), slices.Concat(before.Values, r.Values)
+		waits := func(i spec.IntentReading) bool {
+			return slices.ContainsFunc(before.Intents, func(b spec.IntentReading) bool { return b.ID == i.ID })
+		}
+		held.Intents = append(held.Intents, before.Intents...)
+		if now && slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return isTask(i) && !waits(i) }) {
+			held.Intents = slices.DeleteFunc(held.Intents, isTask)
+		}
+		if len(held.Intents) > 0 || len(before.Intents) == 0 {
+			held.Values = slices.Concat(before.Values, r.Values)
+		}
 	}
-	isFlow := func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow }
 	for _, i := range r.Intents {
-		if isFlow(i) && !slices.ContainsFunc(held.Intents, func(h spec.IntentReading) bool { return h.ID == i.ID }) {
+		switch {
+		case !isFlow(i) || slices.ContainsFunc(held.Intents, func(h spec.IntentReading) bool { return h.ID == i.ID }):
+		case t.isLookup(i.ID):
+			held.Intents = slices.Insert(held.Intents, 0, i)
+		default:
 			held.Intents = append(held.Intents, i)
 		}
 	}
@@ -429,17 +445,4 @@ func (t *turn) staysAsked(a spec.Asks) bool {
 func (t *turn) needsAnswer() bool {
 	q := t.state.Task.Waiting
 	return q.Stays && t.graph.Intents[q.Yes].Kind != spec.KindFlow
-}
-
-// forgetHeld drops what waits for that question, when the caller stops it over the question. After a no with another request, that is
-// only a write that nobody would confirm: the no can also be an early answer.
-func (t *turn) forgetHeld(r reading) {
-	held := t.state.Task.Waiting.Held
-	if held == nil {
-		return
-	}
-	unconfirmed := slices.ContainsFunc(held.Intents, func(i spec.IntentReading) bool { return i.ID != r.flow && t.isUnconfirmed(i.ID) })
-	if r.has(stopTask) || r.has(deny) && r.flow != "" && unconfirmed {
-		t.state.Task.Waiting.Held = nil
-	}
 }
