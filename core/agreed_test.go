@@ -592,10 +592,7 @@ func handedAgreement(g *spec.Graph, s spec.State, done spec.LiveDone, no bool, b
 		return before
 	}
 	r := spec.Reading{Values: done.Values}
-	asked := slices.ContainsFunc(s.Live.Rest.Heard.Reading.Intents, func(i spec.IntentReading) bool {
-		return g.Intents[i.ID].Kind == spec.KindFlow && (done.Intent == nil || i.ID != *done.Intent)
-	})
-	if len(r.Values) == 0 && !asked { // or they were for that request
+	if len(r.Values) == 0 {
 		r.Values = s.Live.Rest.Heard.Reading.Values
 	}
 	if done.Intent != nil {
@@ -854,6 +851,9 @@ func collects(g *spec.Graph, flow string, values []spec.ValueReading) bool {
 
 // live follows a sentence that the live model hands back. Its values can run late, so nothing is certain about those slots.
 func (c *caller) live(g *spec.Graph, s spec.State, done spec.LiveDone) {
+	if s.LiveAsked && done.Intent != nil && (*done.Intent == deny || *done.Intent == affirm) {
+		done.Intent = nil // it was for the question of the live model
+	}
 	if done.Intent == nil && len(done.Values) == 0 {
 		return
 	}
@@ -869,13 +869,11 @@ func (c *caller) live(g *spec.Graph, s spec.State, done spec.LiveDone) {
 	r.Intents = append(r.Intents, slices.DeleteFunc(slices.Clone(c.asks[s.Live.Rest.Heard.Text]), func(i spec.IntentReading) bool {
 		return i.ID == s.Task.Flow || g.Intents[i.ID].Kind != spec.KindFlow || hasIntent(r, i.ID) // it is in the list already
 	})...)
-	c.owed = ""
-	said := c.saidAt[s.Live.Rest.Heard.Text]
-	read := r
-	if done.Intent != nil && !hasIntent(s.Live.Rest.Heard.Reading, *done.Intent) { // what it named takes the place of what we heard
-		read.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool { return i.ID != *done.Intent && g.Intents[i.ID].Kind == spec.KindFlow })
+	if done.Intent == nil || g.Intents[*done.Intent].Kind != spec.KindAnswer || len(done.Values) > 0 { // an answer changes no task
+		c.owed = ""
 	}
-	if hasIntent(r, stopTask) || isBareNo(g, s, read) {
+	said := c.saidAt[s.Live.Rest.Heard.Text]
+	if hasIntent(r, stopTask) || isBareNo(g, s, r) {
 		c.dropUnconfirmed(g, s, said)
 	}
 	for _, intent := range r.Intents {

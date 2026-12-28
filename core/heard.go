@@ -154,8 +154,8 @@ func (t *turn) heard(h spec.Heard) error {
 	if !meanwhile && !h.Unheard {
 		t.over, t.state.Over = t.state.Over, nil
 	}
-	if !r.has(offMap) && !t.asksFirst(r) && !t.state.LiveAsked && !t.staysOpen(r) {
-		t.alsoAsks(&r) // or the answer to a question, or to the live model, comes first
+	if meanwhile || h.Unheard {
+		t.alsoAsks(&r)
 	}
 	if r.has(stopTask) || (meanwhile || h.Unheard) && t.isBareNo(r) {
 		t.takeBack(r)
@@ -191,17 +191,18 @@ func (t *turn) asksLookup(r reading) bool {
 // wins.
 func (t *turn) reply(r reading) error {
 	t.at = r.at
-	if t.state.LiveAsked && r.live == nil && !r.rest && !r.kept { // or it was said before the live model asked
-		err := t.offMapLive(r, t.step(t.state.Task.Waiting.Step).Handlers.OffMap)
-		t.state.Live.Denied = true // whatever they said, it wasn't to our question
-		return err
+	if t.goesLive(r) {
+		return t.offMapLive(r, t.step(t.state.Task.Waiting.Step).Handlers.OffMap)
 	}
-	if t.goesLive(r) && !t.asksMore(r) {
-		return t.offMap(r)
+	if live := t.liveAnswers(r); len(live) > 0 && !r.has(offMap) {
+		return t.answerLive(r, live)
 	}
 	r = t.inDanger(t.answered(r))
 	if t.held == nil && t.asksFirst(r) {
 		r = t.holdBack(r, nil)
+	}
+	if !r.has(offMap) {
+		t.alsoAsks(&r)
 	}
 	if t.settled {
 		t.beginReply(r)

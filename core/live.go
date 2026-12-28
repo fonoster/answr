@@ -74,7 +74,11 @@ func (t *turn) nextOffMap(own []spec.Branch) spec.Branch {
 // goesLive says that the live model gets this sentence, since we didn't understand all of it. Until it answers, nothing of the
 // sentence is taken, and the open question stays as it is.
 func (t *turn) goesLive(r reading) bool {
-	return r.has(offMap) && r.live == nil && !r.rest && t.nextOffMap(t.step(t.state.Task.Waiting.Step).Handlers.OffMap).Then == spec.ThenLive
+	if r.live != nil || r.rest {
+		return false
+	}
+	return t.state.LiveAsked && !r.kept || // or it was said before the live model asked
+		r.has(offMap) && !t.asksMore(r) && t.nextOffMap(t.step(t.state.Task.Waiting.Step).Handlers.OffMap).Then == spec.ThenLive
 }
 
 // offMapLive gives the live model the entire sentence. Nothing of it is taken first, so the reply has one author.
@@ -83,9 +87,6 @@ func (t *turn) offMapLive(r reading, own []spec.Branch) error {
 	b := list[min(n, len(list))-1]
 	t.giveWord(b.Next)
 	t.askLive(r, spec.LiveTurn{Rest: t.keptRest(r), Backup: b.Say})
-	if r.has(affirm) && t.asksYes() { // it came with something else, so the open question is asked again
-		t.state.Live.Denied = true
-	}
 	return nil
 }
 
@@ -161,7 +162,7 @@ func (t *turn) askLive(r reading, live spec.LiveTurn) {
 	live.Rest.Heard.Reading.Remark = r.Remark
 	live.Waited, live.Task = r.kept, t.owed != nil && t.ending == afterTask && t.state.Task.Flow == ""
 	live.Next, live.Asks = t.word, t.asks
-	live.Denied = r.has(deny) || r.has(stopTask) // restOf leaves them out
+	live.Denied = r.has(deny) || r.has(stopTask) || r.has(affirm) && t.asksYes() || t.state.LiveAsked && !r.kept // none of these agrees to our question
 	t.state.Live = &live
 	ask := spec.AskLive{Text: r.text}
 	if flow := t.state.Task.Flow; flow != "" {
@@ -234,7 +235,6 @@ func (t *turn) runRest(live spec.LiveTurn) (bool, error) {
 	if live.Waited && !(live.Rest.Task && r.flow == "") {
 		t.toRequests(&r, false)
 	}
-	t.alsoAsks(&r)
 	if r.flow == "" && len(r.answers) == 0 && !slices.ContainsFunc(t.fit(r), t.isNew) {
 		t.learn(r)
 		return false, nil
@@ -314,10 +314,7 @@ func (t *turn) takeLive(live spec.LiveTurn, e spec.LiveDone) error {
 }
 
 func (t *turn) liveFailed(live spec.LiveTurn) error {
-	if slices.ContainsFunc(t.state.Kept, func(k spec.Kept) bool { r := t.read(k.Heard); return r.has(deny) || r.has(stopTask) }) {
-		said := &live.Rest.Heard.Reading // a request that they said no to since doesn't start
-		said.Intents = slices.DeleteFunc(slices.Clone(said.Intents), func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow })
-	}
+	t.dropRefused(&live.Rest)
 	if !live.Rest.Part {
 		t.state.Reply, t.state.Answered = nil, nil
 	}
@@ -326,6 +323,14 @@ func (t *turn) liveFailed(live spec.LiveTurn) error {
 		t.missed(live.Backup)
 	}
 	return t.restOrQuestion(live)
+}
+
+// dropRefused takes the requests out of a sentence of the live model when the caller has said no since. They don't start.
+func (t *turn) dropRefused(k *spec.Kept) {
+	if slices.ContainsFunc(t.state.Kept, func(k spec.Kept) bool { r := t.read(k.Heard); return r.has(deny) || r.has(stopTask) }) {
+		said := &k.Heard.Reading
+		said.Intents = slices.DeleteFunc(slices.Clone(said.Intents), func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow })
+	}
 }
 
 // missed says that there was something we didn't understand. After "you're all set", that is only the other thing they said.
@@ -346,14 +351,18 @@ func (t *turn) knows(intent string) bool {
 func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	k := live.Rest
 	said := &k.Heard.Reading
-	if f := t.read(k.Heard).flow; f != "" && e.Intent != nil && *e.Intent != f {
+	names := e.Intent != nil && (t.graph.Intents[*e.Intent].Kind == spec.KindFlow || *e.Intent == stopTask)
+	if f := t.read(k.Heard).flow; f != "" && names && *e.Intent != f {
 		said.Values = nil // they were for the request that we heard, and not for this
 	}
 	heard := e.Intent != nil && slices.ContainsFunc(said.Intents, func(i spec.IntentReading) bool { return i.ID == *e.Intent })
 	said.Intents = slices.DeleteFunc(slices.Clone(said.Intents), func(i spec.IntentReading) bool { // what the live model said or named wins
 		kind := t.graph.Intents[i.ID].Kind
-		return e.Text != nil && kind == spec.KindAnswer || e.Intent != nil && (kind == spec.KindFlow && !heard || i.ID == *e.Intent)
+		return e.Text != nil && kind == spec.KindAnswer || names && kind == spec.KindFlow && !heard || e.Intent != nil && i.ID == *e.Intent
 	})
+	if !names {
+		t.dropRefused(&k)
+	}
 	if len(e.Values) > 0 {
 		said.Values = e.Values
 	}
@@ -363,6 +372,9 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	said.Values = slices.Clone(said.Values)
 	t.askAgain(&k, live.Waited)
 	before := len(said.Intents) + len(said.Values)
+	if t.answers {
+		said.Intents = without(said.Intents, affirm, deny)
+	}
 	r := t.read(k.Heard)
 	r.kept, r.at = live.Waited, k.At
 	if r.has(stopTask) || t.isBareNo(r) {
@@ -393,7 +405,6 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 		t.backToQuestion()
 		return nil
 	}
-	t.alsoAsks(&r)
 	r.live, r.kept, r.goesOn, r.unnamed = &live, live.Waited, live.Rest.Part, len(e.Values) == 0
 	return t.reply(r)
 }

@@ -110,7 +110,7 @@ func (t *turn) use(id string, r *spec.Reply) {
 			put(&t.state.About, slot, id)
 		}
 	}
-	if r.Asks != nil {
+	if r.Asks != nil && !(t.asks != nil && t.staysAsked(t.asks.Asks) && t.graph.Intents[r.Asks.Yes].Kind == spec.KindFlow) { // an offer doesn't replace a question that stays open
 		t.asks = &spec.Asking{Asks: *r.Asks, Offer: r.Offer}
 	}
 	if t.giveWord(r.Next); r.Next == spec.NextHold && t.state.Task.Flow != "" {
@@ -253,11 +253,11 @@ func (t *turn) answered(r reading) reading {
 	}
 	means := ""
 	switch {
-	case r.has(deny):
+	case r.has(deny), r.has(q.No):
 		if means = q.No; q.Back && means == "" {
 			means = t.state.Task.Hold
 		}
-	case r.has(affirm):
+	case r.has(affirm), r.has(q.Yes) && t.graph.Intents[q.Yes].Kind != spec.KindFlow:
 		if means = q.Yes; q.Back {
 			t.state.Task.Hold = ""
 		}
@@ -281,7 +281,6 @@ func (t *turn) answered(r reading) reading {
 	}
 	n := t.read(spec.Heard{Text: r.text, Reading: said})
 	r.Reading, r.flow, r.answers = n.Reading, n.flow, n.answers
-	t.alsoAsks(&r)
 	t.settled = saysNothing(r.Reading)
 	return r
 }
@@ -290,7 +289,7 @@ func (t *turn) answered(r reading) reading {
 func (t *turn) staysOpen(r reading) bool {
 	q := t.state.Task.Waiting
 	offers := t.graph.Intents[q.Yes].Kind == spec.KindFlow && (r.flow != "" || len(r.Values) > 0) // they go on without the offer
-	return q.Stays && !offers && !r.has(deny) && !r.has(affirm) && !r.has(stopTask)
+	return q.Stays && !offers && !r.has(deny) && !r.has(affirm) && !r.has(stopTask) && !r.has(q.Yes) && !r.has(q.No)
 }
 
 // holdBack keeps the request and the values of a sentence for after the answer to a question that stays open.
@@ -417,4 +416,9 @@ func (t *turn) fitting(step spec.Step) (spec.Waiting, bool) {
 	w := t.question(spec.WaitingOffer, step, step.Ask, again)
 	w.Offer = spec.Values{step.Collect: value}
 	return w, true
+}
+
+// staysAsked says that a question is asked until a yes or a no, and isn't only an offer of a task.
+func (t *turn) staysAsked(a spec.Asks) bool {
+	return a.Again != "" && t.graph.Intents[a.Yes].Kind != spec.KindFlow
 }

@@ -1,0 +1,37 @@
+{
+  "id": "COR-345",
+  "title": "A no to the live model's question is none to ours",
+  "graph": "../../examples/dental/by-hand/graph.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Thanks for calling Bright Smile Dental. How can I help you?"}
+      ] },
+    { "event": {"type": "heard", "text": "I need to cancel my visit, it's for Ana Perez", "reading": {"intents": [{"id": "cancel_visit", "confidence": 1}], "values": [{"entity": "person_name", "value": "Ana Perez"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "say", "line": "cancel_visit.sure", "text": "Okay, I can help with that."},
+        {"type": "call", "call": "c1", "tool": "find_visit", "arguments": {"name": "Ana Perez"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "found", "fields": {"current_day": "thursday", "current_time": "10:00", "current_service": "cleaning"}},
+      "effects": [
+        {"type": "say", "line": "cancel_visit.find_visit.found", "values": {"current_service": "cleaning"}, "text": "I found your cleaning."},
+        {"type": "say", "line": "cancel_visit.confirm.named", "values": {"current_day": "thursday", "current_time": "10:00", "name": "Ana Perez"}, "text": "It's on Thursday at ten, under Ana Perez. Shall I cancel it?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "cancel_visit", "asks": "Shall I cancel the visit on Thursday at ten?"}
+      ] },
+    { "event": {"type": "live_done", "text": "I'm not sure. Is it a small parrot?", "asks": true},
+      "effects": [
+        {"type": "say", "text": "I'm not sure. Is it a small parrot?"}
+      ] },
+    { "event": {"type": "heard", "text": "no, he's quite big", "reading": {"intents": [{"id": "deny", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "no, he's quite big", "flow": "cancel_visit", "asks": "Shall I cancel the visit on Thursday at ten?"}
+      ] },
+    { "event": {"type": "live_done", "intent": "deny"},
+      "effects": [
+        {"type": "say", "line": "cancel_visit.confirm.again", "values": {"current_day": "thursday", "current_time": "10:00"}, "text": "Shall I cancel the visit on Thursday at ten?"}
+      ] }
+  ]
+}
