@@ -193,7 +193,9 @@ func (t *turn) reply(r reading) error {
 	t.at = r.at
 	if t.state.LiveAsked && r.live == nil && !r.rest {
 		t.state.LiveAsked = false
-		return t.offMapLive(r, t.step(t.state.Task.Waiting.Step).Handlers.OffMap)
+		err := t.offMapLive(r, t.step(t.state.Task.Waiting.Step).Handlers.OffMap)
+		t.state.Live.Denied = true // whatever they said, it wasn't to our question
+		return err
 	}
 	r = t.inDanger(t.answered(r))
 	if t.held == nil && t.asksFirst(r) {

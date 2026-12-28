@@ -77,7 +77,7 @@ func (t *turn) offMapLive(r reading, own []spec.Branch) error {
 	b := list[min(n, len(list))-1]
 	t.giveWord(b.Next)
 	t.askLive(r, spec.LiveTurn{Rest: t.keptRest(r), Backup: b.Say})
-	if r.has(affirm) { // it came with something else, so the open question is asked again
+	if r.has(affirm) && t.asksYes() { // it came with something else, so the open question is asked again
 		t.state.Live.Denied = true
 	}
 	return nil

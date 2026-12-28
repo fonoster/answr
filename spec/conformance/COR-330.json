@@ -1,0 +1,39 @@
+{
+  "id": "COR-330",
+  "title": "Any words that answer the live model's question agree to nothing of ours, also without a yes that we read",
+  "graph": "graphs/visits.json",
+  "steps": [
+    { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
+      "effects": [
+        {"type": "say", "line": "greeting", "text": "Hello."}
+      ] },
+    { "event": {"type": "heard", "text": "book Friday at nine for Ana Diaz", "reading": {"intents": [{"id": "book", "confidence": 1}], "values": [{"entity": "weekday", "value": "friday"}, {"entity": "time", "value": "09:00"}, {"entity": "person_name", "value": "Ana Diaz"}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c1", "tool": "check", "arguments": {"day": "friday", "time": "09:00"}}
+      ] },
+    { "event": {"type": "tool_result", "call": "c1", "outcome": "open"},
+      "effects": [
+        {"type": "say", "line": "book.confirm", "values": {"day": "friday", "name": "Ana Diaz", "time": "09:00"}, "text": "Friday at nine for Ana Diaz, right?"}
+      ] },
+    { "event": {"type": "heard", "text": "can I bring my parrot?", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "can I bring my parrot?", "flow": "book", "asks": "So, Friday at nine?"}
+      ] },
+    { "event": {"type": "live_done", "text": "Is it a small parrot?", "asks": true},
+      "effects": [
+        {"type": "say", "text": "Is it a small parrot?"}
+      ] },
+    { "event": {"type": "heard", "text": "it's tiny", "reading": {"intents": [{"id": "off_map", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "ask_live", "text": "it's tiny", "flow": "book", "asks": "So, Friday at nine?"}
+      ] },
+    { "event": {"type": "live_done", "intent": "affirm"},
+      "effects": [
+        {"type": "say", "line": "book.confirm.again", "values": {"day": "friday", "time": "09:00"}, "text": "So, Friday at nine?"}
+      ] },
+    { "event": {"type": "heard", "text": "yes", "reading": {"intents": [{"id": "affirm", "confidence": 1}], "complete": true, "aside": false}},
+      "effects": [
+        {"type": "call", "call": "c2", "tool": "book", "arguments": {"day": "friday", "name": "Ana Diaz", "time": "09:00"}}
+      ] }
+  ]
+}

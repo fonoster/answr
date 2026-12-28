@@ -753,9 +753,9 @@ of [`wire.go`](wire.go).
    - With `failed`, a blank `text` when nothing was said, or something the graph can't use, the backup line is said, and then the rest runs. Here the
      open question does come back.
    - **With `asks`, the live model asked something, so it hears the answer.** The program asks nothing, and the next sentence goes to it
-     whole, whatever its reading is. That goes on until a `live_done` without `asks`, and until then no request starts. A yes to its question never agrees to a question
-     of the program, which stays open.
-   - A yes that came with something else is no yes to the open question, also when the live model hands back only that.
+     whole, whatever its reading is. That goes on until a `live_done` without `asks`, and until then no request starts. What they say to it, in any words, never agrees to a
+     question of the program, which stays open.
+   - A yes to a `confirm` or an `offer` that came with something else doesn't count, also when the live model hands back only that.
    - With a `text` next to an `intent` or `values`, the words are said first, and then the task goes on. The answers that the reading had
      aren't said, since the live model gave its own, and it can't have a yes to the open question.
    - After a `failed`, a request that the caller said no to meanwhile doesn't start.

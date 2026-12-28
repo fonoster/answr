@@ -169,6 +169,7 @@ func (t *turn) ask(w spec.Waiting, line string) {
 func (t *turn) sayAgain() {
 	w := &t.state.Task.Waiting
 	w.Room, t.state.Task.Hold = false, ""
+	t.state.LiveAsked = false // the last question that they hear is ours
 	if other := t.caseOf(w.Again.Line); other != w.Again.Line {
 		t.say(w.Again.Line)
 		return
