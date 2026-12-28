@@ -140,6 +140,9 @@ func (t *turn) goAhead() error {
 			return nil
 		case request >= 0:
 			err = t.startRequest(request, reading{kept: true, at: t.state.Requests[request].At})
+		case t.isHeld() && t.mustAnswer(): // its question comes before the next step
+			t.backToQuestion()
+			return nil
 		case t.isHeld():
 			if err = t.walk(); err == nil && t.isHeld() && t.puzzled {
 				if len(t.effects) == 0 {
