@@ -331,7 +331,7 @@ func (t *turn) askOwn() bool {
 	}
 	asks, offer := t.asks.Asks, t.asks.Offer
 	t.asks = nil
-	if t.state.Task.Flow != "" && t.graph.Intents[asks.Yes].Kind == spec.KindFlow || asks.Again == "" && t.state.Times[asks.Line] > 0 {
+	if (t.state.Task.Flow != "" || t.state.Task.Waiting.Stays) && t.graph.Intents[asks.Yes].Kind == spec.KindFlow || asks.Again == "" && t.state.Times[asks.Line] > 0 {
 		return false
 	}
 	t.askInstead(asks.Line, asks.Again, spec.Waiting{Yes: asks.Yes, No: asks.No, Offer: offer})
@@ -343,7 +343,9 @@ func (t *turn) askInstead(line, again string, w spec.Waiting) {
 	q := t.question(spec.WaitingQuestion, spec.Step{}, line, again)
 	q.Yes, q.No, q.Back, q.Offer, q.Stays = w.Yes, w.No, w.Back, w.Offer, again != ""
 	if q.Stays {
-		q.Held = t.held
+		if q.Held = t.held; q.Held == nil {
+			q.Held = t.state.Task.Waiting.Held // it waits for this one now
+		}
 	}
 	if open := t.state.Task.Waiting; open.For != "" && open.For != spec.WaitingQuestion {
 		q.Instead = &open

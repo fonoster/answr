@@ -443,7 +443,8 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
   a flow, the question is left out while a task is open. A branch with `then: finish` can
   have one too, as after a lookup. It agrees to nothing: no `write` follows without its own `confirm`.
 - **With `again`, that question stays open until a yes or a no**, or until the intent that its `yes` or `no` names, like the question of a step.
-  A silence doesn't close it, and an offer in the same reply doesn't take its place. After anything else, the agent asks it once
+  A silence doesn't close it, and an offer in the same reply or in a later one doesn't take its place. When it is asked by another reply,
+  what waits for it still does. After anything else, the agent asks it once
   more, with the line in `again`, also while a task is open. A request or a value waits for the answer, and then goes on, also one of the same sentence as the
   intent that asks. An answer that `drops` the requests drops those too, and a
   `stop_task` drops them with the question. When `yes` is a flow, the question is only an offer: a
@@ -764,7 +765,8 @@ of [`wire.go`](wire.go).
      aren't said, since the live model gave its own, and it can't have a yes to the open question.
    - After a `failed`, a request that the caller said no to meanwhile doesn't start.
    - With an `intent` or `values`, the sentence takes the turn table again. A flow in the `intent`, or a `stop_task`, takes the place of the flows in the reading and of their values. When it is one of them, the others
-     come after it. After any other `intent`, the requests of the reading go on. That can be a yes to the open question. But a
+     come after it. After any other `intent`, the requests of the reading go on,
+     unless the caller said no since. Then one that has no `confirm` before its write doesn't start either when the `intent` names it. That can be a yes to the open question. But a
      `deny` heard meanwhile wins over it, and so does a `deny` or a `stop_task` in the sentence itself. Then the question is asked
      again.
    - **What the live model hands back belongs to the moment its sentence was said.** For a sentence that had waited:

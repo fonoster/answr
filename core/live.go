@@ -360,18 +360,23 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 		kind := t.graph.Intents[i.ID].Kind
 		return e.Text != nil && kind == spec.KindAnswer || names && kind == spec.KindFlow && !heard || e.Intent != nil && i.ID == *e.Intent
 	})
-	if !names {
-		t.dropRefused(&k)
-	}
 	if len(e.Values) > 0 {
 		said.Values = e.Values
 	}
 	if e.Intent != nil {
 		said.Intents = slices.Concat([]spec.IntentReading{{ID: *e.Intent, Confidence: 1}}, said.Intents)
 	}
-	said.Values = slices.Clone(said.Values)
+	named := len(said.Intents)
+	refused := func(k spec.Kept) bool { r := t.read(k.Heard); return t.isBareNo(r) || r.has(stopTask) }
+	if !names || *e.Intent != t.state.Task.Flow && t.isUnconfirmed(*e.Intent) && slices.ContainsFunc(t.state.Kept, refused) {
+		t.dropRefused(&k) // a request with a confirm asks before it writes
+	}
+	refusals := named - len(said.Intents) // we did understand those
+	if said.Values = slices.Clone(said.Values); refusals > 0 {
+		said.Values = nil // they were for the request
+	}
 	t.askAgain(&k, live.Waited)
-	before := len(said.Intents) + len(said.Values)
+	before := len(said.Intents) + len(said.Values) + refusals
 	if t.answers {
 		said.Intents = without(said.Intents, affirm, deny)
 	}
