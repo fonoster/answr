@@ -135,7 +135,7 @@ func (t *turn) note(r reading) {
 			}
 		}
 		if i.Drops != nil && t.state.Dropped != id {
-			t.state.Dropped, t.state.Requests = id, nil
+			t.state.Dropped, t.state.Requests, t.state.Held = id, nil, nil
 			t.drop()
 		}
 	}
@@ -161,6 +161,10 @@ func (t *turn) clear(id string, slots []string) {
 // open: its call would only go out once more.
 func (t *turn) walkFrom(slot string) {
 	w := t.state.Task.Waiting
+	if t.needsAnswer() {
+		t.state.Task.Waiting.Instead = nil // so it walks after the answer
+		return
+	}
 	if w.For != "" && t.collects(slot) && (w.For != spec.WaitingOffer || t.step(w.Step).Call == "") {
 		t.hold()
 		t.state.Task.Before = &w
@@ -242,10 +246,8 @@ func (t *turn) answered(r reading) reading {
 	if q.For != spec.WaitingQuestion || len(r.Values) == 0 && (r.has(offMap) || r.only(repeat, greet, inform)) {
 		return r
 	}
-	if q.Held != nil && r.has(stopTask) {
-		t.stopped, q.Held = true, nil
-	} else if t.staysOpen(r) {
-		return t.holdBack(r, q.Held, true) // it comes back, as the question of a step does
+	if t.staysOpen(r) {
+		return r // it comes back, as the question of a step does
 	}
 	t.state.Task.Waiting = spec.Waiting{}
 	if w := q.Instead; w != nil {
@@ -272,15 +274,14 @@ func (t *turn) answered(r reading) reading {
 	}
 	said := r.Reading
 	said.Intents = without(said.Intents, affirm, deny, inform)
-	if q.Held != nil {
-		said.Intents = slices.Concat(said.Intents, q.Held.Intents)
-		said.Values = slices.Concat(q.Held.Values, said.Values)
-	}
 	if means != "" {
 		said.Intents = append([]spec.IntentReading{{ID: means, Confidence: 1}}, without(said.Intents, means)...)
 	}
 	n := t.read(spec.Heard{Text: r.text, Reading: said})
 	r.Reading, r.flow, r.answers = n.Reading, n.flow, n.answers
+	if q.Stays && t.moreToDo() {
+		r = t.holdBack(r) // behind what waits
+	}
 	t.settled = saysNothing(r.Reading)
 	return r
 }
@@ -292,44 +293,51 @@ func (t *turn) staysOpen(r reading) bool {
 	return q.Stays && !offers && !r.has(deny) && !r.has(affirm) && !r.has(stopTask) && !r.has(q.Yes) && !r.has(q.No)
 }
 
-// holdBack keeps the request and the values of a sentence for after the answer to a question that stays open. What waits already
-// goes as it would without the question: a lookup comes first, and another task takes the place of the one that waits, unless it
-// waits for its turn too, without now.
-func (t *turn) holdBack(r reading, before *spec.Reading, now bool) reading {
+// holdBack keeps the request and the values of a sentence for after the answer to a question that stays open.
+func (t *turn) holdBack(r reading) reading {
 	if r.flow == "" && len(r.Values) == 0 {
 		return r
 	}
 	isFlow := func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow }
-	isTask := func(i spec.IntentReading) bool { return isFlow(i) && !t.isLookup(i.ID) }
-	held := spec.Reading{Intents: []spec.IntentReading{}, Complete: true, Values: r.Values}
-	if before != nil {
-		waits := func(i spec.IntentReading) bool {
-			return slices.ContainsFunc(before.Intents, func(b spec.IntentReading) bool { return b.ID == i.ID })
-		}
-		held.Intents = append(held.Intents, before.Intents...)
-		if now && slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return isTask(i) && !waits(i) }) {
-			held.Intents = slices.DeleteFunc(held.Intents, isTask)
-		}
-		if len(held.Intents) > 0 || len(before.Intents) == 0 {
-			held.Values = slices.Concat(before.Values, r.Values)
-		}
+	held := spec.Reading{Intents: slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool { return !isFlow(i) }), Values: r.Values, Complete: true}
+	if len(held.Intents) == 0 {
+		held.Intents = []spec.IntentReading{{ID: inform, Confidence: 1}}
 	}
-	for _, i := range r.Intents {
-		switch {
-		case !isFlow(i) || slices.ContainsFunc(held.Intents, func(h spec.IntentReading) bool { return h.ID == i.ID }):
-		case t.isLookup(i.ID):
-			held.Intents = slices.Insert(held.Intents, 0, i)
-		default:
-			held.Intents = append(held.Intents, i)
-		}
+	i := slices.IndexFunc(t.state.Held, func(k spec.Kept) bool { return k.At > r.at }) // the live model answers later
+	if i < 0 {
+		i = len(t.state.Held)
 	}
-	t.held = &held
-	if t.state.Task.Waiting.Stays {
-		t.state.Task.Waiting.Held = &held
-	}
+	t.state.Held = slices.Insert(t.state.Held, i, spec.Kept{Heard: spec.Heard{Text: r.text, Reading: held}, At: r.at, Given: r.given})
 	r.Intents, r.Values, r.flow = without(slices.DeleteFunc(slices.Clone(r.Intents), isFlow), inform), nil, ""
 	t.settled = saysNothing(r.Reading)
 	return r
+}
+
+func (t *turn) canRunHeld() bool {
+	return len(t.state.Held) > 0 && !t.mustAnswer() && !t.state.LiveAsked
+}
+
+// runHeld takes the first sentence that waited for the answer to a question, as if that question had never been asked: a lookup
+// interrupts the task, and another task takes its place.
+func (t *turn) runHeld() error {
+	k := t.state.Held[0]
+	t.state.Held = t.state.Held[1:]
+	r := t.read(k.Heard)
+	r.kept, r.at, r.given = true, k.At, k.Given
+	if r.only(inform) && !slices.ContainsFunc(t.fit(r), t.isNew) {
+		t.learn(r)
+		return nil
+	}
+	if step, _ := t.next(); step.Collect != "" && t.isLookup(t.state.Task.Flow) { // it asks for that first
+		if t.did(); t.isAside(r.flow) {
+			r.flow, r.Intents = "", []spec.IntentReading{{ID: inform, Confidence: 1}}
+		}
+		t.alsoAsks(&r)
+		if t.toRequests(&r, !t.waitsAgain(r)); saysNothing(r.Reading) || len(r.Values) == 0 && r.only(inform) {
+			return nil
+		}
+	}
+	return t.reply(r)
 }
 
 // asksFirst says that a reply of this sentence asks a question that stays open.
@@ -358,11 +366,6 @@ func (t *turn) askOwn() bool {
 func (t *turn) askInstead(line, again string, w spec.Waiting) {
 	q := t.question(spec.WaitingQuestion, spec.Step{}, line, again)
 	q.Yes, q.No, q.Back, q.Offer, q.Stays = w.Yes, w.No, w.Back, w.Offer, again != ""
-	if q.Stays {
-		if q.Held = t.held; q.Held == nil {
-			q.Held = t.state.Task.Waiting.Held // it waits for this one now
-		}
-	}
 	if open := t.state.Task.Waiting; open.For != "" && open.For != spec.WaitingQuestion {
 		q.Instead = &open
 	} else {
@@ -445,4 +448,9 @@ func (t *turn) staysAsked(a spec.Asks) bool {
 func (t *turn) needsAnswer() bool {
 	q := t.state.Task.Waiting
 	return q.Stays && t.graph.Intents[q.Yes].Kind != spec.KindFlow
+}
+
+// mustAnswer says that such a question is open, or comes at the end of this reply.
+func (t *turn) mustAnswer() bool {
+	return t.needsAnswer() || t.asks != nil && t.staysAsked(t.asks.Asks)
 }

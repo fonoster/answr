@@ -442,15 +442,13 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
 - `asks` is a yes or no question in place of the open one. A yes and a no are read as the intents in `yes` and `no`. When `yes` is
   a flow, the question is left out while a task is open. A branch with `then: finish` can
   have one too, as after a lookup. It agrees to nothing: no `write` follows without its own `confirm`.
-- **With `again`, that question stays open until a yes or a no**, or until the intent that its `yes` or `no` names, like the question of a step.
-  A silence doesn't close it, and an offer in the same reply or in a later one doesn't take its place. When it is asked by another reply,
-  what waits for it still does, and so does a request said over it. What waits goes as it would without the question: a lookup comes first,
-  another task takes the place of the one that waits, and a `stop_task` drops it. During a call of a task, the question comes before the next step, unless the
-  caller says something else before the result. After anything else, the agent asks it once
-  more, with the line in `again`, also while a task is open. A request or a value waits for the answer, and then goes on, also one of the same sentence as the
-  intent that asks. An answer that `drops` the requests drops those too, and a
-  `stop_task` drops them with the question. When `yes` is a flow, the question is only an offer: a
-  request or a value goes on without its answer, and closes it.
+- **With `again`, that question stays open until a yes or a no**, or until the intent that its `yes` or `no` names, like the question
+  of a step. A `stop_task` closes it too. After anything else, a silence included, the agent asks it once more, with the line in
+  `again`, also while a task is open. An offer doesn't take its place. During a call, it comes before the next step.
+- **A request or a value waits for that answer**, also one of the same sentence as the intent that asks, or next to the no. Then
+  the sentences that waited are taken in the order they were said, as if the question had never been asked: a lookup interrupts the
+  task, and another task takes its place. An answer that `drops` the requests drops what waits, and so does a `stop_task`.
+- When `yes` is a flow, the question is only an offer: a request or a value goes on without its answer, and closes it.
 - **Without `again`, it is asked once in the call**, and closes with the next sentence that has an answer of its own.
 - Only `goodbye` and `thanks` have replies among the control intents. Those of a flow are said when it starts, unless
   the reply already has something. Only an `answer` can be live.

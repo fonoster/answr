@@ -1,6 +1,6 @@
 {
   "id": "COR-363",
-  "title": "A lookup comes before the task that waits for a question, and then the task goes on",
+  "title": "A lookup that waits for a question interrupts the task that waits, and then the task goes on",
   "graph": "../../examples/dental/by-hand/graph.json",
   "steps": [
     { "event": {"type": "start", "date": "2026-12-21", "seed": 1},
@@ -24,7 +24,7 @@
     { "event": {"type": "tool_result", "call": "c1", "outcome": "found", "fields": {"first_time": "11:00"}},
       "effects": [
         {"type": "say", "line": "find_opening.first_opening.found", "values": {"day": "friday", "time": "11:00"}, "text": "The first open time on Friday is eleven."},
-        {"type": "call", "call": "c2", "tool": "check_availability", "arguments": {"day": "friday", "time": "11:00"}}
+        {"type": "say", "line": "book_visit.time", "text": "What time works for you?"}
       ] }
   ]
 }

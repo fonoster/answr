@@ -1,7 +1,6 @@
 package core
 
 import (
-	"cmp"
 	"slices"
 
 	"github.com/fonoster/answr/spec"
@@ -23,8 +22,11 @@ func (t *turn) waitsBehind(r reading) bool {
 
 // nextRequest finds the request that can start, or -1: one that doesn't wait, else the first once no task is open. One said
 // during a lookup that interrupted nothing doesn't wait for more than its call. A lookup that has made no call
-// yet comes first, unless they asked for the request in place of its question.
+// yet comes first, unless they asked for the request in place of its question. None can before a question that stays open.
 func (t *turn) nextRequest() int {
+	if t.mustAnswer() {
+		return -1
+	}
 	flow := t.state.Task.Flow
 	replaces := func(q spec.Request) bool { return askedIn(q, t.replied) }
 	if step, _ := t.next(); len(t.state.Requests) == 0 ||
@@ -45,14 +47,6 @@ func (t *turn) startRequest(i int, r reading) error {
 	r.flow, r.Values = q.Flow, q.Values
 	for j := range t.state.Requests {
 		t.state.Requests[j].Now = 0 // they didn't wait for the task before it, and wait for this one
-	}
-	if t.needsAnswer() || t.asks != nil && t.staysAsked(t.asks.Asks) { // it waits for the answer, as it does when it is said after the question
-		r.Intents = []spec.IntentReading{{ID: q.Flow, Confidence: 1}}
-		t.holdBack(r, cmp.Or(t.held, t.state.Task.Waiting.Held), q.Now > 0)
-		if t.settled = false; t.owed == nil {
-			t.owed = t.backToQuestion
-		}
-		return nil
 	}
 	if r.kept {
 		t.state.Task.Own = nil // that was said since, for a lookup

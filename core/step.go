@@ -41,11 +41,10 @@ type turn struct {
 	stopped bool        // a stop just took back a request, with no task open
 	freed   string      // the flow whose call, or live turn, just got its answer
 
-	word      string        // who has the word next. "" asks the open question
-	asks      *spec.Asking  // the question of a reply, which comes in place of the open one
-	settled   bool          // they only answered a question that agrees to nothing
-	held      *spec.Reading // what waits for the answer to a question that stays open
-	forbidden bool          // they asked for a flow, and none can start
+	word      string       // who has the word next. "" asks the open question
+	asks      *spec.Asking // the question of a reply, which comes in place of the open one
+	settled   bool         // they only answered a question that agrees to nothing
+	forbidden bool         // they asked for a flow, and none can start
 
 	owed     func()     // asks the open question, which comes once nothing waits
 	ending   ending     // what owed is about, when no question is open
@@ -133,7 +132,9 @@ func (t *turn) goAhead() error {
 		var err error
 		next, request := slices.IndexFunc(t.state.Kept, t.canRun), t.nextRequest()
 		switch {
-		case next >= 0:
+		case t.canRunHeld() && !(request >= 0 && t.state.Requests[request].At < t.state.Held[0].At):
+			err = t.runHeld()
+		case next >= 0 && !t.canRunHeld():
 			err = t.runKept(next)
 		case t.state.LiveAsked: // it hears the answer first
 			return nil
@@ -161,7 +162,7 @@ func (t *turn) goAhead() error {
 
 // moreToDo says that something the caller said can run now, so nothing is asked before it.
 func (t *turn) moreToDo() bool {
-	return t.afterYes != nil || slices.ContainsFunc(t.state.Kept, t.canRun) || t.nextRequest() >= 0
+	return t.afterYes != nil || t.canRunHeld() || slices.ContainsFunc(t.state.Kept, t.canRun) || t.nextRequest() >= 0
 }
 
 // comesFirst says that what the caller said runs before a step. What they asked for next to a yes lets the call go first. The

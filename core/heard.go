@@ -98,21 +98,28 @@ func (r reading) has(id string) bool {
 	return slices.ContainsFunc(r.Intents, func(i spec.IntentReading) bool { return i.ID == id })
 }
 
-// alsoAsks puts the requests after the first one of a sentence in the list, each with the values that only it can use. It
-// leaves alone a sentence whose yes isn't clear.
+// alsoAsks puts the requests after the first one of a sentence in the list, each with the values that only it can use. The open
+// task is the first one when a sentence that waited asks for it too. It leaves alone a sentence whose yes isn't clear.
 func (t *turn) alsoAsks(r *reading) {
 	if r.flow == "" || r.has(goodbye) || r.has(offMap) && r.has(affirm) && t.asksYes() {
 		return
 	}
+	first := r.flow
+	if task := t.state.Task.Flow; r.kept && r.has(task) && t.hasTask() && t.waitsForTask(r.flow) && !r.has(deny) && !r.has(stopTask) {
+		first = task
+	}
 	for _, intent := range slices.Backward(r.Intents) { // each one goes before those of the same sentence
-		if flow := intent.ID; t.graph.Intents[flow].Kind == spec.KindFlow && flow != r.flow && flow != t.state.Task.Flow && t.waitsForTask(flow) {
+		if flow := intent.ID; t.graph.Intents[flow].Kind == spec.KindFlow && flow != first && flow != t.state.Task.Flow && t.waitsForTask(flow) {
 			also := *r
 			also.flow, also.Intents = flow, []spec.IntentReading{intent}
-			also.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return t.canUse(r.flow, v) || !t.canUse(flow, v) })
-			r.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return !t.canUse(r.flow, v) && t.canUse(flow, v) })
+			also.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return t.canUse(first, v) || !t.canUse(flow, v) })
+			r.Values = slices.DeleteFunc(slices.Clone(r.Values), func(v spec.ValueReading) bool { return !t.canUse(first, v) && t.canUse(flow, v) })
 			r.Intents = without(r.Intents, flow)
 			t.addRequest(also)
 		}
+	}
+	if first == t.state.Task.Flow {
+		r.flow = ""
 	}
 }
 
@@ -130,6 +137,9 @@ func (t *turn) takeBack(r reading) {
 	if waited := len(t.state.Requests); r.has(stopTask) && !t.hasTask() {
 		t.state.Requests = slices.DeleteFunc(t.state.Requests, func(q spec.Request) bool { return !askedSince(q, r.at) })
 		t.stopped = len(t.state.Requests) < waited
+	}
+	if r.has(stopTask) && len(t.state.Held) > 0 {
+		t.state.Held, t.stopped = nil, true
 	}
 	t.forgetUnconfirmed(r.at)
 }
@@ -154,7 +164,7 @@ func (t *turn) heard(h spec.Heard) error {
 	if !meanwhile && !h.Unheard {
 		t.over, t.state.Over = t.state.Over, nil
 	}
-	if meanwhile || h.Unheard {
+	if meanwhile || h.Unheard && !t.mustAnswer() {
 		t.alsoAsks(&r)
 	}
 	if r.has(stopTask) || (meanwhile || h.Unheard) && t.isBareNo(r) {
@@ -198,8 +208,8 @@ func (t *turn) reply(r reading) error {
 		return t.answerLive(r, live)
 	}
 	r = t.inDanger(t.answered(r))
-	if t.held == nil && t.asksFirst(r) {
-		r = t.holdBack(r, nil, true)
+	if t.mustAnswer() || t.asksFirst(r) {
+		r = t.holdBack(r)
 	}
 	if !r.has(offMap) {
 		t.alsoAsks(&r)
@@ -458,7 +468,7 @@ func (t *turn) repeat(last []spec.Say, answered []string) {
 // backToQuestion asks the open question again, once nothing waits.
 func (t *turn) backToQuestion() {
 	switch {
-	case t.isHeld() && !(t.asks != nil && t.staysAsked(t.asks.Asks)):
+	case t.isHeld() && !t.mustAnswer():
 		// The walk goes on after this sentence, or after the answer to a question that stays open.
 	case t.moreToDo():
 		if t.owed == nil {

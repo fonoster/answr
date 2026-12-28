@@ -26,6 +26,8 @@ type State struct {
 	Heard   int          `json:"heard,omitzero"` // how many sentences we heard, for their numbers
 	Kept    []Kept       `json:"kept,omitzero"`  // sentences that wait for the pending call, the live model, or the flow set aside
 
+	Held []Kept `json:"held,omitzero"` // sentences that wait for the answer to a question that stays open
+
 	Requests []Request      `json:"requests,omitzero"` // what the caller asked for and hasn't started, in order
 	Owned    map[string]int `json:"owned,omitzero"`    // slot to how many sentences we had heard when a request with this value of its own started
 
@@ -95,7 +97,6 @@ type Waiting struct {
 	Yes     string   `json:"yes,omitzero"`     // only for a question: the intent that a yes stands for
 	No      string   `json:"no,omitzero"`      // the same for a no
 	Stays   bool     `json:"stays,omitzero"`   // only for a question: it has an `again`, so it stays open until a yes or a no
-	Held    *Reading `json:"held,omitzero"`    // only with Stays: the request and the values that wait for its answer
 	Instead *Waiting `json:"instead,omitzero"` // only for a question: the one it was asked in place of
 
 	Unasked string `json:"unasked,omitzero"` // a line that asks this once nothing waits: nobody heard the question yet
@@ -178,6 +179,7 @@ func (s State) Clone() State {
 	s.Unsure = slices.Clone(s.Unsure)
 	s.Late = slices.Clone(s.Late)
 	s.Kept = slices.Clone(s.Kept)
+	s.Held = slices.Clone(s.Held)
 	s.Owned = maps.Clone(s.Owned)
 	s.Requests = slices.Clone(s.Requests)
 	for i := range s.Requests {

@@ -27,7 +27,6 @@ func (t *turn) heardMeanwhile(r reading) error {
 		})
 		t.state.Kept = []spec.Kept{{Heard: spec.Heard{Text: r.text, Reading: r.Reading}, At: r.at}}
 	case r.has(stopTask):
-		t.state.Task.Waiting.Held = nil
 		forAside := slices.DeleteFunc(slices.Clone(t.state.Kept), t.canRun)
 		t.forgetCall()
 		if t.isAside(r.flow) {
@@ -53,9 +52,6 @@ func (t *turn) heardMeanwhile(r reading) error {
 // comes back in full. What the reply said about a finished task is said again first, or nobody would know it was done.
 func (t *turn) unheard(r reading) error {
 	repeated := t.forgetRepeated(&r)
-	if r.has(stopTask) {
-		t.state.Task.Waiting.Held = nil
-	}
 	last, answered := t.state.Reply, t.state.Answered
 	t.state.Reply, t.state.Answered = nil, nil
 	if t.isHeld() && len(r.Intents) > 0 && saysNothing(r.Reading, meaningless...) {
@@ -75,7 +71,14 @@ func (t *turn) unheard(r reading) error {
 	}
 	// No call is pending, so a request has nothing to wait for, and a stop is too late for what is finished.
 	// "Yes, and cancel the other one" waits: the yes needs the question first.
-	handled := repeated || r.flow != "" && !r.has(affirm) && t.toRequests(&r, true)
+	handled := repeated
+	if t.mustAnswer() && !repeated && !r.has(affirm) && (r.flow != "" || len(r.Values) > 0 && !r.has(stopTask)) {
+		r, handled = t.holdBack(r), true
+		r.Intents = without(r.Intents, stopTask) // it was about what waited, and they haven't heard the question
+		t.settled, t.owed = false, t.backToQuestion
+	} else if r.flow != "" && !r.has(affirm) {
+		handled = handled || t.toRequests(&r, true)
+	}
 	if finished && r.has(stopTask) {
 		r.Intents, handled = without(r.Intents, stopTask), true
 	}
