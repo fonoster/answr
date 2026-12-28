@@ -37,6 +37,7 @@ func randomSession(t *testing.T, g *spec.Graph, random *rand.Rand) bool {
 	}
 	calls, wrote := map[string]string{}, false // tool by call id
 	sent, unsure := map[string]spec.Call{}, map[string]bool{}
+	elsewhere := false // the live model has a sentence that was no answer to a question of a task
 	for range 60 {
 		e := randomEvent(g, s, calls, random)
 		next, effects, err := pureStep(t, g, s, e)
@@ -55,7 +56,15 @@ func randomSession(t *testing.T, g *spec.Graph, random *rand.Rand) bool {
 		if r, ok := e.(spec.ToolResult); ok && g.Tools[calls[r.Call]].Effect == spec.EffectWrite {
 			wrote = true
 		}
+		if _, ok := e.(spec.Heard); ok {
+			elsewhere = !busy(s) && len(s.Kept) == 0 && next.Live != nil && (s.LiveAsked && s.Task.Waiting.For != "" || s.Task.Waiting.For == spec.WaitingQuestion)
+		} else if _, ok := e.(spec.LiveDone); !ok {
+			elsewhere = false
+		}
 		for _, effect := range effects {
+			if c, ok := effect.(spec.Call); ok && elsewhere && g.Tools[c.Tool].Effect == spec.EffectWrite {
+				t.Fatalf("%s goes out after %s, but nobody agreed to it in %s", c.Tool, encode(t, e), encode(t, s))
+			}
 			if line, ok := effect.(spec.Say); ok && line.Text == "" {
 				t.Fatalf("nothing is said after %s", encode(t, e))
 			}
@@ -81,7 +90,7 @@ func matters(s spec.State, e spec.Event) bool {
 	case spec.ToolResult:
 		return s.Pending != nil && e.Call == s.Pending.ID
 	case spec.LiveDone:
-		return s.Stale == 0
+		return s.Stale == 0 && !(s.Live != nil && s.Live.Rest.Part) // or the same reply already said something
 	}
 	return false
 }
@@ -125,6 +134,29 @@ func randomEvent(g *spec.Graph, s spec.State, calls map[string]string, random *r
 		slot := pick(slices.Sorted(maps.Keys(g.Slots)), random)
 		return sentence([]string{inform}, spec.ValueReading{Entity: g.Slots[slot].Entity, Value: valueOf(g, slot, random)})
 	}
+	if !busy(s) && (s.LiveAsked || s.Task.Waiting.For == spec.WaitingQuestion) && random.IntN(2) == 0 { // "no, and can I bring my parrot on Friday?"
+		var values []spec.ValueReading
+		for range random.IntN(3) {
+			values = append(values, randomValue(g, random))
+		}
+		return sentence([]string{pick([]string{affirm, deny, inform}, random), offMap}, values...)
+	}
+	if s.Task.Waiting.For == spec.WaitingConfirm && random.IntN(3) == 0 { // a toothache, at "shall I book it?"
+		asking := slices.DeleteFunc(slices.Sorted(maps.Keys(g.Intents)), func(id string) bool {
+			return !slices.ContainsFunc(g.Intents[id].Replies, func(r spec.Reply) bool { return r.Asks != nil })
+		})
+		if len(asking) > 0 {
+			return sentence([]string{pick(asking, random)})
+		}
+	}
+	if !busy(s) && s.Task.Flow == "" && random.IntN(4) == 0 { // every detail at once, which soon gets to the question before a write
+		flows := slices.DeleteFunc(slices.Sorted(maps.Keys(g.Intents)), func(id string) bool { return g.Intents[id].Kind != spec.KindFlow })
+		var values []spec.ValueReading
+		for _, slot := range slices.Sorted(maps.Keys(g.Slots)) {
+			values = append(values, spec.ValueReading{Entity: g.Slots[slot].Entity, Slot: &slot, Value: valueOf(g, slot, random)})
+		}
+		return sentence([]string{pick(flows, random)}, values...)
+	}
 	intents := slices.Sorted(maps.Keys(g.Intents))
 	intents = append(intents, offMap, affirm, affirm, affirm, affirm, deny, stopTask, repeat, thanks, greet, inform, inform, inform)
 	if random.IntN(20) == 0 {
@@ -159,14 +191,25 @@ func randomValue(g *spec.Graph, random *rand.Rand) spec.ValueReading {
 }
 
 func randomLiveDone(g *spec.Graph, random *rand.Rand) spec.LiveDone {
-	switch random.IntN(4) {
+	switch random.IntN(6) {
 	case 0:
 		return liveFailed()
+	case 2, 3:
+		yes := affirm
+		return spec.LiveDone{Intent: &yes}
 	case 1:
 		text := pick([]string{"Parrots can wait outside.", " "}, random)
 		return spec.LiveDone{Text: &text}
 	}
 	var done spec.LiveDone
+	switch random.IntN(4) {
+	case 0:
+		text := "Is it a small parrot?"
+		return spec.LiveDone{Text: &text, Asks: true}
+	case 1:
+		text := "Parrots can wait outside."
+		done.Text = &text
+	}
 	if random.IntN(4) > 0 {
 		intent := pick(append(slices.Sorted(maps.Keys(g.Intents)), affirm, affirm, affirm, deny, stopTask, repeat, "unknown"), random)
 		done.Intent = &intent

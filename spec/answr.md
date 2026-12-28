@@ -754,9 +754,12 @@ of [`wire.go`](wire.go).
      open question does come back.
    - **With `asks`, the live model asked something, so it hears the answer.** The program asks nothing, and the next sentence goes to it
      whole, whatever its reading is. That goes on until a `live_done` without `asks`, and until then no request starts. What they say to it, in any words, never agrees to a
-     question of the program, which stays open.
+     question of the program, which stays open. A sentence said before it asked isn't the answer. It ends early when the program asks something, and a
+     `repeat` that it hands back asks its question again.
+   - **Nothing of a sentence that it gets is taken before it answers**, so a question of a reply is still open then, and what it hands back is
+     for that one.
    - A yes to a `confirm` or an `offer` that came with something else doesn't count, also when the live model hands back only that.
-   - With a `text` next to an `intent` or `values`, the words are said first, and then the task goes on. The answers that the reading had
+   - With a `text`, a `repeat` is left out. With a `text` next to another `intent` or `values`, the words are said first, and then the task goes on. The answers that the reading had
      aren't said, since the live model gave its own, and it can't have a yes to the open question.
    - After a `failed`, a request that the caller said no to meanwhile doesn't start.
    - With an `intent` or `values`, the sentence takes the turn table again. A flow in the `intent` takes the place of those in the reading. When it is one of them, the others come after it. That can be a yes to the open question. But a

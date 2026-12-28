@@ -430,7 +430,7 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 				t.Errorf("a yes to a reply that nobody heard did more than say it again\n%s", strings.Join(log, "\n"))
 				return writes
 			}
-			if waiting := s.Task.Waiting; waiting.For == spec.WaitingConfirm && effects[len(effects)-1].(spec.Say).Line != waiting.Line {
+			if waiting := s.Task.Waiting; waiting.For == spec.WaitingConfirm && !s.LiveAsked && effects[len(effects)-1].(spec.Say).Line != waiting.Line {
 				t.Errorf("a question that nobody heard didn't come back in full\n%s", strings.Join(log, "\n"))
 				return writes
 			}
@@ -454,7 +454,11 @@ func agreedSession(t *testing.T, g *spec.Graph, confirms bool, random *rand.Rand
 			continue
 		}
 		log = append(log, encode(t, e)+"\n    "+encode(t, effects))
-		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && !busy(s) && (!hasIntent(h.Reading, offMap) || isClearYes(g, h.Reading)) {
+		if h, ok := e.(spec.Heard); ok && s.LiveAsked && !busy(s) && next.Live != nil { // it answers the live model, whatever it says
+			h.Reading.Intents = append(without(h.Reading.Intents, affirm, deny, stopTask), spec.IntentReading{ID: offMap, Confidence: 1})
+			e = h
+		}
+		if h, ok := e.(spec.Heard); ok && h.Reading.Complete && !h.Reading.Aside && !busy(s) && (!hasIntent(h.Reading, offMap) || isClearYes(g, h.Reading) && next.Live == nil) {
 			now := agreement(g, s, h.Reading, agreed)
 			if s.Aside != nil && agreed != nil {
 				// Only an accepted offer of a lookup changes what was agreed for the task it interrupted.
@@ -588,7 +592,10 @@ func handedAgreement(g *spec.Graph, s spec.State, done spec.LiveDone, no bool, b
 		return before
 	}
 	r := spec.Reading{Values: done.Values}
-	if len(r.Values) == 0 {
+	asked := slices.ContainsFunc(s.Live.Rest.Heard.Reading.Intents, func(i spec.IntentReading) bool {
+		return g.Intents[i.ID].Kind == spec.KindFlow && (done.Intent == nil || i.ID != *done.Intent)
+	})
+	if len(r.Values) == 0 && !asked { // or they were for that request
 		r.Values = s.Live.Rest.Heard.Reading.Values
 	}
 	if done.Intent != nil {
@@ -864,7 +871,11 @@ func (c *caller) live(g *spec.Graph, s spec.State, done spec.LiveDone) {
 	})...)
 	c.owed = ""
 	said := c.saidAt[s.Live.Rest.Heard.Text]
-	if hasIntent(r, stopTask) || isBareNo(g, s, r) {
+	read := r
+	if done.Intent != nil && !hasIntent(s.Live.Rest.Heard.Reading, *done.Intent) { // what it named takes the place of what we heard
+		read.Intents = slices.DeleteFunc(slices.Clone(r.Intents), func(i spec.IntentReading) bool { return i.ID != *done.Intent && g.Intents[i.ID].Kind == spec.KindFlow })
+	}
+	if hasIntent(r, stopTask) || isBareNo(g, s, read) {
 		c.dropUnconfirmed(g, s, said)
 	}
 	for _, intent := range r.Intents {

@@ -191,11 +191,13 @@ func (t *turn) asksLookup(r reading) bool {
 // wins.
 func (t *turn) reply(r reading) error {
 	t.at = r.at
-	if t.state.LiveAsked && r.live == nil && !r.rest {
-		t.state.LiveAsked = false
+	if t.state.LiveAsked && r.live == nil && !r.rest && !r.kept { // or it was said before the live model asked
 		err := t.offMapLive(r, t.step(t.state.Task.Waiting.Step).Handlers.OffMap)
 		t.state.Live.Denied = true // whatever they said, it wasn't to our question
 		return err
+	}
+	if t.goesLive(r) && !t.asksMore(r) {
+		return t.offMap(r)
 	}
 	r = t.inDanger(t.answered(r))
 	if t.held == nil && t.asksFirst(r) {
@@ -294,6 +296,7 @@ func (t *turn) reply(r reading) error {
 		t.backToQuestion()
 	case r.has(repeat): // row 11
 		t.repeat(last, lastAnswered)
+		t.state.LiveAsked = t.answers // its question was what they didn't hear
 	case t.offeredBack() && t.word == "" && (r.has(affirm) || r.has(t.state.Task.Flow)):
 		t.resume() // they said no to the offer, and changed their mind
 	case t.state.Task.Hold != "" && t.word == "" && (r.has(thanks) || r.has(affirm)):

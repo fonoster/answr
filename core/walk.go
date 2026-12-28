@@ -134,6 +134,7 @@ func (t *turn) wait(w spec.Waiting) {
 		t.confirmAgain(t.step(left.Step))
 	}
 	t.state.Task.Waiting, t.state.Task.Before = w, nil
+	t.state.LiveAsked = false // the last question that they hear is ours
 	t.owed = nil
 }
 
@@ -169,7 +170,7 @@ func (t *turn) ask(w spec.Waiting, line string) {
 func (t *turn) sayAgain() {
 	w := &t.state.Task.Waiting
 	w.Room, t.state.Task.Hold = false, ""
-	t.state.LiveAsked = false // the last question that they hear is ours
+	t.state.LiveAsked = false
 	if other := t.caseOf(w.Again.Line); other != w.Again.Line {
 		t.say(w.Again.Line)
 		return

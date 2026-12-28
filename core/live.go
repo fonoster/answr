@@ -71,6 +71,12 @@ func (t *turn) nextOffMap(own []spec.Branch) spec.Branch {
 	return own[min(t.state.Handled[offMap], len(own)-1)]
 }
 
+// goesLive says that the live model gets this sentence, since we didn't understand all of it. Until it answers, nothing of the
+// sentence is taken, and the open question stays as it is.
+func (t *turn) goesLive(r reading) bool {
+	return r.has(offMap) && r.live == nil && !r.rest && t.nextOffMap(t.step(t.state.Task.Waiting.Step).Handlers.OffMap).Then == spec.ThenLive
+}
+
 // offMapLive gives the live model the entire sentence. Nothing of it is taken first, so the reply has one author.
 func (t *turn) offMapLive(r reading, own []spec.Branch) error {
 	list, n := t.count(offMap, own, t.graph.Handlers.OffMap)
@@ -256,6 +262,7 @@ func (t *turn) liveDone(e spec.LiveDone) error {
 	}
 	t.freed = t.state.Task.Flow
 	live := *t.state.Live
+	t.answers, t.state.LiveAsked = t.state.LiveAsked, false
 	t.state.Live, t.word, t.asks = nil, live.Next, live.Asks
 	if !live.Waited {
 		t.replied = live.Rest.At
@@ -267,6 +274,9 @@ func (t *turn) liveDone(e spec.LiveDone) error {
 }
 
 func (t *turn) takeLive(live spec.LiveTurn, e spec.LiveDone) error {
+	if e.Intent != nil && *e.Intent == repeat && e.Text != nil && strings.TrimSpace(*e.Text) != "" {
+		e.Intent = nil // the open question comes after its words anyway
+	}
 	handsBack := e.Intent != nil && t.knows(*e.Intent) || e.Intent == nil && e.Values != nil
 	if handsBack && e.Text != nil && strings.TrimSpace(*e.Text) != "" { // its answer to what the task isn't about
 		if !live.Rest.Part {
@@ -374,6 +384,9 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 		t.startOver(offMap)
 	}
 	if len(r.Intents)+len(r.Values) < before && saysNothing(r.Reading) {
+		if !live.Rest.Part {
+			t.state.Reply, t.state.Answered = nil, nil
+		}
 		if t.stopped {
 			t.say(spec.LineStopped)
 		}

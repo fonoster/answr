@@ -37,6 +37,7 @@ type turn struct {
 	at      int         // the number of the sentence that runs
 	replied int         // the sentence at the open question that the live model just read. A request in it replaces the question
 	over    []spec.Over // what the reply before this sentence was about
+	answers bool        // the sentence answered a question of the live model
 	stopped bool        // a stop just took back a request, with no task open
 	freed   string      // the flow whose call, or live turn, just got its answer
 
