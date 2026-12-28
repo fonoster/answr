@@ -458,8 +458,8 @@ func (t *turn) repeat(last []spec.Say, answered []string) {
 // backToQuestion asks the open question again, once nothing waits.
 func (t *turn) backToQuestion() {
 	switch {
-	case t.isHeld():
-		// The walk goes on after this sentence.
+	case t.isHeld() && !(t.asks != nil && t.staysAsked(t.asks.Asks)):
+		// The walk goes on after this sentence, or after the answer to a question that stays open.
 	case t.moreToDo():
 		if t.owed == nil {
 			t.owed = t.backToQuestion

@@ -149,7 +149,7 @@ values so far, names included. The model writes what to say, or calls `hand_back
 answer to anything else. It gets no other tool, so it can't book: only the graph calls a tool.
 
 **A reply has one author.** The program acts when it understood all of a sentence. If not, the live LLM gets the entire sentence, and
-nothing of it was answered before. The result of a tool can still come first. When it asks something, it hears the next sentence too. When it asks nothing, the program goes on with its own
+nothing of it was answered before. The result of a tool can still come first. When it asks something, and nothing came first, it hears the next sentence too. When it asks nothing, the program goes on with its own
 question, which `ask_live` has in `asks`. In a call over audio it has at least 2.5 seconds. Later, the planned line is said instead.
 
 **A request that the agent can carry out is handed over at once**, also without its details, since the task asks for them. A live

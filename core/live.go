@@ -8,7 +8,7 @@ import (
 )
 
 // offMap runs the `off_map` handler for a sentence nobody planned, or with a part that we didn't understand. A live model gets the
-// entire sentence. Without one, what we did understand is taken first.
+// entire sentence. Without one, only a clear yes is taken first, and the rest after the line of the handler.
 func (t *turn) offMap(r reading) error {
 	if r.live != nil {
 		return t.liveFailed(*r.live)
@@ -155,8 +155,8 @@ func (t *turn) askOffMap(r *reading) bool {
 	return waits
 }
 
-// askLive gives a sentence to the live model, which says one piece of the reply: after what was said, and before the question of
-// the program.
+// askLive gives a sentence to the live model. Its words come after what was already said, such as the result of a call, and before
+// the question of the program.
 func (t *turn) askLive(r reading, live spec.LiveTurn) {
 	live.Rest.Over, live.Rest.At, live.Rest.Given, live.Rest.Task, live.Rest.Part = r.over, r.at, r.given, r.forTask, t.goesOn(r)
 	live.Rest.Heard.Reading.Remark = r.Remark
@@ -325,12 +325,17 @@ func (t *turn) liveFailed(live spec.LiveTurn) error {
 	return t.restOrQuestion(live)
 }
 
-// dropRefused takes the requests out of a sentence of the live model when the caller has said no since. They don't start.
-func (t *turn) dropRefused(k *spec.Kept) {
-	if slices.ContainsFunc(t.state.Kept, func(k spec.Kept) bool { r := t.read(k.Heard); return r.has(deny) || r.has(stopTask) }) {
-		said := &k.Heard.Reading
-		said.Intents = slices.DeleteFunc(slices.Clone(said.Intents), func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow })
+// dropRefused takes the requests out of a sentence of the live model, with their values, when the caller has only said no since. They
+// don't start. It says if there was one.
+func (t *turn) dropRefused(k *spec.Kept) bool {
+	isFlow := func(i spec.IntentReading) bool { return t.graph.Intents[i.ID].Kind == spec.KindFlow }
+	refuses := func(k spec.Kept) bool { r := t.read(k.Heard); return t.isBareNo(r) || r.has(stopTask) }
+	said := &k.Heard.Reading
+	if !slices.ContainsFunc(said.Intents, isFlow) || !slices.ContainsFunc(t.state.Kept, refuses) {
+		return false
 	}
+	said.Intents, said.Values = slices.DeleteFunc(slices.Clone(said.Intents), isFlow), nil
+	return true
 }
 
 // missed says that there was something we didn't understand. After "you're all set", that is only the other thing they said.
@@ -366,17 +371,10 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	if e.Intent != nil {
 		said.Intents = slices.Concat([]spec.IntentReading{{ID: *e.Intent, Confidence: 1}}, said.Intents)
 	}
-	named := len(said.Intents)
-	refused := func(k spec.Kept) bool { r := t.read(k.Heard); return t.isBareNo(r) || r.has(stopTask) }
-	if !names || *e.Intent != t.state.Task.Flow && t.isUnconfirmed(*e.Intent) && slices.ContainsFunc(t.state.Kept, refused) {
-		t.dropRefused(&k) // a request with a confirm asks before it writes
-	}
-	refusals := named - len(said.Intents) // we did understand those
-	if said.Values = slices.Clone(said.Values); refusals > 0 {
-		said.Values = nil // they were for the request
-	}
+	said.Values = slices.Clone(said.Values)
+	refused := (!names || *e.Intent != t.state.Task.Flow && t.isUnconfirmed(*e.Intent)) && t.dropRefused(&k) // one with a confirm asks before it writes
 	t.askAgain(&k, live.Waited)
-	before := len(said.Intents) + len(said.Values) + refusals
+	before := len(said.Intents) + len(said.Values)
 	if t.answers {
 		said.Intents = without(said.Intents, affirm, deny)
 	}
@@ -400,7 +398,7 @@ func (t *turn) handedBack(live spec.LiveTurn, e spec.LiveDone) error {
 	if live.Waited && !(k.Task && r.flow == "" && len(e.Values) == 0) && t.toRequests(&r, false) {
 		t.startOver(offMap)
 	}
-	if len(r.Intents)+len(r.Values) < before && saysNothing(r.Reading) {
+	if (refused || len(r.Intents)+len(r.Values) < before) && saysNothing(r.Reading) {
 		if !live.Rest.Part {
 			t.state.Reply, t.state.Answered = nil, nil
 		}

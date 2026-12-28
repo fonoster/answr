@@ -37,7 +37,7 @@ func (t *turn) heardMeanwhile(r reading) error {
 		switch {
 		case r.flow != "":
 			return t.enter(r)
-		case t.state.Task.Flow != "":
+		case t.state.Task.Flow != "", t.state.Task.Waiting.Stays:
 			t.stop()
 		default:
 			t.backToQuestion()

@@ -352,7 +352,7 @@ func (t *turn) askInstead(line, again string, w spec.Waiting) {
 	} else {
 		q.Instead = open.Instead
 	}
-	t.state.Task.Waiting = q
+	t.state.Task.Waiting, t.state.LiveAsked = q, false
 	t.sayTimes(line, again)
 }
 

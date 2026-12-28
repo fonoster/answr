@@ -444,7 +444,7 @@ So an intent can have `replies` in place of a `line`, and the first one that fit
   have one too, as after a lookup. It agrees to nothing: no `write` follows without its own `confirm`.
 - **With `again`, that question stays open until a yes or a no**, or until the intent that its `yes` or `no` names, like the question of a step.
   A silence doesn't close it, and an offer in the same reply or in a later one doesn't take its place. When it is asked by another reply,
-  what waits for it still does. After anything else, the agent asks it once
+  what waits for it still does, and so does a request said over it. During a task, it comes before the next step. After anything else, the agent asks it once
   more, with the line in `again`, also while a task is open. A request or a value waits for the answer, and then goes on, also one of the same sentence as the
   intent that asks. An answer that `drops` the requests drops those too, and a
   `stop_task` drops them with the question. When `yes` is a flow, the question is only an offer: a
@@ -522,7 +522,7 @@ overrides an entry only when it needs something else. The closest one wins.
 
 **`off_map`** uses the list of the step that asked the open question, else the graph's. **The rest** is what else the sentence
 has: other flows, answers, and values that aren't `invalid`. A `live` handler gets the entire sentence, and the rest is taken only when the
-live model fails or hands it back. Before any other handler, what only answers the open question is taken, and another flow after it. With an `affirm` next to another flow there, nothing is left: we can't tell
+live model fails or hands it back. Any other handler says its line first, and then the rest is taken. Only a clear yes comes before it, and nothing follows `end` or `handoff`. With an `affirm` next to another flow there, nothing is left: we can't tell
 which of the two they meant. Then the open question comes back:
 
 | `then` | On a sentence off the map |
@@ -764,11 +764,13 @@ of [`wire.go`](wire.go).
    - With a `text`, a `repeat` is left out. With a `text` next to another `intent` or `values`, the words are said first, and then the task goes on. The answers that the reading had
      aren't said, since the live model gave its own, and it can't have a yes to the open question.
    - After a `failed`, a request that the caller said no to meanwhile doesn't start.
-   - With an `intent` or `values`, the sentence takes the turn table again. A flow in the `intent`, or a `stop_task`, takes the place of the flows in the reading and of their values. When it is one of them, the others
-     come after it. After any other `intent`, the requests of the reading go on,
-     unless the caller said no since. Then one that has no `confirm` before its write doesn't start either when the `intent` names it. That can be a yes to the open question. But a
+   - With an `intent` or `values`, the sentence takes the turn table again. That can be a yes to the open question. But a
      `deny` heard meanwhile wins over it, and so does a `deny` or a `stop_task` in the sentence itself. Then the question is asked
      again.
+   - A flow in the `intent`, or a `stop_task`, takes the place of the flows in the reading and of their values. When it is one of them,
+     the others come after it. After any other `intent`, the requests of the reading go on.
+   - When the caller has only said no since, or `stop_task`, those requests don't start. One that the `intent` names still does, unless it has no
+     `confirm` before its write. A no with a new value only corrects them.
    - **What the live model hands back belongs to the moment its sentence was said.** For a sentence that had waited:
      - It can't ask again for a flow that finished or failed since. That request is dropped, with its values.
      - It can't answer a question asked since, and `deny`, `thanks` and `goodbye` are answers too. If nothing else is left,
@@ -796,7 +798,7 @@ One sentence can carry a request, a value and a yes or no. A `heard` event takes
 | # | When | Then |
 | :--- | :--- | :--- |
 | 1 | `aside`, or `complete` is false | Nothing. The host decides how long to wait |
-| 2 | The reading has `off_map`, or no intent and no value | With a `live` handler, the live model gets the entire sentence. Without one, what was understood is taken first: answers, values, and [a clear yes](#the-order-of-one-turn) with its call. Then the `off_map` handler, and then the open question. A no doesn't count. Another flow runs after it, and with an `affirm` next to it, at a `confirm` or an `offer`, there is no rest |
+| 2 | The reading has `off_map`, or no intent and no value | With a `live` handler, the live model gets the entire sentence. Without one, [a clear yes](#the-order-of-one-turn) is taken first, with its call. Then the `off_map` handler, what else was understood, and the open question. With `end` or `handoff`, nothing follows the handler. A no doesn't count. Another flow runs after it, and with an `affirm` next to it, at a `confirm` or an `offer`, there is no rest |
 | 3 | A `flow` intent that isn't the active flow | Start it, or go back to it if it was set aside. Take the values as in row 5. Walk |
 | 4 | `stop_task`, with a flow active | Drop the flow, and one set aside: `common.stopped`, then `completed.say` |
 | 5 | A value the active flow can use, and it is new, invalid or partial | Keep the good ones and walk. If one is invalid or partial, say its line and wait for that slot instead |

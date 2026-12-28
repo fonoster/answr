@@ -73,7 +73,7 @@ curl -X PUT localhost:26797/providers/llm -d '{"script": [
 ```
 
 `hand_back` also takes `say`, with what the LLM says before the agent goes on. When `content` ends with "?", the LLM asked something, so the
-caller's next sentence goes to it too.
+caller's next sentence goes to it too. That isn't so when the same reply already said something, such as the result of a tool.
 
 Each live turn takes the next entry. Without a script, or when it runs out, the LLM fails and the caller gets the backup line.
 `GET /providers/llm/requests` has what it was asked.
