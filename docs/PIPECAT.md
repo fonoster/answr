@@ -1,6 +1,7 @@
 # Connect Pipecat
 
-[Pipecat](https://docs.pipecat.ai) can connect to Answr in two ways: speech to speech, or with Answr as its LLM.
+[Pipecat](https://docs.pipecat.ai) gives an agent of Answr a voice call. For a chat you don't need it: see
+[`SERVE.md`](SERVE.md#book-a-visit). It can connect in two ways: speech to speech, or with Answr as its LLM.
 
 Two scripts are ready to run, and to copy from: [`playground-live.py`](../demos/playground-live.py) for the first way, and
 [`playground.py`](../demos/playground.py) for the second, with Whisper on your computer and the recordings of the dental agent.

@@ -1,6 +1,6 @@
 # Your agent in one file
 
-An agent is one file. Get this example, in the folder of Answr:
+An agent is one file, for chat and for voice. Get this example, in the folder of Answr:
 
 ```sh
 curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent.yaml
@@ -10,12 +10,12 @@ curl -fLO https://github.com/fonoster/answr/releases/latest/download/my-agent.ya
 # my-agent.yaml
 answr: "0.1"
 name: my-agent
-language: en-US # what it speaks and hears
+language: en-US # what it speaks and understands
 build:
   llm: anthropic/claude-opus-5-6 # writes the conversation, once
 call:
   llm: groq/openai/gpt-oss-20b # answers what nobody planned
-  stt: deepgram/flux-general-en-v1.5 # hears the caller
+  stt: deepgram/flux-general-en-v1.5 # hears the caller. For chat only, leave out this and voice
   voice: deepgram/aura-2-thalia-en # speaks, in the recordings and live
 firstMessage: Thanks for calling Bright Smile Dental. How can I help you?
 goodbyeMessage: Thanks for calling. Have a great day!
@@ -40,8 +40,11 @@ evals:
     - { tool: book_visit, result: { outcome: booked } }
 ```
 
-Compile it, which is when the LLM writes the conversation and the voice records it. That costs money, never more than
-`--max-cost`, and needs `ANTHROPIC_API_KEY` and `DEEPGRAM_API_KEY`:
+**For chat only, take out `call.stt` and `call.voice`.** Nothing is recorded then, so it costs less and needs no key for speech. With
+them, the same agent answers chats and calls.
+
+Compile it, which is when the LLM writes the conversation and the voice, if there is one, records it. That costs money, never more than
+`--max-cost`, and needs `ANTHROPIC_API_KEY`, and `DEEPGRAM_API_KEY` for the voice:
 
 ```sh
 ./answr compile my-agent.yaml -o my-agent.answr --paid --max-cost 5
@@ -65,7 +68,7 @@ than 90% right, or gets more than 2% wrong, you get a warning, and the agent is 
 Another warning names intents that are too alike, with phrases that were mistaken. Say in the prompt how the two differ. If they mean
 the same to your agent, say that they are one. Only the clearest pairs are found, so talk to your agent too.
 
-Talk to it in your terminal. Nothing is really booked: its tool answers what `evals.toolResults` says.
+Chat with it in your terminal. Nothing is really booked: its tool answers what `evals.toolResults` says.
 
 ```sh
 ./answr run my-agent.answr my-agent.yaml
@@ -111,7 +114,7 @@ When the caller has agreed, the answer has a `tool_calls` for `book_visit`. Your
 | :--- | :--- | :--- | :--- |
 | `build.llm` | Writes the conversation | `anthropic/claude-opus-5-6`, or [another with a known price](../compiler/price.go) | `ANTHROPIC_API_KEY`, or that of the other |
 | `call.llm` | Answers what nobody planned | `groq/`, `openai/` or `gemini/` | `GROQ_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` |
-| `call.stt` | Hears | `deepgram/<Flux model>` or `elevenlabs/scribe_v3_live` | `DEEPGRAM_API_KEY` or `ELEVENLABS_API_KEY` |
-| `call.voice` | Speaks | `deepgram/` or `elevenlabs/<model>/<voice id>` | `DEEPGRAM_API_KEY` or `ELEVENLABS_API_KEY` |
+| `call.stt` | Hears, in a call | `deepgram/<Flux model>` or `elevenlabs/scribe_v3_live` | `DEEPGRAM_API_KEY` or `ELEVENLABS_API_KEY` |
+| `call.voice` | Speaks, in a call | `deepgram/` or `elevenlabs/<model>/<voice id>` | `DEEPGRAM_API_KEY` or `ELEVENLABS_API_KEY` |
 
 Without the key of `call.llm`, the agent says one of its backup lines instead.

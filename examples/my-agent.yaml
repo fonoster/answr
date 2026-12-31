@@ -1,12 +1,12 @@
 # my-agent.yaml
 answr: "0.1"
 name: my-agent
-language: en-US # what it speaks and hears
+language: en-US # what it speaks and understands
 build:
   llm: anthropic/claude-opus-5-6 # writes the conversation, once
 call:
   llm: groq/openai/gpt-oss-20b # answers what nobody planned
-  stt: deepgram/flux-general-en-v1.5 # hears the caller
+  stt: deepgram/flux-general-en-v1.5 # hears the caller. For chat only, leave out this and voice
   voice: deepgram/aura-2-thalia-en # speaks, in the recordings and live
 firstMessage: Thanks for calling Bright Smile Dental. How can I help you?
 goodbyeMessage: Thanks for calling. Have a great day!
