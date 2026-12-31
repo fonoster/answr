@@ -8782,7 +8782,7 @@
          "fill": "$text-primary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "Ahead-of-Time\ncompiler and runtime\nfor Voice AI agents.",
+         "content": "Ahead-of-Time\ncompiler and runtime\nfor voice and chat.",
          "lineHeight": 1.08,
          "fontFamily": "$font-sans",
          "fontSize": 52,
@@ -8796,7 +8796,7 @@
          "fill": "$text-secondary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "The LLM and the voice do their work before the call.\nDuring it, the answers are ready.",
+         "content": "The work is done before the conversation begins.\nDuring it, the answers are ready.",
          "lineHeight": 1.45,
          "fontFamily": "$font-sans",
          "fontSize": 19,
@@ -8935,7 +8935,7 @@
            "name": "Icon",
            "width": 20,
            "height": 20,
-           "icon": "message-circle",
+           "icon": "mic",
            "library": "lucide",
            "fill": "$accent"
           },
@@ -8962,7 +8962,7 @@
              "id": "igOy7",
              "name": "Tag",
              "fill": "$text-muted",
-             "content": "answer.hours · recorded",
+             "content": "voice · answer.hours · recorded",
              "fontFamily": "$font-mono",
              "fontSize": 12,
              "fontWeight": "normal"
@@ -9092,7 +9092,7 @@
            "name": "Icon",
            "width": 20,
            "height": 20,
-           "icon": "calendar-check",
+           "icon": "message-circle",
            "library": "lucide",
            "fill": "$text-secondary"
           },
@@ -9119,7 +9119,7 @@
              "id": "gMaMT",
              "name": "Tag",
              "fill": "$text-muted",
-             "content": "book_visit · recorded",
+             "content": "chat · book_visit · ready",
              "fontFamily": "$font-mono",
              "fontSize": 12,
              "fontWeight": "normal"
@@ -9130,97 +9130,34 @@
            "type": "frame",
            "id": "StsYP",
            "name": "Level",
-           "gap": 3,
+           "gap": 5,
            "alignItems": "center",
            "children": [
             {
              "type": "rectangle",
-             "cornerRadius": 2,
+             "cornerRadius": 3,
              "id": "j8NX0",
              "name": "Bar",
              "fill": "$text-muted",
-             "width": 3,
+             "width": 6,
              "height": 6
             },
             {
              "type": "rectangle",
-             "cornerRadius": 2,
+             "cornerRadius": 3,
              "id": "m2boua",
              "name": "Bar",
              "fill": "$text-muted",
-             "width": 3,
-             "height": 10
+             "width": 6,
+             "height": 6
             },
             {
              "type": "rectangle",
-             "cornerRadius": 2,
+             "cornerRadius": 3,
              "id": "s1deSU",
              "name": "Bar",
              "fill": "$text-muted",
-             "width": 3,
-             "height": 8
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "vWWbQ",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 14
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "IWl3c",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 9
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "k4Ags",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 12
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "Gc33U",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 7
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "GGvhw",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 11
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "Tr4YB",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 8
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "GBDn3",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
+             "width": 6,
              "height": 6
             }
            ]
@@ -9391,7 +9328,7 @@
          "fill": "$text-muted",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "one bundle · intents, flows, tools and clips",
+         "content": "one bundle · the same agent in voice and chat",
          "lineHeight": 1.5,
          "fontFamily": "$font-mono",
          "fontSize": 12,
@@ -18183,7 +18120,7 @@
          "fill": "$text-primary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "Ahead-of-Time\ncompiler and runtime\nfor Voice AI agents.",
+         "content": "Ahead-of-Time\ncompiler and runtime\nfor voice and chat.",
          "lineHeight": 1.08,
          "fontFamily": "$font-sans",
          "fontSize": 48,
@@ -18197,7 +18134,7 @@
          "fill": "$text-secondary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "The LLM and the voice do their work before the call. During it, the answers are ready.",
+         "content": "The work is done before the conversation begins.\nDuring it, the answers are ready.",
          "lineHeight": 1.45,
          "fontFamily": "$font-sans",
          "fontSize": 19,
@@ -18336,7 +18273,7 @@
            "name": "Icon",
            "width": 20,
            "height": 20,
-           "icon": "message-circle",
+           "icon": "mic",
            "library": "lucide",
            "fill": "$accent"
           },
@@ -18363,7 +18300,7 @@
              "id": "M6g1ZV",
              "name": "Tag",
              "fill": "$text-muted",
-             "content": "answer.hours · recorded",
+             "content": "voice · answer.hours · recorded",
              "fontFamily": "$font-mono",
              "fontSize": 12,
              "fontWeight": "normal"
@@ -18493,7 +18430,7 @@
            "name": "Icon",
            "width": 20,
            "height": 20,
-           "icon": "calendar-check",
+           "icon": "message-circle",
            "library": "lucide",
            "fill": "$text-secondary"
           },
@@ -18520,7 +18457,7 @@
              "id": "bgBt8",
              "name": "Tag",
              "fill": "$text-muted",
-             "content": "book_visit · recorded",
+             "content": "chat · book_visit · ready",
              "fontFamily": "$font-mono",
              "fontSize": 12,
              "fontWeight": "normal"
@@ -18531,97 +18468,34 @@
            "type": "frame",
            "id": "OGw5S",
            "name": "Level",
-           "gap": 3,
+           "gap": 5,
            "alignItems": "center",
            "children": [
             {
              "type": "rectangle",
-             "cornerRadius": 2,
+             "cornerRadius": 3,
              "id": "XQ7Bo",
              "name": "Bar",
              "fill": "$text-muted",
-             "width": 3,
+             "width": 6,
              "height": 6
             },
             {
              "type": "rectangle",
-             "cornerRadius": 2,
+             "cornerRadius": 3,
              "id": "j8pSU",
              "name": "Bar",
              "fill": "$text-muted",
-             "width": 3,
-             "height": 10
+             "width": 6,
+             "height": 6
             },
             {
              "type": "rectangle",
-             "cornerRadius": 2,
+             "cornerRadius": 3,
              "id": "H9oeS",
              "name": "Bar",
              "fill": "$text-muted",
-             "width": 3,
-             "height": 8
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "z3zcqV",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 14
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "cQWLf",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 9
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "m6iu7",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 12
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "JRDfj",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 7
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "wJTWM",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 11
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "D7l1m",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 8
-            },
-            {
-             "type": "rectangle",
-             "cornerRadius": 2,
-             "id": "iE31x",
-             "name": "Bar",
-             "fill": "$text-muted",
-             "width": 3,
+             "width": 6,
              "height": 6
             }
            ]
@@ -18792,7 +18666,7 @@
          "fill": "$text-muted",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "one bundle · intents, flows, tools and clips",
+         "content": "one bundle · the same agent in voice and chat",
          "lineHeight": 1.5,
          "fontFamily": "$font-mono",
          "fontSize": 12,
@@ -18929,7 +18803,7 @@
          "fill": "$text-primary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "Ahead-of-Time\ncompiler and runtime\nfor Voice AI agents.",
+         "content": "Ahead-of-Time\ncompiler and runtime\nfor voice and chat.",
          "lineHeight": 1.08,
          "fontFamily": "$font-sans",
          "fontSize": 50,
@@ -18943,7 +18817,7 @@
          "fill": "$text-secondary",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "The LLM and the voice do their work before the call. During it, the answers are ready.",
+         "content": "The work is done before the conversation begins.\nDuring it, the answers are ready.",
          "lineHeight": 1.45,
          "fontFamily": "$font-sans",
          "fontSize": 20,
@@ -19082,7 +18956,7 @@
            "name": "Icon",
            "width": 20,
            "height": 20,
-           "icon": "message-circle",
+           "icon": "mic",
            "library": "lucide",
            "fill": "$accent"
           },
@@ -19109,7 +18983,7 @@
              "id": "Mpen1",
              "name": "Tag",
              "fill": "$text-muted",
-             "content": "answer.hours · recorded",
+             "content": "voice · answer.hours · recorded",
              "fontFamily": "$font-mono",
              "fontSize": 12,
              "fontWeight": "normal"
@@ -19229,7 +19103,7 @@
            "name": "Icon",
            "width": 20,
            "height": 20,
-           "icon": "calendar-check",
+           "icon": "message-circle",
            "library": "lucide",
            "fill": "$text-secondary"
           },
@@ -19256,7 +19130,7 @@
              "id": "8smZS",
              "name": "Tag",
              "fill": "$text-muted",
-             "content": "book_visit · recorded",
+             "content": "chat · book_visit · ready",
              "fontFamily": "$font-mono",
              "fontSize": 12,
              "fontWeight": "normal"
@@ -19267,87 +19141,31 @@
            "type": "frame",
            "id": "bb9GM",
            "name": "Level",
-           "gap": 3,
+           "gap": 5,
            "alignItems": "center",
            "children": [
             {
              "type": "rectangle",
              "id": "YOqNu",
-             "cornerRadius": 2,
+             "cornerRadius": 3,
              "fill": "$text-muted",
-             "width": 3,
+             "width": 6,
              "height": 6
             },
             {
              "type": "rectangle",
              "id": "6IVV5",
-             "cornerRadius": 2,
+             "cornerRadius": 3,
              "fill": "$text-muted",
-             "width": 3,
-             "height": 10
+             "width": 6,
+             "height": 6
             },
             {
              "type": "rectangle",
              "id": "B7PS1",
-             "cornerRadius": 2,
+             "cornerRadius": 3,
              "fill": "$text-muted",
-             "width": 3,
-             "height": 8
-            },
-            {
-             "type": "rectangle",
-             "id": "RZ6Uy",
-             "cornerRadius": 2,
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 14
-            },
-            {
-             "type": "rectangle",
-             "id": "0TBK5",
-             "cornerRadius": 2,
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 9
-            },
-            {
-             "type": "rectangle",
-             "id": "sJLlP",
-             "cornerRadius": 2,
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 12
-            },
-            {
-             "type": "rectangle",
-             "id": "bwIAh",
-             "cornerRadius": 2,
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 7
-            },
-            {
-             "type": "rectangle",
-             "id": "XCzgY",
-             "cornerRadius": 2,
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 11
-            },
-            {
-             "type": "rectangle",
-             "id": "4sKlS",
-             "cornerRadius": 2,
-             "fill": "$text-muted",
-             "width": 3,
-             "height": 8
-            },
-            {
-             "type": "rectangle",
-             "id": "XsjCf",
-             "cornerRadius": 2,
-             "fill": "$text-muted",
-             "width": 3,
+             "width": 6,
              "height": 6
             }
            ]
@@ -19508,7 +19326,7 @@
          "fill": "$text-muted",
          "textGrowth": "fixed-width",
          "width": "fill_container",
-         "content": "one bundle · intents, flows, tools and clips",
+         "content": "one bundle · the same agent in voice and chat",
          "lineHeight": 1.5,
          "fontFamily": "$font-mono",
          "fontSize": 12,
@@ -19923,7 +19741,7 @@
      "children": [
       {
        "type": "text",
-       "content": "Ahead-of-Time\ncompiler and runtime\nfor Voice AI agents.",
+       "content": "Ahead-of-Time\ncompiler and runtime\nfor voice and chat.",
        "fontSize": 40,
        "fill": "$text-primary",
        "fontWeight": "600",

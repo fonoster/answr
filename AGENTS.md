@@ -1,9 +1,9 @@
 # AGENTS.md
 
 ## Overview
-Answr compiles a voice agent's prompt into a `.answr` bundle, a state machine with recorded replies, and runs it with an LLM
-only as the fallback. It ships as a CLI, a server and a fake, for people who build voice agents with Fonoster, Pipecat or
-their own stack. Read `docs/ARCHITECTURE.md` and `spec/` before changing behavior.
+Answr compiles the prompt of a voice or chat agent into a `.answr` bundle, a state machine with prepared replies, recorded when it has
+a voice, and runs it with an LLM only as the fallback. It ships as a CLI, a server and a fake, for people who build agents with
+Fonoster, Pipecat, any OpenAI client or their own stack. Read `docs/ARCHITECTURE.md` and `spec/` before changing behavior.
 
 ## Who decides
 - **The maintainer** decides contracts and long-term direction: `spec/`, the engine's API, CLI commands and flags,

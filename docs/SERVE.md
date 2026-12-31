@@ -1,7 +1,7 @@
 # Serve an agent
 
-`answr serve` answers calls as OpenAI does: over Chat Completions, and over audio with the Realtime API. Any OpenAI client connects to
-it. **Your app runs the tools**, as with any LLM. To test an app against a server whose LLM and speech you script, use
+`answr serve` answers as OpenAI does: chats over Chat Completions, and voice with the Realtime API. Any OpenAI client connects to
+it. On this page, a call is one conversation, typed or spoken, and the caller is the person in it. **Your app runs the tools**, as with any LLM. To test an app against a server whose LLM and speech you script, use
 [`answr-fake`](FAKES.md#run-it-as-a-server).
 
 ## Book a visit
@@ -27,7 +27,7 @@ front-desk
 **The start says what each agent has**, and what to do about the rest. It never asks a provider, which can cost money, so it says
 "key not checked". What is off answers 503 with the code `unavailable`.
 
-This is an app for it, with OpenAI's own library. Save it as `front_desk.py`, and run it with `uv run front_desk.py` in a second
+This is a chat app for it, with OpenAI's own library. Save it as `front_desk.py`, and run it with `uv run front_desk.py` in a second
 terminal:
 
 ```python
@@ -197,7 +197,7 @@ providers:
 - **What was recorded by `answr compile --paid` plays from the bundle**, and doesn't ask the voice. The rest is spoken live.
 - **An agent with recordings in a voice that Answr can't ask for more**, as the ready-made dental one, plays those. What isn't
   recorded counts as a voice that failed: the agent says that it can't, and the call goes on.
-- For text only, take `speech.json` out of the directory of the agent, or leave out `call.stt`.
+- For chat only, take `speech.json` out of the directory of the agent, or leave out `call.stt`.
 
 ### Knowledge of your own
 
@@ -278,7 +278,7 @@ answr.example.com {
 - **Keep its own fillers generic**, such as "One moment, please.". One with the agent's words counts as proof that the caller
   heard the answer.
 - **Run each tool call id once.** The same id can come again, and it is the same work.
-- **Read [`answr.status`](FAKES.md#read-answrstatus)** to know when to hang up.
+- **Read [`answr.status`](FAKES.md#read-answrstatus)** to know when the conversation is over: close the chat, or hang up.
 - **An app that cuts or changes the history, or leaves the tool calls out of it,** sends an `Answr-Session`, a new one for each call. Otherwise Answr knows the call by its
   conversation, and starts over when it isn't sure.
 

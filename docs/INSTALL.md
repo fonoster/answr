@@ -29,9 +29,9 @@ cd answr-windows-x64
 
 On Windows, write `.\answr` wherever the documentation has `./answr`, and `$env:NAME = "..."` instead of `export NAME=...`.
 
-Then call the dental agent as in the [README](../README.md#quick-start). On Windows, write `curl.exe` instead of `curl`.
+Then chat with the dental agent, or call it, as in the [README](../README.md#quick-start). On Windows, write `curl.exe` instead of `curl`.
 
-## Talk to an agent by typing
+## Chat with an agent in the terminal
 
 ```sh
 ./answr run agents/dental.answr agents/dental.yaml

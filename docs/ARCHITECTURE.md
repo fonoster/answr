@@ -2,9 +2,13 @@
 
 How Answr is built, and why. It is experimental, and what isn't built yet is marked as such.
 
-Answr compiles a prompt into a conversation that runs without an LLM. The LLM and the voice do their work once, before
-the call. During it, a small local model finds what the caller wants, a state machine picks the reply, and a recording
-plays. A live LLM answers only what the state machine can't.
+Answr compiles the prompt of a voice or chat agent into a conversation that runs without an LLM. The LLM, and the voice if there is
+one, do their work once, before the conversation begins. During it, a small local model finds what the caller wants, and a state
+machine picks the reply, which is sent as text or played from a recording. A live LLM answers only what the state machine can't.
+
+**Voice and chat run the same bundle, core and matcher.** Chat comes in over the [LLM interface](#llm-interface) and voice over the
+[speech interface](#speech-interface). An app with its own recognizer and voice uses the first one too. Here and in `spec/`, a
+**call** is one conversation, typed or spoken, and the **caller** is the person in it.
 
 ## What the prototype tells us
 

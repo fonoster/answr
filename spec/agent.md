@@ -1,6 +1,7 @@
 # The agent file
 
-What a person writes. It is close to a Fonoster Autopilot file, without the telephony.
+What a person writes, for a voice agent, a chat agent, or one that is both. It is close to a Fonoster Autopilot file, without the
+telephony. A **call** is one conversation, typed or spoken, and the **caller** is the person in it.
 
 ```yaml
 answr: "0.1"
@@ -61,7 +62,7 @@ evals:
 - **`call.stt`** is `deepgram/<model>` with a Flux model, or `elevenlabs/<model>` with a realtime one, such as `elevenlabs/scribe_v3_live`.
 - **`call.voice`** is `deepgram/<voice>`, or `elevenlabs/<model>/<voice id>`, such as `elevenlabs/eleven_flash_v2_5/<voice id>`:
   any voice of ElevenLabs can speak with any of its models. Without the model it is an error. With `call.stt`, it goes in the bundle as [`speech.json`](answr.md#the-recognizer-and-the-voice). An
-  agent that lacks one of the two is text only.
+  agent that lacks one of the two is for chat only.
 - **`outcomes`**: everything a tool can answer. The compiler writes a reply for each one before any call happens, so an
   outcome that isn't listed can't be answered from the graph. `error` is always implied: the tool failed, the client doesn't offer
   it, or its result fits no outcome.
